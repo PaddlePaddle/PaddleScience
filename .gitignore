@@ -126,6 +126,9 @@ FETCH_HEAD
 # numpy
 .npy
 
+# STLDM example outputs
+/outputs_stldm/
+
 # vtk
 *.vtk
 *.vtu

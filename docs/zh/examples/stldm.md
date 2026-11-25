@@ -1,0 +1,72 @@
+# STLDM
+
+[STLDM](https://openreview.net/forum?id=f4oJwXn3qg) 使用卷积变分自编码器、时序预测网络和时空潜变量扩散网络进行降水临近预报。默认 HKO 配置将 5 帧历史雷达图像转换为 20 帧未来预测，空间分辨率为 128×128。
+
+## 环境
+
+安装 GPU 版 PaddlePaddle 和 PaddleScience 的依赖，在 PaddleScience 仓库根目录运行以下命令。使用 FP32 对照结果时设置 `NVIDIA_TF32_OVERRIDE=0`。
+
+## 数据
+
+数据布局为 `[N, T, C, H, W]`，默认 `C=1`。HKO 雷达像素按官方预处理归一化到 `[0, 1]`；已有归一化数据无需再次缩放。
+
+可使用作者提供的两个雷达示例体验预测：
+
+```sh
+mkdir -p dataset/stldm
+curl -L --fail 'https://huggingface.co/sqfoo/STLDM_official/resolve/cdb543e4f42ee754cb88f2c15abb74f0f987c98b/data/sample_data.npy' \
+  -o dataset/stldm/sample_data.npy
+python examples/stldm/prepare_data.py \
+  --source dataset/stldm/sample_data.npy --output dataset/stldm/sample.npz
+```
+
+转换脚本使用与原实现一致的双线性插值和 `align_corners=False`，将 480×480 图像调整到 128×128。输出 NPZ 包含 `input`（`[N,5,1,128,128]`）和 `target`（`[N,20,1,128,128]`），由仓库已有的 `NPZDataset` 加载。
+
+训练和正式评估时，请分别准备训练、验证和测试数据，使用相同的归一化与空间尺寸。两个官方示例用于体验运行流程；正式任务指标应使用完整、独立的测试集。
+
+## 预测
+
+将配套的 Paddle 权重 `stldm_hko.pdparams` 放入 `dataset/stldm/`：
+
+```sh
+CUDA_VISIBLE_DEVICES=0 NVIDIA_TF32_OVERRIDE=0 python examples/stldm/stldm.py \
+  mode=infer DATA.infer_path=dataset/stldm/sample.npz \
+  INFER.pretrained_model_path=dataset/stldm/stldm_hko.pdparams \
+  output_dir=outputs_stldm/predict
+```
+
+预测保存到 `outputs_stldm/predict/prediction.npz`，其中 `prediction` 形状为 `[N,20,1,128,128]`。模型使用随机采样，`seed` 控制同一运行环境中的可复现性。
+
+网络结构参数位于 `MODEL`，采样参数位于 `SAMPLING`，输入文件和运行参数分别位于 `DATA`、`INFER`。默认使用 50 步噪声日程、20 步 DDIM 和 CFG；`guidance_strength=1.0` 遵循原实现的 `(1+s) conditional - s unconditional` 定义。
+
+## 训练
+
+将训练数据准备为上述 NPZ 格式。使用标准 `SupervisedConstraint`、`FunctionalLoss`、Adam 和 `Solver` 联合优化 VAE 重建、预测主干、扩散和先验四项损失：
+
+```sh
+CUDA_VISIBLE_DEVICES=0 NVIDIA_TF32_OVERRIDE=0 python examples/stldm/stldm.py \
+  mode=train DATA.train_path=dataset/stldm/train.npz \
+  TRAIN.epochs=50 TRAIN.iters_per_epoch=2500 \
+  output_dir=outputs_stldm/train
+```
+
+可设置 `TRAIN.pretrained_model_path=dataset/stldm/stldm_hko.pdparams` 从已有权重开始训练。恢复训练时设置 `TRAIN.checkpoint_path=outputs_stldm/train/checkpoints/latest`；该路径不带文件扩展名。批大小、学习率和迭代数由 `TRAIN` 配置。
+
+## 评估
+
+```sh
+CUDA_VISIBLE_DEVICES=0 NVIDIA_TF32_OVERRIDE=0 python examples/stldm/stldm.py \
+  mode=eval DATA.eval_path=dataset/stldm/test.npz \
+  EVAL.pretrained_model_path=outputs_stldm/train/checkpoints/latest.pdparams \
+  output_dir=outputs_stldm/eval
+```
+
+评估使用标准 `SupervisedValidator` 计算归一化雷达像素的 MSE。
+
+## 参考
+
+- [STLDM 论文](https://openreview.net/forum?id=f4oJwXn3qg)
+- [作者代码与数据说明](https://github.com/sqfoo/stldm_official)
+- [作者发布的权重与示例数据](https://huggingface.co/sqfoo/STLDM_official)
+
+原代码的 MIT 许可保留在 `ppsci/arch/stldm_LICENSE`。

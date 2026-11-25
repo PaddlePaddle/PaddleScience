@@ -69,6 +69,7 @@ from ppsci.arch.regdgcnn import RegDGCNN  # isort:skip
 from ppsci.arch.regpointnet import RegPointNet  # isort:skip
 from ppsci.arch.ifm_mlp import IFMMLP  # isort:skip
 from ppsci.arch.stafnet import STAFNet  # isort:skip
+from ppsci.arch.stldm import STLDM  # isort:skip
 from ppsci.arch.meteoformer import Meteoformer  # isort:skip
 from ppsci.arch.climateformer import Climateformer  # isort:skip
 from ppsci.arch.climax import ClimaX  # isort:skip
@@ -84,6 +85,7 @@ if TYPE_CHECKING:
 
 
 __all__ = [
+    "STLDM",
     "AuroraArch",
     "MoFlowNet",
     "MoFlowProp",
