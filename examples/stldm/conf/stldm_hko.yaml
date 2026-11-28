@@ -16,6 +16,7 @@ hydra:
       _target_: ppsci.utils.callbacks.InitCallback
 
 mode: infer
+device: gpu
 seed: 2026
 output_dir: outputs_stldm/${now:%Y-%m-%d}/${now:%H-%M-%S}
 log_freq: 1
