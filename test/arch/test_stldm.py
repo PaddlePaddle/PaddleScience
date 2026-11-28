@@ -18,6 +18,7 @@ import unittest
 
 import numpy as np
 import paddle
+from omegaconf import OmegaConf
 
 import ppsci
 from ppsci.arch.stldm import ChannelNorm
@@ -166,8 +167,6 @@ class TestSTLDM(unittest.TestCase):
             "timesteps": 10,
             "sampling_timesteps": 3,
         }
-        from omegaconf import OmegaConf
-
         self.assertIsInstance(
             ppsci.arch.build_model(OmegaConf.create(config)), type(model)
         )

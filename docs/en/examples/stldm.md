@@ -6,7 +6,13 @@
 
 Install GPU PaddlePaddle and the PaddleScience dependencies. Run the commands below from the repository root. Set `NVIDIA_TF32_OVERRIDE=0` for FP32 numerical comparisons.
 
+```sh
+export PYTHONPATH="$PWD:$PYTHONPATH"
+```
+
 ## Data
+
+The complete HKO-7 dataset requires an application following the [official instructions](https://github.com/sxjscience/HKO-7#download-the-hko-7-dataset-and-use-the-iterator) and has not yet been obtained. Use the authors' public examples to run the workflow.
 
 Radar arrays use layout `[N, T, C, H, W]`, with `C=1` for the default model. Follow the official HKO preprocessing to normalize pixels to `[0, 1]`. Do not rescale already normalized data.
 
@@ -22,13 +28,15 @@ python examples/stldm/prepare_data.py \
 
 The script resizes 480×480 images to 128×128 using bilinear interpolation with `align_corners=False`, matching the reference. The resulting NPZ file contains `input` (`[N,5,1,128,128]`) and `target` (`[N,20,1,128,128]`) arrays, read by the existing `NPZDataset`.
 
-For training and evaluation, prepare separate training, validation, and test splits with the same normalization and resolution. The two examples demonstrate the workflow; use a complete independent test set for task metrics.
+For training and evaluation, save separate training, validation, and test splits as normalized NumPy sequences with shape `[N,25,1,H,W]`, then use the script above to create separate NPZ files.
 
 ## Prediction
 
-Place the accompanying Paddle checkpoint `stldm_hko.pdparams` in `dataset/stldm/`:
+Download the Paddle checkpoint converted from the authors' official HKO weights. Its SHA256 is `0bfcae09f0f980c4a248612dc63b6afa64a0d282ab425d0be7e2d39a2c7ca0dc`:
 
 ```sh
+curl -L --fail 'https://github.com/Belugaaaa/PaddleScience/releases/download/stldm-hko-v1.0.0/stldm_hko.pdparams' \
+  -o dataset/stldm/stldm_hko.pdparams
 CUDA_VISIBLE_DEVICES=0 NVIDIA_TF32_OVERRIDE=0 python examples/stldm/stldm.py \
   mode=infer DATA.infer_path=dataset/stldm/sample.npz \
   INFER.pretrained_model_path=dataset/stldm/stldm_hko.pdparams \
@@ -61,7 +69,7 @@ CUDA_VISIBLE_DEVICES=0 NVIDIA_TF32_OVERRIDE=0 python examples/stldm/stldm.py \
   output_dir=outputs_stldm/eval
 ```
 
-The existing `SupervisedValidator` reports MSE on normalized radar pixels.
+The existing `SupervisedValidator` reports MSE on normalized radar pixels. Migration precision comparisons currently use the authors' public radar examples.
 
 ## References
 

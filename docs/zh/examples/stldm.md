@@ -6,7 +6,13 @@
 
 安装 GPU 版 PaddlePaddle 和 PaddleScience 的依赖，在 PaddleScience 仓库根目录运行以下命令。使用 FP32 对照结果时设置 `NVIDIA_TF32_OVERRIDE=0`。
 
+```sh
+export PYTHONPATH="$PWD:$PYTHONPATH"
+```
+
 ## 数据
+
+完整 HKO-7 数据集需按[官方说明](https://github.com/sxjscience/HKO-7#download-the-hko-7-dataset-and-use-the-iterator)申请，目前尚未取得；可先使用作者公开示例运行。
 
 数据布局为 `[N, T, C, H, W]`，默认 `C=1`。HKO 雷达像素按官方预处理归一化到 `[0, 1]`；已有归一化数据无需再次缩放。
 
@@ -22,13 +28,15 @@ python examples/stldm/prepare_data.py \
 
 转换脚本使用与原实现一致的双线性插值和 `align_corners=False`，将 480×480 图像调整到 128×128。输出 NPZ 包含 `input`（`[N,5,1,128,128]`）和 `target`（`[N,20,1,128,128]`），由仓库已有的 `NPZDataset` 加载。
 
-训练和正式评估时，请分别准备训练、验证和测试数据，使用相同的归一化与空间尺寸。两个官方示例用于体验运行流程；正式任务指标应使用完整、独立的测试集。
+训练和评估时，分别准备训练、验证和测试序列为 `[N,25,1,H,W]` 的归一化 NumPy 数组，再用上述脚本转换为各自的 NPZ 文件。
 
 ## 预测
 
-将配套的 Paddle 权重 `stldm_hko.pdparams` 放入 `dataset/stldm/`：
+下载由作者官方 HKO 权重转换的 Paddle 权重，SHA256 为 `0bfcae09f0f980c4a248612dc63b6afa64a0d282ab425d0be7e2d39a2c7ca0dc`：
 
 ```sh
+curl -L --fail 'https://github.com/Belugaaaa/PaddleScience/releases/download/stldm-hko-v1.0.0/stldm_hko.pdparams' \
+  -o dataset/stldm/stldm_hko.pdparams
 CUDA_VISIBLE_DEVICES=0 NVIDIA_TF32_OVERRIDE=0 python examples/stldm/stldm.py \
   mode=infer DATA.infer_path=dataset/stldm/sample.npz \
   INFER.pretrained_model_path=dataset/stldm/stldm_hko.pdparams \
@@ -61,7 +69,7 @@ CUDA_VISIBLE_DEVICES=0 NVIDIA_TF32_OVERRIDE=0 python examples/stldm/stldm.py \
   output_dir=outputs_stldm/eval
 ```
 
-评估使用标准 `SupervisedValidator` 计算归一化雷达像素的 MSE。
+评估使用标准 `SupervisedValidator` 计算归一化雷达像素的 MSE。当前迁移精度对照使用作者公开的雷达示例。
 
 ## 参考
 
