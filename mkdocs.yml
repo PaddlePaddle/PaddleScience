@@ -104,6 +104,7 @@ nav:
         - xrdmatch: examples/xrdmatch.md
         - CNN_UTS: examples/CNN_UTS.md
       - 地球科学(AI for Earth Science):
+        - Aurora: examples/aurora.md
         - KMCast: examples/kmcast.md
         - Extformer-MoE: examples/extformer_moe.md
         - FourCastNet: examples/fourcastnet.md
@@ -114,6 +115,7 @@ nav:
         - MeteoFormer: examples/meteoformer.md
         - Preformer: examples/preformer.md
         - ClimateFormer: examples/climateformer.md
+        - ClimaX: examples/climax.md
         - GraphCast: examples/graphcast.md
         - GenCast: examples/gencast.md
         - U-Cast: examples/ucast.md
