@@ -221,7 +221,7 @@ After three prescribed gradient updates, the maximum parameter differences were 
 The figure shows a real ERA5 functional check with the released weights: initial time `2020-01-01 00:00`, 12-hour lead time, and one ensemble member. The panels show 2 m temperature targets, predictions, and errors in K.
 
 <figure markdown>
-  ![ERA5 12-hour 2 m temperature target, forecast, and error](../../images/ucast/forecast_2m_temperature.png){ loading=lazy }
+  ![ERA5 12-hour 2 m temperature target, forecast, and error](https://paddle-org.bj.bcebos.com/paddlescience/docs/ucast/forecast_2m_temperature.png){ loading=lazy }
   <figcaption>2 m temperature at 2020-01-01 12:00: ERA5 target, U-Cast forecast, and error.</figcaption>
 </figure>
 

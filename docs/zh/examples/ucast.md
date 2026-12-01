@@ -221,7 +221,7 @@ NetCDF 中，预报变量以 `_predicted` 结尾，维度为 `(init_time, ensemb
 下图来自发布权重的真实 ERA5 功能测试：初始时刻为 `2020-01-01 00:00`，预报时效为 12 小时，集合成员数为 1。图中展示 2 米气温真值、预报和预报误差，单位为 K。
 
 <figure markdown>
-  ![ERA5 12 小时 2 米气温真值、预报和误差](../../images/ucast/forecast_2m_temperature.png){ loading=lazy }
+  ![ERA5 12 小时 2 米气温真值、预报和误差](https://paddle-org.bj.bcebos.com/paddlescience/docs/ucast/forecast_2m_temperature.png){ loading=lazy }
   <figcaption>2020-01-01 12:00 的 2 米气温：ERA5 真值、U-Cast 预报及误差。</figcaption>
 </figure>
 

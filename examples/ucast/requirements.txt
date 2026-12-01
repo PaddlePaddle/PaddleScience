@@ -1,4 +1,4 @@
-xarray>=2025.6
+xarray>=2025.6,<2026.9
 zarr>=2.18,<3
 gcsfs
 netCDF4

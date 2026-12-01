@@ -1,5 +1,0 @@
-checkpoints/
-outputs_ucast*/
-__pycache__/
-*.pyc
-*.nc
