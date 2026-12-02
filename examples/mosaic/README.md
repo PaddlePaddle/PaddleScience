@@ -16,17 +16,16 @@ export PYTHONPATH="$PWD:$PYTHONPATH"
 ## 数据和权重
 
 ERA5 模型使用两帧历史、82 个变量，输入网格为 240×121，单步预报时效为 24 小时。
-Paddle 权重目录应包含 `config.json` 和 `model.pdparams`；
-后者同时保存模型参数及几何缓冲区。下文以 `data/mosaic/model/` 为例。
-
-从[官方资源库](https://huggingface.co/AMLab-UvA/mosaic/tree/main/data)下载静态场和归一化统计：
+[Paddle ERA5 权重包](https://github.com/Belugaaaa/PaddleScience/releases/download/mosaic-era5-v1.0.0/mosaic_era5_paddle.tar.gz)
+包含 `model/config.json`、`model/model.pdparams`、静态场和归一化统计。
+权重保留原模型的几何缓冲区。下载并解压后准备 ERA5 样本：
 
 ```bash
 mkdir -p data/mosaic
-curl -L https://huggingface.co/AMLab-UvA/mosaic/resolve/main/data/static_vars.npz \
-  -o data/mosaic/static_vars.npz
-curl -L https://huggingface.co/AMLab-UvA/mosaic/resolve/main/data/norm_stats_era5.npz \
-  -o data/mosaic/norm_stats_era5.npz
+curl -fL https://github.com/Belugaaaa/PaddleScience/releases/download/mosaic-era5-v1.0.0/mosaic_era5_paddle.tar.gz \
+  -o data/mosaic/mosaic_era5_paddle.tar.gz
+tar -xzf data/mosaic/mosaic_era5_paddle.tar.gz -C data/mosaic
+(cd data/mosaic && sha256sum -c SHA256SUMS)
 
 python examples/mosaic/prepare_data.py --samples 3 \
   --init-time 2020-01-02T00:00 --output data/mosaic/era5_samples.npz
@@ -35,32 +34,47 @@ python examples/mosaic/prepare_data.py --samples 3 \
 数据脚本按日期从公开 WeatherBench2 ERA5 中读取历史场和预报目标，
 输出物理单位的数据、经纬度和时间条件，无需下载完整数据集。
 
-## 推理
+## 训练、评估与推理
+
+统一入口为 `mosaic.py`，配置位于 `conf/mosaic.yaml`。
+以下命令均在仓库根目录执行，可通过 `DATA.file_path`、
+`DATA.train_path`、`DATA.eval_path`、`DATA.infer_path` 指定样本文件。
+
+### 推理
 
 ```bash
-python examples/mosaic/infer.py --model data/mosaic/model \
-  --static data/mosaic/static_vars.npz --stats data/mosaic/norm_stats_era5.npz \
-  --data data/mosaic/era5_samples.npz --device gpu:0 \
-  --output output/mosaic
+python examples/mosaic/mosaic.py mode=infer DATA.num_samples=1 \
+  output_dir=output/mosaic
 ```
 
 输出 `prediction.npz` 包含归一化结果、反归一化预报和经纬度；
-`inference.json` 记录逐变量的纬度加权 RMSE。增加 `--rollout-steps 3`
+`inference.json` 记录逐变量的纬度加权 RMSE。增加 `INFER.rollout_steps=3`
 可运行 72 小时滚动预报，期间只将模型输出作为后续历史场。
 
-## LoRA 微调
+### 评估
 
 ```bash
-python examples/mosaic/train_smoke.py --model data/mosaic/model \
-  --static data/mosaic/static_vars.npz --stats data/mosaic/norm_stats_era5.npz \
-  --data data/mosaic/era5_samples.npz --output output/mosaic_lora \
-  --device gpu:0 --sample-index 1 --steps 3 \
-  --lora-rank 8 --lora-alpha 16 --learning-rate 0.001
+python examples/mosaic/mosaic.py mode=eval output_dir=output/mosaic_eval
 ```
 
-此入口在固定样本上检查梯度、参数更新和适配权重保存；支持 MSE、MAE 和
-fair-CRPS（`--loss crps --members 2`）。加载适配权重时，向推理命令增加
-`--adapter output/mosaic_lora`。适配权重需与同一基座配套使用。
+评估读取指定文件中的全部样本，在 `evaluation.json` 中保存物理单位下
+逐变量的纬度加权 RMSE。`EVAL.members` 控制集合成员数，多个成员时评估集合平均预报。
+
+### LoRA 微调
+
+```bash
+python examples/mosaic/mosaic.py mode=train output_dir=output/mosaic_lora \
+  TRAIN.epochs=1 TRAIN.lora_rank=8 TRAIN.lora_alpha=16 \
+  TRAIN.learning_rate=0.001
+```
+
+训练使用 PaddleScience 的 `NamedArrayDataset`、`SupervisedConstraint` 和 `Solver`，
+按批次遍历训练样本。支持加权 MSE、MAE 和 fair-CRPS
+（`TRAIN.loss=crps TRAIN.members=2`），正式训练时用 `DATA.train_path` 指定训练集。
+检查点保存在 `checkpoints/`，可通过 `TRAIN.checkpoint_path` 恢复训练。
+加载导出的适配权重时，向推理命令增加
+`MODEL.adapter_path=output/mosaic_lora`；适配权重需与同一基座配套使用。
+设置 `TRAIN.lora_rank=0` 可训练全部参数并导出完整权重。
 
 ## 参考结果
 

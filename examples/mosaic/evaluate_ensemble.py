@@ -28,9 +28,9 @@ from evaluate_weather import weighted_mse
 from lora import inject_lora
 from lora import load_adapter
 from losses import ensemble_forecast
+from losses import variable_weights
 from losses import weighted_loss
 from model_utils import initialize_model
-from train_smoke import variable_weights
 
 
 def main(args):
@@ -38,11 +38,12 @@ def main(args):
         raise ValueError("Fair CRPS requires >=2 members")
     args.output.mkdir(parents=True, exist_ok=False)
     training = json.loads((args.adapter / "training.json").read_text())
-    if training["status"] != "passed":
-        raise ValueError("Require successfully validated training run")
-    if (
-        training["data"] == str(args.data.resolve())
-        and training["sample_index"] == args.sample_index
+    if training["status"] not in ("passed", "completed"):
+        raise ValueError("Require a completed training run")
+    if training["data"] == str(
+        args.data.resolve()
+    ) and args.sample_index in training.get(
+        "sample_indices", [training.get("sample_index")]
     ):
         raise ValueError("Evaluation sample must not be the fixed training sample")
     paddle.set_device("cpu")

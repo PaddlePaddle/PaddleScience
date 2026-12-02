@@ -14,7 +14,25 @@
 
 """Weighted deterministic and fair ensemble scores, matching Mosaic losses.py."""
 
+import numpy as np
 import paddle
+from presets import LEVELS
+from presets import PRESSURE_VARIABLES
+from presets import SURFACE_VARIABLES
+
+
+def variable_weights(variables):
+    surface = dict(zip(SURFACE_VARIABLES, (1.0, 0.1, 0.1, 0.1)))
+    weights = []
+    for name in variables:
+        if name in surface:
+            weights.append(surface[name])
+        else:
+            field, level = name.rsplit("_", 1)
+            if field not in PRESSURE_VARIABLES or int(level) not in LEVELS:
+                raise ValueError(f"Unknown weighted variable: {name}")
+            weights.append(int(level) / np.mean(LEVELS))
+    return np.asarray(weights, dtype="float32")
 
 
 def weighted_loss(prediction, target, weights, kind="mse"):
