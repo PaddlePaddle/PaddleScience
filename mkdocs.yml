@@ -117,6 +117,7 @@ nav:
         - ClimateFormer: examples/climateformer.md
         - ClimaX: examples/climax.md
         - GraphCast: examples/graphcast.md
+        - Mosaic: examples/mosaic.md
         - GenCast: examples/gencast.md
         - U-Cast: examples/ucast.md
         - VelocityGAN: examples/velocity_gan.md
@@ -273,12 +274,8 @@ plugins:
   - mkdocstrings:
       handlers:
         python:
-          setup_commands:
-            - import sys
-            - sys.path.append("../")
-          paths: [../ppsci]
-          selection:
-            new_path_syntax: true
+          # mkdocstrings-python 1.16 uses paths; setup_commands/selection were removed.
+          paths: ["."]
   - mkdocs-video
   - git-revision-date-localized:
       enable_creation_date: true
