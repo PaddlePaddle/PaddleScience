@@ -203,41 +203,6 @@ python ucast.py mode=infer \
 
 NetCDF 中，预报变量以 `_predicted` 结尾，维度为 `(init_time, ensemble_member, lead_time, longitude, latitude)`；真值以 `_target` 结尾，不含集合成员维度。结果已还原为物理量，可用 xarray 读取。
 
-### 3.6 可选 CINN 与 CUDA 优化
-
-以下开关默认关闭，分别启用。Muon 的 Newton–Schulz 张量图使用 CINN；EMA、Muon 最终参数更新和推理 padding 使用自定义 CUDA，不能将全部收益归为 CINN。
-
-训练时，在原有训练命令后增加：
-
-``` sh
-TRAIN.optimizer.muon_use_cinn=true \
-TRAIN.optimizer.use_fused_update=true \
-TRAIN.ema.use_fused_update=true
-```
-
-CINN 开关独立于前向 AMP，保留原 BF16 Newton–Schulz 算法。自定义更新只支持同一 GPU 上连续的 FP32 张量；其他类型或布局沿用原始 Paddle 更新。参数和优化器、EMA 的 checkpoint 布局保持不变。默认关闭的配置可恢复此前的训练 checkpoint；启用优化器开关后，恢复时需保持相同配置。
-
-推理时，在原有推理命令后增加：
-
-``` sh
-INFER.use_amp=true INFER.use_fused_padding=true
-```
-
-此开关仅用于 O2 FP16 推理，合并经度循环 padding、纬度零 padding 与 FP16 转换。训练、开启梯度、其他精度或不连续输入均执行原始 padding；本 PR 不提供训练 padding 的自定义 backward。
-
-自定义 CUDA 需要匹配 Paddle 的 CUDA 开发工具链与 C++ 编译器，设置好 CUDA_HOME 并确保 nvcc 位于 PATH。第一次明确启用时编译并缓存扩展，默认路径不会编译 CUDA。编译失败将报错，应先配置工具链或关闭对应开关。
-
-可使用 benchmark_performance.py 对缓存的真实窗口进行配对测试：
-
-``` sh
-python benchmark_performance.py --task train \
-  --checkpoint ./checkpoints/ucast.pdparams \
-  --data-dir /path/to/cached_windows --output ./benchmark
-# --task infer 测试推理；--task replay --replay-steps 500 记录训练 loss
-```
-
-缓存目录包含 latitude.npy 和 window-*.npz。每个 NPZ 包含无 batch 维的 input、dynamical_condition、static_condition、target；通道顺序和归一化需与现有 ERA5WindowDataset 一致。计时包含训练计算与更新，排除数据读取、编译、日志和学习率调度；推理计时排除 NetCDF 打包。短期窗口回放不能替代独立验证集和长期收敛评估。
-
 ## 4. 结果展示
 
 ### 4.1 迁移精度对齐

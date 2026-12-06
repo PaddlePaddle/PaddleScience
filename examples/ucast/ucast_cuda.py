@@ -22,7 +22,8 @@ from pathlib import Path
 import paddle
 
 
-def _build(name, filename):
+@functools.lru_cache(maxsize=1)
+def _load_kernels():
     from paddle.utils.cpp_extension import load
 
     # Wheels may ship cuDNN headers separately from CUDA_HOME.
@@ -33,23 +34,21 @@ def _build(name, filename):
         / "site-packages/nvidia/cudnn/include"
     )
     return load(
-        name=name,
-        sources=[str(Path(__file__).with_name(filename))],
+        name="ucast_kernels_v1",
+        sources=[str(Path(__file__).with_name("ucast_kernels.cu"))],
         extra_include_paths=[str(include)] if include.is_dir() else [],
         extra_cuda_cflags=["-O3", "--fmad=false"],
         verbose=False,
     )
 
 
-@functools.lru_cache(maxsize=1)
 def load_updates():
     """Compile FP32 EMA/Muon updates, preserving each original rounding."""
-    return _build("ucast_updates_v1", "ucast_updates.cu")
+    return _load_kernels()
 
 
-@functools.lru_cache(maxsize=1)
 def load_padding():
-    return _build("ucast_inference_padding_v2", "ucast_padding.cu").ucast_fused_padding
+    return _load_kernels().ucast_fused_padding
 
 
 def supports_updates(tensors):

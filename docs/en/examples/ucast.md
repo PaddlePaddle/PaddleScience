@@ -203,41 +203,6 @@ python ucast.py mode=infer \
 
 NetCDF forecast variables end with `_predicted` and have dimensions `(init_time, ensemble_member, lead_time, longitude, latitude)`. Targets end with `_target` and omit the ensemble dimension. Values are restored to physical units and can be read with xarray.
 
-### 3.6 Optional CINN and CUDA Optimizations
-
-All switches default to false and can be enabled independently. CINN compiles the Muon Newton–Schulz tensor graph. EMA, the final Muon parameter update, and inference padding use custom CUDA; their combined speedup must not be attributed entirely to CINN.
-
-Append these overrides to the existing training command:
-
-``` sh
-TRAIN.optimizer.muon_use_cinn=true \
-TRAIN.optimizer.use_fused_update=true \
-TRAIN.ema.use_fused_update=true
-```
-
-The CINN switch is independent of forward AMP and preserves the original BF16 Newton–Schulz algorithm. Custom updates support contiguous FP32 tensors on the same GPU; other dtypes/layouts retain the original Paddle updates. Parameter, optimizer and EMA checkpoint layouts are unchanged. With switches disabled, historical checkpoints remain resumable. Resume with the same configuration after enabling optimizer switches.
-
-Append these overrides to the existing inference command:
-
-``` sh
-INFER.use_amp=true INFER.use_fused_padding=true
-```
-
-This switch combines longitude wrapping, latitude zero padding, and FP16 conversion for O2 FP16 inference only. Training, gradient-enabled calls, other precisions and noncontiguous inputs use the original padding. This change does not provide custom backward padding for training.
-
-Custom CUDA requires a CUDA development toolkit compatible with Paddle and a C++ compiler. Set CUDA_HOME and put nvcc on PATH. Extensions compile and cache on the first explicit opt-in; the default path does not compile CUDA. Compilation errors are reported, so configure the toolkit or disable the relevant switch.
-
-Run paired measurements using cached real windows:
-
-``` sh
-python benchmark_performance.py --task train \
-  --checkpoint ./checkpoints/ucast.pdparams \
-  --data-dir /path/to/cached_windows --output ./benchmark
-# --task infer measures inference; --task replay --replay-steps 500 records loss
-```
-
-The directory contains latitude.npy and window-*.npz. Each NPZ supplies input, dynamical_condition, static_condition and target arrays without a batch dimension, with the same channel order and normalization as ERA5WindowDataset. Training timing includes computation and updates, excluding data I/O, compilation, logging and learning-rate scheduling. Inference timing excludes NetCDF packaging. Short window replays do not replace held-out forecasting or long-term convergence evaluation.
-
 ## 4. Results
 
 ### 4.1 Migration Accuracy
