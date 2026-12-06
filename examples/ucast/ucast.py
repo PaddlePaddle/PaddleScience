@@ -20,18 +20,16 @@ import hydra
 import numpy as np
 import paddle
 from omegaconf import DictConfig
-from ucast_utils import (
-    SURFACE_VARIABLES,
-    VARIABLE_NAMES,
-    autoregressive_inference,
-    build_xarray_dataset,
-    ensure_latitude_is_ascending,
-    extract_batch_for_initial_condition,
-    load_normalizer,
-    load_static_conditions,
-    open_era5_zarr,
-    score_forecast,
-)
+from ucast_utils import SURFACE_VARIABLES
+from ucast_utils import VARIABLE_NAMES
+from ucast_utils import autoregressive_inference
+from ucast_utils import build_xarray_dataset
+from ucast_utils import ensure_latitude_is_ascending
+from ucast_utils import extract_batch_for_initial_condition
+from ucast_utils import load_normalizer
+from ucast_utils import load_static_conditions
+from ucast_utils import open_era5_zarr
+from ucast_utils import score_forecast
 
 import ppsci
 from ppsci.utils import logger
@@ -51,6 +49,8 @@ def infer(cfg: DictConfig):
     if isinstance(paths, str):
         paths = [paths]
     use_amp = bool(cfg.INFER.use_amp) and paddle.get_device().startswith("gpu")
+    if cfg.INFER.get("use_fused_padding", False) and not use_amp:
+        raise ValueError("INFER.use_fused_padding requires GPU and INFER.use_amp=true")
     dataset = ensure_latitude_is_ascending(
         open_era5_zarr(cfg.DATA.data_dir, cfg.DATA.dataset, cfg.DATA.get("cache_dir"))
     )
@@ -73,6 +73,11 @@ def infer(cfg: DictConfig):
         load_weights(model, path, use_ema=True)
         if use_amp:
             model.prepare_for_inference_amp()
+        if cfg.INFER.get("use_fused_padding", False):
+            from ucast_cuda import enable_fused_padding
+
+            count = enable_fused_padding(model)
+            logger.info(f"Enabled inference CUDA padding for {count} convolutions")
         model.enable_mc_dropout()
         logger.info(f"Loaded ensemble model {model_index + 1}/{len(paths)}: {path}")
         for index, initial_condition in enumerate(initial_conditions):
