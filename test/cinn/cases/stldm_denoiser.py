@@ -15,6 +15,15 @@ def build_model():
     return LatentDenoiser()
 
 
+def prepare(model):
+    # Native reductions avoid a CINN TileFirstGeneralTactic crash when fusing
+    # the channel-normalization and bias gradients of the full-size UNet.
+    denied_ops = paddle.get_flags(["FLAGS_deny_cinn_ops"])["FLAGS_deny_cinn_ops"]
+    denied_ops = set(filter(None, denied_ops.split(";")))
+    denied_ops.add("sum")
+    paddle.set_flags({"FLAGS_deny_cinn_ops": ";".join(sorted(denied_ops))})
+
+
 def build_batch():
     return (
         {
