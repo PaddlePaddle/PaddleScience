@@ -29,7 +29,7 @@ bash test/cinn/aurora/run.sh --mode benchmark --benchmark-task inference \
 
 模型的各 Swin stage 使用 `full_graph=True` 捕获及 CINN 子图，特征扩展、encoder/decoder 外层和 Batch 保持动态图。两种后端都设置串行 executor、TF32=0。该范围写入结果，不能表述成模型所有算子均由 CINN 执行。
 
-AIStudio 归档时，将 eager 的 `loss.jsonl` 命名为 `scripts/train_log/dy.log`，cinn 的命名为 `scripts/train_log/cinn.log`；保留两边原始目录和 `cinn.json`。推理整个运行目录放入 `scripts/infer_log/`，本说明放入 `script/readme.md`。
+AIStudio 归档时，将 eager 的 `loss.jsonl` 命名为 `scripts/train_log/dy.log`，cinn 的命名为 `scripts/train_log/cinn.log`；保留两边原始目录和 `cinn.json`。推理整个运行目录放入 `scripts/infer_log/`，本说明放入 `scripts/readme.md`。
 
 ## AIStudio log filenames
 
