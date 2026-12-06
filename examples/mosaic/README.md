@@ -60,6 +60,20 @@ python examples/mosaic/mosaic.py mode=eval output_dir=output/mosaic_eval
 评估读取指定文件中的全部样本，在 `evaluation.json` 中保存物理单位下
 逐变量的纬度加权 RMSE。`EVAL.members` 控制集合成员数，多个成员时评估集合平均预报。
 
+### 全参数训练
+
+以下命令从下载的 ERA5 权重继续训练，更新全部参数：
+
+```bash
+python examples/mosaic/mosaic.py mode=train output_dir=output/mosaic_train \
+  DATA.train_path=data/mosaic/era5_samples.npz \
+  TRAIN.lora_rank=0 TRAIN.recompute=true TRAIN.epochs=1
+```
+
+完整权重导出为 `output/mosaic_train/model.pdparams` 和 `config.json`。
+评估或推理时设置 `MODEL.pretrained_model_path=output/mosaic_train/model.pdparams`
+和 `MODEL.config_path=output/mosaic_train/config.json` 即可加载。
+
 ### LoRA 微调
 
 ```bash
@@ -74,7 +88,6 @@ python examples/mosaic/mosaic.py mode=train output_dir=output/mosaic_lora \
 检查点保存在 `checkpoints/`，可通过 `TRAIN.checkpoint_path` 恢复训练。
 加载导出的适配权重时，向推理命令增加
 `MODEL.adapter_path=output/mosaic_lora`；适配权重需与同一基座配套使用。
-设置 `TRAIN.lora_rank=0` 可训练全部参数并导出完整权重。
 
 ## 参考结果
 
@@ -89,11 +102,23 @@ ERA5 基座有 214,184,448 个参数。rank=8、alpha=16 的 LoRA 适配有
 | 2020-07-02 | 1.0420% |
 | 2020-10-02 | 0.0179% |
 
-## 测试
+## CINN 推理测试
 
 ```bash
-PYTHONPATH=. python -m unittest discover -s test/arch -p 'test_mosaic*.py' -v
+python examples/mosaic/benchmark.py \
+  --model data/mosaic/model --static data/mosaic/static_vars.npz \
+  --stats data/mosaic/norm_stats_era5.npz --data data/mosaic/era5_samples.npz \
+  --samples 3 --warmup 3 --steps 10 --atol 0.01 \
+  --output output/mosaic_benchmark.json
 ```
+
+脚本比较动态图和 CINN 的完整推理，记录首次编译耗时、稳定推理耗时、
+归一化输出差异和物理单位 RMSE。`--atol` 是归一化输出逐点绝对差阈值，
+可按所需精度调整。RTX 3090 的既有测量为 1465.53 / 1191.44 ms，
+吞吐提升约 23.01%。
+
+完整的应用背景、结构、输入输出和运行说明见
+[中文案例文档](../../docs/zh/examples/mosaic.md)。
 
 论文：*(Sparse) Attention to the Details: Preserving Spectral Fidelity in
 ML-based Weather Forecasting Models*, ICML 2026。原始代码采用 Apache-2.0 许可。

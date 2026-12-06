@@ -211,7 +211,7 @@ def full_model(args):
             raise ValueError("Non-finite compiler output")
         delta = np.abs(actual.astype("float64") - reference.astype("float64"))
         passed = bool(delta.max() <= args.atol)
-        from evaluate_weather import weighted_mse
+        from metrics import weighted_mse
         from presets import VARIABLES
 
         target = data["target"][:1, None]
