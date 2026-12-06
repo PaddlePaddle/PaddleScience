@@ -60,6 +60,7 @@ def run_worker(args):
     args.output.mkdir(parents=True, exist_ok=True)
     for filename in (
         "result.json",
+        "loss.jsonl",
         "predictions.npz",
         "gradients.npz",
         "parameters.npz",
@@ -159,8 +160,8 @@ def run_worker(args):
                 gradient_samples.update(
                     {name: sample(g) for name, g in gradients.items()}
                 )
-            losses.append(float(loss))
-            print(f"Verified training update: loss={losses[-1]:.9g}", flush=True)
+            print(f"Verified training update: loss={float(loss):.9g}", flush=True)
+        losses.append(loss.detach())
         optimizer.step()
         optimizer.clear_grad()
         return outputs, loss
@@ -225,8 +226,6 @@ def run_worker(args):
             p95_step_ms=float(np.percentile(timings, 95)),
             peak_allocated_bytes=paddle.device.cuda.max_memory_allocated(),
         )
-        if loss is not None:
-            losses.append(float(loss))
         print(f"Steady-state median: {report['median_step_ms']:.3f} ms", flush=True)
     else:
         outputs, loss = None, None
@@ -266,6 +265,8 @@ def run_worker(args):
         step(check=args.task == "train")
     else:
         verify_steps()
+    # Materialize scalars after timing to keep per-step host I/O out of the benchmark.
+    losses = [float(value) for value in losses]
     if not np.isfinite(losses).all():
         raise ValueError("Non-finite loss")
     np.savez(
@@ -293,11 +294,17 @@ def run_worker(args):
         if args.task == "train"
         else "On-demand capture/compilation and inference"
     )
-    report["training_loss_scope"] = (
-        "Checked warmup updates, last timed step and untimed diagnostic update"
-        if args.mode == "benchmark"
-        else "Every training update"
-    )
+    report[
+        "training_loss_scope"
+    ] = "Every training update, including warmup and diagnostic updates"
+    if len(losses) != report["optimizer_steps"]:
+        raise ValueError("Loss count does not match completed optimizer updates")
+    with (args.output / "loss.jsonl").open("w") as handle:
+        for index, value in enumerate(losses, start=1):
+            handle.write(
+                json.dumps({"step": index, "loss": value, "backend": args.backend})
+                + "\n"
+            )
     (args.output / "result.json").write_text(json.dumps(report, indent=2) + "\n")
 
 
