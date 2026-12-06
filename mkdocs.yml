@@ -104,6 +104,7 @@ nav:
         - xrdmatch: examples/xrdmatch.md
         - CNN_UTS: examples/CNN_UTS.md
       - 地球科学(AI for Earth Science):
+        - Weather RF: examples/weather_rf.md
         - Aurora: examples/aurora.md
         - KMCast: examples/kmcast.md
         - Extformer-MoE: examples/extformer_moe.md
@@ -273,12 +274,7 @@ plugins:
   - mkdocstrings:
       handlers:
         python:
-          setup_commands:
-            - import sys
-            - sys.path.append("../")
-          paths: [../ppsci]
-          selection:
-            new_path_syntax: true
+          paths: ["."]
   - mkdocs-video
   - git-revision-date-localized:
       enable_creation_date: true
