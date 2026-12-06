@@ -14,8 +14,29 @@
 
 """Spatio-temporal latent diffusion for precipitation nowcasting.
 
-Adapted from https://github.com/sqfoo/stldm_official (MIT, Copyright 2025
-sqfoo). The original license is retained in stldm_LICENSE.
+Adapted from https://github.com/sqfoo/stldm_official.
+
+MIT License
+
+Copyright (c) 2025 sqfoo
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 """
 
 import math
@@ -27,6 +48,16 @@ from paddle.nn import functional as F
 
 from ppsci.arch import base
 from ppsci.arch.paddle_timm.drop import DropPath
+
+
+def _init_conv(layer):
+    if isinstance(layer, (nn.Conv2D, nn.Conv2DTranspose)):
+        # Match the source's default conv initialization. A larger variance
+        # overflows exp(log_var / 2) when training the full model from scratch.
+        bound = 1.0 / math.sqrt(np.prod(layer.weight.shape[1:]))
+        nn.initializer.Uniform(-bound, bound)(layer.weight)
+        if layer.bias is not None:
+            nn.initializer.Uniform(-bound, bound)(layer.bias)
 
 
 class BasicConv2D(nn.Layer):
@@ -98,6 +129,7 @@ class VAE(nn.Layer):
             raise ValueError("last_activation must be 'sigmoid' or 'none'.")
         self.encoder = Encoder(in_channels, hidden_channels, depth)
         self.decoder = Decoder(hidden_channels, in_channels, depth, last_activation)
+        self.apply(_init_conv)
 
     @staticmethod
     def sample_from_standard_normal(mean, log_var, noise=None):
@@ -215,6 +247,7 @@ class MetaBlock(nn.Layer):
             if in_channels != out_channels
             else nn.Identity()
         )
+        self.reduction.apply(_init_conv)
 
     def forward(self, x):
         return self.reduction(self.block(x))

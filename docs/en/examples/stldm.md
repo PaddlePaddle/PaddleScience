@@ -1,6 +1,30 @@
-# STLDM
+# STLDM precipitation nowcasting
 
 [STLDM](https://openreview.net/forum?id=f4oJwXn3qg) combines a convolutional variational autoencoder, a video prediction backbone, and spatio-temporal latent diffusion for precipitation nowcasting. The default HKO configuration predicts 20 future radar frames from 5 historical frames at a resolution of 128×128.
+
+## Background
+
+Precipitation nowcasting uses recent radar observations to forecast the location, intensity and evolution of precipitation for short-term monitoring and warnings. STLDM generates future sequences in a compressed latent space to reduce the cost of pixel-space diffusion. A prediction backbone provides large-scale temporal conditioning, while spatial and temporal attention model radar structure and motion.
+
+## Architecture, inputs and outputs
+
+The model is registered as `ppsci.arch.STLDM` and combines three components:
+
+| Component | Role | Default HKO configuration |
+| --- | --- | --- |
+| Convolutional VAE | Encode radar images and decode latent variables | 128×128 images to 32-channel 32×32 latents |
+| SimVP prediction backbone | Predict future conditioning and a baseline from historical latents | 5 input / 20 output frames, temporal width 512 |
+| Spatio-temporal U-Net | Generate future latents with spatial/temporal attention | Base width 64, channel multipliers `[1,2,4,8]` |
+
+Inference uses a 50-step diffusion schedule, 20 DDIM steps and classifier-free guidance (CFG), followed by VAE decoding. Joint training optimizes VAE reconstruction and KL, backbone MSE, diffusion and prior objectives; the default diffusion target is `pred_v`. The model has approximately 80.98M trainable parameters.
+
+| Array | Shape | Meaning |
+| --- | --- | --- |
+| `input` | `[N,5,1,128,128]` | Normalized historical radar sequence |
+| `target` | `[N,20,1,128,128]` | Future reference sequence for training/evaluation |
+| `prediction` | `[N,20,1,128,128]` | Forecast radar sequence |
+
+Pixels are normalized to `[0,1]`. Arrays use batch, time, channel, height, width order. Outputs represent normalized radar intensity, not precipitation in millimeters.
 
 ## Environment
 
@@ -71,10 +95,25 @@ CUDA_VISIBLE_DEVICES=0 NVIDIA_TF32_OVERRIDE=0 python examples/stldm/stldm.py \
 
 The existing `SupervisedValidator` reports MSE on normalized radar pixels. Migration precision comparisons currently use the authors' public radar examples.
 
+## Forecast results
+
+With the public checkpoint, default configuration and `seed=2026`, the two public examples give the following pixel MSE over 20 future frames. Metrics use normalized radar intensity in `[0,1]`.
+
+| Public example | 20-frame MSE |
+| --- | ---: |
+| First sequence | 0.007806 |
+| Second sequence | 0.009208 |
+
+The figure shows future frames 1, 5, 10 and 20 of the first sequence. Reference radar images are on the top row and Paddle predictions on the bottom. Colors show normalized radar intensity.
+
+![STLDM public example forecast](../../images/stldm/prediction.png)
+
+With matching explicit sampling noise, the full Paddle forecast differs from the reference implementation by approximately `2.1e-6` relative L2 error. These results use the public examples; the full HKO-7 test set requires an application.
+
 ## References
 
 - [STLDM paper](https://openreview.net/forum?id=f4oJwXn3qg)
 - [Official code and data instructions](https://github.com/sqfoo/stldm_official)
 - [Official weights and sample data](https://huggingface.co/sqfoo/STLDM_official)
 
-The original MIT license is retained in `ppsci/arch/stldm_LICENSE`.
+The original MIT license is retained in the module docstring of `ppsci/arch/stldm.py`.
