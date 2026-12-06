@@ -1,9 +1,9 @@
 # TC Track CP: Transformer + GeometryHead + Conformal Calibration
 
-The submitted implementation uses **PaddlePaddle**, not PyTorch. The supported
+The submitted implementation uses **PaddlePaddle**. The supported
 entry point is `tc_track_cp.py`, configured by `conf/tc_track_cp.yaml`.
 
-See the [Chinese case documentation](../../docs/zh/examples/tc_track_cp.md) for
+See the [Chinese case documentation](../../docs/examples/tc_track_cp.md) for
 model equations, CSV fields, year splits, commands, outputs and limitations.
 
 ## Setup and commands
