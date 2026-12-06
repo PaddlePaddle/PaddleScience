@@ -1,103 +1,65 @@
-# TC Track Forecasting with GeometryHead + ACI
+# TC Track CP: Transformer + GeometryHead + Conformal Calibration
 
-This release provides a minimal, self-contained implementation for tropical cyclone track forecasting with anisotropic uncertainty modeling via a GeometryHead and online calibration via Adaptive Conformal Inference (ACI).
+The submitted implementation uses **PaddlePaddle**, not PyTorch. The supported
+entry point is `tc_track_cp.py`, configured by `conf/tc_track_cp.yaml`.
 
-The workflow covers:
-- Deterministic point forecasting (Transformer backbone)
-- Geometry-based anisotropic error modeling (elliptical uncertainty)
-- Online scale calibration with ACI
-- Visualization of probabilistic track ellipses
+See the [Chinese case documentation](../../docs/zh/examples/tc_track_cp.md) for
+model equations, CSV fields, year splits, commands, outputs and limitations.
 
-## Included core files
+## Setup and commands
 
-- `data_processed.csv`
-  - Preprocessed dataset containing identifiers (e.g., `storm_id`, `init_time`, `basin`), input features, and multi-horizon truth columns (e.g., `lon`, `lat).
-- `models/transformer_track.py`
-  - Transformer model definition (`TrackTransformer`) and utilities.
-- `models/transformer_estimator.py`
-  - Training/inference wrapper (`TransformerTrackEstimator`) for deterministic point forecasts.
-  - Implements dateline-aware longitude error wrapping and weighted lon/lat losses.
-- `models/uncertainty_modules.py`
-  - `GeometryHead` / `GeometryHeadMulti`: Cholesky + `softplus` + determinant normalization (shape matrix with `det=1`).
-  - Anisotropic residual score computation.
-  - `ConformalScalerACI`: online ACI update of `(alpha_t, q_t)`.
-- `models/uncertainty_train_loyo.py`
-  - LOYO training script for joint training of a deterministic backbone and GeometryHead, and calibration using ACI on the calibration split.
-- `plots/plot_uq_track_ellipses.py`
-  - Plotting utility for track + elliptical prediction regions (case figures).
+Install PaddlePaddle following the PaddleScience installation guide, then run
+from `examples/tc_track_cp`:
 
-## Environment
-
-Recommended: Python **3.10+**
-
-Common dependencies:
-- `numpy`, `pandas`, `matplotlib`
-- `torch`
-
-Example:
-```bash
-pip install numpy pandas matplotlib torch
+```sh
+python -m pip install -r requirements.txt
+python tc_track_cp.py mode=train DATA.csv_path=./data/data_processed.csv
+python tc_track_cp.py mode=eval DATA.csv_path=./data/data_processed.csv
+python tc_track_cp.py mode=export
+python tc_track_cp.py mode=infer INFER.csv_path=./data/predictors.csv
 ```
 
-## Data format
+Use `python tc_track_cp.py --cfg job` to inspect all settings. CPU is the default;
+use `device=gpu:0` with a compatible Paddle GPU installation. Set
+`DATA.feature_cols` explicitly to the predictors in your CSV. The default
+`[lon, lat]` list is a minimal example, not the paper's complete predictor set.
 
-The code expects `data_processed.csv` to contain:
+## Files
 
-### Identifiers / metadata
-- `storm_id`
-- `init_time` (parseable timestamp)
-- `basin`
-- `lon`, `lat` (current position)
+| Path | Purpose |
+| --- | --- |
+| `tc_track_cp.py` | Unified training, evaluation, static export and inference |
+| `conf/tc_track_cp.yaml` | Hydra configuration |
+| `tc_track_data.py` | CSV validation, continuous windows, splits and scores |
+| `uncertainty_modules.py` | Original Paddle backbone and GeometryHead layers |
+| `test_tc_track_cp.py` | Synthetic workflow and leakage regression checks |
 
-### Features
-Numeric predictors used as input features. (Feature selection logic lives in your full pipeline; this minimal release assumes you provide a feature list in your runner or adapt the scripts accordingly.)
+The original `transformer_track.py`, `transformer_estimator.py`,
+`uncertainty_train_loyo.py`, and `uncertainty_from_det_loyo.py` remain as research
+reference code. Some depend on modules/checkpoints from the original research
+project that were not uploaded. They are **not** the supported case entry point;
+the new workflow does not import those missing modules. It reuses the joint
+multi-horizon network, rather than the separate frozen-backbone experimental
+pipeline. Legacy and PyTorch checkpoints are not interchangeable with its
+`model.pdparams` format.
 
-## LOYO protocol (2014–2023)
+## Data and evaluation
 
-The training/evaluation uses Leave-One-Year-Out (LOYO):
-- **Test**: the held-out year
-- **Calibration**: the year immediately preceding the test year
-- **Validation**: the year two years preceding the test year
-- **Train**: all remaining years
+The PR does not include the real dataset or pretrained weights. Supply a CSV
+with `storm_id`, `init_time`, `basin`, predictor columns and, for training/eval,
+`lon_truth_006h`, `lat_truth_006h`, etc. Inference does not require future truth.
+Test year Y uses calibration year Y-1 and validation year Y-2. Missing years
+raise an error. Other available years form training by default; specify earlier
+`DATA.train_years` for a prospective experiment.
 
-This enforces strict temporal separation and reflects non-stationarity across years.
+Evaluation defaults to frozen conformal thresholds. `EVAL.online=true` enables
+clipped ACI with feedback delayed until each forecast's verification time.
+Exported inference uses frozen thresholds. Coverage is evaluated per horizon,
+not jointly over the whole trajectory. Synthetic tests are not paper results.
 
-## Deterministic training (Transformer)
+## Validation
 
-The deterministic point forecaster is implemented in:
-- `models/transformer_track.py`
-- `models/transformer_estimator.py`
-
-Key implementation details:
-- Longitude loss uses dateline-aware wrapping to avoid spurious ~360° errors.
-- Lon/lat losses are combined with adaptive weights based on training-set target variability.
-- Optional motion regularization is available via `motion_reg_weight`.
-
-## Uncertainty training (GeometryHead) + online calibration (ACI)
-
-The uncertainty components are implemented in:
-- `models/uncertainty_modules.py`
-- `models/uncertainty_train_loyo.py`
-
-### GeometryHead
-GeometryHead predicts a 2×2 **shape matrix** `\tilde{\Sigma}_t` (with `det=1`) from backbone features, enabling **anisotropic and directional** uncertainty.
-
-### ACI
-ACI updates a time-varying `alpha_t` and the corresponding threshold `q_t` using a sliding window of recent nonconformity scores, enabling online adaptation under distribution shift.
-
-`uncertainty_train_loyo.py` saves:
-- model checkpoint (`*.pt`)
-- calibrated `q_h` and `alpha_h` (per horizon)
-
-## Visualization
-
-Use `plots/plot_uq_track_ellipses.py` to generate case-study figures with:
-- deterministic track
-- true track
-- elliptical prediction regions over time
-
-
-## Citation
-
-If you use ACI:
-- Gibbs, Isaac, and Emmanuel Candes. "Adaptive conformal inference under distribution shift." Advances in Neural Information Processing Systems 34 (2021): 1660-1672.
+```sh
+python -m pip install pytest
+python -m pytest -q test_tc_track_cp.py
+```
