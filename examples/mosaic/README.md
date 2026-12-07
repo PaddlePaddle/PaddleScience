@@ -16,13 +16,13 @@ export PYTHONPATH="$PWD:$PYTHONPATH"
 ## 数据和权重
 
 ERA5 模型使用两帧历史、82 个变量，输入网格为 240×121，单步预报时效为 24 小时。
-[Paddle ERA5 权重包](https://github.com/Belugaaaa/PaddleScience/releases/download/mosaic-era5-v1.0.0/mosaic_era5_paddle.tar.gz)
+[星河 Paddle ERA5 权重包](https://aistudio.baidu.com/modelsdetail/56659)
 包含 `model/config.json`、`model/model.pdparams`、静态场和归一化统计。
 权重保留原模型的几何缓冲区。下载并解压后准备 ERA5 样本：
 
 ```bash
 mkdir -p data/mosaic
-curl -fL https://github.com/Belugaaaa/PaddleScience/releases/download/mosaic-era5-v1.0.0/mosaic_era5_paddle.tar.gz \
+curl -fL 'https://git.aistudio.baidu.com/api/v1/repos/beluga/Mosaic-PaddleScience/media/weights%2Fmosaic_era5_paddle.tar.gz' \
   -o data/mosaic/mosaic_era5_paddle.tar.gz
 tar -xzf data/mosaic/mosaic_era5_paddle.tar.gz -C data/mosaic
 (cd data/mosaic && sha256sum -c SHA256SUMS)

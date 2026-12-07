@@ -39,7 +39,7 @@ Install PaddleScience and a CUDA-compatible Paddle build. Run from the repositor
 python -m pip install -r examples/mosaic/requirements.txt
 export PYTHONPATH="$PWD:$PYTHONPATH"
 mkdir -p data/mosaic
-curl -fL https://github.com/Belugaaaa/PaddleScience/releases/download/mosaic-era5-v1.0.0/mosaic_era5_paddle.tar.gz \
+curl -fL 'https://git.aistudio.baidu.com/api/v1/repos/beluga/Mosaic-PaddleScience/media/weights%2Fmosaic_era5_paddle.tar.gz' \
   -o data/mosaic/mosaic_era5_paddle.tar.gz
 tar -xzf data/mosaic/mosaic_era5_paddle.tar.gz -C data/mosaic
 (cd data/mosaic && sha256sum -c SHA256SUMS)
@@ -47,7 +47,7 @@ python examples/mosaic/prepare_data.py --samples 3 \
   --init-time 2020-01-02T00:00 --output data/mosaic/era5_samples.npz
 ```
 
-The [Paddle ERA5 package](https://github.com/Belugaaaa/PaddleScience/releases/download/mosaic-era5-v1.0.0/mosaic_era5_paddle.tar.gz) contains configuration, Paddle weights with geometry buffers, static fields and normalization statistics. Forecast samples are extracted by date from public WeatherBench2 ERA5; the package does not contain the full ERA5 dataset.
+The [AI Studio Paddle ERA5 package](https://aistudio.baidu.com/modelsdetail/56659) contains configuration, Paddle weights with geometry buffers, static fields and normalization statistics. Forecast samples are extracted by date from public WeatherBench2 ERA5; the package does not contain the full ERA5 dataset.
 
 The data script writes `state`, `target`, `time`, `longitude` and `latitude`. Prepare separate dates and NPZ files for training, validation and testing, selected with `DATA.train_path`, `DATA.eval_path` and `DATA.infer_path`. The public samples below demonstrate the workflow.
 

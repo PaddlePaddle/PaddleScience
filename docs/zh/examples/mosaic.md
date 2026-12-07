@@ -39,7 +39,7 @@
 python -m pip install -r examples/mosaic/requirements.txt
 export PYTHONPATH="$PWD:$PYTHONPATH"
 mkdir -p data/mosaic
-curl -fL https://github.com/Belugaaaa/PaddleScience/releases/download/mosaic-era5-v1.0.0/mosaic_era5_paddle.tar.gz \
+curl -fL 'https://git.aistudio.baidu.com/api/v1/repos/beluga/Mosaic-PaddleScience/media/weights%2Fmosaic_era5_paddle.tar.gz' \
   -o data/mosaic/mosaic_era5_paddle.tar.gz
 tar -xzf data/mosaic/mosaic_era5_paddle.tar.gz -C data/mosaic
 (cd data/mosaic && sha256sum -c SHA256SUMS)
@@ -47,7 +47,7 @@ python examples/mosaic/prepare_data.py --samples 3 \
   --init-time 2020-01-02T00:00 --output data/mosaic/era5_samples.npz
 ```
 
-[Paddle ERA5 权重包](https://github.com/Belugaaaa/PaddleScience/releases/download/mosaic-era5-v1.0.0/mosaic_era5_paddle.tar.gz) 包含模型配置、Paddle 权重及几何缓冲区、静态场和归一化统计。预报样本由 `prepare_data.py` 从公开 WeatherBench2 ERA5 按日期读取，权重包不包含完整 ERA5 数据集。
+[星河 Paddle ERA5 权重包](https://aistudio.baidu.com/modelsdetail/56659) 包含模型配置、Paddle 权重及几何缓冲区、静态场和归一化统计。预报样本由 `prepare_data.py` 从公开 WeatherBench2 ERA5 按日期读取，权重包不包含完整 ERA5 数据集。
 
 数据脚本输出 `state`、`target`、`time`、`longitude` 和 `latitude`。训练、验证和测试应分别选择日期并保存为独立 NPZ，通过 `DATA.train_path`、`DATA.eval_path` 和 `DATA.infer_path` 指定。下面的公开样本可用于体验流程。
 
