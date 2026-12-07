@@ -18,7 +18,7 @@ export PYTHONPATH="$PWD:$PYTHONPATH"
 mkdir -p dataset/stldm
 curl -L --fail 'https://huggingface.co/sqfoo/STLDM_official/resolve/cdb543e4f42ee754cb88f2c15abb74f0f987c98b/data/sample_data.npy' \
   -o dataset/stldm/sample_data.npy
-curl -L --fail 'https://github.com/Belugaaaa/PaddleScience/releases/download/stldm-hko-v1.0.0/stldm_hko.pdparams' \
+curl -L --fail 'https://git.aistudio.baidu.com/api/v1/repos/beluga/STLDM-PaddleScience/media/weights%2Fstldm_hko.pdparams' \
   -o dataset/stldm/stldm_hko.pdparams
 python examples/stldm/prepare_data.py \
   --source dataset/stldm/sample_data.npy --output dataset/stldm/sample.npz

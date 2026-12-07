@@ -56,10 +56,10 @@ python examples/stldm/prepare_data.py \
 
 ## 预测
 
-下载由作者官方 HKO 权重转换的 Paddle 权重，SHA256 为 `0bfcae09f0f980c4a248612dc63b6afa64a0d282ab425d0be7e2d39a2c7ca0dc`：
+从[星河模型库](https://aistudio.baidu.com/modelsdetail/56660)下载由作者官方 HKO 权重转换的 Paddle 权重，SHA256 为 `0bfcae09f0f980c4a248612dc63b6afa64a0d282ab425d0be7e2d39a2c7ca0dc`：
 
 ```sh
-curl -L --fail 'https://github.com/Belugaaaa/PaddleScience/releases/download/stldm-hko-v1.0.0/stldm_hko.pdparams' \
+curl -L --fail 'https://git.aistudio.baidu.com/api/v1/repos/beluga/STLDM-PaddleScience/media/weights%2Fstldm_hko.pdparams' \
   -o dataset/stldm/stldm_hko.pdparams
 CUDA_VISIBLE_DEVICES=0 NVIDIA_TF32_OVERRIDE=0 python examples/stldm/stldm.py \
   mode=infer DATA.infer_path=dataset/stldm/sample.npz \
