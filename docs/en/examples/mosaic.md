@@ -57,6 +57,10 @@ Use `examples/mosaic/mosaic.py` with `examples/mosaic/conf/mosaic.yaml`.
 
 ### Full-parameter training
 
+For training from scratch, set `MODEL.pretrained_model_path=null TRAIN.lora_rank=0`.
+The model is randomly initialized; configure its architecture through
+`MODEL.config_path` and provide matching static fields and normalization statistics.
+
 Set `TRAIN.lora_rank=0` to update all parameters. The following command continues training from the downloaded ERA5 base and enables recomputation to reduce memory use:
 
 ```bash

@@ -57,6 +57,9 @@ python examples/mosaic/prepare_data.py --samples 3 \
 
 ### 全参数训练
 
+从头训练时设置 `MODEL.pretrained_model_path=null TRAIN.lora_rank=0`，模型将随机初始化。
+可通过 `MODEL.config_path` 修改网络参数，并提供匹配的静态场和归一化统计。
+
 设置 `TRAIN.lora_rank=0` 可以直接训练全部参数。以下命令从下载的 ERA5 基座继续训练，使用梯度重计算减少显存占用：
 
 ```bash

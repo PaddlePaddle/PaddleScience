@@ -36,17 +36,25 @@ import ppsci
 
 
 def build_model(cfg, config):
-    # Initialize geometry and deserialize the base before transferring to GPU.
+    pretrained_path = cfg.MODEL.pretrained_model_path
+    uses_adapter = cfg.MODEL.adapter_path or (
+        cfg.mode == "train" and cfg.TRAIN.lora_rank
+    )
+    if not pretrained_path and (cfg.mode != "train" or uses_adapter):
+        raise ValueError("Evaluation, inference and LoRA require pretrained weights")
+    # Initialize geometry and optional base weights before transferring to GPU.
     paddle.set_device("cpu")
+    ppsci.utils.misc.set_random_seed(cfg.seed)
     model = initialize_model(config, cfg.DATA.static_path)
-    state = paddle.load(cfg.MODEL.pretrained_model_path)
-    expected = model.state_dict()
-    if set(state) != set(expected) or any(
-        state[key].shape != expected[key].shape for key in expected
-    ):
-        raise ValueError("Paddle weights do not match the model and geometry")
-    model.set_state_dict(state)
-    del state, expected
+    if pretrained_path:
+        state = paddle.load(pretrained_path)
+        expected = model.state_dict()
+        if set(state) != set(expected) or any(
+            state[key].shape != expected[key].shape for key in expected
+        ):
+            raise ValueError("Paddle weights do not match the model and geometry")
+        model.set_state_dict(state)
+        del state, expected
     manifest = None
     if cfg.MODEL.adapter_path:
         directory = Path(cfg.MODEL.adapter_path)

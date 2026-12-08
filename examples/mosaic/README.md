@@ -62,6 +62,9 @@ python examples/mosaic/mosaic.py mode=eval output_dir=output/mosaic_eval
 
 ### 全参数训练
 
+从随机初始化开始训练时，设置 `MODEL.pretrained_model_path=null TRAIN.lora_rank=0`；
+模型结构由 `MODEL.config_path` 指定，静态场由 `DATA.static_path` 指定。
+
 以下命令从下载的 ERA5 权重继续训练，更新全部参数：
 
 ```bash

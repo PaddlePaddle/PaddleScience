@@ -273,8 +273,12 @@ plugins:
   - mkdocstrings:
       handlers:
         python:
-          # mkdocstrings-python 1.16 uses paths; setup_commands/selection were removed.
-          paths: ["."]
+          setup_commands:
+            - import sys
+            - sys.path.append("../")
+          paths: [../ppsci]
+          selection:
+            new_path_syntax: true
   - mkdocs-video
   - git-revision-date-localized:
       enable_creation_date: true
