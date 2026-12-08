@@ -106,7 +106,7 @@ CUDA_VISIBLE_DEVICES=0 NVIDIA_TF32_OVERRIDE=0 python examples/stldm/stldm.py \
 
 下图展示第 1 个序列的第 1、5、10、20 个未来帧。上排为参考雷达图，下排为 Paddle 预测，颜色表示归一化雷达强度。
 
-![STLDM 公开示例预测](../../images/stldm/prediction.png)
+![STLDM 公开示例预测](https://paddle-org.bj.bcebos.com/paddlescience/docs/stldm/prediction.png)
 
 固定相同采样噪声后，Paddle 完整预测与原实现的相对 L2 误差约为 `2.1e-6`。以上为公开示例结果，完整 HKO-7 测试集仍需申请。
 

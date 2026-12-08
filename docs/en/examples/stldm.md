@@ -106,7 +106,7 @@ With the public checkpoint, default configuration and `seed=2026`, the two publi
 
 The figure shows future frames 1, 5, 10 and 20 of the first sequence. Reference radar images are on the top row and Paddle predictions on the bottom. Colors show normalized radar intensity.
 
-![STLDM public example forecast](../../images/stldm/prediction.png)
+![STLDM public example forecast](https://paddle-org.bj.bcebos.com/paddlescience/docs/stldm/prediction.png)
 
 With matching explicit sampling noise, the full Paddle forecast differs from the reference implementation by approximately `2.1e-6` relative L2 error. These results use the public examples; the full HKO-7 test set requires an application.
 
