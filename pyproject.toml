@@ -69,7 +69,6 @@ dependencies = { file = ["requirements.txt"] }
 
 [tool.setuptools.package-data]
 "ppsci.arch.aurora" = ["LICENSE.txt"]
-"ppsci.arch" = ["weather_rf.LICENSE"]
 
 [tool.isort]
 profile = "black"

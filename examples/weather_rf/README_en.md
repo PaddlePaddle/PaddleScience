@@ -8,7 +8,7 @@ Weather RF combines a frame-wise FREUD encoder/generative decoder with a latent 
 - Reference: [CompVis/weather-rf](https://github.com/CompVis/weather-rf), revision `0d81a468299aa631d10feb55a52d170cf5881290`, `original_model` implementation.
 - Weights: [CompVis/weather-rf](https://huggingface.co/CompVis/weather-rf), `original_lsm.pt` and `original_freud.pt`.
 
-The source is limited to personal/scientific non-commercial research under the [original license](https://github.com/CompVis/weather-rf/blob/0d81a468299aa631d10feb55a52d170cf5881290/LICENSE), preserved in `ppsci/arch/weather_rf.LICENSE`. Weights use [CC-BY-NC-SA-4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). Read and accept the applicable terms before downloading or using them.
+The source is limited to personal/scientific non-commercial research under the [original license](https://github.com/CompVis/weather-rf/blob/0d81a468299aa631d10feb55a52d170cf5881290/LICENSE), preserved in the header of `ppsci/arch/weather_rf.py`. Weights use [CC-BY-NC-SA-4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). Read and accept the applicable terms before downloading or using them.
 
 Originally developed by Johannes Schusterbauer, Jannik Wiese, Nick Stracke,
 Timy Phan, Björn Ommer / Ludwig-Maximilians-Universität München (CompVis).
@@ -32,27 +32,19 @@ Training, evaluation and inference reuse PaddleScience's `NPZDataset`, `Supervis
 
 ## Weights
 
-Download the two official checkpoint files into `weights/weather_rf/`. Export them in a PyTorch environment, then convert them in a PaddleScience environment. The two commands may use separate Python environments; model execution only requires PaddleScience.
+Download the Paddle-native checkpoints from [AI Studio](https://aistudio.baidu.com/modelsdetail/56661).
+No PyTorch installation or weight conversion is needed.
 
 ```bash
-# PyTorch environment
-python examples/weather_rf/convert_weights.py export \
-  --source weights/weather_rf/original_lsm.pt \
-  --output weights/weather_rf/weather_rf.npz
-python examples/weather_rf/convert_weights.py export \
-  --source weights/weather_rf/original_freud.pt \
-  --output weights/weather_rf/freud.npz
-
-# PaddleScience environment
-python examples/weather_rf/convert_weights.py convert \
-  --source weights/weather_rf/weather_rf.npz \
-  --output weights/weather_rf/weather_rf.pdparams
-python examples/weather_rf/convert_weights.py convert --model freud \
-  --source weights/weather_rf/freud.npz \
-  --output weights/weather_rf/freud.pdparams
+mkdir -p weights/weather_rf
+curl -fL https://git.aistudio.baidu.com/api/v1/repos/beluga/WeatherRF-PaddleScience/media/weights%2Fweather_rf.pdparams -o weights/weather_rf/weather_rf.pdparams
+curl -fL https://git.aistudio.baidu.com/api/v1/repos/beluga/WeatherRF-PaddleScience/media/weights%2Ffreud.pdparams -o weights/weather_rf/freud.pdparams
 ```
 
-The LSM checkpoint already includes the first-stage weights. The separate FREUD checkpoint can initialize stage-two training or run first-stage evaluation. Conversion checks every key, shape, finite value and shared tensor, transposing only linear weights.
+| Checkpoint | Use | SHA256 |
+| --- | --- | --- |
+| `weather_rf.pdparams` | Full forecast model, including FREUD | `b7660c69b2c62167013e5133b2afb86af82e611b060f9d4f732d5e6ba6c8e3d5` |
+| `freud.pdparams` | First-stage evaluation or stage-two initialization | `8fd43193acb04c5e52d5b0a0efe3cbf91cfdd55d9599e8a6a9705b76c58e340b` |
 
 ## Data
 

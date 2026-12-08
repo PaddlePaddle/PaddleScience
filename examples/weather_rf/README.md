@@ -9,7 +9,7 @@ Weather RF 使用 FREUD 编码器/生成解码器和潜空间 Rectified Flow Tra
 - 原实现：[CompVis/weather-rf](https://github.com/CompVis/weather-rf)，本实现对应 `original_model`。
 - 原始权重：[CompVis/weather-rf](https://huggingface.co/CompVis/weather-rf)，文件 `original_freud.pt`、`original_lsm.pt`。
 
-原代码限个人/科研非商业用途，详见[原项目许可证](https://github.com/CompVis/weather-rf/blob/0d81a468299aa631d10feb55a52d170cf5881290/LICENSE)，本仓库在 `ppsci/arch/weather_rf.LICENSE` 保留全文；
+原代码限个人/科研非商业用途，详见[原项目许可证](https://github.com/CompVis/weather-rf/blob/0d81a468299aa631d10feb55a52d170cf5881290/LICENSE)，许可全文保留在 `ppsci/arch/weather_rf.py` 的文件头；
 原始权重为 [CC-BY-NC-SA-4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)。下载和使用前请阅读并接受相应许可。
 
 Originally developed by Johannes Schusterbauer, Jannik Wiese, Nick Stracke,
@@ -34,28 +34,18 @@ FREUD 逐帧将雷达图像编码为低分辨率潜变量，潜空间 RF Transfo
 
 ## 权重准备
 
-从上述官方模型页面下载 `original_lsm.pt` 和 `original_freud.pt` 到 `weights/weather_rf/`。
-在安装 PyTorch 的环境中导出权重，再在 PaddleScience 环境中转换。两步可以使用不同的 Python 环境，模型运行不依赖 PyTorch。
+从[星河模型库](https://aistudio.baidu.com/modelsdetail/56661)下载 Paddle 原生权重，无需安装 PyTorch 或自行转换：
 
 ```bash
-# PyTorch 环境：导出官方权重
-python examples/weather_rf/convert_weights.py export \
-  --source weights/weather_rf/original_lsm.pt \
-  --output weights/weather_rf/weather_rf.npz
-python examples/weather_rf/convert_weights.py export \
-  --source weights/weather_rf/original_freud.pt \
-  --output weights/weather_rf/freud.npz
-
-# PaddleScience 环境：生成 Paddle 原生参数
-python examples/weather_rf/convert_weights.py convert \
-  --source weights/weather_rf/weather_rf.npz \
-  --output weights/weather_rf/weather_rf.pdparams
-python examples/weather_rf/convert_weights.py convert --model freud \
-  --source weights/weather_rf/freud.npz \
-  --output weights/weather_rf/freud.pdparams
+mkdir -p weights/weather_rf
+curl -fL https://git.aistudio.baidu.com/api/v1/repos/beluga/WeatherRF-PaddleScience/media/weights%2Fweather_rf.pdparams -o weights/weather_rf/weather_rf.pdparams
+curl -fL https://git.aistudio.baidu.com/api/v1/repos/beluga/WeatherRF-PaddleScience/media/weights%2Ffreud.pdparams -o weights/weather_rf/freud.pdparams
 ```
 
-`original_lsm.pt` 已包含预报网络和第一阶段参数；单独转换的 FREUD 参数用于第一阶段评估或第二阶段训练初始化。转换会检查全部参数名、形状、有限值和共享参数一致性，仅转置线性层权重。
+| 权重 | 用途 | SHA256 |
+| --- | --- | --- |
+| `weather_rf.pdparams` | 完整预报模型，已包含 FREUD 参数 | `b7660c69b2c62167013e5133b2afb86af82e611b060f9d4f732d5e6ba6c8e3d5` |
+| `freud.pdparams` | 第一阶段评估或第二阶段训练初始化 | `8fd43193acb04c5e52d5b0a0efe3cbf91cfdd55d9599e8a6a9705b76c58e340b` |
 
 ## 数据
 
@@ -80,7 +70,7 @@ FREUD 重建评估使用 `--stage freud`，其 `target` 包含完整序列。
 
 ## 预报与评估
 
-使用转换后的 Paddle 原生权重（`.pdparams`）：
+使用下载的 Paddle 原生权重（`.pdparams`）：
 
 ```bash
 python examples/weather_rf/weather_rf.py mode=infer \

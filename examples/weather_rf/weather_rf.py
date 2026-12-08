@@ -1,6 +1,6 @@
 """Weather RF training and forecasting with standard PaddleScience components.
 
-Model license and attribution: ../../ppsci/arch/weather_rf.LICENSE.
+Model license and attribution: ../../ppsci/arch/weather_rf.py.
 """
 
 from pathlib import Path
