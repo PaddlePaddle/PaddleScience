@@ -1,0 +1,73 @@
+defaults:
+  - ppsci_default
+  - TRAIN: train_default
+  - EVAL: eval_default
+  - INFER: infer_default
+  - _self_
+
+hydra:
+  run:
+    dir: ${output_dir}
+  job:
+    name: ${mode}
+    chdir: false
+  callbacks:
+    init_callback:
+      _target_: ppsci.utils.callbacks.InitCallback
+
+mode: infer
+device: gpu
+seed: 2026
+output_dir: outputs_stldm/${now:%Y-%m-%d}/${now:%H-%M-%S}
+log_freq: 1
+
+MODEL:
+  input_keys: [input]
+  output_keys: [prediction]
+  shape_in: [5, 1, 128, 128]
+  shape_out: [20, 1, 128, 128]
+  hidden_spatial: 32
+  hidden_temporal: 512
+  spatial_depth: 4
+  temporal_depth: 8
+  channel_multipliers: [1, 2, 4, 8]
+  base_channels: 64
+  patch_size: 16
+  groups: 8
+  heads: 4
+  dim_head: 32
+  mlp_ratio: 8.0
+  drop: 0.0
+  drop_path: 0.0
+  last_activation: sigmoid
+  timesteps: 50
+  objective: pred_v
+  beta_schedule: sigmoid
+
+SAMPLING:
+  sampling_timesteps: 20
+  guidance_strength: 1.0
+  ddim_sampling_eta: 0.0
+
+DATA:
+  train_path: null
+  eval_path: null
+  infer_path: null
+  num_workers: 0
+
+TRAIN:
+  epochs: 50
+  iters_per_epoch: 2500
+  batch_size: 1
+  learning_rate: 1.0e-4
+  save_freq: 1
+  pretrained_model_path: null
+  checkpoint_path: null
+
+EVAL:
+  batch_size: 1
+  pretrained_model_path: null
+
+INFER:
+  batch_size: 1
+  pretrained_model_path: null
