@@ -59,6 +59,7 @@ from ppsci.arch.tfnonet import TFNO1dNet, TFNO2dNet, TFNO3dNet  # isort:skip
 from ppsci.arch.transformer import Transformer  # isort:skip
 from ppsci.arch.unetex import UNetEx  # isort:skip
 from ppsci.arch.unonet import UNONet  # isort:skip
+from ppsci.arch.ucast import UCast  # isort:skip
 from ppsci.arch.uscnn import USCNN  # isort:skip
 from ppsci.arch.vae import AutoEncoder  # isort:skip
 from ppsci.arch.velocitygan import VelocityDiscriminator  # isort:skip
@@ -70,6 +71,7 @@ from ppsci.arch.regdgcnn import RegDGCNN  # isort:skip
 from ppsci.arch.regpointnet import RegPointNet  # isort:skip
 from ppsci.arch.ifm_mlp import IFMMLP  # isort:skip
 from ppsci.arch.stafnet import STAFNet  # isort:skip
+from ppsci.arch.stldm import STLDM  # isort:skip
 from ppsci.arch.meteoformer import Meteoformer  # isort:skip
 from ppsci.arch.climateformer import Climateformer  # isort:skip
 from ppsci.arch.climax import ClimaX  # isort:skip
@@ -85,6 +87,7 @@ if TYPE_CHECKING:
 
 
 __all__ = [
+    "STLDM",
     "AuroraArch",
     "MoFlowNet",
     "MoFlowProp",
@@ -136,6 +139,7 @@ __all__ = [
     "Transformer",
     "UNetEx",
     "UNONet",
+    "UCast",
     "USCNN",
     "VelocityDiscriminator",
     "VelocityGenerator",
