@@ -23,6 +23,7 @@ from ppsci.arch.afno import AFNONet  # isort:skip
 from ppsci.arch.afno import PrecipNet  # isort:skip
 from ppsci.arch.amgnet import AMGNet  # isort:skip
 from ppsci.arch.base import Arch  # isort:skip
+from ppsci.arch.mosaic import Mosaic  # isort:skip
 from ppsci.arch.cfdgcn import CFDGCN  # isort:skip
 from ppsci.arch.smc_reac import SuzukiMiyauraModel  # isort:skip
 from ppsci.arch.chip_deeponets import ChipDeepONets  # isort:skip
@@ -70,6 +71,7 @@ from ppsci.arch.regdgcnn import RegDGCNN  # isort:skip
 from ppsci.arch.regpointnet import RegPointNet  # isort:skip
 from ppsci.arch.ifm_mlp import IFMMLP  # isort:skip
 from ppsci.arch.stafnet import STAFNet  # isort:skip
+from ppsci.arch.stldm import STLDM  # isort:skip
 from ppsci.arch.meteoformer import Meteoformer  # isort:skip
 from ppsci.arch.climateformer import Climateformer  # isort:skip
 from ppsci.arch.climax import ClimaX  # isort:skip
@@ -89,12 +91,14 @@ if TYPE_CHECKING:
 __all__ = [
     "Freud",
     "WeatherRF",
+    "STLDM",
     "AuroraArch",
     "MoFlowNet",
     "MoFlowProp",
     "AFNONet",
     "AMGNet",
     "Arch",
+    "Mosaic",
     "AutoEncoder",
     "build_model",
     "CFDGCN",

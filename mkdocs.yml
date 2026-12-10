@@ -110,6 +110,7 @@ nav:
         - Extformer-MoE: examples/extformer_moe.md
         - FourCastNet: examples/fourcastnet.md
         - NowcastNet: examples/nowcastnet.md
+        - STLDM: examples/stldm.md
         - DGMR: examples/dgmr.md
         - STAFNet: examples/stafnet.md
         - EarthFormer: examples/earthformer.md
@@ -118,6 +119,7 @@ nav:
         - ClimateFormer: examples/climateformer.md
         - ClimaX: examples/climax.md
         - GraphCast: examples/graphcast.md
+        - Mosaic: examples/mosaic.md
         - GenCast: examples/gencast.md
         - U-Cast: examples/ucast.md
         - VelocityGAN: examples/velocity_gan.md
