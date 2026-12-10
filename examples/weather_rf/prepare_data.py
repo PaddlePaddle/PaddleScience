@@ -1,16 +1,44 @@
-"""Convert selected official SEVIR index entries into NPZDataset inputs."""
+"""Convert SEVIR test indices or training-catalog windows to NPZDataset inputs."""
 
 import argparse
+from itertools import islice
 from pathlib import Path
 
 import h5py
 import numpy as np
+import pandas as pd
+
+
+def training_entries(catalog, test_index):
+    """Match the reference's VIL event filtering and 25 sliding training windows."""
+    test_ids = {line.split(",")[2] for line in test_index.read_text().splitlines()}
+    data = pd.read_csv(
+        catalog,
+        usecols=["id", "img_type", "file_name", "file_index"],
+        dtype={"id": str},
+    )
+    data = data.loc[(data["img_type"] == "vil") & ~data["id"].isin(test_ids)]
+    data = data.loc[~data["id"].duplicated(keep=False)].sort_values("id")
+    for row in data.itertuples(index=False):
+        for start in range(49 - 25 + 1):
+            yield Path(row.file_name).name, int(row.file_index), row.id, start
+
+
+def evaluation_entries(index):
+    for line in index.read_text().splitlines():
+        filename, event_index, event_id, start_type = line.strip().split(",")
+        yield filename, int(event_index), event_id, {0: 0, 1: 12, 2: 24}[
+            int(start_type)
+        ]
 
 
 def main():
     parser = argparse.ArgumentParser(__doc__)
     parser.add_argument("--data-dir", type=Path, required=True)
-    parser.add_argument("--index", type=Path, required=True)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--index", type=Path)
+    source.add_argument("--catalog", type=Path)
+    parser.add_argument("--test-index", type=Path)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--stage", choices=("freud", "rf"), default="rf")
     parser.add_argument("--mode", choices=("train", "eval"), default="eval")
@@ -22,14 +50,19 @@ def main():
         parser.error(
             "Nonnegative offset, positive limit and context in [0,25) required"
         )
-    entries = args.index.read_text().splitlines()[
-        args.offset : args.offset + args.limit
-    ]
+    if args.catalog is not None:
+        if args.mode != "train" or args.test_index is None:
+            parser.error("--catalog requires --mode train and --test-index")
+        entries = training_entries(args.catalog, args.test_index)
+    else:
+        if args.test_index is not None:
+            parser.error("--test-index is used with --catalog")
+        entries = evaluation_entries(args.index)
+    entries = list(islice(entries, args.offset, args.offset + args.limit))
     if len(entries) != args.limit:
         parser.error("Requested selection exceeds the index")
     videos = []
-    for entry in entries:
-        filename, event_index, event_id, start_type = entry.strip().split(",")
+    for filename, event_index, event_id, start in entries:
         matches = list(args.data_dir.rglob(filename))
         if len(matches) != 1:
             raise ValueError(f"Expected exactly one local file named {filename}")
@@ -40,7 +73,6 @@ def main():
             )
             if actual_id != event_id:
                 raise ValueError(f"SEVIR event mismatch: {actual_id} != {event_id}")
-            start = {0: 0, 1: 12, 2: 24}[int(start_type)]
             raw = archive["vil"][int(event_index), :, :, start : start + 25]
         if raw.shape != (384, 384, 25) or raw.dtype != np.uint8:
             raise ValueError("Expected 25 frames of SEVIR VIL uint8 at 384x384")

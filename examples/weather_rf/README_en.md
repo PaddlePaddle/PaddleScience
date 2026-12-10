@@ -15,7 +15,29 @@ Timy Phan, Björn Ommer / Ludwig-Maximilians-Universität München (CompVis).
 Based on the methods described in: Probabilistic Precipitation Nowcasting with
 Rectified Flow Transformers, CVPR 2026 (https://arxiv.org/abs/2605.31204).
 
-## Architecture and environment
+## Application
+
+Precipitation nowcasting uses recent radar observations to forecast rain evolution for severe-weather warning and short-term planning. Storm motion, growth and decay are uncertain; averaging plausible outcomes can blur intense local precipitation. Weather RF samples multiple possible futures so an ensemble can describe this uncertainty. SEVIR VIL frames are five minutes apart; the default 12→13 setup forecasts the next 65 minutes.
+
+## Architecture
+
+1. FREUD encodes each frame independently, avoiding future-to-past leakage. A joint generative rectified-flow decoder reconstructs the sequence with temporal consistency.
+2. The latent RF Transformer predicts flow velocity conditioned on observed frames, using factorized spatial/temporal attention, 3D RoPE and conditional normalization. Euler integration generates future latents, which FREUD decodes into radar frames.
+
+Stage one trains FREUD reconstruction; stage two freezes FREUD and trains the latent forecaster. Both sampling stages use noise, and changing the seed yields different ensemble members.
+
+### Inputs and outputs
+
+| Name | Shape | Meaning |
+| --- | --- | --- |
+| `video` | `[N,1,25,384,384]` | VIL sequence in `[-1,1]`; only the first 12 frames are observed, future inputs are zero |
+| Latent | `[N,4,25,48,48]` | Spatially compressed FREUD representation |
+| `prediction` | `[N,1,25,384,384]` | Full generated sequence; forecast evaluation scores the last 13 frames |
+| `target` | `[N,1,13,384,384]` | Forecast target; FREUD reconstruction evaluation retains all 25 frames |
+
+`N` is batch size. The 13→12 full-evaluation setting is described below.
+
+## Environment
 
 Install PaddlePaddle and PaddleScience following the repository instructions. Data preparation also requires `h5py`. Run all commands from the repository root.
 
@@ -25,8 +47,6 @@ With PaddlePaddle installed, install PaddleScience from this branch:
 python -m pip install -e .
 python -m pip install h5py
 ```
-
-FREUD encodes radar frames into spatially compressed latents. The RF Transformer completes future latents conditioned on observations, and a generative decoder reconstructs the radar sequence. The input `video` has shape `[N,1,25,384,384]`, the latent shape is `[N,4,25,48,48]`, and `prediction` has the same shape as the input with values in `[-1,1]`.
 
 Training, evaluation and inference reuse PaddleScience's `NPZDataset`, `SupervisedConstraint`, `SupervisedValidator`, `FunctionalLoss`, `RMSE`, `Adam` and `Solver`.
 
@@ -48,18 +68,25 @@ curl -fL https://git.aistudio.baidu.com/api/v1/repos/beluga/WeatherRF-PaddleScie
 
 ## Data
 
-[SEVIR](https://registry.opendata.aws/sevir/) is publicly downloadable without an application. Obtain the VIL HDF5 files referenced by the original [training](https://github.com/CompVis/weather-rf/blob/0d81a468299aa631d10feb55a52d170cf5881290/data/train_data.txt) and [test](https://github.com/CompVis/weather-rf/blob/0d81a468299aa631d10feb55a52d170cf5881290/data/test_data.txt) indices.
+[SEVIR](https://registry.opendata.aws/sevir/) is publicly downloadable without an application. Download VIL HDF5 files, `CATALOG.csv`, and the published [test index](https://github.com/CompVis/weather-rf/blob/0d81a468299aa631d10feb55a52d170cf5881290/data/test_data.txt). The reference repository does not publish a separate `train_data.txt`. Following its dataset implementation, training excludes all test-event IDs from the catalog and uses 25-frame sliding windows from the remaining VIL events.
 
 ```bash
+mkdir -p data/weather_rf
+curl -fL https://raw.githubusercontent.com/CompVis/weather-rf/0d81a468299aa631d10feb55a52d170cf5881290/data/test_data.txt -o data/weather_rf/test_data.txt
+curl -fL https://sevir.s3.amazonaws.com/CATALOG.csv -o data/weather_rf/CATALOG.csv
+
 python examples/weather_rf/prepare_data.py \
-  --data-dir /path/to/sevir --index /path/to/test_data.txt \
+  --data-dir /path/to/sevir --index data/weather_rf/test_data.txt \
   --output data/weather_rf_eval.npz --mode eval --limit 1
 python examples/weather_rf/prepare_data.py \
-  --data-dir /path/to/sevir --index /path/to/train_data.txt \
+  --data-dir /path/to/sevir --catalog data/weather_rf/CATALOG.csv \
+  --test-index data/weather_rf/test_data.txt \
   --output data/weather_rf_train.npz --mode train --limit 32
 ```
 
 Use `--offset` and `--limit` to select samples. The converter checks event IDs and normalizes uint8 VIL values to FP32 `[-1,1]`. Training retains all 25 frames. Forecast evaluation zeros future input frames and stores only the 13 future frames in `target`. For FREUD reconstruction evaluation, add `--stage freud` to retain all frames in the target.
+
+Training sorts events by ID and enumerates start frames 0–24; `--limit 32` prepares a training example. `--data-dir` must contain the HDF5 files needed by the selected events. A custom training `--index` is also supported: each line is `filename,event_index,event_id,window_type`, where types 0/1/2 start at frames 0/12/24. Keep training events separate from test events.
 
 ## Inference and evaluation
 
@@ -88,8 +115,26 @@ python examples/weather_rf/weather_rf.py mode=train \
 
 Stage two freezes FREUD and trains latent RF with randomly sampled time, Gaussian noise and conditioning frames. Set `TRAIN.epochs`, `TRAIN.iters_per_epoch`, `TRAIN.batch_size` and `TRAIN.learning_rate` for your training plan. Use `TRAIN.pretrained_model_path` to load parameters or `TRAIN.checkpoint_path` to resume training state.
 
-## Validation
+## Forecast results
+
+The complete Paddle SEVIR evaluation uses 12,159 sequences, ten ensemble members, 384×384 resolution, 13→12 frames, BF16 + CINN, 25 RF steps and 10 decoder steps.
+
+| RMSE ↓ | CRPS ↓ | SSIM ↑ | PSNR ↑ | CSI ↑ | HSS ↑ |
+| --- | --- | --- | --- | --- | --- |
+| 0.059970 | 0.018665 | 0.783028 | 28.420345 | 0.386147 | 0.501124 |
+
+RMSE/CRPS use the 0–1 scale; CSI/HSS aggregate the reference's six thresholds. These ensemble metrics are separate from the example's single-forecast RMSE. See the [authors' forecast sequence](https://github.com/CompVis/weather-rf/blob/0d81a468299aa631d10feb55a52d170cf5881290/docs/qual-forecast.gif) for a qualitative visualization from the original implementation.
+
+### Numerical alignment and CINN
 
 On official weights, a real SEVIR event at 384×384, FP32 and shared explicit noise, complete forecast output relative L2 error against the reference is `6.54e-7`. Both stages' losses and selected parameter gradients, standard Solver training, and save/reload have been checked.
 
 On RTX 3090 with input `[1,1,25,384,384]`, 25 RF steps and 10 decoder steps, compiling only the RF network gives dynamic/CINN output relative L2 error `2.84e-7`. Excluding compilation, after two warmup calls and three measured calls, mean end-to-end FP32 forecast time changes from 29.82 s to 25.66 s, approximately `1.16×`. These measurements use the single-event setup above.
+
+Run the shared compiler regression with:
+
+```bash
+python test/cinn/run_cinn_test.py --cases weather_rf --devices 0 --iters 500 --warmup 5 --window 400,500
+```
+
+This case tests one RF Transformer block at the official channel sizes on a small synthetic grid, comparing dynamic/CINN inference and training. Use `use_cinn=true` above for complete forecasts.
