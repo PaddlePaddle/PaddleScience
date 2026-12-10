@@ -86,4 +86,10 @@ def normalize_config(cfg):
         "ns_steps": value(opt, "ns_steps", opt.get("muon_ns_steps", 5)),
         "ns_dtype": value(opt, "ns_dtype", opt.get("muon_ns_dtype", "bfloat16")),
     }
+    # Omit default execution flags to keep existing checkpoint signatures valid.
+    if value(opt, "ns_use_cinn", opt.get("muon_use_cinn", False)):
+        train.optimizer.ns_use_cinn = True
+    if opt.get("use_fused_update", False):
+        train.optimizer.use_fused_update = True
+    train.ema_use_fused_update = bool(ema.get("use_fused_update", False))
     return cfg

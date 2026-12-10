@@ -16,6 +16,7 @@ from contextlib import contextmanager
 
 import numpy as np
 import paddle
+from ucast_cuda import supports_updates
 
 
 def fair_crps(predictions, target):
@@ -76,8 +77,13 @@ def zeropower_newton_schulz(gradient, steps=5, ns_dtype="bfloat16"):
     """Source Newton-Schulz arithmetic, preserving the PR's BF16 GEMM layout."""
     if ns_dtype not in ("bfloat16", "float32"):
         raise ValueError("ns_dtype must be bfloat16 or float32")
-    matrix = gradient.reshape([gradient.shape[0], -1])
-    matrix = matrix.astype(ns_dtype if gradient.place.is_gpu_place() else "float32")
+    dtype = ns_dtype if gradient.place.is_gpu_place() else "float32"
+    return _newton_schulz_tensor(gradient, steps, dtype)
+
+
+def _newton_schulz_tensor(gradient, steps=5, ns_dtype="bfloat16"):
+    """Tensor-only graph with the original casts and GEMM orientation."""
+    matrix = gradient.reshape([gradient.shape[0], -1]).astype(ns_dtype)
     transposed = matrix.shape[0] > matrix.shape[1]
     matrix = matrix / (
         paddle.linalg.norm(
@@ -134,6 +140,8 @@ class HybridMuonAdamW(paddle.optimizer.Optimizer):
         ns_steps=5,
         ns_dtype="bfloat16",
         gradient_clip_norm=None,
+        ns_use_cinn=False,
+        use_fused_update=False,
     ):
         self.parameters = {
             n: p for n, p in model.named_parameters() if not p.stop_gradient
@@ -144,6 +152,21 @@ class HybridMuonAdamW(paddle.optimizer.Optimizer):
         if ns_dtype not in ("bfloat16", "float32"):
             raise ValueError("ns_dtype must be bfloat16 or float32")
         self.ns_dtype = ns_dtype
+        self.ns_use_cinn = bool(ns_use_cinn)
+        self.use_fused_update = bool(use_fused_update)
+        self._newton_schulz = zeropower_newton_schulz
+        self._cuda_updates = None
+        if self.ns_use_cinn or self.use_fused_update:
+            if any(not p.place.is_gpu_place() for p in self.parameters.values()):
+                raise ValueError("U-Cast CINN/CUDA updates require GPU parameters")
+        if self.ns_use_cinn:
+            self._newton_schulz = paddle.jit.to_static(
+                _newton_schulz_tensor, backend="CINN", full_graph=True
+            )
+        if self.use_fused_update:
+            from ucast_cuda import load_updates
+
+            self._cuda_updates = load_updates()
         self.gradient_clip_norm = gradient_clip_norm
         self.last_grad_norm = None
         self.muon_names = {
@@ -201,14 +224,24 @@ class HybridMuonAdamW(paddle.optimizer.Optimizer):
                 momentum = state["momentum"]
                 momentum.set_value(paddle.lerp(momentum, grad, 1 - self.momentum))
                 update = paddle.lerp(grad, momentum, self.momentum)
-                update = zeropower_newton_schulz(update, self.ns_steps, self.ns_dtype)
+                update = self._newton_schulz(update, self.ns_steps, self.ns_dtype)
                 # The released implementation uses the original tensor's last
                 # two dimensions here (kernel H/W for convolution weights).
-                update = update * math.sqrt(max(1, grad.shape[-2] / grad.shape[-1]))
-                param.set_value(
-                    param * (1 - self.muon_lr * self.muon_weight_decay)
-                    - self.muon_lr * update
-                )
+                scale = math.sqrt(max(1, grad.shape[-2] / grad.shape[-1]))
+                if self.use_fused_update and supports_updates([param, update]):
+                    self._cuda_updates.ucast_muon_finish(
+                        param.detach(),
+                        update,
+                        scale,
+                        1 - self.muon_lr * self.muon_weight_decay,
+                        self.muon_lr,
+                    )
+                else:
+                    update = update * scale
+                    param.set_value(
+                        param * (1 - self.muon_lr * self.muon_weight_decay)
+                        - self.muon_lr * update
+                    )
             else:
                 if not state:
                     state.update(
@@ -275,14 +308,23 @@ class HybridMuonAdamW(paddle.optimizer.Optimizer):
 
 
 class AdaptiveEMA:
-    def __init__(self, model, decay=0.9999, enabled=True):
+    def __init__(self, model, decay=0.9999, enabled=True, use_fused_update=False):
         self.enabled = bool(enabled)
         self.decay, self.num_updates = float(decay), 0
+        self.use_fused_update = bool(use_fused_update)
+        self._cuda_updates = None
         self.shadow = {
             n: p.detach().clone()
             for n, p in model.named_parameters()
             if self.enabled and not p.stop_gradient
         }
+
+        if self.enabled and self.use_fused_update:
+            if any(not p.place.is_gpu_place() for p in self.shadow.values()):
+                raise ValueError("Fused U-Cast EMA requires GPU parameters")
+            from ucast_cuda import load_updates
+
+            self._cuda_updates = load_updates()
 
     @paddle.no_grad()
     def update(self, model):
@@ -290,6 +332,13 @@ class AdaptiveEMA:
             return
         self.num_updates += 1
         decay = min(self.decay, (1 + self.num_updates) / (10 + self.num_updates))
+        if self.use_fused_update:
+            parameters = dict(model.named_parameters())
+            shadows = list(self.shadow.values())
+            values = [parameters[name] for name in self.shadow]
+            if supports_updates(shadows + values):
+                self._cuda_updates.ucast_multi_ema(shadows, values, float(1 - decay))
+                return
         for name, param in model.named_parameters():
             if name in self.shadow:
                 shadow = self.shadow[name]
