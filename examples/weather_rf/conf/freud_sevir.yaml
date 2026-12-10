@@ -1,0 +1,53 @@
+defaults:
+  - ppsci_default
+  - TRAIN: train_default
+  - EVAL: eval_default
+  - INFER: infer_default
+  - _self_
+
+hydra:
+  run:
+    dir: ${output_dir}
+  job:
+    name: ${mode}
+    chdir: false
+  callbacks:
+    init_callback:
+      _target_: ppsci.utils.callbacks.InitCallback
+
+mode: train
+device: gpu
+seed: 2026
+output_dir: outputs_freud/${now:%Y-%m-%d}/${now:%H-%M-%S}
+log_freq: 1
+use_cinn: false
+
+MODEL:
+  name: Freud
+  input_keys: [video]
+  output_keys: [prediction]
+  sample_steps: 10
+
+DATA:
+  train_path: null
+  eval_path: null
+  infer_path: ${DATA.eval_path}
+  num_workers: 0
+
+TRAIN:
+  epochs: 1
+  iters_per_epoch: 1000
+  batch_size: 1
+  learning_rate: 1.0e-4
+  grad_clip: 1.0
+  save_freq: 1
+  pretrained_model_path: null
+  checkpoint_path: null
+
+EVAL:
+  batch_size: 1
+  pretrained_model_path: null
+
+INFER:
+  batch_size: 1
+  pretrained_model_path: null
