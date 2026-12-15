@@ -50,6 +50,7 @@ class _UCastConv2D(nn.Layer):
         self.up = up
         self.down = down
         self.padding = kernel_size // 2 if kernel_size else 0
+        self._inference_padding = None
 
         if kernel_size:
             fan_in = in_channels * kernel_size**2
@@ -82,7 +83,22 @@ class _UCastConv2D(nn.Layer):
             x = F.avg_pool2d(x, kernel_size=2, data_format="NCHW")
 
         if self.weight is not None:
-            if self.padding:
+            # Capture bias precision before optional padding casts the input.
+            bias = self.bias.astype(x.dtype)
+            use_fused = (
+                self._inference_padding is not None
+                and not self.training
+                and not paddle.is_grad_enabled()
+                and self.weight.dtype == paddle.float16
+                and paddle.amp.is_autocast_enabled()
+                and paddle.amp.get_autocast_gpu_dtype() == "float16"
+                and x.place.is_gpu_place()
+                and x.is_contiguous()
+                and x.dtype in (paddle.float16, paddle.float32)
+            )
+            if use_fused:
+                x = self._inference_padding(x, self.padding)
+            elif self.padding:
                 # Circular padding on longitude (H), zero padding on latitude (W).
                 x = F.pad(
                     x,
@@ -99,7 +115,6 @@ class _UCastConv2D(nn.Layer):
                 )
             # The source adds bias after the convolution's output is rounded.
             # Fusing bias into cuDNN changes FP16 values and downstream gradients.
-            bias = self.bias.astype(x.dtype)
             x = F.conv2d(x, self.weight, data_format="NCHW")
             output_dtype = x.dtype
             x = (x.astype(bias.dtype) + bias.reshape([1, -1, 1, 1])).astype(
