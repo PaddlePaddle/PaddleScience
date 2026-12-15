@@ -50,4 +50,5 @@ EVAL:
 
 INFER:
   batch_size: 1
+  ensemble_size: 1
   pretrained_model_path: null

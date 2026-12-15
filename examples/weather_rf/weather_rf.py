@@ -6,6 +6,7 @@ Model license and attribution: ../../ppsci/arch/weather_rf.py.
 from pathlib import Path
 
 import hydra
+import metrics
 import numpy as np
 import paddle
 from omegaconf import DictConfig
@@ -66,7 +67,17 @@ def evaluate(cfg, model):
         dataset_config(cfg, cfg.DATA.eval_path),
         ppsci.loss.MSELoss(),
         output_expr={key: lambda output: output[key][:, :, start:]},
-        metric={"RMSE": ppsci.metric.RMSE()},
+        metric={
+            "SEVIR": ppsci.metric.FunctionalMetric(
+                lambda output, label: {
+                    name: paddle.to_tensor(value)
+                    for name, value in metrics.evaluate_arrays(
+                        label[key].numpy(), output[key].numpy()
+                    )["metrics"].items()
+                    if value is not None
+                }
+            )
+        },
         name="Radar",
     )
     solver = ppsci.solver.Solver(
@@ -92,8 +103,19 @@ def inference(cfg, model):
         device=cfg.device,
         seed=cfg.seed,
     )
-    prediction = solver.predict(
-        inputs, batch_size=cfg.INFER.batch_size, return_numpy=True
+    if cfg.INFER.ensemble_size < 1:
+        raise ValueError("INFER.ensemble_size must be positive")
+    members = [
+        solver.predict(inputs, batch_size=cfg.INFER.batch_size, return_numpy=True)
+        for _ in range(cfg.INFER.ensemble_size)
+    ]
+    prediction = (
+        members[0]
+        if len(members) == 1
+        else {
+            key: np.stack([member[key] for member in members], axis=1)
+            for key in members[0]
+        }
     )
     output = Path(cfg.output_dir) / "prediction.npz"
     output.parent.mkdir(parents=True, exist_ok=True)

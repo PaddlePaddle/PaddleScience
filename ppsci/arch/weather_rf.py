@@ -558,7 +558,8 @@ class TokenSplit3D(nn.Layer):
             .reshape([batch, frames * pt, height * ph, width * pw, -1])
         )
         if skip is not None:
-            x = paddle.lerp(skip, x, self.fac.astype(x.dtype))
+            # paddle.lerp does not differentiate its weight argument.
+            x = skip + self.fac.astype(x.dtype) * (x - skip)
         return x
 
 

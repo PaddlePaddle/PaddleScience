@@ -1,6 +1,6 @@
 # Weather RF
 
-[简体中文](https://github.com/Belugaaaa/PaddleScience/blob/feat/weather-rf/examples/weather_rf/README.md)
+[简体中文](./README.md)
 
 Weather RF combines a frame-wise FREUD encoder/generative decoder with a latent Rectified Flow Transformer for precipitation nowcasting. The example observes 12 radar frames and predicts the following 13 at 384×384 resolution.
 
@@ -99,9 +99,25 @@ python examples/weather_rf/weather_rf.py mode=eval \
   EVAL.pretrained_model_path=weights/weather_rf/weather_rf.pdparams
 ```
 
-Predictions are written to `${output_dir}/prediction.npz` and contain all 25 frames. RMSE scores the future frames in normalized units; multiply by 127.5 to obtain the 0–255 VIL scale. Forecasts use stochastic sampling controlled by `seed`. Add `use_cinn=true` to compile the RF network for inference or evaluation; the first call includes compilation time.
+Predictions are written to `${output_dir}/prediction.npz` and contain all 25 frames. Evaluation scores future frames with RMSE, CRPS, SSIM, PSNR, CSI and HSS. RMSE/CRPS use the 0–1 scale. CRPS follows the reference's Gaussian ensemble definition and reduces to absolute error for a single member. CSI/HSS aggregate global contingency counts over six VIL thresholds. Forecasts use stochastic sampling controlled by `seed`. Add `use_cinn=true` to compile the RF network for inference or evaluation; the first call includes compilation time.
 
 The default example uses 12→13 frames. For the original full-evaluation setting of 13→12 frames, prepare data with `--context-frames 13` and run with `MODEL.context_frames=13`. Both settings must agree. Cover every official test-index entry for a full test; the commands above prepare a small example.
+
+For ten-member evaluation, save an ensemble and score all members together:
+
+```bash
+python examples/weather_rf/weather_rf.py mode=infer \
+  output_dir=outputs_weather_rf/ensemble INFER.ensemble_size=10 \
+  DATA.infer_path=data/weather_rf_eval.npz \
+  INFER.pretrained_model_path=weights/weather_rf/weather_rf.pdparams
+
+python examples/weather_rf/metrics.py \
+  --prediction outputs_weather_rf/ensemble/prediction.npz \
+  --target data/weather_rf_eval.npz --context-frames 12 \
+  --batch-size 4 --device gpu --output outputs_weather_rf/ensemble/metrics.json
+```
+
+Ensemble outputs have shape `[N,E,1,25,384,384]`. The metric entry shuffles samples with seed 42 and scores image metrics in groups of four, matching the reference, while CSI/HSS use counts from the entire dataset. For 13→12, also set `--context-frames 13` in the metric command.
 
 ## Two-stage training
 
@@ -123,7 +139,11 @@ The complete Paddle SEVIR evaluation uses 12,159 sequences, ten ensemble members
 | --- | --- | --- | --- | --- | --- |
 | 0.059970 | 0.018665 | 0.783028 | 28.420345 | 0.386147 | 0.501124 |
 
-RMSE/CRPS use the 0–1 scale; CSI/HSS aggregate the reference's six thresholds. These ensemble metrics are separate from the example's single-forecast RMSE. See the [authors' forecast sequence](https://github.com/CompVis/weather-rf/blob/0d81a468299aa631d10feb55a52d170cf5881290/docs/qual-forecast.gif) for a qualitative visualization from the original implementation.
+RMSE/CRPS use the 0–1 scale; CSI/HSS aggregate the reference's six thresholds. The ten-member results use the ensemble metric protocol described above.
+
+The figure compares observations with a single-member Paddle forecast using native Paddle weights on a real SEVIR test sequence, at forecast leads of 15, 30, 45 and 60 minutes:
+
+![Paddle Weather RF forecast and observations](https://git.aistudio.baidu.com/api/v1/repos/beluga/WeatherRF-PaddleScience/media/images%2Fpaddle_forecast.png)
 
 ### Numerical alignment and CINN
 

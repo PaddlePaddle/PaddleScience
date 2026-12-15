@@ -1,6 +1,6 @@
 # Weather RF
 
-[English](https://github.com/Belugaaaa/PaddleScience/blob/feat/weather-rf/examples/weather_rf/README_en.md)
+[English](./README_en.md)
 
 Weather RF 使用 FREUD 编码器/生成解码器和潜空间 Rectified Flow Transformer，完成降水临近预报。
 默认使用前 12 帧预测后 13 帧，SEVIR VIL 分辨率为 384×384。
@@ -116,11 +116,28 @@ python examples/weather_rf/weather_rf.py mode=eval \
 ```
 
 预测结果保存为 `${output_dir}/prediction.npz`，包含全部 25 帧。
-评估仅计算后 13 帧，RMSE 使用归一化尺度；乘以 127.5 可换算为 VIL 的 0–255 尺度。
+评估仅计算未来帧，输出 RMSE、CRPS、SSIM、PSNR、CSI 和 HSS；RMSE/CRPS 使用 0–1 尺度。
+其中 CRPS 使用原实现的 Gaussian 集合分布定义，单成员时退化为绝对误差；CSI/HSS 汇总六个 VIL 阈值的全局计数。
 预报包含随机采样，`seed` 控制随机种子。评估和推理可添加 `use_cinn=true` 编译 RF 网络；
 首次运行包含编译时间。
 
 默认示例为 12→13 帧。若采用原仓库完整评估的 13→12 帧设置，数据转换时添加 `--context-frames 13`，推理或评估时同时添加 `MODEL.context_frames=13`；两个设置应保持一致。
+
+十成员集合评估先保存预报，再对全部成员统一计算指标：
+
+```bash
+python examples/weather_rf/weather_rf.py mode=infer \
+  output_dir=outputs_weather_rf/ensemble INFER.ensemble_size=10 \
+  DATA.infer_path=data/weather_rf_eval.npz \
+  INFER.pretrained_model_path=weights/weather_rf/weather_rf.pdparams
+
+python examples/weather_rf/metrics.py \
+  --prediction outputs_weather_rf/ensemble/prediction.npz \
+  --target data/weather_rf_eval.npz --context-frames 12 \
+  --batch-size 4 --device gpu --output outputs_weather_rf/ensemble/metrics.json
+```
+
+集合输出形状为 `[N,E,1,25,384,384]`。指标入口按原实现以 seed=42 打乱样本、每批 4 条计算图像指标，并在全部样本上汇总 CSI/HSS 计数；13→12 设置需同时将指标命令的 `--context-frames` 改为 13。
 
 ## 两阶段训练
 
@@ -145,8 +162,11 @@ python examples/weather_rf/weather_rf.py mode=train \
 | --- | --- | --- | --- | --- | --- |
 | 0.059970 | 0.018665 | 0.783028 | 28.420345 | 0.386147 | 0.501124 |
 
-RMSE/CRPS 为 0–1 尺度，CSI/HSS 按原实现六个阈值汇总。集合指标与上述示例入口的单次预报 RMSE 分开。
-真实天气演变可参考[原作者展示的预测序列](https://github.com/CompVis/weather-rf/blob/0d81a468299aa631d10feb55a52d170cf5881290/docs/qual-forecast.gif)，该展示来自原实现。
+RMSE/CRPS 为 0–1 尺度，CSI/HSS 按原实现六个阈值汇总。十成员集合结果使用上述集合指标入口的口径。
+
+下图为 Paddle 原生权重在真实 SEVIR 测试序列上的单成员预报，展示未来第 15、30、45 和 60 分钟的观测与预测：
+
+![Paddle Weather RF 预报与观测](https://git.aistudio.baidu.com/api/v1/repos/beluga/WeatherRF-PaddleScience/media/images%2Fpaddle_forecast.png)
 
 ### 数值对齐与 CINN
 
