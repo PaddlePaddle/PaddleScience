@@ -1,0 +1,59 @@
+defaults:
+  - ppsci_default
+  - TRAIN: train_default
+  - EVAL: eval_default
+  - INFER: infer_default
+  - _self_
+
+hydra:
+  run:
+    dir: ${output_dir}
+  job:
+    name: ${mode}
+    chdir: false
+  callbacks:
+    init_callback:
+      _target_: ppsci.utils.callbacks.InitCallback
+
+mode: infer
+device: gpu
+seed: 2026
+output_dir: output/mosaic/${mode}/${now:%Y-%m-%d_%H-%M-%S}
+log_freq: 1
+
+MODEL:
+  config_path: data/mosaic/model/config.json
+  pretrained_model_path: data/mosaic/model/model.pdparams
+  adapter_path: null
+
+DATA:
+  file_path: data/mosaic/era5_samples.npz
+  train_path: ${DATA.file_path}
+  eval_path: ${DATA.file_path}
+  infer_path: ${DATA.file_path}
+  static_path: data/mosaic/static_vars.npz
+  stats_path: data/mosaic/norm_stats_era5.npz
+  start_index: 0
+  num_samples: null
+  num_workers: 0
+
+TRAIN:
+  epochs: 1
+  iters_per_epoch: -1
+  batch_size: 1
+  learning_rate: 0.001
+  save_freq: 1
+  checkpoint_path: null
+  loss: mse
+  members: 1
+  recompute: true
+  lora_rank: 8
+  lora_alpha: 16
+
+EVAL:
+  batch_size: 1
+  members: 1
+
+INFER:
+  batch_size: 1
+  rollout_steps: 1
