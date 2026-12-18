@@ -81,12 +81,16 @@ from ppsci.arch.chemprop_molecule import MoleculeModel  # isort:skip
 from ppsci.arch.preformer import Preformer  # isort:skip
 from ppsci.arch.transolver import Transolver  # isort:skip
 from ppsci.arch.aurora import AuroraArch  # isort:skip
+from ppsci.arch.weather_rf import Freud  # isort:skip
+from ppsci.arch.weather_rf import WeatherRF  # isort:skip
 
 if TYPE_CHECKING:
     from omegaconf import DictConfig
 
 
 __all__ = [
+    "Freud",
+    "WeatherRF",
     "STLDM",
     "AuroraArch",
     "MoFlowNet",
