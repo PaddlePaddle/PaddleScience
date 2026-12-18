@@ -166,7 +166,7 @@ RMSE/CRPS 为 0–1 尺度，CSI/HSS 按原实现六个阈值汇总。十成员�
 
 下图为 Paddle 原生权重在真实 SEVIR 测试序列上的单成员预报，展示未来第 15、30、45 和 60 分钟的观测与预测：
 
-![Paddle Weather RF 预报与观测](https://git.aistudio.baidu.com/api/v1/repos/beluga/WeatherRF-PaddleScience/media/images%2Fpaddle_forecast.png)
+![Paddle Weather RF 预报与观测](https://raw.githubusercontent.com/Belugaaaa/PaddleScience/feat/weather-rf/examples/weather_rf/images/paddle_forecast.png)
 
 ### 数值对齐与 CINN
 
