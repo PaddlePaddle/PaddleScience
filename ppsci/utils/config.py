@@ -177,6 +177,7 @@ if importlib.util.find_spec("pydantic") is not None:
                 if (
                     self.swa
                     and self.swa.use_swa
+                    and self.swa.avg_range is not None
                     and self.swa.avg_range[1] > self.epochs
                 ):
                     raise ValueError(
