@@ -55,7 +55,7 @@ class Translate:
         input_dict_copy = {**input_dict}
         for key in self.offset:
             if key in input_dict:
-                input_dict_copy[key] += self.offset[key]
+                input_dict_copy[key] = input_dict_copy[key] + self.offset[key]
         return input_dict_copy, label_dict, weight_dict
 
 
@@ -88,7 +88,7 @@ class Scale:
         input_dict_copy = {**input_dict}
         for key in self.scale:
             if key in input_dict:
-                input_dict_copy[key] *= self.scale[key]
+                input_dict_copy[key] = input_dict_copy[key] * self.scale[key]
         return input_dict_copy, label_dict, weight_dict
 
 
@@ -268,7 +268,7 @@ class SqueezeData:
                 if value.ndim == 4:
                     B, C, H, W = value.shape
                     input_item[key] = value.reshape((B * C, H, W))
-                if value.ndim != 3:
+                elif value.ndim != 3:
                     raise ValueError(
                         f"Only support squeeze data to ndim=3 now, but got ndim={value.ndim}"
                     )
@@ -277,7 +277,7 @@ class SqueezeData:
                 if value.ndim == 4:
                     B, C, H, W = value.shape
                     label_item[key] = value.reshape((B * C, H, W))
-                if value.ndim != 3:
+                elif value.ndim != 3:
                     raise ValueError(
                         f"Only support squeeze data to ndim=3 now, but got ndim={value.ndim}"
                     )
