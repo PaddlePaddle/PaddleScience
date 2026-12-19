@@ -59,24 +59,30 @@ class AveragedModel(nn.Layer):
         raise NotImplementedError("AveragedModel._update_fn_ should be implemented.")
 
     def update(self):
-        for name, param_or_buffer in itertools.chain(
-            self.model.named_parameters(), self.model.named_buffers()
-        ):
-            if not param_or_buffer.stop_gradient:
+        for name, param in self.model.named_parameters():
+            if not param.stop_gradient:
                 assert (
                     name in self.params_shadow
                 ), f"Parameter: {name} should be in params_shadow dict, but not found."
 
                 # only update floating and complex data
-                if paddle.is_floating_point(param_or_buffer) or paddle.is_complex(
-                    param_or_buffer
-                ):
+                if paddle.is_floating_point(param) or paddle.is_complex(param):
                     with paddle.no_grad():
                         self._update_fn_(
                             self.params_shadow[name],
-                            param_or_buffer,
+                            param,
                             self.n_avg,
                         )
+        # Buffers (e.g. BatchNorm running statistics) have stop_gradient=True,
+        # so they are not averaged above. Copy the latest online buffer into
+        # the shadow instead, otherwise apply_shadow would restore the buffer
+        # value captured when this object was created.
+        for name, buffer in self.model.named_buffers():
+            assert (
+                name in self.params_shadow
+            ), f"Buffer: {name} should be in params_shadow dict, but not found."
+            with paddle.no_grad():
+                paddle.assign(buffer, self.params_shadow[name])
         self.n_avg += 1
 
     def apply_shadow(self):
