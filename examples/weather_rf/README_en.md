@@ -143,7 +143,7 @@ RMSE/CRPS use the 0–1 scale; CSI/HSS aggregate the reference's six thresholds.
 
 The figure compares observations with a single-member Paddle forecast using native Paddle weights on a real SEVIR test sequence, at forecast leads of 15, 30, 45 and 60 minutes:
 
-![Paddle Weather RF forecast and observations](https://raw.githubusercontent.com/Belugaaaa/PaddleScience/feat/weather-rf/examples/weather_rf/images/paddle_forecast.png)
+![Paddle Weather RF forecast and observations](https://paddle-org.bj.bcebos.com/paddlescience/docs/weather_rf/paddle_forecast.png)
 
 ### Numerical alignment and CINN
 
