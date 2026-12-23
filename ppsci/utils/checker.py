@@ -135,10 +135,6 @@ def run_check_mesh() -> None:
         >>> ppsci.utils.run_check_mesh()  # doctest: +SKIP
     """
     # test demo code below.
-    if importlib.util.find_spec("open3d") is None:
-        raise ModuleNotFoundError(
-            "Please install open3d first with: " "`pip install open3d`"
-        )
     if importlib.util.find_spec("pysdf") is None:
         raise ModuleNotFoundError(
             "Please install pysdf first with: `pip install pysdf`"
@@ -258,7 +254,7 @@ def run_check_mesh() -> None:
         traceback.print_exc()
         logger.error(
             f"PaddleScience meets some problem with \n {repr(e)} \nplease check whether "
-            "open3d, pysdf, pybind11, PyMesh are all installed correctly."
+            "pysdf, pybind11, PyMesh are all installed correctly."
         )
     else:
         logger.message("ppsci.geometry.Mesh module running successfully.✨ 🍰 ✨")

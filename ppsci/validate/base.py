@@ -64,6 +64,6 @@ class Validator:
                 f"label_dict = {self.label_dict}",
                 f"len(dataloader) = {len(self.data_loader)}",
                 f"loss = {self.loss}",
-                f"metric = {list(self.metric.keys())}",
+                f"metric = {list(self.metric.keys()) if self.metric else None}",
             ]
         )

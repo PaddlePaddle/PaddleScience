@@ -368,5 +368,137 @@ def test_timexgeometry_on_initial():
     )
 
 
+def test_build_geometry_omegaconf_multi_key_and_validation():
+    from omegaconf import OmegaConf
+
+    cfg = OmegaConf.create(
+        [
+            {"Rectangle": {"name": "rect", "xmin": [0.0, 0.0], "xmax": [1.0, 1.0]}},
+            {
+                "TimeXGeometry": {
+                    "name": "tx",
+                    "TimeDomain": {"t0": 0.0, "t1": 1.0, "time_step": 0.25},
+                    "Interval": {"l": 0.0, "r": 1.0},
+                }
+            },
+        ]
+    )
+    OmegaConf.set_struct(cfg, True)
+    geoms = geometry.build_geometry(cfg)
+    assert set(geoms) == {"rect", "tx"}
+    assert isinstance(geoms["rect"], geometry.Rectangle)
+    assert isinstance(geoms["tx"], geometry.TimeXGeometry)
+
+    # Single multi-key mapping builds every declared geometry instead of dropping extras.
+    multi = geometry.build_geometry(
+        {
+            "Interval": {"name": "a", "l": 0.0, "r": 1.0},
+            "Rectangle": {"name": "b", "xmin": [0.0, 0.0], "xmax": [1.0, 1.0]},
+        }
+    )
+    assert set(multi) == {"a", "b"}
+
+    with pytest.raises(ValueError, match="Unknown geometry class"):
+        geometry.build_geometry([{"__import__('os').system": {}}])
+    with pytest.raises(ValueError, match="Unknown geometry class"):
+        geometry.build_geometry([{"int": {}}])
+    with pytest.raises(ValueError, match="single-key mapping"):
+        geometry.build_geometry([{}])
+    with pytest.raises(ValueError, match="single-key mapping"):
+        geometry.build_geometry(
+            [{"Interval": {"l": 0.0, "r": 1.0}, "Rectangle": {"xmin": [0, 0], "xmax": [1, 1]}}]
+        )
+    with pytest.raises(ValueError, match="must not be empty"):
+        geometry.build_geometry({})
+    with pytest.raises(ValueError, match="Duplicate geometry name"):
+        geometry.build_geometry(
+            [
+                {"Interval": {"l": 0.0, "r": 1.0}},
+                {"Interval": {"l": 1.0, "r": 2.0}},
+            ]
+        )
+
+
+def test_geometry_abc_and_high_dim_keys():
+    class _Incomplete(geometry.Geometry):
+        pass
+
+    with pytest.raises(TypeError):
+        _Incomplete(1, (np.array([0.0]), np.array([1.0])), 1.0)
+
+    hc4 = geometry.Hypercube((0, 0, 0, 0), (1, 1, 1, 1))
+    assert hc4.dim_keys == ("x0", "x1", "x2", "x3")
+    _seed()
+    out = hc4.sample_interior(16, compute_sdf_derivatives=True)
+    assert set(out) == {
+        "x0",
+        "x1",
+        "x2",
+        "x3",
+        "sdf",
+        "sdf__x0",
+        "sdf__x1",
+        "sdf__x2",
+        "sdf__x3",
+    }
+    assert np.all(out["sdf"] >= 0.0)
+
+
+def test_geometry_criteria_boolean_mask_evenly_coverage_and_qmc_caps():
+    rect = geometry.Rectangle((0.0, 0.0), (1.0, 1.0))
+
+    # Integer 0/1 criteria mask filters as boolean rather than fancy-indexing rows 0/1.
+    out_int = rect.sample_interior(
+        20, criteria=lambda x, y: (x > 0.5).astype(np.int32)
+    )
+    assert np.all(out_int["x"] > 0.5)
+
+    # Halton + criteria yields unique points across batches.
+    out_qmc = rect.sample_interior(20, random="Halton", criteria=lambda x, y: x > 0.5)
+    pts_qmc = np.hstack([out_qmc["x"], out_qmc["y"]])
+    assert len(np.unique(pts_qmc, axis=0)) == 20
+
+    # evenly=True + criteria selects evenly across the full kept domain (no prefix truncation).
+    out_even = rect.sample_interior(20, evenly=True, criteria=lambda x, y: y > 0.5)
+    pts_even = np.hstack([out_even["x"], out_even["y"]])
+    assert len(np.unique(pts_even, axis=0)) == 20
+    assert float(out_even["x"].max()) > 0.9
+
+    # Impossible criteria under QMC fails cleanly within bounded draw budget.
+    for method in ("Halton", "Hammersley", "Sobol"):
+        with pytest.raises(ValueError, match="Sample interior points failed"):
+            rect.sample_interior(10, random=method, criteria=lambda x, y: x > 2.0)
+
+    # sdf_derivatives accepts integer coordinates and rejects non-positive epsilon.
+    d_int = rect.sdf_derivatives(np.array([[0, 0], [1, 1]], dtype=np.int32))
+    assert d_int.shape == (2, 2)
+    with pytest.raises(ValueError, match="epsilon"):
+        rect.sdf_derivatives(np.array([[0.5, 0.5]]), epsilon=0.0)
+
+
+def test_interval_periodic_scale_and_sdf_derivatives():
+    iv = geometry.Interval(0.0, 1.0)
+    res = iv.periodic_point({"x": np.array([[0.0], [1.0], [0.5]], dtype="float32")})
+    np.testing.assert_allclose(res["x"].ravel(), [1.0, 0.0, 0.5], atol=1e-6)
+    np.testing.assert_allclose(res["normal_x"].ravel(), [1.0, -1.0, 0.0], atol=1e-6)
+
+    small = geometry.Interval(0.0, 1e-8)
+    assert not small.on_boundary(np.array([[5e-9]], dtype="float64"))[0]
+    np.testing.assert_allclose(
+        small.boundary_normal(np.array([[0.0], [1e-8]], dtype="float64")).ravel(),
+        [-1.0, 1.0],
+    )
+
+    shifted = geometry.Interval(1e4, 1e4 + 1.0)
+    np.testing.assert_allclose(
+        shifted.sdf_derivatives(
+            np.array([[1e4 + 0.25], [1e4 + 0.75]], dtype="float32")
+        ).ravel(),
+        [-1.0, 1.0],
+        atol=1e-5,
+    )
+    assert np.isnan(iv.sdf_derivatives(np.array([[np.nan]], dtype="float32"))).all()
+
+
 if __name__ == "__main__":
     pytest.main()

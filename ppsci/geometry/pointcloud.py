@@ -19,6 +19,7 @@ from typing import Optional
 from typing import Tuple
 
 import numpy as np
+from scipy.spatial import cKDTree
 
 from ppsci.geometry import geometry
 from ppsci.utils import misc
@@ -47,8 +48,12 @@ class PointCloud(geometry.Geometry):
         boundary: Optional[Dict[str, np.ndarray]] = None,
         boundary_normal: Optional[Dict[str, np.ndarray]] = None,
     ):
+        if len(coord_keys) == 0:
+            raise ValueError("coord_keys must not be empty.")
         # Interior points
         self.interior = misc.convert_to_array(interior, coord_keys)
+        if self.interior.shape[0] == 0:
+            raise ValueError("interior points must not be empty.")
         self.len = self.interior.shape[0]
 
         # Boundary points
@@ -59,9 +64,19 @@ class PointCloud(geometry.Geometry):
         # Boundary normal points
         self.normal = boundary_normal
         if self.normal is not None:
-            self.normal = misc.convert_to_array(
-                self.normal, tuple(f"{key}_normal" for key in coord_keys)
-            )
+            if self.boundary is None:
+                raise ValueError(
+                    "boundary must be provided when boundary_normal is specified."
+                )
+            suffix_keys = tuple(f"{key}_normal" for key in coord_keys)
+            prefix_keys = tuple(f"normal_{key}" for key in coord_keys)
+            if all(k in self.normal for k in suffix_keys):
+                normal_keys = suffix_keys
+            elif all(k in self.normal for k in prefix_keys):
+                normal_keys = prefix_keys
+            else:
+                normal_keys = suffix_keys
+            self.normal = misc.convert_to_array(self.normal, normal_keys)
             if list(self.normal.shape) != list(self.boundary.shape):
                 raise ValueError(
                     f"boundary's shape({self.boundary.shape}) must equal "
@@ -69,11 +84,71 @@ class PointCloud(geometry.Geometry):
                 )
 
         self.input_keys = coord_keys
-        super().__init__(
-            len(coord_keys),
-            (np.amin(self.interior, axis=0), np.amax(self.interior, axis=0)),
-            np.inf,
+        self._interior_tree: Optional[cKDTree] = None
+        self._boundary_tree: Optional[cKDTree] = None
+        bbox = self._compute_bbox()
+        super().__init__(len(coord_keys), bbox, np.inf)
+
+    def _compute_bbox(self) -> Tuple[np.ndarray, np.ndarray]:
+        bmin = np.amin(self.interior, axis=0)
+        bmax = np.amax(self.interior, axis=0)
+        if self.boundary is not None and self.boundary.shape[0] > 0:
+            bmin = np.minimum(bmin, np.amin(self.boundary, axis=0))
+            bmax = np.maximum(bmax, np.amax(self.boundary, axis=0))
+        return (bmin, bmax)
+
+    def _invalidate_trees(self) -> None:
+        self._interior_tree = None
+        self._boundary_tree = None
+
+    def _get_ref_and_tree(self, kind: str) -> Tuple[np.ndarray, cKDTree]:
+        if kind == "interior":
+            if self._interior_tree is None:
+                self._interior_tree = cKDTree(
+                    np.asarray(self.interior, dtype=np.float64)
+                )
+            return self.interior, self._interior_tree
+        if self._boundary_tree is None:
+            self._boundary_tree = cKDTree(np.asarray(self.boundary, dtype=np.float64))
+        return self.boundary, self._boundary_tree
+
+    def _match_points(
+        self, x: np.ndarray, kind: str, atol: float = 1e-6
+    ) -> Tuple[np.ndarray, np.ndarray]:
+        """Find exact nearest matches within `atol` using a cached Chebyshev KD-tree."""
+        raw = np.asarray(x)
+        if raw.size == 0:
+            return np.zeros(0, dtype=bool), np.full(0, -1, dtype=np.int64)
+        x_arr = np.atleast_2d(raw)
+        n = x_arr.shape[0]
+        ref, tree = self._get_ref_and_tree(kind)
+        if ref.shape[0] == 0:
+            return np.zeros(n, dtype=bool), np.full(n, -1, dtype=np.int64)
+
+        finite = np.all(np.isfinite(x_arr), axis=1)
+        matched = np.zeros(n, dtype=bool)
+        indices = np.full(n, -1, dtype=np.int64)
+        if not np.any(finite):
+            return matched, indices
+
+        f_idx = np.flatnonzero(finite)
+        x_f64 = np.asarray(x_arr[f_idx], dtype=np.float64)
+        # Small relative pad prevents float64 rounding from missing borderline exact hits;
+        # the final `np.isclose` check preserves exact equality with elementwise comparison.
+        _, nn_idx = tree.query(
+            x_f64, k=1, p=np.inf, distance_upper_bound=atol * (1.0 + 1e-7)
         )
+        valid = nn_idx < ref.shape[0]
+        if np.any(valid):
+            v_pos = np.flatnonzero(valid)
+            cand_idx = nn_idx[v_pos]
+            ok = np.isclose(
+                x_arr[f_idx[v_pos]] - ref[cand_idx], 0, atol=atol
+            ).all(axis=1)
+            hit_pos = f_idx[v_pos[ok]]
+            matched[hit_pos] = True
+            indices[hit_pos] = cand_idx[ok]
+        return matched, indices
 
     @property
     def dim_keys(self):
@@ -81,33 +156,42 @@ class PointCloud(geometry.Geometry):
 
     def is_inside(self, x):
         # NOTE: point on boundary is included
-        return (
-            np.isclose((x[:, None, :] - self.interior[None, :, :]), 0, atol=1e-6)
-            .all(axis=2)
-            .any(axis=1)
-        )
+        inside, _ = self._match_points(x, "interior")
+        if self.boundary is not None and self.boundary.shape[0] > 0:
+            on_bnd, _ = self._match_points(x, "boundary")
+            return inside | on_bnd
+        return inside
 
     def on_boundary(self, x):
-        if not self.boundary:
+        if self.boundary is None:
             raise ValueError(
-                "self.boundary must be initialized" " when call 'on_boundary' function"
+                "self.boundary must be initialized when call 'on_boundary' function"
             )
-        return (
-            np.isclose(
-                (x[:, None, :] - self.boundary[None, :, :]),
-                0,
-                atol=1e-6,
+        on_bnd, _ = self._match_points(x, "boundary")
+        return on_bnd
+
+    def boundary_normal(self, x: np.ndarray) -> np.ndarray:
+        if self.boundary is None or self.normal is None:
+            raise ValueError(
+                "Both self.boundary and self.normal must be initialized "
+                "when calling 'boundary_normal'."
             )
-            .all(axis=2)
-            .any(axis=1)
-        )
+        raw = np.asarray(x)
+        if raw.size == 0:
+            return np.empty((0, self.ndim), dtype=self.normal.dtype)
+        x_arr = np.atleast_2d(raw)
+        out = np.zeros((x_arr.shape[0], self.ndim), dtype=self.normal.dtype)
+        on_bnd, idx = self._match_points(x_arr, "boundary")
+        if np.any(on_bnd):
+            out[on_bnd] = self.normal[idx[on_bnd]]
+        return out
 
     def translate(self, translation: np.ndarray) -> "PointCloud":
         """
         Translate the geometry by the given offset.
 
         Args:
-            translation (np.ndarray): Translation offset.The shape of translation must be the same as the shape of the interior points.
+            translation (np.ndarray): Translation offset with length equal to ndim.
 
         Returns:
             PointCloud: Translated point cloud.
@@ -135,10 +219,17 @@ class PointCloud(geometry.Geometry):
              [2.5 4.5]
              [3.  5. ]]
         """
-        for i, offset in enumerate(translation):
-            self.interior[:, i] += offset
-            if self.boundary:
-                self.boundary += offset
+        offset = np.asarray(translation, dtype=np.float64).ravel()
+        if offset.shape != (self.ndim,) or not np.all(np.isfinite(offset)):
+            raise ValueError(
+                f"translation must be finite with shape ({self.ndim},), "
+                f"but got {np.asarray(translation).shape}."
+            )
+        self.interior += offset.astype(self.interior.dtype)
+        if self.boundary is not None:
+            self.boundary += offset.astype(self.boundary.dtype)
+        self.bbox = self._compute_bbox()
+        self._invalidate_trees()
         return self
 
     def scale(self, scale: np.ndarray) -> "PointCloud":
@@ -146,7 +237,7 @@ class PointCloud(geometry.Geometry):
         Scale the geometry by the given factor.
 
         Args:
-            scale (np.ndarray): Scale factor.The shape of scale must be the same as the shape of the interior points.
+            scale (np.ndarray): Non-zero finite scale factor with length equal to ndim.
 
         Returns:
             PointCloud: Scaled point cloud.
@@ -174,12 +265,33 @@ class PointCloud(geometry.Geometry):
              [3.   0.75]
              [4.   1.  ]]
         """
-        for i, _scale in enumerate(scale):
-            self.interior[:, i] *= _scale
-            if self.boundary:
-                self.boundary[:, i] *= _scale
-            if self.normal:
-                self.normal[:, i] *= _scale
+        factors = np.asarray(scale, dtype=np.float64).ravel()
+        if (
+            factors.shape != (self.ndim,)
+            or not np.all(np.isfinite(factors))
+            or np.any(factors == 0.0)
+        ):
+            raise ValueError(
+                f"scale must be finite and non-zero with shape ({self.ndim},), "
+                f"but got {scale!r}."
+            )
+        self.interior *= factors.astype(self.interior.dtype)
+        if self.boundary is not None:
+            self.boundary *= factors.astype(self.boundary.dtype)
+        if self.normal is not None:
+            # Normals transform by the inverse-transpose of the linear map: n' = normalize(n / s).
+            n_f64 = self.normal.astype(np.float64) / factors
+            norms = np.linalg.norm(n_f64, axis=-1, keepdims=True)
+            nonzero = norms > 0.0
+            n_f64 = np.divide(n_f64, norms, out=np.zeros_like(n_f64), where=nonzero)
+            self.normal = n_f64.astype(self.normal.dtype)
+        self.bbox = self._compute_bbox()
+        self.diam = float(
+            np.linalg.norm(
+                self.bbox[1].astype(np.float64) - self.bbox[0].astype(np.float64)
+            )
+        )
+        self._invalidate_trees()
         return self
 
     def uniform_boundary_points(self, n: int):
@@ -267,7 +379,13 @@ class PointCloud(geometry.Geometry):
             [[0. ]
              [0.5]]
         """
-        return self.interior[:n]
+        if n < 0:
+            raise ValueError(f"n must be non-negative, but got {n}.")
+        assert n <= len(self.interior), (
+            f"number of sample points({n}) "
+            f"can't be more than that in points({len(self.interior)})"
+        )
+        return self.interior[:n].copy()
 
     def union(self, other):
         raise NotImplementedError(

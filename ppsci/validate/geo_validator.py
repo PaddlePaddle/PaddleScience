@@ -92,7 +92,9 @@ class GeometryValidator(base.Validator):
         self.num_timestamps = 1
         # TODO(sensen): Simplify code below
         if isinstance(geom, geometry.TimeXGeometry):
-            if geom.timedomain.num_timestamps is not None:
+            # `TimeDomain.num_timestamps` only exists when time_step/timestamps
+            # were provided; getattr keeps this a clean NotImplementedError.
+            if getattr(geom.timedomain, "num_timestamps", None) is not None:
                 if with_initial:
                     # include t0
                     self.num_timestamps = geom.timedomain.num_timestamps
