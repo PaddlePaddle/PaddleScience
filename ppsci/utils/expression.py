@@ -21,6 +21,7 @@ from typing import Optional
 from typing import Tuple
 
 import paddle
+import paddle.profiler as paddle_profiler
 from paddle import nn
 from paddle.framework import core
 
@@ -88,10 +89,12 @@ class ExpressionSolver(nn.Layer):
     """
 
     nvtx_flag: bool  # only for nsight analysis
+    profiler_flag: bool  # only for paddle profiler analysis
 
     def __init__(self):
         super().__init__()
         self.nvtx_flag = False
+        self.profiler_flag = False
 
     def forward(self, *args, **kwargs):
         raise NotImplementedError(
@@ -132,59 +135,69 @@ class ExpressionSolver(nn.Layer):
         for i, cst_name in enumerate(constraint):
             cst_obj = constraint[cst_name]
 
-            # model forward
             if self.nvtx_flag:  # only for nsight analysis
                 core.nvprof_nvtx_push(f"Constraint {cst_name}")
-
-            output_dict, data_dict = _model_forward(
-                model, input_dicts[i], expr_dicts[i]
+            profiler_event = (
+                paddle_profiler.RecordEvent(f"Constraint {cst_name}")
+                if self.profiler_flag
+                else None
             )
+            if profiler_event is not None:
+                profiler_event.begin()
 
-            # equation forward
-            for name, expr in expr_dicts[i].items():
-                output_dict[name] = expr(data_dict)
-
-            # put field 'area' into output_dict
-            if "area" in input_dicts[i]:
-                output_dict["area"] = input_dicts[i]["area"]
-
-            # clear differentiation cache
-            clear()
-
-            # compute loss for each constraint according to its' own output, label and weight
-            losses: Dict[str, "paddle.Tensor"] = cst_obj.loss(
-                output_dict,
-                label_dicts[i],
-                weight_dicts[i],
-            )
-
-            # Update losses into two dictionaries: 'losses_all' and 'losses_constraint'
-            #
-            # - 'losses_all': A flat dictionary of all individual loss components.
-            #   This will be sent to the loss aggregator for computing the final scalar loss.
-            # - 'losses_constraint': A grouped dictionary where losses are aggregated by constraint.
-            #   This will mainly be used for logging and monitoring purposes.
-            #
-            # NOTE: Structure overview
-            """
-            | Constraints       | constraint_1(name=pde)   | constraint_2 (name=bc)               | Usage          |
-            |-------------------|--------------------------|--------------------------------------|----------------|
-            | Loss items        | loss_1, loss_2           | loss_3, loss_4                       | /              |
-            | losses_all        | {loss_1: loss_1, loss_2: loss_2, loss_3: loss_3, loss_4:loss_4} | loss computing |
-            | losses_constraint | {pde: loss_1 + loss_2}   | {bc: loss_3 + loss_4}                | logging        |
-            """
-            losses_constraint[cst_name] = 0.0
-            for key in losses:
-                losses_constraint[cst_name] = (
-                    losses_constraint[cst_name] + losses[key].detach()
+            try:
+                # model forward
+                output_dict, data_dict = _model_forward(
+                    model, input_dicts[i], expr_dicts[i]
                 )
-                if key in losses_all:
-                    losses_all[key] = losses_all[key] + losses[key]
-                else:
-                    losses_all[key] = losses[key]
 
-            if self.nvtx_flag:  # only for nsight analysis
-                core.nvprof_nvtx_pop()
+                # equation forward
+                for name, expr in expr_dicts[i].items():
+                    output_dict[name] = expr(data_dict)
+
+                # put field 'area' into output_dict
+                if "area" in input_dicts[i]:
+                    output_dict["area"] = input_dicts[i]["area"]
+
+                # clear differentiation cache
+                clear()
+
+                # compute loss for each constraint according to its' own output, label and weight
+                losses: Dict[str, "paddle.Tensor"] = cst_obj.loss(
+                    output_dict,
+                    label_dicts[i],
+                    weight_dicts[i],
+                )
+
+                # Update losses into two dictionaries: 'losses_all' and 'losses_constraint'
+                #
+                # - 'losses_all': A flat dictionary of all individual loss components.
+                #   This will be sent to the loss aggregator for computing the final scalar loss.
+                # - 'losses_constraint': A grouped dictionary where losses are aggregated by constraint.
+                #   This will mainly be used for logging and monitoring purposes.
+                #
+                # NOTE: Structure overview
+                """
+                | Constraints       | constraint_1(name=pde)   | constraint_2 (name=bc)               | Usage          |
+                |-------------------|--------------------------|--------------------------------------|----------------|
+                | Loss items        | loss_1, loss_2           | loss_3, loss_4                       | /              |
+                | losses_all        | {loss_1: loss_1, loss_2: loss_2, loss_3: loss_3, loss_4:loss_4} | loss computing |
+                | losses_constraint | {pde: loss_1 + loss_2}   | {bc: loss_3 + loss_4}                | logging        |
+                """
+                losses_constraint[cst_name] = 0.0
+                for key in losses:
+                    losses_constraint[cst_name] = (
+                        losses_constraint[cst_name] + losses[key].detach()
+                    )
+                    if key in losses_all:
+                        losses_all[key] = losses_all[key] + losses[key]
+                    else:
+                        losses_all[key] = losses[key]
+            finally:
+                if profiler_event is not None:
+                    profiler_event.end()
+                if self.nvtx_flag:  # only for nsight analysis
+                    core.nvprof_nvtx_pop()
 
         return losses_all, losses_constraint
 

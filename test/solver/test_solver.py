@@ -13,9 +13,13 @@
 # limitations under the License.
 
 import gc
+import json
+import logging
 import math
+import re
 import subprocess
 import sys
+from contextlib import contextmanager
 from contextlib import nullcontext
 from types import SimpleNamespace
 
@@ -821,6 +825,48 @@ def test_solver_nvtx_flag_starts_profiler(tmp_path, monkeypatch, device):
     assert started == ["start"]
 
 
+@pytest.mark.parametrize("iters_per_epoch", [1, 5])
+def test_solver_profiler_flag_writes_stage_trace(
+    tmp_path, monkeypatch, device, iters_per_epoch
+):
+    """PROFILER=1 records the first epoch, exports one trace, and finishes training."""
+    monkeypatch.setenv("PROFILER", "1")
+    model = _make_model()
+    solver = ppsci.solver.Solver(
+        model,
+        {"EQ": _make_interior_constraint(iters_per_epoch=iters_per_epoch)},
+        output_dir=str(tmp_path),
+        optimizer=_make_optimizer(model),
+        epochs=2,
+        iters_per_epoch=iters_per_epoch,
+        log_freq=100,
+        device=device,
+    )
+    solver.train()
+
+    assert solver.global_step == 2 * iters_per_epoch
+    assert solver._profiler is None
+    assert not solver.forward_helper.profiler_flag
+    trace_files = list((tmp_path / "profiler_log").glob("*.paddle_trace.json"))
+    assert len(trace_files) == 1
+    trace = json.loads(trace_files[0].read_text())
+    events = [e for e in trace["traceEvents"] if e and e.get("ph") == "X"]
+    stage_names = {
+        e["name"].split("[")[0]
+        for e in events
+        if e.get("cat") == "PythonUserDefined"
+    }
+    assert {
+        "Training iteration",
+        "Data load",
+        "Loss computation",
+        "Constraint EQ",
+        "Loss aggregator",
+        "Loss backward",
+        "Optimizer update",
+    } <= stage_names
+
+
 def test_lbfgs_epoch_func_steps_iter_scheduler_and_allreduces(tmp_path, monkeypatch, device):
     """LBFGS path covers the online-scheduler step and DDP all-reduce call."""
     from ppsci.solver import train as train_module
@@ -1024,6 +1070,25 @@ def test_solver_save_latest_defaults_to_true_without_cfg(tmp_path):
 
     with pytest.raises(TypeError):
         ppsci.solver.Solver(model, device="cpu", save_latest=False)
+
+
+def test_solver_find_unused_parameters_from_cfg(tmp_path):
+    """`find_unused_parameters` defaults to False and is only configurable via `cfg.TRAIN`."""
+    model = _make_model()
+    solver_default = ppsci.solver.Solver(model, output_dir=str(tmp_path), device="cpu")
+    assert solver_default.find_unused_parameters is False
+
+    with pytest.raises(TypeError):
+        ppsci.solver.Solver(model, device="cpu", find_unused_parameters=True)
+
+    cfg = _make_solver_cfg(str(tmp_path), device="cpu")
+    assert cfg.TRAIN.find_unused_parameters is False
+    solver_cfg_default = ppsci.solver.Solver(model, cfg=cfg)
+    assert solver_cfg_default.find_unused_parameters is False
+
+    cfg.TRAIN.find_unused_parameters = True
+    solver_cfg = ppsci.solver.Solver(model, cfg=cfg)
+    assert solver_cfg.find_unused_parameters is True
 
 
 def test_solver_rejects_grad_norm_with_to_static(tmp_path):
@@ -1306,6 +1371,127 @@ def test_solver_eval_with_supervised_validator(tmp_path, device):
     assert metric_group["MSE"]["u"] == pytest.approx(cur_metric, abs=0.0)
     # `eval` is decorated to restore the previous training state.
     assert model.training is True
+
+
+@contextmanager
+def _capture_ppsci_log(log_file):
+    ppsci_logger = logging.getLogger("ppsci")
+    previous_handlers = ppsci_logger.handlers[:]
+    previous_level = ppsci_logger.level
+    previous_propagate = ppsci_logger.propagate
+    previous_logger = ppsci.utils.logger._logger
+    try:
+        ppsci.utils.logger.init_logger(log_file=str(log_file))
+        yield log_file
+    finally:
+        for handler in ppsci_logger.handlers:
+            if handler not in previous_handlers:
+                handler.close()
+        ppsci_logger.handlers = previous_handlers
+        ppsci_logger.setLevel(previous_level)
+        ppsci_logger.propagate = previous_propagate
+        ppsci.utils.logger._logger = previous_logger
+
+
+@pytest.mark.parametrize("compute_metric_by_batch", [False, True])
+def test_solver_eval_logs_metrics_in_scientific_notation(
+    tmp_path, compute_metric_by_batch
+):
+    """Eval logs format loss and metrics with `.4e` so tiny values stay visible."""
+    model = _make_model()
+    with paddle.no_grad():
+        for param in model.parameters():
+            param.zero_()
+
+    num_samples = 12
+    input_data = {
+        "x": np.zeros((num_samples, 1), dtype="float32"),
+        "y": np.zeros((num_samples, 1), dtype="float32"),
+    }
+    label_data = {"u": np.full((num_samples, 1), 1.5e-3, dtype="float32")}
+    dataset = ppsci.data.dataset.NamedArrayDataset(input_data, label_data)
+    validator = ppsci.validate.SupervisedValidator(
+        {
+            "dataset": dataset,
+            "batch_size": 8,
+            "sampler": {
+                "name": "BatchSampler",
+                "drop_last": False,
+                "shuffle": False,
+            },
+        },
+        ppsci.loss.MSELoss("mean"),
+        {"u": lambda out: out["u"]},
+        metric={"MSE": ppsci.metric.MSE(keep_batch=compute_metric_by_batch)},
+        name="sup",
+    )
+    solver = ppsci.solver.Solver(
+        model,
+        validator={"sup": validator},
+        output_dir=str(tmp_path),
+        epochs=1,
+        log_freq=1,
+        compute_metric_by_batch=compute_metric_by_batch,
+        device="cpu",
+    )
+
+    with _capture_ppsci_log(tmp_path / "eval.log") as log_file:
+        cur_metric, _ = solver.eval(epoch_id=1)
+
+    expected = f"{cur_metric:.4e}"
+    assert expected == "2.2500e-06"
+
+    lines = log_file.read_text().splitlines()
+    iter_lines = [line for line in lines if "[Eval][Epoch 1/1][Iter " in line]
+    avg_lines = [line for line in lines if "[Eval][Epoch 1][Avg] " in line]
+
+    assert len(iter_lines) == 2
+    for line in iter_lines:
+        assert f"sup/loss: {expected}" in line
+        assert re.search(r"batch_cost: \d+\.\d{5}s", line)
+    assert len(avg_lines) == 1
+    assert f"sup/loss: {expected}, sup/MSE.u: {expected}" in avg_lines[0]
+
+
+def test_solver_train_logs_stay_fixed_point_while_eval_uses_scientific_notation(
+    tmp_path,
+):
+    """Only eval logging uses `.4e`; train logging keeps `.5f`."""
+    model = _make_model()
+    validator = _make_supervised_validator(num_samples=8)
+    solver = ppsci.solver.Solver(
+        model,
+        {"EQ": _make_interior_constraint(iters_per_epoch=1, batch_size=8)},
+        output_dir=str(tmp_path),
+        optimizer=_make_optimizer(model),
+        validator={"sup": validator},
+        epochs=1,
+        iters_per_epoch=1,
+        eval_during_train=True,
+        eval_freq=1,
+        log_freq=1,
+        device="cpu",
+    )
+
+    with _capture_ppsci_log(tmp_path / "train.log") as log_file:
+        solver.train()
+
+    lines = log_file.read_text().splitlines()
+    train_lines = [line for line in lines if "[Train][Epoch 1/1][Iter 1/1] " in line]
+    eval_iter_lines = [line for line in lines if "[Eval][Epoch 1/1][Iter 1/1] " in line]
+    eval_avg_lines = [line for line in lines if "[Eval][Epoch 1][Avg] " in line]
+
+    assert len(train_lines) == 1
+    assert re.search(
+        r"lr: \d+\.\d{5}, loss: \d+\.\d{5}, EQ: \d+\.\d{5}", train_lines[0]
+    )
+    assert len(eval_iter_lines) == 1
+    assert re.search(r"sup/loss: \d\.\d{4}e[+-]\d{2}", eval_iter_lines[0])
+    assert len(eval_avg_lines) == 1
+    assert re.search(
+        r"sup/loss: \d\.\d{4}e[+-]\d{2}, sup/MSE\.u: \d\.\d{4}e[+-]\d{2}",
+        eval_avg_lines[0],
+    )
 
 
 def test_solver_rejects_metric_keep_batch_mismatch(tmp_path):

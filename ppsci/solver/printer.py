@@ -52,7 +52,7 @@ def update_eval_loss(
 ):
     for key in loss_dict:
         if key not in solver.eval_output_info:
-            solver.eval_output_info[key] = misc.AverageMeter(key, "7.5f")
+            solver.eval_output_info[key] = misc.AverageMeter(key, ".4e")
         solver.eval_output_info[key].update(float(loss_dict[key]), batch_size)
 
 
@@ -160,10 +160,7 @@ def log_eval_info(
     iter_id: int,
 ):
     metric_msg = ", ".join(
-        [
-            f"{key}: {solver.eval_output_info[key].avg:.5f}"
-            for key in solver.eval_output_info
-        ]
+        [solver.eval_output_info[key].mean for key in solver.eval_output_info]
     )
 
     time_msg = ", ".join(

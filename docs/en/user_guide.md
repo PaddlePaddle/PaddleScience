@@ -626,10 +626,12 @@ In the daily training of models, there may be cases where training is interrupte
 
 === "Method 1: Command Line Specification [Recommended]"
 
-    If the `cfg` parameter is passed for `Solver` construction in the case code, you can specify `TRAIN.checkpoint_path` as the path where `latest.*` is located (recommended to wrap with `\'`) after the training command, and then execute it, avoiding modifying the case code.
+    If the `cfg` parameter is passed for `Solver` construction in the case code, you can specify `TRAIN.checkpoint_path` as the path where `latest.*` is located (recommended to wrap with `\'`) after the training command, and then execute it, avoiding modifying the case code. The shorter alias `ckpt` is equivalent and is interpolated into `TRAIN.checkpoint_path` during config parsing.
 
     ``` sh
     python example.py {++TRAIN.checkpoint_path=\'/path/to/latest\'++}
+    # or
+    python example.py {++ckpt=\'/path/to/latest\'++}
     ```
 
 === "Method 2: Modify Code"
@@ -657,10 +659,12 @@ Transfer learning is a widely used and low-cost training method to improve model
 
 === "Method 1: Command Line Specification [Recommended]"
 
-    If the `cfg` parameter is passed for `Solver` construction in the case code, you can specify `TRAIN.pretrained_model_path` as the path where pre-trained weights are located (recommended to wrap with `\'`) after the training command, and then execute it, avoiding modifying the case code.
+    If the `cfg` parameter is passed for `Solver` construction in the case code, you can specify `TRAIN.pretrained_model_path` as the path where pre-trained weights are located (recommended to wrap with `\'`) after the training command, and then execute it, avoiding modifying the case code. The shorter alias `pretrain` is equivalent and is interpolated into the `pretrained_model_path` field during config parsing.
 
     ``` sh
     python example.py {++TRAIN.pretrained_model_path=\'/path/to/pretrain\'++}
+    # or
+    python example.py {++pretrain=\'/path/to/pretrain\'++}
     ```
 
 === "Method 2: Manually Load Pre-trained Model"
@@ -706,10 +710,12 @@ After the model training is completed, if you want to manually evaluate the accu
 
 === "Method 1: Command Line Specification [Recommended]"
 
-    If the `cfg` parameter is passed for `Solver` construction in the case code, you can specify `EVAL.pretrained_model_path` as the path where the model weights to be evaluated are located (recommended to wrap with `\'`) through the command line, and specify the mode as `eval`, then execute the evaluation command, avoiding modifying the case code.
+    If the `cfg` parameter is passed for `Solver` construction in the case code, you can specify `EVAL.pretrained_model_path` as the path where the model weights to be evaluated are located (recommended to wrap with `\'`) through the command line, and specify the mode as `eval`, then execute the evaluation command, avoiding modifying the case code. The shorter alias `pretrain` is equivalent and is interpolated into `EVAL.pretrained_model_path` during config parsing.
 
     ``` sh
     python example.py {++mode=eval EVAL.pretrained_model_path=\'/path/to/pretrain\'++}
+    # or
+    python example.py {++mode=eval pretrain=\'/path/to/pretrain\'++}
     ```
 
 === "Method 2: Modify Code"

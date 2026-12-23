@@ -27,6 +27,7 @@ from typing import Union
 
 import paddle
 import paddle.distributed as dist
+import paddle.profiler as paddle_profiler
 from paddle.distributed.fleet.utils import hybrid_parallel_util as hpu
 from paddle.framework import core
 
@@ -42,45 +43,97 @@ if TYPE_CHECKING:
 
 
 class _StepTimer:
-    """Tracks per-iteration batch/stage wall time and optional NVTX ranges."""
+    """Measure wall time for training batches and stages.
+
+    `step` wraps one training iteration and updates `batch_cost` and stage meters.
+    If `profiler` is not None, `_StepTimer` records a `PythonUserDefined`
+    "Training iteration" span, records each `range` span, and steps the profiler
+    once per iteration.
+    """
 
     def __init__(
         self,
         meters: Dict[str, misc.AverageMeter],
         nvtx: bool = False,
         sync: bool = False,
+        profiler: Optional[paddle_profiler.Profiler] = None,
     ):
         self._meters = meters
         self._nvtx = nvtx
         self._sync = sync
+        self._profiler = profiler
         self._accum: Dict[str, float] = {}
 
     @contextlib.contextmanager
-    def step(self):
-        self._accum = {"reader_cost": 0.0}
-        with misc.Timer(auto_print=False, sync=self._sync) as timer:
-            yield
-        self._meters["batch_cost"].update(timer.interval)
-        for name, cost in self._accum.items():
-            self._meters[name].update(cost)
+    def step(self, nvtx_name: str = ""):
+        """Wrap one training iteration to time it and step the profiler.
 
-    def range(self, nvtx_name: str, meter: Optional[str] = None):
-        if not self._nvtx and meter is None:
-            return contextlib.nullcontext()
-        return self._range(nvtx_name, meter)
+        Args:
+            nvtx_name (str, optional): NVTX span label for this iteration.
+                Defaults to "".
+        """
+        # Reset stage totals and seed reader_cost so its meter always updates.
+        self._accum = {"reader_cost": 0.0}
+
+        with self._nvtx_span(nvtx_name, enabled=bool(nvtx_name)):
+            # Close the profiler span before profiler.step() runs.
+            with self._profiler_span("Training iteration"):
+                with misc.Timer(auto_print=False, sync=self._sync) as timer:
+                    yield
+
+            # Update meters and step the profiler only if the iteration succeeds.
+            self._meters["batch_cost"].update(timer.interval)
+            for name, cost in self._accum.items():
+                self._meters[name].update(cost)
+            if self._profiler is not None:
+                self._profiler.step()
 
     @contextlib.contextmanager
-    def _range(self, nvtx_name: str, meter: Optional[str]):
-        if self._nvtx:
-            core.nvprof_nvtx_push(nvtx_name)
-        try:
-            with misc.Timer(auto_print=False, sync=False) as timer:
+    def range(self, name: str, meter: Optional[str] = None):
+        """Measure wall time and emit NVTX/profiler spans for one stage.
+
+        Args:
+            name (str): NVTX and Paddle profiler span name.
+            meter (Optional[str], optional): AverageMeter key to accumulate wall
+                time into. Defaults to None.
+        """
+        # Skip context setup if NVTX, profiler, and meter are off.
+        if not self._nvtx and meter is None and self._profiler is None:
+            yield
+            return
+
+        with self._nvtx_span(name), self._profiler_span(name):
+            if meter is None:
                 yield
-        finally:
-            if meter is not None:
+                return
+
+            # Skip per-stage GPU sync to avoid sync overhead.
+            # Wrap timer in try so finally still records timer.interval on error.
+            timer = misc.Timer(auto_print=False, sync=False)
+            try:
+                with timer:
+                    yield
+            finally:
                 self._accum[meter] = self._accum.get(meter, 0.0) + timer.interval
-            if self._nvtx:
-                core.nvprof_nvtx_pop()
+
+    @contextlib.contextmanager
+    def _nvtx_span(self, name: str, enabled: bool = True):
+        """Push and pop an NVTX span if `self._nvtx` and `enabled` are True."""
+        if not (self._nvtx and enabled):
+            yield
+            return
+
+        core.nvprof_nvtx_push(name)
+        try:
+            yield
+        finally:
+            core.nvprof_nvtx_pop()
+
+    def _profiler_span(self, name: str):
+        """Return a Paddle profiler span, or a no-op if `self._profiler` is None."""
+        if self._profiler is None:
+            return contextlib.nullcontext()
+        return paddle_profiler.RecordEvent(name)
 
 
 def _compute_batch_size(
@@ -138,6 +191,46 @@ def _fetch_batch(solver: "solver.Solver", timer: _StepTimer):
     return input_dicts, label_dicts, weight_dicts, total_batch_size
 
 
+def _can_use_ddp_reducer(solver: "solver.Solver", loss: Any) -> bool:
+    """Return True if `solver.model._reducer` can sync gradients for `loss`.
+
+    Only handles a single `paddle.DataParallel` model with an autograd-backed
+    `Tensor` loss and no reentrant `recompute` nodes (which hide parameters
+    under `no_grad()`). `ModelList`, custom non-Tensor losses (e.g. `PCGrad`),
+    and reentrant `recompute` fall back to `hpu.fused_allreduce_gradients`.
+    """
+    if not (
+        isinstance(solver.model, paddle.DataParallel)
+        and hasattr(solver.model, "_reducer")
+        and isinstance(loss, paddle.Tensor)
+        and not loss.stop_gradient
+        and loss.grad_fn is not None
+    ):
+        return False
+
+    cached = getattr(solver, "_can_use_ddp_reducer", None)
+    if cached is not None:
+        return cached
+
+    visited = set()
+    stack = [loss.grad_fn]
+    while stack:
+        node = stack.pop()
+        if node is None:
+            continue
+        ptr = node.node_ptr()
+        if ptr in visited:
+            continue
+        visited.add(ptr)
+        if "RecomputeFunction" in node.name():
+            solver._can_use_ddp_reducer = False
+            return False
+        stack.extend(node.next_functions)
+
+    solver._can_use_ddp_reducer = True
+    return True
+
+
 def _forward_backward(
     solver: "solver.Solver",
     expr_dicts: Sequence[Dict[str, Callable]],
@@ -146,15 +239,14 @@ def _forward_backward(
     weight_dicts: Sequence[Optional[Dict[str, Any]]],
     timer: _StepTimer,
     retain_graph: bool = False,
-) -> Tuple[
-    paddle.Tensor, Dict[str, paddle.Tensor], Optional[paddle.Tensor]
-]:
+    sync_grads: bool = False,
+) -> Tuple[paddle.Tensor, Dict[str, paddle.Tensor], Optional[paddle.Tensor]]:
     """Run all computation between batch fetching and parameter updating.
 
     This includes every Constraint's forward and loss computation, aggregation
-    of all component losses, optional loss scaling for AMP, and backward
-    propagation. Optimizer stepping and gradient clearing are intentionally left
-    to the caller.
+    of all component losses, optional loss scaling for AMP, backward
+    propagation, and optional DDP gradient synchronization. Optimizer stepping
+    and gradient clearing are intentionally left to the caller.
 
     Args:
         solver: Solver owning the model, Constraints, and loss aggregator.
@@ -164,13 +256,22 @@ def _forward_backward(
         weight_dicts: Weight mappings for all Constraints.
         timer: Timer used to instrument loss computation, aggregation, and backward.
         retain_graph: Whether to retain the autograd graph after backward.
+        sync_grads: Whether to synchronize DDP gradients during backward.
+            When True, call `EagerReducer.prepare_for_backward` on the final
+            loss before `backward()` to overlap AllReduce with backward
+            computation. Fall back to `hpu.fused_allreduce_gradients` when
+            `EagerReducer` cannot run safely.
 
     Returns:
         A tuple containing the aggregated total loss, detached losses keyed by
         Constraint name, and the scaled total loss used by AMP. The last item is
         None when AMP is disabled.
     """
-    # forward for every constraint, including model and equation expression
+    # Keep `no_sync` active across both forward and backward so neither
+    # multi-constraint forward passes nor mid-backward recomputation re-enters
+    # `DataParallel.forward` and arms `EagerReducer` prematurely.
+    total_loss_scaled: Optional[paddle.Tensor] = None
+    use_ddp_reducer = False
     with solver.no_sync_context_manager(solver.world_size > 1, solver.model):
         with solver.autocast_context_manager(solver.use_amp, solver.amp_level):
             with timer.range("Loss computation"):
@@ -193,21 +294,32 @@ def _forward_backward(
                 if solver.update_freq > 1:
                     total_loss = total_loss / solver.update_freq
 
-        # backward
+        # backward (and overlapped DDP gradient reduction when `sync_grads` is True)
         with timer.range("Loss backward"):
-            total_loss_scaled: Optional[paddle.Tensor] = None
             if solver.use_amp:
                 total_loss_scaled = solver.scaler.scale(total_loss)
-                total_loss_scaled.backward(retain_graph=retain_graph)
+                loss_for_backward = total_loss_scaled
             else:
-                total_loss.backward(retain_graph=retain_graph)
+                loss_for_backward = total_loss
+
+            use_ddp_reducer = sync_grads and _can_use_ddp_reducer(
+                solver, loss_for_backward
+            )
+            if use_ddp_reducer:
+                solver.model._reducer.prepare_for_backward([loss_for_backward])
+
+            loss_for_backward.backward(retain_graph=retain_graph)
+
+    if sync_grads and not use_ddp_reducer:
+        with timer.range("Gradient allreduce"):
+            hpu.fused_allreduce_gradients(list(solver.model.parameters()), None)
 
     return total_loss, losses_constraint, total_loss_scaled
 
 
 def train_epoch_func(
     solver: "solver.Solver", epoch_id: int, log_freq: int
-) -> Optional[bool]:
+) -> bool:
     """Train program for one epoch.
 
     Args:
@@ -216,13 +328,18 @@ def train_epoch_func(
         log_freq (int): Log training information every `log_freq` steps.
 
     Returns:
-        Optional[bool]: None; only L-BFGS training may request early termination.
+        bool: Whether training reached `solver.max_steps` and should stop early.
     """
     # collect output expressions for every constraint
     expr_dicts = tuple(
         _constraint.output_expr for _constraint in solver.constraint.values()
     )
-    timer = _StepTimer(solver.train_time_info, solver.nvtx_flag, solver.benchmark_flag)
+    timer = _StepTimer(
+        solver.train_time_info,
+        solver.nvtx_flag,
+        solver.benchmark_flag,
+        profiler=solver._profiler,
+    )
 
     # create the graph runner once and reuse it across epochs
     graph_runner = getattr(solver, "_cuda_graph_runner", None)
@@ -230,21 +347,22 @@ def train_epoch_func(
         graph_runner = _CudaGraphStepRunner(_forward_backward, solver.update_freq)
         solver._cuda_graph_runner = graph_runner
 
-    # select CUDA Graph execution or the ordinary eager path
-    forward_backward = (
-        graph_runner.run if graph_runner is not None else _forward_backward
-    )
-
     for iter_id in range(1, solver.iters_per_epoch + 1):
+        if solver.global_step >= solver.max_steps:
+            break
         solver._invoke_callbacks_on_iter_begin()
-        with timer.range(f"Training iteration {solver.global_step + 1}"):
-            with timer.step():
-                input_dicts, label_dicts, weight_dicts, total_batch_size = _fetch_batch(
-                    solver, timer
-                )
+        with timer.step(f"Training iteration {solver.global_step + 1}"):
+            input_dicts, label_dicts, weight_dicts, total_batch_size = _fetch_batch(
+                solver, timer
+            )
 
-                # forward and backward for every constraint, including loss aggregation
-                total_loss, losses_constraint, total_loss_scaled = forward_backward(
+            is_update_step = (
+                iter_id % solver.update_freq == 0 or iter_id == solver.iters_per_epoch
+            )
+
+            # forward and backward for every constraint, including loss aggregation
+            if graph_runner is not None:
+                total_loss, losses_constraint, total_loss_scaled = graph_runner.run(
                     solver,
                     expr_dicts,
                     input_dicts,
@@ -252,55 +370,65 @@ def train_epoch_func(
                     weight_dicts,
                     timer,
                 )
+            else:
+                total_loss, losses_constraint, total_loss_scaled = _forward_backward(
+                    solver,
+                    expr_dicts,
+                    input_dicts,
+                    label_dicts,
+                    weight_dicts,
+                    timer,
+                    sync_grads=solver.world_size > 1 and is_update_step,
+                )
 
-                # update parameters
-                if (
-                    iter_id % solver.update_freq == 0
-                    or iter_id == solver.iters_per_epoch
-                ):
-                    with timer.range("Optimizer update"):
-                        if solver.world_size > 1:
-                            # fuse + allreduce manually before optimization if use DDP + no_sync
-                            # details in https://github.com/PaddlePaddle/Paddle/issues/48898#issuecomment-1343838622
-                            hpu.fused_allreduce_gradients(
-                                list(solver.model.parameters()), None
-                            )
-                        if solver.use_amp:
-                            assert total_loss_scaled is not None
-                            solver.scaler.minimize(solver.optimizer, total_loss_scaled)
-                        else:
-                            solver.optimizer.step()
+            # update parameters
+            if is_update_step:
+                if solver.world_size > 1 and graph_runner is not None:
+                    # CUDA Graph capture disables Paddle's stream-safe allocator,
+                    # so multi-bucket EagerReducer capture is not stream-safe;
+                    # keep gradient allreduce outside the captured graph.
+                    with timer.range("Gradient allreduce"):
+                        hpu.fused_allreduce_gradients(
+                            list(solver.model.parameters()), None
+                        )
 
-                    if graph_runner is None:
-                        solver.optimizer.clear_grad()
-                    elif solver.update_freq > 1:
-                        # CUDA Graph with gradient accumulation: the captured
-                        # backward accumulates into the pre-existing gradient
-                        # buffers, so zero them in place (not clear_grad, which
-                        # would release them) to start the next accumulation cycle.
-                        _zero_grads_inplace(solver)
+                with timer.range("Optimizer update"):
+                    if solver.use_amp:
+                        assert total_loss_scaled is not None
+                        solver.scaler.minimize(solver.optimizer, total_loss_scaled)
+                    else:
+                        solver.optimizer.step()
 
-                # update learning rate by step
-                # a plain `paddle.optimizer.lr.LRScheduler` has no `by_epoch` attribute;
-                # treat it as iter-based (Paddle steps it per iteration)
-                if solver.lr_scheduler is not None and not getattr(
-                    solver.lr_scheduler, "by_epoch", False
-                ):
-                    solver.lr_scheduler.step()
+                if graph_runner is None:
+                    solver.optimizer.clear_grad()
+                elif solver.update_freq > 1:
+                    # CUDA Graph with gradient accumulation: the captured
+                    # backward accumulates into the pre-existing gradient
+                    # buffers, so zero them in place (not clear_grad, which
+                    # would release them) to start the next accumulation cycle.
+                    _zero_grads_inplace(solver)
 
-                # Single end-of-step D2H loss sync: drains GPU backward/step before
-                # timer.step() finishes batch_cost so the next iteration's reader_cost is accurate.
-                loss_dict = {"loss": total_loss, **losses_constraint}
-                printer.update_train_loss(solver, loss_dict, total_batch_size)
-
-            # log training information (excluded from batch_cost)
-            solver.global_step += 1
-            if (
-                solver.global_step % log_freq == 0
-                or solver.global_step == 1
-                or solver.global_step == solver.max_steps
+            # update learning rate by step
+            # a plain `paddle.optimizer.lr.LRScheduler` has no `by_epoch` attribute;
+            # treat it as iter-based (Paddle steps it per iteration)
+            if solver.lr_scheduler is not None and not getattr(
+                solver.lr_scheduler, "by_epoch", False
             ):
-                printer.log_train_info(solver, total_batch_size, epoch_id, iter_id)
+                solver.lr_scheduler.step()
+
+            # Single end-of-step D2H loss sync: drains GPU backward/step before
+            # timer.step() finishes batch_cost so the next iteration's reader_cost is accurate.
+            loss_dict = {"loss": total_loss, **losses_constraint}
+            printer.update_train_loss(solver, loss_dict, total_batch_size)
+
+        # log training information (excluded from batch_cost)
+        solver.global_step += 1
+        if (
+            solver.global_step % log_freq == 0
+            or solver.global_step == 1
+            or solver.global_step == solver.max_steps
+        ):
+            printer.log_train_info(solver, total_batch_size, epoch_id, iter_id)
 
         if solver.nvtx_flag:  # only for nsight analysis
             NVTX_STOP_ITER = 25
@@ -313,6 +441,8 @@ def train_epoch_func(
                 sys.exit(0)
 
         solver._invoke_callbacks_on_iter_end()
+
+    return solver.global_step >= solver.max_steps
 
 
 def _lbfgs_inner_iters(optimizer) -> Optional[int]:
@@ -384,7 +514,8 @@ def train_LBFGS_epoch_func(
 
     Training stops early (this function returns ``True``) once an outer step
     consumes no inner L-BFGS iteration, i.e. the optimizer returns straight from
-    its gradient optimality check without updating parameters.
+    its gradient optimality check without updating parameters, or when
+    ``solver.global_step`` reaches ``solver.max_steps``.
 
     Args:
         solver (solver.Solver): Main solver.
@@ -392,18 +523,26 @@ def train_LBFGS_epoch_func(
         log_freq (int): Log training information every `log_freq` steps.
 
     Returns:
-        bool: Whether L-BFGS converged and training should stop early.
+        bool: Whether training should stop early because L-BFGS converged or
+            ``solver.global_step`` reached ``solver.max_steps``.
     """
     expr_dicts = tuple(
         _constraint.output_expr for _constraint in solver.constraint.values()
     )
-    timer = _StepTimer(solver.train_time_info, sync=solver.benchmark_flag)
+    timer = _StepTimer(
+        solver.train_time_info,
+        sync=solver.benchmark_flag,
+        profiler=solver._profiler,
+    )
     # empty optimizer state before the first step means the counter is 0
     prev_n_iter = _lbfgs_inner_iters(solver.optimizer) or 0
 
     for iter_id in range(1, solver.iters_per_epoch + 1):
+        if solver.global_step >= solver.max_steps:
+            break
+
         solver._invoke_callbacks_on_iter_begin()
-        with timer.step():
+        with timer.step(f"Training iteration {solver.global_step + 1}"):
             input_dicts, label_dicts, weight_dicts, total_batch_size = _fetch_batch(
                 solver, timer
             )
@@ -430,18 +569,23 @@ def train_LBFGS_epoch_func(
                     label_dicts,
                     weight_dicts,
                     timer,
+                    sync_grads=solver.world_size > 1,
                 )
                 loss_dict.update({"loss": total_loss.detach(), **losses_constraint})
 
-                if solver.world_size > 1:
-                    # fuse + allreduce manually before optimization if use DDP model
-                    # details in https://github.com/PaddlePaddle/Paddle/issues/48898#issuecomment-1343838622
-                    hpu.fused_allreduce_gradients(list(solver.model.parameters()), None)
+                # Average the scalar loss across ranks so L-BFGS line search and
+                # tolerance checks see the global objective matching averaged grads.
+                loss_for_lbfgs = total_loss.detach()
+                if solver.world_size > 1 and dist.is_initialized():
+                    loss_for_lbfgs = loss_for_lbfgs.clone()
+                    dist.all_reduce(loss_for_lbfgs, op=dist.ReduceOp.SUM)
+                    loss_for_lbfgs = loss_for_lbfgs / solver.world_size
 
-                return total_loss
+                return loss_for_lbfgs
 
             # update parameters
-            solver.optimizer.step(closure)
+            with timer.range("Optimizer update"):
+                solver.optimizer.step(closure)
 
             curr_n_iter = _lbfgs_inner_iters(solver.optimizer)
             spent_inner_iters = (
@@ -480,4 +624,4 @@ def train_LBFGS_epoch_func(
             )
             return True
 
-    return False
+    return solver.global_step >= solver.max_steps

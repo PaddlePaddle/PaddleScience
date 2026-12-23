@@ -626,10 +626,12 @@ PaddleScience 提供了多种推理配置组合，可通过命令行进行组合
 
 === "方式1: 命令行指定[推荐]"
 
-    若在案例代码中，为 `Solver` 构建时传递了 `cfg` 参数，则可以在训练命令后指定 `TRAIN.checkpoint_path` 为 `latest.*` 的所在路径（建议用`\'`包裹），再执行即可，免去修改案例代码。
+    若在案例代码中，为 `Solver` 构建时传递了 `cfg` 参数，则可以在训练命令后指定 `TRAIN.checkpoint_path` 为 `latest.*` 的所在路径（建议用`\'`包裹），再执行即可，免去修改案例代码。也可以使用等价的短参数 `ckpt`。配置解析时会把 `ckpt` 插值到 `TRAIN.checkpoint_path`。
 
     ``` sh
     python example.py {++TRAIN.checkpoint_path=\'/path/to/latest\'++}
+    # or
+    python example.py {++ckpt=\'/path/to/latest\'++}
     ```
 
 === "方式2: 修改代码"
@@ -657,10 +659,12 @@ PaddleScience 提供了多种推理配置组合，可通过命令行进行组合
 
 === "方式1: 命令行指定[推荐]"
 
-    若在案例代码中，为 `Solver` 构建时传递了 `cfg` 参数，则可以在训练命令后指定 `TRAIN.pretrained_model_path` 为预训练权重的所在路径（建议用`\'`包裹），再执行即可，免去修改案例代码。
+    若在案例代码中，为 `Solver` 构建时传递了 `cfg` 参数，则可以在训练命令后指定 `TRAIN.pretrained_model_path` 为预训练权重的所在路径（建议用`\'`包裹），再执行即可，免去修改案例代码。也可以使用等价的短参数 `pretrain`。配置解析时会把 `pretrain` 插值到 `TRAIN/EVAL/INFER` 的 `pretrained_model_path`。
 
     ``` sh
     python example.py {++TRAIN.pretrained_model_path=\'/path/to/pretrain\'++}
+    # or
+    python example.py {++pretrain=\'/path/to/pretrain\'++}
     ```
 
 === "方式2: 手动载入预训练模型"
@@ -706,10 +710,12 @@ PaddleScience 提供了多种推理配置组合，可通过命令行进行组合
 
 === "方式1: 命令行指定[推荐]"
 
-    若在案例代码中，为 `Solver` 构建时传递了 `cfg` 参数，则可以通过命令行指定 `EVAL.pretrained_model_path` 为待评估模型权重的所在路径（建议用`\'`包裹），并指定模式为`eval`后，执行评估命令即可，免去修改案例代码。
+    若在案例代码中，为 `Solver` 构建时传递了 `cfg` 参数，则可以通过命令行指定 `EVAL.pretrained_model_path` 为待评估模型权重的所在路径（建议用`\'`包裹），并指定模式为`eval`后，执行评估命令即可，免去修改案例代码。也可以使用等价的短参数 `pretrain`，配置解析时会把 `pretrain` 插值到 `EVAL.pretrained_model_path`。
 
     ``` sh
     python example.py {++mode=eval EVAL.pretrained_model_path=\'/path/to/pretrain\'++}
+    # or
+    python example.py {++mode=eval pretrain=\'/path/to/pretrain\'++}
     ```
 
 === "方式2: 修改代码"

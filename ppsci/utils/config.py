@@ -88,6 +88,7 @@ class TrainConfig(BaseModel):
 
     epochs: int = 1
     iters_per_epoch: int = 20
+    max_steps: Optional[int] = None
     update_freq: int = 1
     save_freq: int = 0
     save_latest: bool = True
@@ -96,6 +97,7 @@ class TrainConfig(BaseModel):
     eval_freq: int = 1
     checkpoint_path: Optional[str] = None
     pretrained_model_path: Optional[str] = None
+    find_unused_parameters: bool = False
     ema: Optional[EMAConfig] = None
     swa: Optional[SWAConfig] = None
 
@@ -129,6 +131,15 @@ class TrainConfig(BaseModel):
             raise ValueError(
                 "'TRAIN.update_freq' should be a positive integer when is type of int"
                 f", but got {v}"
+            )
+        return v
+
+    @field_validator("max_steps")
+    def max_steps_check(cls, v):
+        if v is not None and v <= 0:
+            raise ValueError(
+                "'TRAIN.max_steps' should be a positive integer or None, "
+                f"but got {v}"
             )
         return v
 
@@ -313,8 +324,11 @@ class SolverConfig(BaseModel):
     full_graph: bool = False
     prim: bool = False
     jet: bool = False
+    pin_mem: bool = True
     log_level: Literal["debug", "info", "warning", "error"] = "info"
     trace: bool = False
+    pretrain: Optional[str] = None
+    ckpt: Optional[str] = None
 
     # Training related config
     TRAIN: Optional[TrainConfig] = None
@@ -369,8 +383,11 @@ _EXCLUDE_KEYS_DEFAULT = [
     "cuda_graph",
     "jet",
     "prim",
+    "pin_mem",
     "log_level",
     "trace",
+    "pretrain",
+    "ckpt",
     "TRAIN.save_freq",
     "TRAIN.save_latest",
     "TRAIN.eval_during_train",
@@ -378,6 +395,7 @@ _EXCLUDE_KEYS_DEFAULT = [
     "TRAIN.eval_freq",
     "TRAIN.checkpoint_path",
     "TRAIN.pretrained_model_path",
+    "TRAIN.find_unused_parameters",
     "EVAL.pretrained_model_path",
     "EVAL.eval_with_no_grad",
     "EVAL.compute_metric_by_batch",
@@ -398,6 +416,35 @@ _EXCLUDE_KEYS_DEFAULT = [
     "INFER.num_cpu_threads",
     "INFER.batch_size",
 ]
+
+
+def apply_path_aliases(config) -> None:
+    """Apply the `pretrain` and `ckpt` path aliases to a composed config.
+
+    ``pretrain`` is interpolated into the pretrained-weight path of every mode,
+    and ``ckpt`` into ``TRAIN.checkpoint_path``.
+    """
+    if config.get("ckpt") is not None and "TRAIN" in config:
+        OmegaConf.update(config, "TRAIN.checkpoint_path", "${ckpt}")
+    if config.get("pretrain") is not None:
+        for section in ("TRAIN", "EVAL", "INFER"):
+            if section in config:
+                OmegaConf.update(
+                    config, f"{section}.pretrained_model_path", "${pretrain}"
+                )
+
+
+def path_aliases_in_overrides(overrides) -> set:
+    """Return the `pretrain` and `ckpt` alias names used by CLI overrides."""
+    aliases = set()
+    for override in overrides:
+        override = override.lstrip("+")
+        for name in ("pretrain", "ckpt"):
+            if override == name or override.startswith(f"{name}="):
+                value = override.split("=", 1)[1] if "=" in override else ""
+                if value.lower() not in ("", "null", "none"):
+                    aliases.add(name)
+    return aliases
 
 
 def apply_config() -> None:

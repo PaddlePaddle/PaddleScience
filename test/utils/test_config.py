@@ -104,6 +104,7 @@ def test_apply_config_registers_defaults_idempotently(
         "hydra/job/config/override_dirname/exclude_keys/exclude_keys_default.yaml"
     ).node
     assert "TRAIN.save_freq" in excluded
+    assert "TRAIN.find_unused_parameters" in excluded
     assert "INFER.batch_size" in excluded
 
     def fail_on_store(*args, **kwargs):
@@ -212,6 +213,11 @@ def test_cinn_sets_compilation_defaults(overrides, expected):
         ),
         (
             config_module.TrainConfig,
+            {"find_unused_parameters": "not-a-bool"},
+            "find_unused_parameters",
+        ),
+        (
+            config_module.TrainConfig,
             {"eval_during_train": True, "start_eval_epoch": 0},
             "TRAIN.start_eval_epoch",
         ),
@@ -262,6 +268,85 @@ def test_config_validators_reject_invalid_values(config_cls, kwargs, message):
         config_cls(**kwargs)
 
 
+@pytest.mark.parametrize(
+    "overrides,expected_tail",
+    [
+        (["pretrain=foo.pdparams"], "foo.pdparams"),
+        (["ckpt=bar"], "bar"),
+    ],
+)
+def test_aliases_fill_paths_via_callback(overrides, expected_tail):
+    from ppsci.utils.callbacks import InitCallback
+
+    cfg = OmegaConf.create(
+        {
+            "mode": "train",
+            "pretrain": None,
+            "ckpt": None,
+            "TRAIN": {"pretrained_model_path": None, "checkpoint_path": None},
+            "EVAL": {"pretrained_model_path": None},
+            "INFER": {"pretrained_model_path": None},
+        }
+    )
+    for override in overrides:
+        key, value = override.split("=", 1)
+        cfg[key] = value
+    callback = InitCallback()
+    callback.on_run_start(config=cfg)
+    raw = OmegaConf.to_container(cfg, resolve=False)
+    if overrides[0].startswith("pretrain"):
+        assert raw["TRAIN"]["pretrained_model_path"] == "${pretrain}"
+        assert raw["EVAL"]["pretrained_model_path"] == "${pretrain}"
+        assert raw["INFER"]["pretrained_model_path"] == "${pretrain}"
+        assert cfg.TRAIN.pretrained_model_path == expected_tail
+    else:
+        assert raw["TRAIN"]["checkpoint_path"] == "${ckpt}"
+        assert cfg.TRAIN.checkpoint_path == expected_tail
+
+
+def test_alias_interpolation_is_recorded_in_composed_config():
+    from ppsci.utils.callbacks import InitCallback
+
+    config_dir = Path(__file__).resolve().parents[2] / "examples/gpinn/conf"
+    config_module.apply_config()
+    with hydra.initialize_config_dir(config_dir=str(config_dir), version_base=None):
+        cfg = hydra.compose(
+            config_name="poisson_1d.yaml",
+            overrides=["pretrain=/tmp/pre.pdparams", "ckpt=/tmp/ckpt"],
+        )
+    InitCallback().on_run_start(config=cfg)
+    raw = OmegaConf.to_container(cfg, resolve=False)
+    assert raw["TRAIN"]["pretrained_model_path"] == "${pretrain}"
+    assert raw["EVAL"]["pretrained_model_path"] == "${pretrain}"
+    assert raw["INFER"]["pretrained_model_path"] == "${pretrain}"
+    assert raw["TRAIN"]["checkpoint_path"] == "${ckpt}"
+    assert cfg.TRAIN.pretrained_model_path == "/tmp/pre.pdparams"
+    assert cfg.TRAIN.checkpoint_path == "/tmp/ckpt"
+
+
+def test_alias_does_not_override_without_alias():
+    from ppsci.utils.callbacks import InitCallback
+
+    cfg = OmegaConf.create(
+        {
+            "mode": "train",
+            "pretrain": None,
+            "ckpt": None,
+            "TRAIN": {
+                "pretrained_model_path": "old.pdparams",
+                "checkpoint_path": "old_ckpt",
+            },
+            "EVAL": {"pretrained_model_path": "eval.pdparams"},
+            "INFER": {"pretrained_model_path": "infer.pdparams"},
+        }
+    )
+    InitCallback().on_run_start(config=cfg)
+    assert cfg.TRAIN.pretrained_model_path == "old.pdparams"
+    assert cfg.TRAIN.checkpoint_path == "old_ckpt"
+    assert cfg.EVAL.pretrained_model_path == "eval.pdparams"
+    assert cfg.INFER.pretrained_model_path == "infer.pdparams"
+
+
 def test_solver_config_rejects_invalid_log_freq_and_wandb_config():
     with pytest.raises(Exception, match="log_freq"):
         config_module.SolverConfig(log_freq=0)
@@ -301,11 +386,14 @@ def test_invalid_epochs(tmp_path, epochs, mode, seed):
 
 
 @pytest.mark.parametrize(
-    "to_static,full_graph,expect_disabled",
+    "to_static,full_graph,overrides,expect_disabled",
     [
-        (True, True, True),
-        (True, False, False),
-        (False, True, False),
+        (True, True, [], True),
+        (True, False, [], False),
+        (False, True, [], False),
+        (False, False, ["pin_mem=0"], True),
+        (False, False, ["pin_mem=1"], False),
+        (False, False, ["pin_mem=false"], True),
     ],
 )
 def test_init_callback_pinned_memory_for_full_graph(
@@ -313,9 +401,12 @@ def test_init_callback_pinned_memory_for_full_graph(
     monkeypatch,
     to_static,
     full_graph,
+    overrides,
     expect_disabled,
 ):
+    config_module.apply_config()
     cfg_dict = {
+        "defaults": ["ppsci_default", "_self_"],
         "mode": "train",
         "seed": 42,
         "to_static": to_static,
@@ -341,7 +432,7 @@ def test_init_callback_pinned_memory_for_full_graph(
         ),
     )
     with hydra.initialize_config_dir(config_dir=str(tmp_path), version_base=None):
-        cfg = hydra.compose(config_name="test_config.yaml")
+        cfg = hydra.compose(config_name="test_config.yaml", overrides=overrides)
         InitCallback().on_job_start(config=cfg)
 
     assert calls == ([False] if expect_disabled else [])
@@ -350,3 +441,26 @@ def test_init_callback_pinned_memory_for_full_graph(
 # 这部分通常不需要，除非你想直接从脚本运行测试
 if __name__ == "__main__":
     pytest.main()
+
+
+def test_alias_interpolation_in_multirun_overrides():
+    from ppsci.utils.callbacks import InitCallback
+
+    cfg = OmegaConf.create(
+        {
+            "pretrain": None,
+            "ckpt": None,
+            "TRAIN": {"pretrained_model_path": None, "checkpoint_path": None},
+            "EVAL": {"pretrained_model_path": None},
+            "INFER": {"pretrained_model_path": None},
+            "hydra": {"overrides": {"task": ["pretrain=foo,bar", "ckpt=baz"]}},
+        }
+    )
+    InitCallback().on_multirun_start(config=cfg)
+    tasks = OmegaConf.to_container(cfg.hydra.overrides.task, resolve=False)
+    assert tasks[-4:] == [
+        "TRAIN.pretrained_model_path=${pretrain}",
+        "EVAL.pretrained_model_path=${pretrain}",
+        "INFER.pretrained_model_path=${pretrain}",
+        "TRAIN.checkpoint_path=${ckpt}",
+    ]

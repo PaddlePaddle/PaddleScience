@@ -171,7 +171,7 @@ def _eval_by_dataset(
                 metric_str = f"{_validator.name}/{metric_name}.{var_name}"
                 if metric_str not in solver.eval_output_info:
                     solver.eval_output_info[metric_str] = misc.AverageMeter(
-                        metric_str, ".5f"
+                        metric_str, ".4e"
                     )
                 solver.eval_output_info[metric_str].update(
                     float(metric_value), num_samples
@@ -286,7 +286,7 @@ def _eval_by_batch(
                 metric_str = f"{_validator.name}/{metric_name}.{var_name}"
                 if metric_str not in solver.eval_output_info:
                     solver.eval_output_info[metric_str] = misc.AverageMeter(
-                        metric_str, ".5f"
+                        metric_str, ".4e"
                     )
                 solver.eval_output_info[metric_str].update(metric_value, num_samples)
 

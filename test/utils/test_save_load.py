@@ -219,6 +219,54 @@ def test_save_load_checkpoint_with_equation_learnable_params(tmp_path, device):
     assert float(loaded_state["1"]) == pytest.approx(-1.0, abs=1e-6)
 
 
+def test_load_checkpoint_without_pdeqn_when_equation_has_no_state(tmp_path, device):
+    pde = ppsci.equation.Laplace(2)
+    model = _make_model()
+    optimizer = _make_optimizer(model)
+    output_dir = str(tmp_path / "out")
+    save_load.save_checkpoint(model, optimizer, output_dir=output_dir, prefix="no_eq")
+
+    new_model = _make_model()
+    new_optimizer = _make_optimizer(new_model)
+    warnings = []
+    original_warning = save_load.logger.warning
+    save_load.logger.warning = lambda message: warnings.append(message)
+    try:
+        save_load.load_checkpoint(
+            str(tmp_path / "out" / "checkpoints" / "no_eq"),
+            new_model,
+            new_optimizer,
+            equation={"laplace": pde},
+        )
+    finally:
+        save_load.logger.warning = original_warning
+    assert not any("pdeqn not found" in message for message in warnings)
+
+
+def test_load_checkpoint_warns_missing_pdeqn_when_equation_has_state(tmp_path, device):
+    pde = ppsci.equation.Vibration(1.0, 4.0, -1.0)
+    model = _make_model()
+    optimizer = _make_optimizer(model)
+    output_dir = str(tmp_path / "out")
+    save_load.save_checkpoint(model, optimizer, output_dir=output_dir, prefix="need_eq")
+
+    new_model = _make_model()
+    new_optimizer = _make_optimizer(new_model)
+    warnings = []
+    original_warning = save_load.logger.warning
+    save_load.logger.warning = lambda message: warnings.append(message)
+    try:
+        save_load.load_checkpoint(
+            str(tmp_path / "out" / "checkpoints" / "need_eq"),
+            new_model,
+            new_optimizer,
+            equation={"vib": pde},
+        )
+    finally:
+        save_load.logger.warning = original_warning
+    assert any("pdeqn not found" in message for message in warnings)
+
+
 def test_load_pretrain_loads_pdeqn(tmp_path, device):
     pde = ppsci.equation.Vibration(1.0, 4.0, -1.0)
     model = _make_model()

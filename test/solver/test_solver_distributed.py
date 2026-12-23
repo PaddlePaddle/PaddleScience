@@ -12,11 +12,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Forces the DDP branches of `Solver.__init__` via a real 2-GPU launch.
+"""Real 2-GPU DDP tests for `Solver` initialization and deferred gradient sync.
 
-The heavy lifting happens in `_dist/dist_solver_init.py`, executed inside
-`paddle.distributed.launch` so `fleet.init()` and `DataParallel` wrapping run
-for real rather than being mocked.
+Scripts in `_dist/` execute inside `paddle.distributed.launch` so `fleet.init()`
+and `DataParallel` wrapping run for real rather than being mocked:
+
+- `_dist/dist_solver_init.py`: `Solver.__init__` and basic DDP training.
+- `_dist/dist_ddp_deferred_sync.py`: deferred `EagerReducer` sync and fallbacks.
 """
 
 import os
@@ -27,7 +29,8 @@ from pathlib import Path
 import paddle
 import pytest
 
-_SCRIPT = Path(__file__).parent / "_dist" / "dist_solver_init.py"
+_INIT_SCRIPT = Path(__file__).parent / "_dist" / "dist_solver_init.py"
+_DEFERRED_SYNC_SCRIPT = Path(__file__).parent / "_dist" / "dist_ddp_deferred_sync.py"
 
 
 def _launch_devices():
@@ -45,18 +48,19 @@ def _launch_devices():
     return devices[:2], None
 
 
-pytestmark = pytest.mark.skipif(
-    "PYTEST_XDIST_WORKER" in os.environ,
-    reason="spawns its own multi-GPU launch; run it without -n",
-)
+pytestmark = [
+    pytest.mark.skipif(
+        "PYTEST_XDIST_WORKER" in os.environ,
+        reason="spawns its own multi-GPU launch; run it without -n",
+    ),
+    pytest.mark.skipif(
+        not paddle.device.is_compiled_with_cuda() or len(_launch_devices()[0]) < 2,
+        reason="needs at least 2 CUDA devices",
+    ),
+]
 
 
-@pytest.mark.skipif(
-    not paddle.device.is_compiled_with_cuda() or len(_launch_devices()[0]) < 2,
-    reason="needs at least 2 CUDA devices",
-)
-def test_solver_init_and_train_under_ddp(tmp_path):
-    log_dir = tmp_path / "logs"
+def _run_dist_script(script: Path, log_dir: Path, ok_marker: str, extra_args=()):
     labels, visible = _launch_devices()
     cmd = [
         sys.executable,
@@ -66,7 +70,8 @@ def test_solver_init_and_train_under_ddp(tmp_path):
         ",".join(labels),
         "--log_dir",
         str(log_dir),
-        str(_SCRIPT),
+        str(script),
+        *extra_args,
     ]
     env = dict(os.environ)
     if visible is not None:
@@ -77,9 +82,21 @@ def test_solver_init_and_train_under_ddp(tmp_path):
     for rank in (0, 1):
         worker_log = log_dir / f"workerlog.{rank}"
         assert worker_log.is_file(), combined[-2000:]
-        assert f"RANK{rank}_OK" in worker_log.read_text(), worker_log.read_text()[
-            -2000:
-        ]
+        text = worker_log.read_text()
+        assert f"RANK{rank}_{ok_marker}" in text, text[-2000:]
+
+
+def test_solver_init_and_train_under_ddp(tmp_path):
+    _run_dist_script(_INIT_SCRIPT, tmp_path / "logs", "OK")
+
+
+def test_solver_ddp_deferred_sync(tmp_path):
+    _run_dist_script(
+        _DEFERRED_SYNC_SCRIPT,
+        tmp_path / "logs_deferred_sync",
+        "DEFERRED_SYNC_OK",
+        extra_args=(str(tmp_path / "outputs"),),
+    )
 
 
 if __name__ == "__main__":
