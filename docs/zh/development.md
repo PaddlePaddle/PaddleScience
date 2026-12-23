@@ -618,7 +618,7 @@ visualizer = {
 
     通过 `cfg=cfg` 传入 Hydra 解析后的 `DictConfig` 后，`Solver` 会自动从中读取以下配置项：
 
-    - **全局与运行设置**：`output_dir`、`log_freq`、`device`、`use_amp` / `amp_level`、`to_static` / `full_graph`、`use_vdl` / `use_tbd` / `use_wandb` / `wandb_config`；
+    - **全局与运行设置**：`output_dir`、`log_freq`、`device`、`use_amp` / `amp_level`、`cinn` / `jet` / `cuda_graph`、`use_vdl` / `use_tbd` / `use_wandb` / `wandb_config`；
     - **训练设置（`TRAIN.*`）**：`epochs`、`iters_per_epoch`、`update_freq`、`save_freq`、`eval_during_train`、`start_eval_epoch`、`eval_freq`、`checkpoint_path`、`ema` / `swa`；
     - **评估设置（`EVAL.*`）**：`compute_metric_by_batch`、`eval_with_no_grad`；
     - **预训练权重**：根据 `cfg.mode` 自动读取 `TRAIN.pretrained_model_path`、`EVAL.pretrained_model_path` 或 `INFER.pretrained_model_path`。
@@ -638,7 +638,7 @@ visualizer = {
     配合 YAML 配置文件后，可在命令行直接切换超参数运行不同实验，例如：
 
     ``` sh
-    python demo.py TRAIN.epochs=20000 TRAIN.eval_freq=500 to_static=True full_graph=True
+    python demo.py TRAIN.epochs=20000 TRAIN.eval_freq=500 cinn=1
     ```
 
 === "直接传参（快速脚本）"
@@ -664,7 +664,7 @@ visualizer = {
 
 !!! tip "注意事项"
 
-    - **不要混用 `cfg` 与单独的超参参数**：一旦传入 `cfg=cfg`，`Solver` 会统一从 `cfg` 解析 `output_dir`、`epochs`、`eval_freq`、`to_static`、`use_amp` 等配置，同名的散装入参不会生效。此外，`TRAIN.ema`、`TRAIN.swa`、`full_graph` 等能力仅支持通过 `cfg` 开启。
+    - **不要混用 `cfg` 与单独的超参参数**：一旦传入 `cfg=cfg`，`Solver` 会统一从 `cfg` 解析 `output_dir`、`epochs`、`eval_freq`、`use_amp` 等配置，同名的散装入参不会生效。此外，`TRAIN.ema`、`TRAIN.swa`、`cinn`、`jet`、`cuda_graph` 等能力仅支持通过 `cfg` 开启。
     - **无需单独传入 `lr_scheduler`**：`Solver` 会自动从 `optimizer` 中获取已绑定的学习率调度器，显式传入 `lr_scheduler` 会触发弃用警告。
 
 ### 2.12 编写配置文件[重要]

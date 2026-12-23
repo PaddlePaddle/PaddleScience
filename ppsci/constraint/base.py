@@ -36,6 +36,12 @@ class Constraint:
         name (str): Name of constraint.
     """
 
+    # Whether CUDA Graph is enabled for this run. When True, the DataLoader is
+    # built with a CPU place so that its background GPU prefetch cannot overlap
+    # with an outer CUDA Graph capture. Set by `InitCallback.on_job_start` from
+    # `cfg.cuda_graph`, which runs before any Constraint is constructed.
+    USE_CUDA_GRAPH: bool = False
+
     def __init__(
         self,
         dataset: io.Dataset,
@@ -43,7 +49,9 @@ class Constraint:
         loss: "loss.Loss",
         name: str,
     ):
-        self.data_loader = data.build_dataloader(dataset, dataloader_cfg)
+        self.data_loader = data.build_dataloader(
+            dataset, dataloader_cfg, stage_on_host=self.USE_CUDA_GRAPH
+        )
         self.data_iter = iter(self.data_loader)
         self.loss = loss
         self.name = name

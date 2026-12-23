@@ -59,7 +59,17 @@ class PCGrad(base.LossAggregator):
         super().__init__(model)
         self._zero = paddle.zeros([])
 
-    def backward(self) -> None:
+    def __float__(self) -> float:
+        """Return the summed loss as a float for logging.
+
+        `__call__` returns the aggregator itself so that `Solver` can drive its
+        own `backward()`, which leaves no tensor loss for logging. Summing the
+        per-task losses gives a comparable scalar for `float(total_loss)`.
+        """
+        with paddle.no_grad():
+            return float(sum(self.losses.values()))
+
+    def backward(self, retain_graph: bool = False) -> None:
         # shuffle order of losses
         keys = list(self.losses.keys())
         np.random.shuffle(keys)
@@ -72,22 +82,26 @@ class PCGrad(base.LossAggregator):
 
     def _compute_grads(self) -> List[paddle.Tensor]:
         # compute all gradients derived by each loss
+        #
+        # NOTE: use `paddle.grad(..., allow_unused=True)` instead of repeated
+        # `loss.backward()`, so the per-parameter gradients are only computed and
+        # never accumulate into `.grad`, leaving the optimizer state untouched.
+        # Parameters without a gradient are skipped entirely, and `_refine_grads`
+        # unpacks against the same filtered list so both sides stay aligned.
+        params = [p for p in self.model.parameters() if not p.stop_gradient]
         grads_list = []  # num_params x num_losses
         for key in self.losses:
-            # backward with current loss
-            self.losses[key].backward()
-            grads_list.append(
-                paddle.concat(
-                    [
-                        param.grad.clone().reshape([-1])
-                        for param in self.model.parameters()
-                        if param.grad is not None
-                    ],
-                    axis=0,
-                )
+            grads = paddle.grad(
+                self.losses[key],
+                params,
+                create_graph=False,
+                # every loss is differentiated from the same forward graph
+                retain_graph=True,
+                allow_unused=True,
             )
-            # clear gradients for current loss for not affecting other loss
-            self.model.clear_gradients()
+            grads_list.append(
+                paddle.concat([g.reshape([-1]) for g in grads if g is not None])
+            )
 
         return grads_list
 
@@ -104,15 +118,18 @@ class PCGrad(base.LossAggregator):
         grads_list = [proj_grad(grad) for grad in grads_list]
 
         # Unpack flattened projected gradients back to their original shapes.
+        # Only parameters that carry a gradient are represented in `grads_list`,
+        # so unpack against the same filtered list used by `_compute_grads`.
+        params = [p for p in self.model.parameters() if not p.stop_gradient]
         proj_grads: List[paddle.Tensor] = []
         for j in range(self.loss_num):
             start_idx = 0
-            for idx, var in enumerate(self.model.parameters()):
+            for idx, var in enumerate(params):
                 grad_shape = var.shape
                 flatten_dim = var.numel()
                 refined_grad = grads_list[j][start_idx : start_idx + flatten_dim]
                 refined_grad = paddle.reshape(refined_grad, grad_shape)
-                if len(proj_grads) < self.param_num:
+                if len(proj_grads) < len(params):
                     proj_grads.append(refined_grad)
                 else:
                     proj_grads[idx] += refined_grad
@@ -120,5 +137,6 @@ class PCGrad(base.LossAggregator):
         return proj_grads
 
     def _set_grads(self, grads_list: List[paddle.Tensor]) -> None:
-        for i, param in enumerate(self.model.parameters()):
+        params = [p for p in self.model.parameters() if not p.stop_gradient]
+        for i, param in enumerate(params):
             param.grad = grads_list[i]

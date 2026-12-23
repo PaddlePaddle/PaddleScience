@@ -58,7 +58,7 @@ class LossAggregator(nn.Layer):
         self.step = step
         return self
 
-    def backward(self) -> None:
+    def backward(self, retain_graph: bool = False) -> None:
         raise NotImplementedError(
             f"'backward' should be implemented in subclass {self.__class__.__name__}"
         )

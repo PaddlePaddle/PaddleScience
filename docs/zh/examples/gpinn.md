@@ -15,13 +15,13 @@
 === "模型导出命令"
 
     ``` sh
-    python poisson_1d.py mode=export device=cpu
+    python poisson_1d.py mode=export
     ```
 
 === "模型推理命令"
 
     ``` sh
-    python poisson_1d.py mode=infer INFER.device=cpu
+    python poisson_1d.py mode=infer
     ```
 
 导出和推理默认使用下方预训练模型，无需重新训练。导出文件前缀为 `./inference/gpinn_poisson_1d`；PIR 格式生成 `.json` 和 `.pdiparams`，旧格式生成 `.pdmodel` 和 `.pdiparams`。
@@ -129,7 +129,7 @@ examples/gpinn/poisson_1d.py:29:62
 --8<--
 ```
 
-`res1` 是原方程的残差，`res2` 是其对 $x$ 求导后的残差。方程对整个试探解求导，而不是对网络输出求导，这样网络输出的导数最高为三阶，可以通过 `use_jet=True` 开启 [jet 前向微分](../user_guide.md#24-jet) 来加速。
+`res1` 是原方程的残差，`res2` 是其对 $x$ 求导后的残差。方程对整个试探解求导，而不是对网络输出求导，这样网络输出的导数最高为三阶，可以通过 `jet=True` 开启 [jet 前向微分](../user_guide.md#232-jet) 来加速。
 
 ### 3.4 计算域构建
 

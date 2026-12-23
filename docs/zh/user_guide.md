@@ -1,6 +1,6 @@
 # 使用指南
 
-本文档介绍如何使用 PaddleScience 中的常用基础功能和进阶功能，基础功能包括断点继续训练、迁移学习、模型评估、模型推理；进阶功能包括分布式训练(暂时只支持数据并行)、混合精度训练、梯度累加，以及实验性的 `to_static + full_graph` 编译优化和 jet 前向微分。
+本文档介绍如何使用 PaddleScience 中的常用基础功能和进阶功能，基础功能包括断点继续训练、迁移学习、模型评估、模型推理；进阶功能包括分布式训练(暂时只支持数据并行)、混合精度训练、梯度累加，以及实验性的训练加速方式（编译加速、jet 前向微分、CUDA Graph）。
 
 ## 1. 基础功能
 
@@ -1048,42 +1048,61 @@ best_value: 0.02460772916674614
     CUDA_VISIBLE_DEVICES=0,1,2,3 fleetrun poiseuille_flow.py # (1)
     ```
 
-    1. `fleetrun` 可以代替 `python -m paddle.distributed.launch` 启动分布式训练，详见[Paddle/setup.py](https://github.com/PaddlePaddle/Paddle/blob/9396014e1c811a2ed23eac70df471d024a95939f/setup.py#L2753)。
+    1. `fleetrun` 可以代替 `python -m paddle.distributed.launch` 启动分布式训练，详见 [Paddle/setup.py](https://github.com/PaddlePaddle/Paddle/blob/9396014e1c811a2ed23eac70df471d024a95939f/setup.py#L2753)。
 
 
 <!-- #### 2.2.2 模型并行
 
 TODO -->
 
-### 2.3 编译加速⚡
+### 2.3 训练加速⚡
+
+PaddleScience 提供三种相互独立、可单独开启也可叠加使用的训练加速方式：
+
+| 方式 | 开关 | 作用对象 | 典型收益 |
+| :--- | :--- | :--- | :--- |
+| [2.3.1 编译加速](#231) | `cinn=1` | 计算图：静态图转换 + CINN 编译 | 单步提速数倍，首次有编译耗时 |
+| [2.3.2 jet 前向微分](#232-jet) | `jet=1` | 求导方式：Taylor-mode 前向微分替代嵌套反向 | 高阶导数方程单步提速 1.7～2.0 倍，显存下降 |
+| [2.3.3 CUDA Graph](#233-cuda-graph) | `cuda_graph=1` | 调度开销：捕获并重放整个训练步 | 单步再提速 3.5～7.7 倍，无精度损失 |
+
+三者作用在不同层面：编译加速减少算子数量，jet 减少求导次数，CUDA Graph 减少每次迭代的 kernel 启动和调度开销。因此它们可以任意组合，例如：
+
+``` sh
+python example.py {++cinn=1 jet=1 cuda_graph=1++}
+```
+
+下面是各案例在最优开关组合下，相对动态图的单步耗时加速比（测试环境为单卡 NVIDIA A100 40GB、PaddlePaddle 3.5.0.dev20260914，详见对应小节）：
+
+| 案例 | 最优开关组合 | 单步加速比 | 详见 |
+| :--- | :--- | :--- | :--- |
+| gPINN 1D Poisson | `cinn=1 jet=1 cuda_graph=1` | **25.79x** | [2.3.3 CUDA Graph](#233-cuda-graph) |
+| SPINN（Helmholtz3D） | `cinn=1 jet=1 cuda_graph=1` | **20.70x** | [2.3.3 CUDA Graph](#233-cuda-graph) |
+| Biharmonic2D | `cinn=1 jet=1 cuda_graph=1` | **9.02x** | [2.3.3 CUDA Graph](#233-cuda-graph) |
+| Euler Beam | `cinn=1 jet=1` | **7.67x** | [2.3.2 jet 前向微分](#232-jet) |
+
+三种方式均为实验性功能，建议先在小规模上对比 loss 和最终指标，确认与动态图一致后再长时间训练。
+
+#### 2.3.1 编译加速
 
 !!! warning "实验性功能"
 
-    当前 `to_static + full_graph` 仍属于实验性功能。大多数通过 Hydra 接收 `cfg` 的案例已经可以直接在命令行切换，但不同模型、算子和 Paddle 版本的可编译能力并不完全一致。使用前应先与动态图结果比较 loss 和最终指标，并为回退到 `full_graph=False` 或 `to_static=False` 预留方案。
+    `cinn` 仍属于实验性功能。大多数通过 Hydra 接收 `cfg` 的案例已经可以直接在命令行切换，但不同模型、算子和 Paddle 版本的可编译能力并不完全一致。使用前应先与动态图结果比较 loss 和最终指标。
 
-PaddleScience 的 `Solver` 支持通过配置开启 Paddle JIT 静态图和 CINN 编译：
+PaddleScience 的 `Solver` 支持通过配置开启 Paddle JIT 静态图和 CINN 整图编译：
 
 ``` sh
-python example.py {++to_static=True full_graph=True++}
+python example.py {++cinn=1++}
 ```
 
 也可以在 YAML 中固定配置：
 
 ``` yaml
-to_static: true
-full_graph: true
+cinn: true
 ```
 
-两种整图模式的区别如下：
+开启 `cinn` 后，`Solver` 会自动启用 Primitive 算子分解，因此不需要再额外设置 `prim=True`；同时会解除 Paddle 对 `matmul_grad` Prim VJP 分解的默认跳过，以支持部分高阶导数模型。
 
-| 配置 | Paddle 转换方式 | 特点 |
-| :--- | :--- | :--- |
-| `to_static=True, full_graph=False` | SOT | 允许在图打断边界回退到动态图执行，兼容性通常更好 |
-| `to_static=True, full_graph=True` | AST/整图静态转换 | 编译器能够看到完整的训练前向和反向图，但控制流和算子限制更严格 |
-
-开启 `to_static=True` 后，`Solver` 会自动启用 Primitive 算子分解，因此不需要再额外设置 `prim=True`。在 `full_graph=True` 下，还会解除 Paddle 对 `matmul_grad` Prim VJP 分解的默认跳过，以支持部分高阶导数模型。
-
-`full_graph=True` 同时也会让 `InitCallback` 关闭 DataLoader 的 pinned memory，避免 PIR FastGC 在异步 H2D 拷贝期间对 CUDAPinned Tensor 的生命周期检查产生重复警告。
+`cinn` 同时也会让 `InitCallback` 关闭 DataLoader 的 pinned memory，避免 PIR FastGC 在异步 H2D 拷贝期间对 CUDAPinned Tensor 的生命周期检查产生重复警告。
 
 该功能主要适用于：
 
@@ -1098,12 +1117,12 @@ full_graph: true
 
 ``` sh
 cd examples/spinn
-python helmholtz3d.py {++to_static=True full_graph=True++}
+python helmholtz3d.py {++cinn=1++}
 ```
 
 下表是该案例按默认配置（50 个 epoch，共 50000 个 iter）训练时，两种模式的对比。测试环境为单卡 NVIDIA A100 40GB、PaddlePaddle 3.5.0.dev20260914：
 
-| 对比项 | 动态图（默认） | `to_static=True full_graph=True` |
+| 对比项 | 动态图（默认） | `cinn=1` |
 | :--- | :--- | :--- |
 | 第 1 个 iter 耗时 | 0.78 s | 128.0 s（含图转换和 CINN 编译） |
 | 稳定后单步耗时（日志中的 `batch_cost`） | 约 0.161 s | 0.017～0.023 s |
@@ -1124,51 +1143,48 @@ python helmholtz3d.py {++to_static=True full_graph=True++}
 
 加速幅度与模型结构和算子组成密切相关，其它案例的提升可能明显不同，应以实测为准。
 
-对于方程中含三阶及以上导数的案例，还可以在编译之外叠加 [2.4 节的 jet 前向微分](#24-jet)，两者相互独立、可以同时开启。
+对于方程中含三阶及以上导数的案例，还可以在编译之外叠加 [2.3.2 jet 前向微分](#232-jet)，两者相互独立、可以同时开启。
 
 建议按以下顺序排查和回退：
 
 ``` sh
-# 1. 首次尝试完整静态图
-python example.py to_static=True full_graph=True
+# 1. 开启编译加速
+python example.py cinn=1
 
-# 2. 若遇到图打断、不支持算子或编译器错误，先关闭 full_graph
-python example.py to_static=True full_graph=False
-
-# 3. 若 SOT/PIR 路径仍不兼容，再回退到动态图
-python example.py to_static=False
+# 2. 若遇到图打断、不支持算子或编译器错误，先回退到动态图
+python example.py cinn=0
 ```
 !!! warning
 
     已知限制包括：
 
-    - `mtl.GradNorm` 与 `to_static=True/PIR` 不兼容，应改用 `mtl.Sum()` 或关闭静态图；
+    - `mtl.GradNorm` 与 `cinn=1` 不兼容，应改用 `mtl.Sum()` 或关闭编译加速；
     - 数据相关控制流、动态 Python 对象和部分第三方算子可能无法进入 PIR；
-    - `full_graph=True` 禁用了 SOT 的自动图打断，遇到不支持的 API 时会直接失败；
-    - 当前 Paddle/CINN 的个别算子组合仍可能存在编译器缺陷，需要回退到 `full_graph=False` 并向 Paddle 反馈；
-    - 自定义多阶段训练脚本可能自行修改 `to_static` 或 optimizer 配置，应以对应案例文档和代码为准。
+    - 整图静态转换禁用了自动图打断，遇到不支持的 API 时会直接失败；
+    - 当前 Paddle/CINN 的个别算子组合仍可能存在编译器缺陷，需要回退到 `cinn=0` 并向 Paddle 反馈；
+    - 自定义多阶段训练脚本可能自行修改编译或 optimizer 配置，应以对应案例文档和代码为准。
 
-### 2.4 jet 前向微分
+#### 2.3.2 jet 前向微分
 
 !!! warning "实验性功能"
 
-    `use_jet` 是实验性功能，默认关闭。开启后请先对比几百步的 loss 和最终指标，确认与默认的反向微分一致后再长时间训练。
+    `jet` 是实验性功能，默认关闭。开启后请先对比几百步的 loss 和最终指标，确认与默认的反向微分一致后再长时间训练。
 
 PINN 的高阶导数默认通过多次嵌套 `paddle.grad` 计算，每求一阶都要在上一阶的反向图上再做一次反向，阶数越高，计算图越大。PaddleScience 实验性地支持了基于 jet（Taylor-mode）的前向微分：模型输出对输入坐标的各阶导数，包括纯导数（如 `u__x__x__x__x`）和混合偏导（如 `u__x__x__y__y`），可以在一次前向中全部算出，对参数的梯度仍走反向。
 
-它和 2.3 节的编译优化相互独立，单独开启即可：
+它和 [2.3.1 编译加速](#231) 相互独立，单独开启即可：
 
 ``` sh
-python example.py {++use_jet=True++}
+python example.py {++jet=1++}
 ```
 
 两者也可以同时开启：
 
 ``` sh
-python example.py {++to_static=True full_graph=True use_jet=True++}
+python example.py {++cinn=1 jet=1++}
 ```
 
-`use_jet` 的作用范围：
+`jet` 的作用范围：
 
 - 只对写成 sympy 表达式的方程生效，用 Python 函数写的约束（如 `lambda` 里直接调用 `jacobian`、`hessian`）仍走反向。
 - 目前 `MLP` 和 `PirateNet` 支持 jet，激活函数限于 tanh、sigmoid、silu、sin、cos、siren、identity。模型不支持时，会打印提示并自动退回反向微分。
@@ -1179,14 +1195,14 @@ python example.py {++to_static=True full_graph=True use_jet=True++}
 | 案例 | 模式 | 单步耗时 | 相对动态图加速 | 峰值显存 | 相对动态图变化 | 首个 iter 耗时（含编译） |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | Euler Beam | 动态图（默认） | 24.85 ms | 1.00x | 1.64 MiB | — | 0.7 s |
-| Euler Beam | `to_static=True full_graph=True` | 4.54 ms | 5.47x | 1.57 MiB | -4% | 73 s |
-| Euler Beam | `to_static=True full_graph=True use_jet=True` | 3.24 ms | **7.67x** | 0.56 MiB | **-66%** | 63 s |
+| Euler Beam | `cinn=1` | 4.54 ms | 5.47x | 1.57 MiB | -4% | 73 s |
+| Euler Beam | `cinn=1 jet=1` | 3.24 ms | **7.67x** | 0.56 MiB | **-66%** | 63 s |
 | Biharmonic2D | 动态图（默认） | 147.3 ms | 1.00x | 561 MiB | — | 1.0 s |
-| Biharmonic2D | `to_static=True full_graph=True` | 33.9 ms | 4.35x | 540 MiB | -4% | 176 s |
-| Biharmonic2D | `to_static=True full_graph=True use_jet=True` | 22.1 ms | **6.66x** | 248 MiB | **-56%** | 93 s |
+| Biharmonic2D | `cinn=1` | 33.9 ms | 4.35x | 540 MiB | -4% | 176 s |
+| Biharmonic2D | `cinn=1 jet=1` | 22.1 ms | **6.66x** | 248 MiB | **-56%** | 93 s |
 | gPINN 1D Poisson | 动态图（默认） | 11.90 ms | 1.00x | N/A | — | 0.57 s |
-| gPINN 1D Poisson | `to_static=True full_graph=True` | 2.48 ms | 4.80x | N/A | N/A | 50.54 s |
-| gPINN 1D Poisson | `to_static=True full_graph=True use_jet=True` | 1.65 ms | **7.21x** | N/A | N/A | 26.18 s |
+| gPINN 1D Poisson | `cinn=1` | 2.48 ms | 4.80x | N/A | N/A | 50.54 s |
+| gPINN 1D Poisson | `cinn=1 jet=1` | 1.65 ms | **7.21x** | N/A | N/A | 26.18 s |
 
 其中 gPINN 的单步耗时取首个 iter 之后 2000 条训练日志（epoch 10–20000）的 `batch_cost` 中位数，首个 iter 耗时取日志中的第一条 `batch_cost`。这些日志未记录峰值显存，因此相应单元格标为 N/A。
 
@@ -1216,7 +1232,79 @@ python example.py {++to_static=True full_graph=True use_jet=True++}
   <figcaption>gPINN 1D Poisson 的验证误差随训练时间的变化（默认配置 20000 个 epoch，每 1000 个 epoch 评估一次，横轴不含编译耗时）</figcaption>
 </figure>
 
-### 2.5 自动混合精度训练
+#### 2.3.3 CUDA Graph
+
+!!! warning "实验性功能"
+
+    `cuda_graph` 是实验性功能，默认关闭，只能通过配置字典或命令行设置，不能作为 `Solver.__init__` 的参数传入。开启后请先对比 loss 和最终指标，确认与未开启时一致后再长时间训练。
+
+PINN 的单步训练通常由大量小算子组成，每个算子都要单独启动 kernel，一次迭代的 CPU 侧调度开销常常与 GPU 实际计算时间相当。CUDA Graph 把一次训练步（所有约束的前向、损失聚合、反向）捕获成一张图，之后每次迭代只重放这张图，从而消除这部分调度开销。
+
+它与前两种方式作用在不同层面，可以单独开启，也可以叠加：
+
+``` sh
+# 单独开启
+python example.py {++cuda_graph=1++}
+
+# 与编译加速、jet 叠加
+python example.py {++cinn=1 jet=1 cuda_graph=1++}
+```
+
+使用限制：
+
+- 需要 FP32 精度，不能与 `use_amp=True` 同时使用；
+- 损失聚合器需为 `mtl.Sum()`、`mtl.NTK()`、`mtl.Relobralo()` 或 `mtl.GradNorm()`，其中 `mtl.AGDA()` 和 `mtl.PCGrad()` 会在图捕获期间从梯度构造张量，无法捕获；
+- 输入 shape 在整个训练期间必须固定。
+
+开启后，`Solver` 会把各训练约束的 DataLoader 构造为 CPU 输出，使其后台 GPU 预取不与图捕获并发，再在捕获区间之外把每个 batch 搬回 GPU；验证用的 DataLoader 不受影响，仍直接输出到 GPU。因此 `cuda_graph` 会让训练 DataLoader 额外多做一次 H2D 拷贝，但这一开销远小于省下的调度时间。
+
+下表是 [gPINN 1D Poisson](./examples/gpinn.md) 案例按默认配置（20000 个 epoch，每 1000 个 epoch 评估一次）完整训练一次的实测结果。测试环境为单卡 NVIDIA A100 40GB、PaddlePaddle 3.5.0.dev20260914：
+
+| 模式 | 单步耗时（中位数） | 相对动态图加速 | 首个 iter 耗时 | 训练阶段总耗时 | 最终 loss | 最佳 L2Rel |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| 动态图（默认） | 12.12 ms | 1.00x | 0.59 s | 248 s | 0.00985 | 0.00345 |
+| `cuda_graph=1` | 1.58 ms | **7.67x** | 0.62 s | 32 s | 0.00985 | 0.00345 |
+| `cinn=1 jet=1` | 1.66 ms | 7.30x | 34.48 s（含编译） | 43 s | 0.00029 | 0.00339 |
+| `cinn=1 jet=1 cuda_graph=1` | 0.47 ms | **25.79x** | 25.67 s（含编译） | 10 s | 0.00029 | 0.00339 |
+
+单步耗时取首个 iter 之后全部训练日志的 `batch_cost` 中位数，训练阶段总耗时为从第一条到最后一条训练日志的墙钟时间。
+
+从中可以看到：
+
+- **CUDA Graph 在两种模式下都带来显著提速。** 在动态图上叠加后单步提速 7.67 倍，在 `cinn + jet` 上叠加后仍有 3.53 倍，三者同时开启时相对动态图累计提速 25.79 倍。
+- **叠加收益递减。** 动态图的单步耗时（12.12 ms）中调度开销占比较大，CUDA Graph 消除这部分后收益最明显；`cinn + jet` 已经把单步压到 1.66 ms，剩余的调度占比变小，因此叠加收益从 7.67 倍降到 3.53 倍。
+- **没有精度损失。** 两种模式下叠加 CUDA Graph 前后的最终 loss 与最佳 L2Rel 完全相同（0.00985 / 0.00345 与 0.00029 / 0.00339），21 次评估的指标逐位一致。
+- **对编译耗时也有帮助。** 叠加 CUDA Graph 后首个 iter 耗时从 34.48 s 降到 25.67 s，因为捕获阶段会复用 warmup 建立的静态缓冲区。
+
+训练阶段总耗时（248 s → 32 s，43 s → 10 s）的改善与单步提速一致；编译耗时（34.48 s）只在首个 iter 出现一次，迭代数越多越容易被摊薄。
+
+[Biharmonic2D](./examples/biharmonic2d.md)（二维四阶）案例的 Adam 阶段（1000 个 epoch）同样受益，测试环境同上：
+
+| 模式 | 单步耗时（中位数） | 相对动态图加速 | 首个 iter 耗时 | Adam 阶段总耗时 | 最终 loss |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| 动态图（默认） | 149.97 ms | 1.00x | 1.01 s | 179 s | 0.01913 |
+| `cuda_graph=1` | 34.96 ms | **4.29x** | 0.85 s | 36 s | 0.01913 |
+| `cinn=1 jet=1` | 23.10 ms | 6.49x | 97.82 s（含编译） | 24 s | 0.01913 |
+| `cinn=1 jet=1 cuda_graph=1` | 16.62 ms | **9.02x** | 91.44 s（含编译） | 17 s | 0.01913 |
+
+四组模式的最终 loss 完全相同（0.01913），与 [2.3.2 jet 前向微分](#232-jet) 表格中未开启 `cuda_graph` 时的数值一致；叠加 `cuda_graph` 后单步再提速 1.39 倍。
+
+[SPINN](./examples/spinn.md)（Helmholtz3D）案例上，叠加 `cuda_graph` 的效果同样明显，测试环境同上。该案例默认 50 个 epoch 共 50000 个 iter，下表为截取其中一段稳定训练区间的实测数据（动态图两组取 3000 个 iter，编译两组取 2000 个 iter）：
+
+| 模式 | 单步耗时（中位数） | 相对动态图加速 | 首个 iter 耗时 | 训练区间总耗时 | 区间末 loss |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| 动态图（默认） | 156.89 ms | 1.00x | 0.84 s | 496 s | 13.100730 |
+| `cuda_graph=1` | 23.51 ms | **6.67x** | 0.82 s | 71 s | 13.100730 |
+| `cinn=1 jet=1` | 23.03 ms | 6.81x | 127.26 s（含编译） | 43 s | 7.937490 |
+| `cinn=1 jet=1 cuda_graph=1` | 7.58 ms | **20.70x** | 126.79 s（含编译） | 16 s | 7.937490 |
+
+两种模式下叠加 `cuda_graph` 前后的 loss 完全相同（13.100730 与 7.937490）。动态图上叠加后单步提速 6.67 倍，在 `cinn + jet` 上叠加后仍有 3.04 倍。
+
+!!! warning "已知不支持的写法"
+
+    约束的输出表达式中若对张量做切片索引（例如 `lambda d: d["u"][0:1]`），会在图捕获期间触发 `cudaErrorStreamCaptureInvalidated`。目前已确认 [Euler Beam](./examples/euler_beam.md) 的 BC 约束受此影响，开启 `cuda_graph` 会直接报错；将这类表达式改写为 `paddle.index_select` 后可以正常捕获。该问题属于 Paddle 侧 `slice` 算子在 CUDA Graph 下的行为，遇到时请先回退到 `cuda_graph=0`。
+
+### 2.4 自动混合精度训练
 
 接下来介绍如何正确使用 PaddleScience 的自动混合精度功能。自动混合精度的原理可以参考：[Paddle-使用指南-性能调优-自动混合精度训练（AMP）](https://www.paddlepaddle.org.cn/documentation/docs/zh/develop/guides/performance_improving/amp_cn.html#amp)。
 
@@ -1244,7 +1332,7 @@ python example.py {++to_static=True full_graph=True use_jet=True++}
     )
     ```
 
-### 2.6 梯度累加
+### 2.5 梯度累加
 
 接下来介绍如何正确使用 PaddleScience 的梯度累加功能。梯度累加的原理可以参考：[Paddle-使用指南-性能调优-自动混合精度训练（AMP）-动态图下使用梯度累加](https://www.paddlepaddle.org.cn/documentation/docs/zh/develop/guides/performance_improving/amp_cn.html#dongtaituxiashiyongtiduleijia)。
 
@@ -1269,7 +1357,7 @@ python example.py {++to_static=True full_graph=True use_jet=True++}
     )
     ```
 
-### 2.7 多任务学习
+### 2.6 多任务学习
 
 在机理驱动、数理融合场景中，往往会同时优化多个损失项，如控制方程残差损失、（初）边值条件损失等。在训练过程中这些损失项对参数的梯度方向可能会互相冲突，阻碍训练精度收敛，而这正是多任务学习方法能解决的问题。因此 PaddleScience 在多任务学习模块中引入了几种常见的算法，其主要通过对不同任务的权重或产生的梯度进行调整，从而缓解该问题，最终提升模型收敛精度。下面以 [`Relobralo`](./api/loss/mtl.md#ppsci.loss.mtl.Relobralo) 算法进行举例，使用方式如下：
 
@@ -1302,7 +1390,7 @@ python example.py {++to_static=True full_graph=True use_jet=True++}
 
         个别多任务学习方法（如weight based method）可能会改变**训练过程**中损失函数的计算方式，但仅限于影响训练过程，模型**评估过程**的损失计算方式保持不变。
 
-### 2.8 模型平均
+### 2.7 模型平均
 
 模型平均是一种成本较低的模型集成方法，主要原理是将训练过程中的多个模型权重快照进行加权平均，这一“平均模型”相比单个 epoch 训练得到的模型可能具有更好的泛化性。
 
@@ -1336,7 +1424,7 @@ PaddleScience 内置了两种模型平均方法：[Stochastic weight averaging(S
     3. 设置平均间隔为 1 个 epoch
     4. 设置平均的起始和终止 epoch 为 75 至 100
 
-### 2.9 回调函数(callback)
+### 2.8 回调函数(callback)
 
 在深度学习模型的训练过程中，能够在特定的时机执行自定义逻辑是非常有用的。PaddleScience 的 `Solver` 类提供了一种相对灵活的机制，允许用户在**训练的不同阶段**注册和调用回调函数。
 

@@ -18,9 +18,12 @@ import contextlib
 import gc
 import sys
 from typing import TYPE_CHECKING
+from typing import Any
+from typing import Callable
 from typing import Dict
 from typing import Optional
 from typing import Sequence
+from typing import Tuple
 from typing import Union
 
 import paddle
@@ -29,6 +32,9 @@ from paddle.framework import core
 
 from ppsci.solver import printer
 from ppsci.utils import misc
+from ppsci.utils.cuda_graph import _CudaGraphStepRunner
+from ppsci.utils.cuda_graph import _move_batch_to_device
+from ppsci.utils.cuda_graph import _zero_grads_inplace
 
 if TYPE_CHECKING:
     from ppsci import solver
@@ -122,6 +128,12 @@ def _fetch_batch(solver: "solver.Solver", timer: _StepTimer):
                     _constraint.data_iter = iter(_constraint.data_loader)
                 input_dict, label_dict, weight_dict = next(_constraint.data_iter)
 
+            # a DataLoader built with a CPU `places` stages batches on the host,
+            # so transfer them here while still outside of any capture region
+            if solver.cuda_graph:
+                for _dict in (input_dict, label_dict, weight_dict):
+                    _move_batch_to_device(_dict, solver.device)
+
         for v in input_dict.values():
             if hasattr(v, "stop_gradient"):
                 v.stop_gradient = False
@@ -134,6 +146,73 @@ def _fetch_batch(solver: "solver.Solver", timer: _StepTimer):
     return input_dicts, label_dicts, weight_dicts, total_batch_size
 
 
+def _forward_backward(
+    solver: "solver.Solver",
+    expr_dicts: Sequence[Dict[str, Callable]],
+    input_dicts: Sequence[Optional[Dict[str, Any]]],
+    label_dicts: Sequence[Optional[Dict[str, Any]]],
+    weight_dicts: Sequence[Optional[Dict[str, Any]]],
+    timer: _StepTimer,
+    retain_graph: bool = False,
+) -> Tuple[
+    paddle.Tensor, Dict[str, Union[paddle.Tensor, float]], Optional[paddle.Tensor]
+]:
+    """Run all computation between batch fetching and parameter updating.
+
+    This includes every Constraint's forward and loss computation, aggregation
+    of all component losses, optional loss scaling for AMP, and backward
+    propagation. Optimizer stepping and gradient clearing are intentionally left
+    to the caller.
+
+    Args:
+        solver: Solver owning the model, Constraints, and loss aggregator.
+        expr_dicts: Output expression mappings for all Constraints.
+        input_dicts: Input mappings for all Constraints.
+        label_dicts: Label mappings for all Constraints.
+        weight_dicts: Weight mappings for all Constraints.
+        timer: Timer used to instrument loss computation, aggregation, and backward.
+        retain_graph: Whether to retain the autograd graph after backward.
+
+    Returns:
+        A tuple containing the aggregated total loss, detached losses keyed by
+        Constraint name, and the scaled total loss used by AMP. The last item is
+        None when AMP is disabled.
+    """
+    # forward for every constraint, including model and equation expression
+    with solver.no_sync_context_manager(solver.world_size > 1, solver.model):
+        with solver.autocast_context_manager(solver.use_amp, solver.amp_level):
+            with timer.range("Loss computation"):
+                losses_all, losses_constraint = solver.forward_helper.train_forward(
+                    expr_dicts,
+                    input_dicts,
+                    solver.model,
+                    solver.constraint,
+                    label_dicts,
+                    weight_dicts,
+                )
+                assert "loss" not in losses_all, (
+                    "Key 'loss' is not allowed in loss_dict for it is an preserved key"
+                    " representing total loss, please use other name instead."
+                )
+
+            # accumulate all losses
+            with timer.range("Loss aggregator"):
+                total_loss = solver.loss_aggregator(losses_all, solver.global_step)
+                if solver.update_freq > 1:
+                    total_loss = total_loss / solver.update_freq
+
+        # backward
+        with timer.range("Loss backward"):
+            total_loss_scaled: Optional[paddle.Tensor] = None
+            if solver.use_amp:
+                total_loss_scaled = solver.scaler.scale(total_loss)
+                total_loss_scaled.backward(retain_graph=retain_graph)
+            else:
+                total_loss.backward(retain_graph=retain_graph)
+
+    return total_loss, losses_constraint, total_loss_scaled
+
+
 def train_epoch_func(solver: "solver.Solver", epoch_id: int, log_freq: int):
     """Train program for one epoch.
 
@@ -142,11 +221,22 @@ def train_epoch_func(solver: "solver.Solver", epoch_id: int, log_freq: int):
         epoch_id (int): Epoch id.
         log_freq (int): Log training information every `log_freq` steps.
     """
+    # collect output expressions for every constraint
     expr_dicts = tuple(
         _constraint.output_expr for _constraint in solver.constraint.values()
     )
-    train_forward = solver.forward_helper.train_forward
     timer = _StepTimer(solver.train_time_info, solver.nvtx_flag, solver.benchmark_flag)
+
+    # create the graph runner once and reuse it across epochs
+    graph_runner = getattr(solver, "_cuda_graph_runner", None)
+    if graph_runner is None and solver.cuda_graph:
+        graph_runner = _CudaGraphStepRunner(_forward_backward, solver.update_freq)
+        solver._cuda_graph_runner = graph_runner
+
+    # select CUDA Graph execution or the ordinary eager path
+    forward_backward = (
+        graph_runner.run if graph_runner is not None else _forward_backward
+    )
 
     for iter_id in range(1, solver.iters_per_epoch + 1):
         solver._invoke_callbacks_on_iter_begin()
@@ -156,42 +246,15 @@ def train_epoch_func(solver: "solver.Solver", epoch_id: int, log_freq: int):
                     solver, timer
                 )
 
-                # forward for every constraint, including model and equation expression
-                with solver.no_sync_context_manager(
-                    solver.world_size > 1, solver.model
-                ):
-                    with solver.autocast_context_manager(
-                        solver.use_amp, solver.amp_level
-                    ):
-                        with timer.range("Loss computation"):
-                            losses_all, losses_constraint = train_forward(
-                                expr_dicts,
-                                input_dicts,
-                                solver.model,
-                                solver.constraint,
-                                label_dicts,
-                                weight_dicts,
-                            )
-                            assert "loss" not in losses_all, (
-                                "Key 'loss' is not allowed in loss_dict for it is an preserved key"
-                                " representing total loss, please use other name instead."
-                            )
-
-                        # accumulate all losses
-                        with timer.range("Loss aggregator"):
-                            total_loss = solver.loss_aggregator(
-                                losses_all, solver.global_step
-                            )
-                            if solver.update_freq > 1:
-                                total_loss = total_loss / solver.update_freq
-
-                    # backward
-                    with timer.range("Loss backward"):
-                        if solver.use_amp:
-                            total_loss_scaled = solver.scaler.scale(total_loss)
-                            total_loss_scaled.backward()
-                        else:
-                            total_loss.backward()
+                # forward and backward for every constraint, including loss aggregation
+                total_loss, losses_constraint, total_loss_scaled = forward_backward(
+                    solver,
+                    expr_dicts,
+                    input_dicts,
+                    label_dicts,
+                    weight_dicts,
+                    timer,
+                )
 
                 # update parameters
                 if (
@@ -206,11 +269,19 @@ def train_epoch_func(solver: "solver.Solver", epoch_id: int, log_freq: int):
                                 list(solver.model.parameters()), None
                             )
                         if solver.use_amp:
+                            assert total_loss_scaled is not None
                             solver.scaler.minimize(solver.optimizer, total_loss_scaled)
                         else:
                             solver.optimizer.step()
 
-                    solver.optimizer.clear_grad()
+                    if graph_runner is None:
+                        solver.optimizer.clear_grad()
+                    elif solver.update_freq > 1:
+                        # CUDA Graph with gradient accumulation: the captured
+                        # backward accumulates into the pre-existing gradient
+                        # buffers, so zero them in place (not clear_grad, which
+                        # would release them) to start the next accumulation cycle.
+                        _zero_grads_inplace(solver)
 
                 # update learning rate by step
                 if solver.lr_scheduler is not None and not solver.lr_scheduler.by_epoch:

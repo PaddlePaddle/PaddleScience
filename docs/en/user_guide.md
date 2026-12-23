@@ -1,6 +1,6 @@
 # User Guide
 
-This document describes how to use common basic and advanced features in PaddleScience. Basic features include resuming training from breakpoints, transfer learning, model evaluation, and model inference; advanced features include distributed training (currently only supports data parallelism), mixed precision training, gradient accumulation, and experimental `to_static + full_graph` compilation and jet forward-mode differentiation.
+This document describes how to use common basic and advanced features in PaddleScience. Basic features include resuming training from breakpoints, transfer learning, model evaluation, and model inference; advanced features include distributed training (currently only supports data parallelism), mixed precision training, gradient accumulation, and experimental training acceleration methods (graph compilation, jet forward-mode differentiation, and CUDA Graph).
 
 ## 1. Basic Features
 
@@ -1222,35 +1222,54 @@ def show_learnable_params(slv):
 solver.register_callback_on_iter_begin(show_learnable_params)
 ```
 
-### 2.8 Graph Compilation⚡
+### 2.8 Training Acceleration⚡
+
+PaddleScience provides three independent training acceleration methods that can be enabled separately or combined:
+
+| Method | Switch | What it targets | Typical gain |
+| :--- | :--- | :--- | :--- |
+| [2.8.1 Graph Compilation](#281-graph-compilation) | `cinn=1` | Computation graph: static conversion + CINN compilation | Several times per step, with a one-off compilation cost |
+| [2.8.2 jet Forward-Mode Differentiation](#282-jet-forward-mode-differentiation) | `jet=1` | Differentiation: Taylor-mode forward mode instead of nested reverse mode | 1.7-2.0x per step on high-order equations, lower memory |
+| [2.8.3 CUDA Graph](#283-cuda-graph) | `cuda_graph=1` | Dispatch overhead: capture and replay the whole training step | A further 3.5-7.7x per step, no accuracy loss |
+
+They act on different layers: compilation reduces the number of operators, jet reduces the number of differentiation passes, and CUDA Graph removes the per-iteration kernel launch and dispatch overhead. They can therefore be combined freely, for example:
+
+``` sh
+python example.py {++cinn=1 jet=1 cuda_graph=1++}
+```
+
+The table below shows the per-step speedup over eager execution that each case achieves with its best switch combination (measured on a single NVIDIA A100 40GB GPU with PaddlePaddle 3.5.0.dev20260914; see the corresponding subsection for details):
+
+| Case | Best switch combination | Per-step speedup | Details |
+| :--- | :--- | :--- | :--- |
+| gPINN 1D Poisson | `cinn=1 jet=1 cuda_graph=1` | **25.79x** | [2.8.3 CUDA Graph](#283-cuda-graph) |
+| SPINN (Helmholtz3D) | `cinn=1 jet=1 cuda_graph=1` | **20.70x** | [2.8.3 CUDA Graph](#283-cuda-graph) |
+| Biharmonic2D | `cinn=1 jet=1 cuda_graph=1` | **9.02x** | [2.8.3 CUDA Graph](#283-cuda-graph) |
+| Euler Beam | `cinn=1 jet=1` | **7.67x** | [2.8.2 jet Forward-Mode Differentiation](#282-jet-forward-mode-differentiation) |
+
+All three are experimental. Compare the loss and final metrics on a small scale first, and confirm they agree with eager execution before training for a long time.
+
+#### 2.8.1 Graph Compilation
 
 !!! warning "Experimental feature"
 
-    `to_static + full_graph` is currently experimental. Most Hydra examples that pass `cfg` to `Solver` can enable it from the command line, but compilability depends on the model, operators, dynamic behavior, and Paddle version. Compare the compiled result with eager execution before relying on it, and keep an easy fallback to `full_graph=False` or `to_static=False`.
+    `cinn` is currently experimental. Most Hydra examples that pass `cfg` to `Solver` can enable it from the command line, but compilability depends on the model, operators, dynamic behavior, and Paddle version. Compare the compiled result with eager execution before relying on it.
 
-PaddleScience can enable Paddle JIT static graph conversion and CINN compilation through configuration:
+PaddleScience can enable Paddle JIT static graph conversion and CINN full-graph compilation through configuration:
 
 ``` sh
-python example.py {++to_static=True full_graph=True++}
+python example.py {++cinn=1++}
 ```
 
-The same settings can be fixed in YAML:
+The same setting can be fixed in YAML:
 
 ``` yaml
-to_static: true
-full_graph: true
+cinn: true
 ```
 
-The two full-graph modes have different compatibility characteristics:
+When `cinn` is enabled, `Solver` automatically enables primitive operator decomposition, so `prim=True` is not required, and Paddle's default skip for `matmul_grad` Prim VJP decomposition is cleared to support some higher-order derivative models.
 
-| Configuration | Paddle conversion | Characteristics |
-| :--- | :--- | :--- |
-| `to_static=True, full_graph=False` | SOT | Graph breaks can fall back to eager execution, usually improving compatibility |
-| `to_static=True, full_graph=True` | AST/full static conversion | The compiler sees the complete training graph, but control flow and operator restrictions are stricter |
-
-When `to_static=True` is enabled, `Solver` automatically enables primitive operator decomposition, so `prim=True` is not required. In `full_graph` mode, Paddle's default skip for `matmul_grad` Prim VJP decomposition is also cleared to support some higher-order derivative models.
-
-With `full_graph=True`, `InitCallback` also disables DataLoader pinned memory to avoid repeated PIR FastGC warnings caused by checking CUDAPinned tensor lifetimes during asynchronous H2D copies.
+`cinn` also makes `InitCallback` disable DataLoader pinned memory to avoid repeated PIR FastGC warnings caused by checking CUDAPinned tensor lifetimes during asynchronous H2D copies.
 
 This feature is most suitable when:
 
@@ -1265,12 +1284,12 @@ Taking the [SPINN](./examples/spinn.md) case (Helmholtz3D) as an example, append
 
 ``` sh
 cd examples/spinn
-python helmholtz3d.py {++to_static=True full_graph=True++}
+python helmholtz3d.py {++cinn=1++}
 ```
 
 The table below compares the two modes when training this case with its default configuration (50 epochs, 50000 iterations in total) on a single NVIDIA A100 40GB GPU with PaddlePaddle 3.5.0.dev20260914:
 
-| Item | Eager (default) | `to_static=True full_graph=True` |
+| Item | Eager (default) | `cinn=1` |
 | :--- | :--- | :--- |
 | Time of the 1st iteration | 0.78 s | 128.0 s (including graph conversion and CINN compilation) |
 | Steady time per iteration (`batch_cost` in the log) | about 0.161 s | 0.017-0.023 s |
@@ -1291,50 +1310,47 @@ This shows that:
 
 The speedup depends heavily on the model structure and its operators. Other cases may see a noticeably different improvement, so always measure it yourself.
 
-For cases whose equations contain third- or higher-order derivatives, [jet forward-mode differentiation](#29-jet-forward-mode-differentiation) can be added on top of compilation; the two are independent and can be enabled together.
+For cases whose equations contain third- or higher-order derivatives, [2.8.2 jet Forward-Mode Differentiation](#282-jet-forward-mode-differentiation) can be added on top of compilation; the two are independent and can be enabled together.
 
 Use the following sequence when troubleshooting:
 
 ``` sh
-# 1. Try the complete static graph first
-python example.py to_static=True full_graph=True
+# 1. Enable graph compilation
+python example.py cinn=1
 
-# 2. If a graph break or unsupported operator is reported, disable full_graph first
-python example.py to_static=True full_graph=False
-
-# 3. If the SOT/PIR path is still incompatible, return to eager execution
-python example.py to_static=False
+# 2. If a graph break or unsupported operator is reported, fall back to eager execution
+python example.py cinn=0
 ```
 
 Known limitations include:
 
-- `mtl.GradNorm` is incompatible with `to_static=True/PIR`; use `mtl.Sum()` or disable static compilation;
+- `mtl.GradNorm` is incompatible with `cinn=1`; use `mtl.Sum()` or disable graph compilation;
 - data-dependent control flow, dynamic Python objects, and some third-party operators may not be representable in PIR;
-- `full_graph=True` disables automatic SOT graph breaks, so unsupported APIs fail directly;
-- some operator combinations may expose compiler defects in the current Paddle/CINN version; fall back to `full_graph=False` and report the failure upstream;
-- custom multi-stage scripts may modify `to_static` or optimizer configuration themselves, so the corresponding example documentation and source code take precedence.
+- full static conversion disables automatic graph breaks, so unsupported APIs fail directly;
+- some operator combinations may expose compiler defects in the current Paddle/CINN version; fall back to `cinn=0` and report the failure upstream;
+- custom multi-stage scripts may modify compilation or optimizer configuration themselves, so the corresponding example documentation and source code take precedence.
 
-### 2.9 jet Forward-Mode Differentiation
+#### 2.8.2 jet Forward-Mode Differentiation
 
 !!! warning "Experimental feature"
 
-    `use_jet` is experimental and disabled by default. After enabling it, compare the loss and final metrics over a few hundred steps against the default reverse-mode result before training for a long time.
+    `jet` is experimental and disabled by default. After enabling it, compare the loss and final metrics over a few hundred steps against the default reverse-mode result before training for a long time.
 
 Higher-order derivatives in PINNs are computed by nested `paddle.grad` calls by default, each order running another backward pass on the graph of the previous one, so the graph grows with the order. PaddleScience experimentally supports Taylor-mode (jet) forward differentiation: every derivative of the model outputs w.r.t. the input coordinates, both pure ones (e.g. `u__x__x__x__x`) and mixed partials (e.g. `u__x__x__y__y`), is computed in a single forward pass, while gradients w.r.t. parameters still use reverse mode.
 
-It is independent of the compilation in 2.8 and can be enabled on its own:
+It is independent of the compilation in [2.8.1 Graph Compilation](#281-graph-compilation) and can be enabled on its own:
 
 ``` sh
-python example.py {++use_jet=True++}
+python example.py {++jet=1++}
 ```
 
 The two can also be enabled together:
 
 ``` sh
-python example.py {++to_static=True full_graph=True use_jet=True++}
+python example.py {++cinn=1 jet=1++}
 ```
 
-Scope of `use_jet`:
+Scope of `jet`:
 
 - It only applies to equations written as sympy expressions; constraints written as Python functions (e.g. a `lambda` calling `jacobian` or `hessian` directly) keep using reverse mode.
 - `MLP` and `PirateNet` currently support jet, with activations limited to tanh, sigmoid, silu, sin, cos, siren and identity. When a model does not support it, a message is printed and reverse mode is used automatically.
@@ -1345,14 +1361,14 @@ The table below compares three modes on [Euler Beam](./examples/euler_beam.md) (
 | Case | Mode | Time per step | Speedup vs. eager | Peak memory | Change vs. eager | 1st iteration (incl. compilation) |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | Euler Beam | Eager (default) | 24.85 ms | 1.00x | 1.64 MiB | — | 0.7 s |
-| Euler Beam | `to_static=True full_graph=True` | 4.54 ms | 5.47x | 1.57 MiB | -4% | 73 s |
-| Euler Beam | `to_static=True full_graph=True use_jet=True` | 3.24 ms | **7.67x** | 0.56 MiB | **-66%** | 63 s |
+| Euler Beam | `cinn=1` | 4.54 ms | 5.47x | 1.57 MiB | -4% | 73 s |
+| Euler Beam | `cinn=1 jet=1` | 3.24 ms | **7.67x** | 0.56 MiB | **-66%** | 63 s |
 | Biharmonic2D | Eager (default) | 147.3 ms | 1.00x | 561 MiB | — | 1.0 s |
-| Biharmonic2D | `to_static=True full_graph=True` | 33.9 ms | 4.35x | 540 MiB | -4% | 176 s |
-| Biharmonic2D | `to_static=True full_graph=True use_jet=True` | 22.1 ms | **6.66x** | 248 MiB | **-56%** | 93 s |
+| Biharmonic2D | `cinn=1` | 33.9 ms | 4.35x | 540 MiB | -4% | 176 s |
+| Biharmonic2D | `cinn=1 jet=1` | 22.1 ms | **6.66x** | 248 MiB | **-56%** | 93 s |
 | gPINN 1D Poisson | Eager (default) | 11.90 ms | 1.00x | N/A | — | 0.57 s |
-| gPINN 1D Poisson | `to_static=True full_graph=True` | 2.48 ms | 4.80x | N/A | N/A | 50.54 s |
-| gPINN 1D Poisson | `to_static=True full_graph=True use_jet=True` | 1.65 ms | **7.21x** | N/A | N/A | 26.18 s |
+| gPINN 1D Poisson | `cinn=1` | 2.48 ms | 4.80x | N/A | N/A | 50.54 s |
+| gPINN 1D Poisson | `cinn=1 jet=1` | 1.65 ms | **7.21x** | N/A | N/A | 26.18 s |
 
 For the gPINN rows, Time per step is the median `batch_cost` over the 2,000 training log entries after the first iteration (epochs 10–20000), and 1st iteration is the first logged `batch_cost`. These logs do not record peak memory, so those cells are marked N/A.
 
@@ -1381,6 +1397,78 @@ The two figures below plot validation error against training time counted from t
   ![gPINN validation error vs. training time](../images/overview/gpinn_jet_speedup.png){ loading=lazy }
   <figcaption>Validation error vs. training time on gPINN 1D Poisson (default configuration, 20000 epochs, evaluated every 1000 epochs, compilation excluded from the x-axis)</figcaption>
 </figure>
+
+#### 2.8.3 CUDA Graph
+
+!!! warning "Experimental feature"
+
+    `cuda_graph` is experimental, disabled by default, and can only be set through the config dict or the command line, not as an argument of `Solver.__init__`. After enabling it, compare the loss and final metrics against a run without it before training for a long time.
+
+A single PINN training step usually consists of many small operators, each launching its own kernel, so the CPU-side dispatch overhead per iteration is often comparable to the actual GPU compute time. CUDA Graph captures one training step (the forward pass of every constraint, loss aggregation, and backward) into a single graph and replays that graph on each iteration, removing this dispatch overhead.
+
+It acts on a different layer than the other two methods, so it can be enabled alone or combined with them:
+
+``` sh
+# enabled alone
+python example.py {++cuda_graph=1++}
+
+# combined with compilation and jet
+python example.py {++cinn=1 jet=1 cuda_graph=1++}
+```
+
+Limitations:
+
+- Requires FP32; cannot be combined with `use_amp=True`;
+- The loss aggregator must be `mtl.Sum()`, `mtl.NTK()`, `mtl.Relobralo()` or `mtl.GradNorm()`; `mtl.AGDA()` and `mtl.PCGrad()` build tensors from gradients while a capture is active and cannot be captured;
+- Input shapes must stay fixed for the whole training run.
+
+When enabled, `Solver` builds every training constraint's DataLoader with a CPU output so that its background GPU prefetch does not run concurrently with graph capture, then moves each batch back to the GPU outside of the capture region; DataLoaders used for evaluation are unaffected and still output directly to the GPU. `cuda_graph` therefore adds one extra H2D copy per training batch, but that cost is far smaller than the dispatch time it saves.
+
+The table below shows one full training run of the [gPINN 1D Poisson](./examples/gpinn.md) case with the default configuration (20000 epochs, evaluated every 1000 epochs). Test environment: single NVIDIA A100 40GB, PaddlePaddle 3.5.0.dev20260914:
+
+| Mode | Per-step time (median) | Speedup vs. eager | First iter time | Total training time | Final loss | Best L2Rel |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| Eager (default) | 12.12 ms | 1.00x | 0.59 s | 248 s | 0.00985 | 0.00345 |
+| `cuda_graph=1` | 1.58 ms | **7.67x** | 0.62 s | 32 s | 0.00985 | 0.00345 |
+| `cinn=1 jet=1` | 1.66 ms | 7.30x | 34.48 s (incl. compilation) | 43 s | 0.00029 | 0.00339 |
+| `cinn=1 jet=1 cuda_graph=1` | 0.47 ms | **25.79x** | 25.67 s (incl. compilation) | 10 s | 0.00029 | 0.00339 |
+
+Per-step time is the median `batch_cost` over all training log lines after the first iteration; total training time is the wall-clock time from the first to the last training log line.
+
+From the table:
+
+- **CUDA Graph gives a significant speedup in both modes.** Adding it on top of eager mode speeds up each step by 7.67x, and on top of `cinn + jet` it still gives 3.53x, for a cumulative 25.79x over eager when all three are enabled.
+- **The gain diminishes as other optimizations are added.** Dispatch overhead accounts for a large share of the eager per-step time (12.12 ms), so removing it pays off most there; `cinn + jet` already brings the step down to 1.66 ms, leaving a smaller dispatch share, so the additional gain drops from 7.67x to 3.53x.
+- **No accuracy loss.** In both modes the final loss and best L2Rel are identical with and without CUDA Graph (0.00985 / 0.00345 and 0.00029 / 0.00339), and all 21 evaluations match bit for bit.
+- **Compilation time also improves.** With CUDA Graph enabled the first iteration drops from 34.48 s to 25.67 s, because the capture phase reuses the static buffers built during warmup.
+
+The improvement in total training time (248 s to 32 s, 43 s to 10 s) is consistent with the per-step speedup; compilation time (34.48 s) occurs only in the first iteration and is amortized over more iterations.
+
+The Adam stage (1000 epochs) of the [Biharmonic2D](./examples/biharmonic2d.md) case (2D fourth order) benefits as well, same test environment:
+
+| Mode | Per-step time (median) | Speedup vs. eager | First iter time | Adam stage total time | Final loss |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| Eager (default) | 149.97 ms | 1.00x | 1.01 s | 179 s | 0.01913 |
+| `cuda_graph=1` | 34.96 ms | **4.29x** | 0.85 s | 36 s | 0.01913 |
+| `cinn=1 jet=1` | 23.10 ms | 6.49x | 97.82 s (incl. compilation) | 24 s | 0.01913 |
+| `cinn=1 jet=1 cuda_graph=1` | 16.62 ms | **9.02x** | 91.44 s (incl. compilation) | 17 s | 0.01913 |
+
+The final loss is identical in all four modes (0.01913), matching the value reported in [2.8.2 jet Forward-Mode Differentiation](#282-jet-forward-mode-differentiation) without `cuda_graph`; adding `cuda_graph` gives a further 1.39x per-step speedup.
+
+The effect of adding `cuda_graph` is equally clear on the [SPINN](./examples/spinn.md) case (Helmholtz3D), same test environment. This case runs 50000 iterations over 50 epochs by default; the table below measures a stable stretch of training (3000 iterations for the two eager modes, 2000 for the two compiled modes):
+
+| Mode | Per-step time (median) | Speedup vs. eager | First iter time | Interval total time | Loss at interval end |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| Eager (default) | 156.89 ms | 1.00x | 0.84 s | 496 s | 13.100730 |
+| `cuda_graph=1` | 23.51 ms | **6.67x** | 0.82 s | 71 s | 13.100730 |
+| `cinn=1 jet=1` | 23.03 ms | 6.81x | 127.26 s (incl. compilation) | 43 s | 7.937490 |
+| `cinn=1 jet=1 cuda_graph=1` | 7.58 ms | **20.70x** | 126.79 s (incl. compilation) | 16 s | 7.937490 |
+
+In both modes the loss is identical with and without `cuda_graph` (13.100730 and 7.937490). Adding it gives 6.67x per step on eager mode and still 3.04x on top of `cinn + jet`.
+
+!!! warning "Known unsupported pattern"
+
+    If a constraint's output expression slices a tensor (e.g. `lambda d: d["u"][0:1]`), graph capture fails with `cudaErrorStreamCaptureInvalidated`. The BC constraint of [Euler Beam](./examples/euler_beam.md) is confirmed to be affected, and enabling `cuda_graph` raises an error directly; rewriting such expressions with `paddle.index_select` makes them capturable. This is the behavior of Paddle's `slice` operator under CUDA Graph; fall back to `cuda_graph=0` when you hit it.
 
 ## 3. Use Nsight for Performance Analysis
 

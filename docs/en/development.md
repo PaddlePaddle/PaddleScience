@@ -611,7 +611,7 @@ If you need to add a new visualizer, the steps are similar to the addition metho
 
     When a Hydra `DictConfig` is passed via `cfg=cfg`, `Solver` automatically parses the following settings from `cfg`:
 
-    - **Global & runtime settings**: `output_dir`, `log_freq`, `device`, `use_amp` / `amp_level`, `to_static` / `full_graph`, `use_vdl` / `use_tbd` / `use_wandb` / `wandb_config`;
+    - **Global & runtime settings**: `output_dir`, `log_freq`, `device`, `use_amp` / `amp_level`, `cinn` / `jet` / `cuda_graph`, `use_vdl` / `use_tbd` / `use_wandb` / `wandb_config`;
     - **Training settings (`TRAIN.*`)**: `epochs`, `iters_per_epoch`, `update_freq`, `save_freq`, `eval_during_train`, `start_eval_epoch`, `eval_freq`, `checkpoint_path`, `ema` / `swa`;
     - **Evaluation settings (`EVAL.*`)**: `compute_metric_by_batch`, `eval_with_no_grad`;
     - **Pretrained weights**: automatically selected from `TRAIN.pretrained_model_path`, `EVAL.pretrained_model_path`, or `INFER.pretrained_model_path` according to `cfg.mode`.
@@ -631,7 +631,7 @@ If you need to add a new visualizer, the steps are similar to the addition metho
     With YAML configuration in place, you can override hyperparameters directly from the CLI:
 
     ``` sh
-    python demo.py TRAIN.epochs=20000 TRAIN.eval_freq=500 to_static=True full_graph=True
+    python demo.py TRAIN.epochs=20000 TRAIN.eval_freq=500 cinn=1
     ```
 
 === "Direct arguments (Quick scripts)"
@@ -657,7 +657,7 @@ If you need to add a new visualizer, the steps are similar to the addition metho
 
 !!! tip "Notes"
 
-    - **Do not mix `cfg` with individual hyperparameter arguments**: once `cfg=cfg` is provided, `Solver` parses `output_dir`, `epochs`, `eval_freq`, `to_static`, `use_amp`, etc. exclusively from `cfg` and ignores the corresponding standalone arguments. Moreover, features such as `TRAIN.ema`, `TRAIN.swa`, and `full_graph` are only configured via `cfg`.
+    - **Do not mix `cfg` with individual hyperparameter arguments**: once `cfg=cfg` is provided, `Solver` parses `output_dir`, `epochs`, `eval_freq`, `use_amp`, etc. exclusively from `cfg` and ignores the corresponding standalone arguments. Moreover, features such as `TRAIN.ema`, `TRAIN.swa`, `cinn`, `jet`, and `cuda_graph` are only configured via `cfg`.
     - **Do not pass `lr_scheduler` separately**: `Solver` automatically retrieves the bound learning-rate scheduler from `optimizer`; passing `lr_scheduler` explicitly triggers a deprecation warning.
 
 ### 2.12 Write Configuration File [Important]

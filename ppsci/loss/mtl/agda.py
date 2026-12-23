@@ -64,6 +64,9 @@ class AGDA(base.LossAggregator):
         self.Lu_smooth = 0
         self.Lf_tilde_acc = 0.0
         self.Lu_tilde_acc = 0.0
+        # reference value of the current stage, updated every M iterations
+        self.Lf_smooth_kM = 0.0
+        self.Lu_smooth_kM = 0.0
 
     def __call__(self, losses, step: int = 0) -> "AGDA":
         if len(losses) != 2:
@@ -72,7 +75,17 @@ class AGDA(base.LossAggregator):
             )
         return super().__call__(losses, step)
 
-    def backward(self) -> None:
+    def __float__(self) -> float:
+        """Return the summed loss as a float for logging.
+
+        `__call__` returns the aggregator itself so that `Solver` can drive its
+        own `backward()`, which leaves no tensor loss for logging. Summing the
+        per-task losses gives a comparable scalar for `float(total_loss)`.
+        """
+        with paddle.no_grad():
+            return float(sum(self.losses.values()))
+
+    def backward(self, retain_graph: bool = False) -> None:
         grads_list = self._compute_grads()
         with paddle.no_grad():
             refined_grads = self._refine_grads(grads_list)
@@ -80,27 +93,31 @@ class AGDA(base.LossAggregator):
 
     def _compute_grads(self) -> List[paddle.Tensor]:
         # compute all gradients derived by each loss
+        #
+        # NOTE: use `paddle.grad(..., allow_unused=True)` instead of repeated
+        # `loss.backward()`, so the per-parameter gradients are only computed and
+        # never accumulate into `.grad`, leaving the optimizer state untouched.
+        # Parameters without a gradient are skipped entirely, and `_refine_grads`
+        # unpacks against the same filtered list so both sides stay aligned.
+        params = [p for p in self.model.parameters() if not p.stop_gradient]
         grads_list = []  # num_params x num_losses
         for key in self.losses:
-            # backward with current loss
-            self.losses[key].backward()
-            grads_list.append(
-                paddle.concat(
-                    [
-                        param.grad.clone().reshape([-1])
-                        for param in self.model.parameters()
-                        if param.grad is not None
-                    ],
-                    axis=0,
-                )
+            grads = paddle.grad(
+                self.losses[key],
+                params,
+                create_graph=False,
+                # every loss is differentiated from the same forward graph
+                retain_graph=True,
+                allow_unused=True,
             )
-            # clear gradients for current loss for not affecting other loss
-            self.model.clear_gradients()
+            grads_list.append(
+                paddle.concat([g.reshape([-1]) for g in grads if g is not None])
+            )
 
         return grads_list
 
     def _refine_grads(self, grads_list: List[paddle.Tensor]) -> List[paddle.Tensor]:
-        # compute moving average of L^smooth_i(n) - eq.(16)
+        # compute moving average of L^smooth_i(n) - eq.(13)
         losses_seq = list(self.losses.values())
         self.Lf_smooth = (
             self.gamma * self.Lf_smooth + (1 - self.gamma) * losses_seq[0].item()
@@ -109,14 +126,17 @@ class AGDA(base.LossAggregator):
             self.gamma * self.Lu_smooth + (1 - self.gamma) * losses_seq[1].item()
         )
 
-        # compute L^smooth_i(kM) - eq.(17)
+        # compute reference value L^smooth_i(kM) - eq.(14)
+        # The iterations are divided into stages of M iterations, and the first
+        # iteration of a stage serves as the reference value for the whole stage,
+        # so it is kept on the instance and only refreshed when a new stage begins.
         if self.step % self.M == 0:
-            Lf_smooth_kM = self.Lf_smooth
-            Lu_smooth_kM = self.Lu_smooth
-        Lf_tilde = self.Lf_smooth / Lf_smooth_kM
-        Lu_tilde = self.Lu_smooth / Lu_smooth_kM
+            self.Lf_smooth_kM = self.Lf_smooth
+            self.Lu_smooth_kM = self.Lu_smooth
+        Lf_tilde = self.Lf_smooth / self.Lf_smooth_kM
+        Lu_tilde = self.Lu_smooth / self.Lu_smooth_kM
 
-        # compute r_i(n) - eq.(18)
+        # compute r_i(n) - eq.(15)
         self.Lf_tilde_acc += Lf_tilde
         self.Lu_tilde_acc += Lu_tilde
         rf = Lf_tilde / self.Lf_tilde_acc
@@ -141,15 +161,18 @@ class AGDA(base.LossAggregator):
             gu_bar = gu_bar - (dot_product / (gf_bar * gf_bar).sum()) * gf_bar
         grads_list = [gf_bar, gu_bar]
 
+        # Only parameters that carry a gradient are represented in `grads_list`,
+        # so unpack against the same filtered list used by `_compute_grads`.
+        params = [p for p in self.model.parameters() if not p.stop_gradient]
         proj_grads: List[paddle.Tensor] = []
         for j in range(len(self.losses)):
             start_idx = 0
-            for idx, var in enumerate(self.model.parameters()):
+            for idx, var in enumerate(params):
                 grad_shape = var.shape
                 flatten_dim = var.numel()
                 refined_grad = grads_list[j][start_idx : start_idx + flatten_dim]
                 refined_grad = paddle.reshape(refined_grad, grad_shape)
-                if len(proj_grads) < self.param_num:
+                if len(proj_grads) < len(params):
                     proj_grads.append(refined_grad)
                 else:
                     proj_grads[idx] += refined_grad
@@ -157,5 +180,6 @@ class AGDA(base.LossAggregator):
         return proj_grads
 
     def _set_grads(self, grads_list: List[paddle.Tensor]) -> None:
-        for i, param in enumerate(self.model.parameters()):
+        params = [p for p in self.model.parameters() if not p.stop_gradient]
+        for i, param in enumerate(params):
             param.grad = grads_list[i]

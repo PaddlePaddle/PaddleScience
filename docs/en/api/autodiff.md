@@ -19,7 +19,7 @@
         - Jet
         - Plan
         - make_plan
-        - seed
+        - make_jets
         - extract
       show_root_heading: true
       heading_level: 3

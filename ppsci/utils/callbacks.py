@@ -155,6 +155,23 @@ class InitCallback(Callback):
             core._set_prim_all_enabled(True)
             logger.message("Prim mode is enabled.")
 
+        # let Constraints built later in this job stage batches on the host, so
+        # their background GPU prefetch cannot overlap with a CUDA Graph capture.
+        # This must run before any Constraint is constructed, which is why it
+        # happens here rather than in Solver.__init__. Assigned on every job so
+        # that a job without CUDA Graph is not affected by an earlier one, as
+        # hydra's serial multirun runs all jobs in the same process.
+        from ppsci.constraint import base as constraint_base
+
+        constraint_base.Constraint.USE_CUDA_GRAPH = bool(
+            full_cfg.get("cuda_graph", False)
+        )
+        if constraint_base.Constraint.USE_CUDA_GRAPH:
+            logger.message(
+                "CUDA Graph is enabled, training constraint DataLoaders will stage "
+                "batches on the host."
+            )
+
         # === Optionally log git info & dump uncommitted diff ===
         if bool(full_cfg.get("trace", False)):
             if not importlib.util.find_spec("git"):

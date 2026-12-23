@@ -19,6 +19,7 @@ from typing import Callable
 from typing import Optional
 
 import numpy as np
+import paddle
 import paddle.distributed as dist
 from paddle import device
 from paddle import io
@@ -58,7 +59,20 @@ def worker_init_fn(worker_id: int, num_workers: int, rank: int, base_seed: int) 
     random.seed(worker_seed)
 
 
-def build_dataloader(_dataset, cfg):
+def build_dataloader(_dataset, cfg, *, stage_on_host: bool = False):
+    """Build a dataloader for the given dataset.
+
+    Args:
+        _dataset: Dataset to load from.
+        cfg (Dict[str, Any]): Dataloader config.
+        stage_on_host (bool, optional): Whether to keep batches on the host, so
+            that the loader's background GPU prefetch cannot overlap with a CUDA
+            Graph capture. Only training constraints should opt in. Defaults to
+            False.
+
+    Returns:
+        The built dataloader, or the dataset itself when it is an IterableDataset.
+    """
     world_size = dist.get_world_size()
     # just return IterableDataset as dataloader
     if isinstance(_dataset, io.IterableDataset):
@@ -117,6 +131,16 @@ def build_dataloader(_dataset, cfg):
         base_seed=cfg.get("seed", _DEFAULT_SEED),
     )
 
+    # resolve output place once, at construction time
+    if stage_on_host:
+        # CUDA Graph capture must not overlap with background GPU prefetch, so
+        # stage batches on the host; the Solver moves them back outside of any
+        # capture region. Only training constraints opt in: evaluation data never
+        # enters a capture, and a CPU place would break `all_gather` under DDP.
+        places = paddle.CPUPlace()
+    else:
+        places = device.get_device()
+
     # build dataloader
     if getattr(_dataset, "use_pgl", False):
         # Use special dataloader from "Paddle Graph Learning" toolkit.
@@ -149,7 +173,7 @@ def build_dataloader(_dataset, cfg):
             collate_fn = batch_transform.default_collate_fn
         dataloader_ = io.DataLoader(
             dataset=_dataset,
-            places=device.get_device(),
+            places=places,
             batch_sampler=batch_sampler,
             collate_fn=collate_fn,
             num_workers=cfg.get("num_workers", _DEFAULT_NUM_WORKERS),
@@ -193,7 +217,7 @@ def build_dataloader(_dataset, cfg):
 
         dataloader_ = io.DataLoader(
             dataset=_dataset,
-            places=device.get_device(),
+            places=places,
             batch_sampler=batch_sampler,
             collate_fn=collate_fn,
             num_workers=cfg.get("num_workers", _DEFAULT_NUM_WORKERS),

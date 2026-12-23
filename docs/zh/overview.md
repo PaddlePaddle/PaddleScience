@@ -33,7 +33,7 @@ Arch 模块负责各种神经网络模型的组网、参数初始化、前向计
 
 AutoDiff 模块负责计算高阶微分功能，内置基于 Paddle 自动微分机制的全局单例 `jacobian`、`hessian` 供用户使用。
 
-此外提供了实验性的 jet（Taylor-mode）前向微分：把张量连同它沿若干输入方向的归一化 Taylor 系数一起传播，在一次前向中算出模型输出对输入坐标的各阶导数（含混合偏导），对参数的梯度仍走反向。`MLP`、`PirateNet` 的 `forward_jet` 已实现该传播，`ppsci.lambdify` 和 `Solver` 在 `use_jet=True` 时会自动接入（详见 [jet 前向微分](./user_guide.md#24-jet)）。
+此外提供了实验性的 jet（Taylor-mode）前向微分：把张量连同它沿若干输入方向的归一化 Taylor 系数一起传播，在一次前向中算出模型输出对输入坐标的各阶导数（含混合偏导），对参数的梯度仍走反向。`MLP`、`PirateNet` 的 `forward_jet` 已实现该传播，`ppsci.lambdify` 和 `Solver` 在 `jet=True` 时会自动接入（详见 [jet 前向微分](./user_guide.md#232-jet)）。
 
 ### 2.3 [Constraint](./api/constraint.md)
 

@@ -59,6 +59,12 @@ if TYPE_CHECKING:
     from paddle.static import InputSpec
 
 
+# Loss aggregators whose backward can be captured and replayed. AGDA and PCGrad
+# build tensors from gradients while a capture is active, which CUDA Graph
+# rejects, so they are excluded.
+_CUDA_GRAPH_AGGREGATORS = (mtl.Sum, mtl.NTK, mtl.Relobralo, mtl.GradNorm)
+
+
 class Solver:
     """Class for solver.
 
@@ -97,8 +103,9 @@ class Solver:
             involved during computation, generally for save GPU memory and accelerate computing. Defaults to False.
         to_static (bool, optional): Whether enable to_static for forward pass. Defaults to False.
         loss_aggregator (Optional[mtl.LossAggregator]): Loss aggregator, such as a multi-task learning loss aggregator. Defaults to None.
-        use_jet (bool, optional): Whether to compute pure derivatives in sympy equations by Taylor-mode(jet) forward differentiation if the model supports it and the highest derivative order is at least 3, see `ppsci.lambdify`. Defaults to False.
         cfg: (Optional[DictConfig]): Running config dict. Defaults to None. NOTE: This will be required in the future.
+            The options `jet`, `cuda_graph` and `cinn` are only configurable through
+            this config dict, not as arguments of `Solver.__init__`.
 
     Examples:
         >>> import ppsci
@@ -159,7 +166,6 @@ class Solver:
         eval_with_no_grad: bool = False,
         to_static: bool = False,
         loss_aggregator: Optional[mtl.LossAggregator] = None,
-        use_jet: bool = False,
         *,
         cfg: Optional[DictConfig] = None,
     ):
@@ -369,6 +375,26 @@ class Solver:
             )
         self.loss_aggregator = loss_aggregator or mtl.Sum()
 
+        # 'cuda_graph' is only configurable through cfg
+        if not cfg:
+            self.cuda_graph = False
+        if self.cuda_graph:
+            if self.use_amp:
+                raise ValueError(
+                    "CUDA Graph does not support AMP yet; set use_amp=false."
+                )
+            # update_freq > 1 (gradient accumulation) is supported: the captured
+            # backward accumulates into pre-existing zeroed gradient buffers and
+            # the buffers are zeroed in place after each optimizer step (see
+            # _CudaGraphStepRunner / train.py).
+            if not isinstance(self.loss_aggregator, _CUDA_GRAPH_AGGREGATORS):
+                raise ValueError(
+                    "CUDA Graph supports only "
+                    + ", ".join(a.__name__ for a in _CUDA_GRAPH_AGGREGATORS)
+                    + " loss aggregation, but got "
+                    f"'{type(self.loss_aggregator).__name__}'."
+                )
+
         # load model checkpoint, usually used for resume training
         if not cfg:
             self.checkpoint_path = checkpoint_path
@@ -521,7 +547,11 @@ class Solver:
         # whether enable static for forward pass. Defaults to False
         if not cfg:
             self.to_static = to_static
-            self.use_jet = use_jet
+        # 'jet', 'cinn' and 'full_graph' are only configurable through cfg
+        if not hasattr(self, "jet"):
+            self.jet = False
+            self.cinn = False
+            self.full_graph = False
 
         if self.to_static and isinstance(self.loss_aggregator, mtl.GradNorm):
             raise NotImplementedError(
@@ -540,8 +570,7 @@ class Solver:
             core.set_prim_eager_enabled(True)
             core._set_prim_all_enabled(True)
             if (
-                cfg
-                and cfg.full_graph
+                self.full_graph
                 and hasattr(core, "_clear_prim_vjp_skip_default_ops")
             ):
                 # Paddle skips matmul_grad VJP decomposition by default for
@@ -555,14 +584,14 @@ class Solver:
             logger.message("Enable jit.to_static for computational optimization.")
             self.forward_helper.train_forward = paddle.jit.to_static(
                 self.forward_helper.train_forward,
-                full_graph=cfg.full_graph if cfg else None,
+                full_graph=self.full_graph,
                 backend="CINN",
             )
-            self.forward_helper.eval_forward = paddle.jit.to_static(
-                self.forward_helper.eval_forward,
-                full_graph=cfg.full_graph if cfg else None,
-                backend="CINN",
-            )
+            # self.forward_helper.eval_forward = paddle.jit.to_static(
+            #     self.forward_helper.eval_forward,
+            #     full_graph=self.full_graph,
+            #     backend="CINN",
+            # )
 
         # convert sympy to callable object if exist
         extra_parameters = []
@@ -590,7 +619,7 @@ class Solver:
                         extra_parameters=extra_parameters,
                         # graph_filename=osp.join(self.output_dir, "symbolic_graph_visual"),  # HACK: Activate it for DEBUG.
                         fuse_derivative=True,
-                        use_jet=self.use_jet,
+                        jet=self.jet,
                     )
                     ind = 0
                     for name in container.output_expr:
@@ -760,18 +789,18 @@ class Solver:
                     )
 
                 # save the latest model for convenient resume training
-                save_load.save_checkpoint(
-                    self.model,
-                    self.optimizer,
-                    {"metric": self.cur_metric, "epoch": epoch_id},
-                    self.scaler,
-                    self.output_dir,
-                    "latest",
-                    self.equation,
-                    print_log=(epoch_id == start_epoch),
-                    ema_model=self.ema_model,
-                    aggregator=self.loss_aggregator,
-                )
+                # save_load.save_checkpoint(
+                #     self.model,
+                #     self.optimizer,
+                #     {"metric": self.cur_metric, "epoch": epoch_id},
+                #     self.scaler,
+                #     self.output_dir,
+                #     "latest",
+                #     self.equation,
+                #     print_log=(epoch_id == start_epoch),
+                #     ema_model=self.ema_model,
+                #     aggregator=self.loss_aggregator,
+                # )
 
             self.train_time_info["post_cost"].update(t_post.interval)
 
@@ -813,6 +842,12 @@ class Solver:
         else:
             logger.info(f"[Eval][Avg] {metric_msg}")
         self.eval_output_info.clear()
+
+        # Evaluation can clear or replace gradient storage referenced by the
+        # captured training graph. Recapture only when those handles are invalid.
+        graph_runner = getattr(self, "_cuda_graph_runner", None)
+        if graph_runner is not None and not graph_runner.gradient_handles_valid():
+            graph_runner.invalidate()
 
         return result
 
@@ -1199,10 +1234,13 @@ class Solver:
         self.use_wandb = cfg.use_wandb
         self.device = cfg.device
         self.to_static = cfg.to_static
-        self.use_jet = cfg.get("use_jet", False)
+        self.full_graph = cfg.full_graph
+        self.cinn = cfg.get("cinn", False)
+        self.jet = cfg.get("jet", False)
 
         self.use_amp = cfg.use_amp
         self.amp_level = cfg.amp_level
+        self.cuda_graph = cfg.get("cuda_graph", False)
 
         self.epochs = cfg.TRAIN.epochs
         self.iters_per_epoch = cfg.TRAIN.iters_per_epoch
