@@ -173,4 +173,4 @@ def register_to_dataset(cls: type):
         logger.warning(
             f"The registered class '{cls.__name__}' should be inherited from `paddle.io.Dataset`"
         )
-    register_cls_to_module(sys.modules[__name__], cls)
+    return register_cls_to_module(sys.modules[__name__], cls)

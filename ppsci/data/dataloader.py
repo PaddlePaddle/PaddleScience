@@ -216,22 +216,25 @@ class InfiniteLoaderWrapper:
         position, self._pending_position = self._pending_position, None
         if position is not None:
             self._apply_position(position)
+        _exhausted = object()
         data_iter = self._make_iter()
         while True:
-            try:
-                batch = next(data_iter)
-            except StopIteration:
+            # Use a sentinel instead of restarting inside `except StopIteration`:
+            # an active StopIteration traceback pins `data_iter.__next__`'s frame
+            # (`self`) and blocks releasing `data_iter` inside `Synchronized`.
+            batch = next(data_iter, _exhausted)
+            if batch is _exhausted:
                 # Evaluated here, not in __init__: constraints (and thus this
                 # loader) are built before `Solver.__init__` calls `fleet.init`.
                 distributed = dist.is_initialized() and dist.get_world_size() > 1
                 with misc.Synchronized(distributed):
                     del data_iter
+                    self._active_iter = None
                     if distributed:
                         gc.collect()
                     data_iter = self._make_iter()
-                try:
-                    batch = next(data_iter)
-                except StopIteration:
+                batch = next(data_iter, _exhausted)
+                if batch is _exhausted:
                     raise RuntimeError(
                         "InfiniteLoaderWrapper: the wrapped loader yielded no batch, "
                         "is the dataset empty?"

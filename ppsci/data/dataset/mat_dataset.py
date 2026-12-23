@@ -277,7 +277,9 @@ class IterableMatDataset(io.IterableDataset):
     def __iter__(self):
         if callable(self.transforms):
             input_, label_, weight_ = self.transforms(
-                self.input, self.label, self.weight
+                dict(self.input),
+                dict(self.label),
+                dict(self.weight),
             )
             yield input_, label_, weight_
         else:

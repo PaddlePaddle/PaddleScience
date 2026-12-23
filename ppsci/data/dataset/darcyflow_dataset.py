@@ -171,7 +171,7 @@ class DarcyFlowDataset(io.Dataset):
         label_keys: Tuple[str, ...],
         data_dir: str,
         weight_dict: Optional[Dict[str, float]] = None,
-        test_resolutions: Tuple[int, ...] = [32],
+        test_resolutions: Tuple[int, ...] = (16, 32),
         train_resolution: int = 32,
         grid_boundaries: Tuple[Tuple[int, ...], ...] = [[0, 1], [0, 1]],
         positional_encoding: bool = True,
@@ -185,7 +185,7 @@ class DarcyFlowDataset(io.Dataset):
         for res in test_resolutions:
             if res not in [16, 32]:
                 raise ValueError(
-                    f"Only 32 and 64 are supported for test resolution, but got {test_resolutions}"
+                    f"Only 16 and 32 are supported for test resolution, but got {test_resolutions}"
                 )
 
         self.input_keys = input_keys
@@ -214,25 +214,31 @@ class DarcyFlowDataset(io.Dataset):
         )
         self.x_train, self.y_train = self.read_data(path_train)
         # test path
-        path_test_1 = (
-            Path(self.data_dir)
-            .joinpath(f"darcy_test_{self.test_resolutions[0]}.npy")
-            .as_posix()
-        )
-        self.x_test_1, self.y_test_1 = self.read_data(path_test_1)
-        path_test_2 = (
-            Path(self.data_dir)
-            .joinpath(f"darcy_test_{self.test_resolutions[1]}.npy")
-            .as_posix()
-        )
-        self.x_test_2, self.y_test_2 = self.read_data(path_test_2)
+        self.x_test_1, self.y_test_1 = None, None
+        self.x_test_2, self.y_test_2 = None, None
+        if len(self.test_resolutions) > 0:
+            path_test_1 = (
+                Path(self.data_dir)
+                .joinpath(f"darcy_test_{self.test_resolutions[0]}.npy")
+                .as_posix()
+            )
+            self.x_test_1, self.y_test_1 = self.read_data(path_test_1)
+        if len(self.test_resolutions) > 1:
+            path_test_2 = (
+                Path(self.data_dir)
+                .joinpath(f"darcy_test_{self.test_resolutions[1]}.npy")
+                .as_posix()
+            )
+            self.x_test_2, self.y_test_2 = self.read_data(path_test_2)
 
         # input encoder
         if self.encode_input:
             self.input_encoder = self.encode_data(self.x_train)
             self.x_train = self.input_encoder.encode(self.x_train)
-            self.x_test_1 = self.input_encoder.encode(self.x_test_1)
-            self.x_test_2 = self.input_encoder.encode(self.x_test_2)
+            if self.x_test_1 is not None:
+                self.x_test_1 = self.input_encoder.encode(self.x_test_1)
+            if self.x_test_2 is not None:
+                self.x_test_2 = self.input_encoder.encode(self.x_test_2)
         else:
             self.input_encoder = None
         # output encoder
@@ -244,6 +250,8 @@ class DarcyFlowDataset(io.Dataset):
 
         if positional_encoding:
             self.transform_x = PositionalEmbedding2D(grid_boundaries)
+        else:
+            self.transform_x = None
 
     def read_data(self, path):
         # load with numpy
@@ -266,25 +274,33 @@ class DarcyFlowDataset(io.Dataset):
         input_encoder = UnitGaussianNormalizer(data, reduce_dim=reduce_dims)
         return input_encoder
 
-    def __len__(self):
+    def _get_split_data(self):
         if self.data_split == "train":
-            return self.x_train.shape[0]
-        elif self.data_split == "test_16x16":
-            return self.x_test_1.shape[0]
-        else:
-            return self.x_test_2.shape[0]
+            return self.x_train, self.y_train
+        if (
+            len(self.test_resolutions) > 0
+            and self.data_split
+            == f"test_{self.test_resolutions[0]}x{self.test_resolutions[0]}"
+        ):
+            return self.x_test_1, self.y_test_1
+        if (
+            len(self.test_resolutions) > 1
+            and self.data_split
+            == f"test_{self.test_resolutions[1]}x{self.test_resolutions[1]}"
+        ):
+            return self.x_test_2, self.y_test_2
+        raise ValueError(
+            f"Unsupported data_split '{self.data_split}' for test_resolutions={self.test_resolutions}."
+        )
+
+    def __len__(self):
+        x, _ = self._get_split_data()
+        return x.shape[0]
 
     def __getitem__(self, index):
-        if self.data_split == "train":
-            x = self.x_train[index]
-            y = self.y_train[index]
-
-        elif self.data_split == "test_16x16":
-            x = self.x_test_1[index]
-            y = self.y_test_1[index]
-        else:
-            x = self.x_test_2[index]
-            y = self.y_test_2[index]
+        x_split, y_split = self._get_split_data()
+        x = x_split[index]
+        y = y_split[index]
 
         if self.transform_x is not None:
             x = self.transform_x(x)

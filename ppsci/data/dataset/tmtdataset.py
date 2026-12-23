@@ -14,20 +14,14 @@
 
 from __future__ import annotations
 
+from typing import Dict
 from typing import List
 from typing import Literal
+from typing import Tuple
 
 import numpy as np
 import paddle
 from einops import rearrange
-
-
-def _shuffle_along_axis(a: np.ndarray, axis: int) -> np.ndarray:
-    """Shuffle numpy array along the specified axis."""
-    a = np.swapaxes(a, axis, 0)
-    np.random.shuffle(a)
-    a = np.swapaxes(a, 0, axis)
-    return a
 
 
 class TMTDataset(paddle.io.Dataset):
@@ -42,6 +36,7 @@ class TMTDataset(paddle.io.Dataset):
         num_train: int,
         mode: Literal["train", "test"] = "train",
         stage: Literal["fae", "dit"] = "fae",
+        seed: int = 0,
     ):
         self.input_keys = input_keys
         self.label_keys = label_keys
@@ -49,8 +44,9 @@ class TMTDataset(paddle.io.Dataset):
         self.num_train = num_train
         self.mode = mode
         self.stage = stage
+        self.seed = seed
 
-        train_outputs, test_outputs, mean, std = self._get_dataset(data_path)
+        train_outputs, test_outputs, self.mean, self.std = self._get_dataset(data_path)
 
         if self.stage == "fae":
             train_outputs = rearrange(
@@ -82,7 +78,7 @@ class TMTDataset(paddle.io.Dataset):
         outputs = np.stack([u, v, p, sdf], axis=-1)  # (b, h, w, c)
 
         # Shuffle dataset
-        outputs = _shuffle_along_axis(outputs, axis=0)
+        np.random.default_rng(self.seed).shuffle(outputs, axis=0)
         outputs = np.array(outputs, dtype=np.float32)
 
         train_outputs = outputs[: self.num_train]  # [n_train, h, w, 4]
@@ -158,15 +154,18 @@ class BatchParser:
 
     def random_downsample(
         self, batch: paddle.Tensor, downsample: int = 1
-    ) -> paddle.Tensor:
+    ) -> Tuple[Dict[str, paddle.Tensor], Dict[str, int], None]:
         # Downsample the inputs
-        if len(self.solution) == 1:
-            sol = self.solution[0]
+        if downsample == 1:
+            if len(self.solution) == 1:
+                sol = self.solution[0]
+            else:
+                sol = np.random.choice(self.solution)
         else:
-            sol = np.random.choice(self.solution)
+            sol = downsample
 
         if sol != 1:
-            batch = batch[:, ::downsample, ::downsample]  # [b, h/r, w/r, 4]
+            batch = batch[:, ::sol, ::sol]  # [b, h/r, w/r, 4]
 
         u, v, p, sdf = batch.split(4, axis=-1)  # [b, h/r, w/r, 1]
 

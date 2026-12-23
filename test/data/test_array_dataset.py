@@ -17,11 +17,14 @@ import paddle
 import pytest
 
 from ppsci.data import build_dataloader
+from ppsci.data import dataset as dataset_module
 from ppsci.data import register_to_dataset
+from ppsci.data.dataset import ChipHeatDataset
 from ppsci.data.dataset import IterableNamedArrayDataset
 from ppsci.data.dataset import NamedArrayDataset
 from ppsci.data.dataset import build_dataset
 from ppsci.data.process.transform import Compose
+from ppsci.data.process.transform import Translate
 
 
 def _make_arrays(num_samples=10):
@@ -255,13 +258,119 @@ def test_build_dataset_registered_custom_class():
         def __getitem__(self, index):
             return index
 
-    # NOTE: register_to_dataset returns None, so register explicitly instead of
-    # using it as a decorator.
-    register_to_dataset(TinyDatasetForTest)
+    cls_name = "TinyDatasetForTest"
+    assert not hasattr(dataset_module, cls_name)
+    assert cls_name not in dataset_module.__all__
+    try:
+        register_to_dataset(TinyDatasetForTest)
+        dataset = build_dataset({"name": cls_name, "num_samples": 5})
+        assert isinstance(dataset, TinyDatasetForTest)
+        assert len(dataset) == 5
+    finally:
+        if hasattr(dataset_module, cls_name):
+            delattr(dataset_module, cls_name)
+        if cls_name in dataset_module.__all__:
+            dataset_module.__all__.remove(cls_name)
 
-    dataset = build_dataset({"name": "TinyDatasetForTest", "num_samples": 5})
-    assert isinstance(dataset, TinyDatasetForTest)
-    assert len(dataset) == 5
+    assert not hasattr(dataset_module, cls_name)
+    assert cls_name not in dataset_module.__all__
+
+
+def test_chip_heat_dataset_with_transforms():
+    inp = {
+        "x": np.array([[1.0], [2.0]], dtype="float32"),
+        "u": np.array([[10.0], [20.0]], dtype="float32"),
+    }
+    lbl = {"t": np.array([[5.0]], dtype="float32")}
+    ds = ChipHeatDataset(
+        inp,
+        lbl,
+        index=("x", "u"),
+        data_type="u",
+        transforms=Compose([Translate({"x": 3.0})]),
+    )
+    input_item, label_item, weight_item = ds[0]
+    np.testing.assert_array_equal(input_item["x"], np.array([4.0], dtype="float32"))
+    np.testing.assert_array_equal(label_item["t"], np.array([[5.0]], dtype="float32"))
+    assert weight_item == {}
+
+
+def test_iterable_datasets_preserve_raw_data_across_epochs(tmp_path):
+    """All 4 Iterable*Dataset classes must not mutate self.input/label across epochs."""
+    import scipy.io as sio
+
+    from ppsci.data.dataset import IterableCSVDataset
+    from ppsci.data.dataset import IterableMatDataset
+    from ppsci.data.dataset import IterableNPZDataset
+    from ppsci.data.process.transform import Normalize
+
+    x = np.array([[2.0], [4.0], [6.0]], dtype="float32")
+    u = np.array([[10.0], [20.0], [30.0]], dtype="float32")
+    transforms = Compose([Normalize(mean=2.0, std=2.0, apply_keys=("input", "label"))])
+
+    csv_path = tmp_path / "data.csv"
+    csv_path.write_text("x,u\n2.0,10.0\n4.0,20.0\n6.0,30.0\n", encoding="utf-8")
+    mat_path = tmp_path / "data.mat"
+    sio.savemat(str(mat_path), {"x": x, "u": u})
+    npz_path = tmp_path / "data.npz"
+    np.savez(str(npz_path), x=x, u=u)
+
+    datasets = [
+        IterableNamedArrayDataset({"x": x}, {"u": u}, transforms=transforms),
+        IterableCSVDataset(str(csv_path), ("x",), ("u",), transforms=transforms),
+        IterableMatDataset(str(mat_path), ("x",), ("u",), transforms=transforms),
+        IterableNPZDataset(str(npz_path), ("x",), ("u",), transforms=transforms),
+    ]
+    for ds in datasets:
+        raw_x_before = ds.input["x"].numpy().copy()
+        raw_u_before = ds.label["u"].numpy().copy()
+
+        ep1_in, ep1_lbl, _ = next(iter(ds))
+        ep2_in, ep2_lbl, _ = next(iter(ds))
+
+        np.testing.assert_allclose(
+            ep2_in["x"].numpy(), ep1_in["x"].numpy(), rtol=0.0, atol=0.0
+        )
+        np.testing.assert_allclose(
+            ep2_lbl["u"].numpy(), ep1_lbl["u"].numpy(), rtol=0.0, atol=0.0
+        )
+        np.testing.assert_allclose(
+            ds.input["x"].numpy(), raw_x_before, rtol=0.0, atol=0.0
+        )
+        np.testing.assert_allclose(
+            ds.label["u"].numpy(), raw_u_before, rtol=0.0, atol=0.0
+        )
+
+
+def test_default_collate_fn_rejects_multi_sample_graph_types():
+    """default_collate_fn enforces batch_size=1 for GraphGridMesh and pgl.Graph."""
+    from ppsci.data.process.batch_transform import default_collate_fn
+
+    class _FakeGraphGridMesh:
+        def __init__(self):
+            self.tensor_called = 0
+
+        def tensor(self):
+            self.tensor_called += 1
+
+    _FakeGraphGridMesh.__module__ = "ppsci.data.dataset.atmospheric_dataset"
+    _FakeGraphGridMesh.__name__ = "GraphGridMesh"
+    _FakeGraphGridMesh.__qualname__ = "GraphGridMesh"
+
+    g1, g2 = _FakeGraphGridMesh(), _FakeGraphGridMesh()
+    out = default_collate_fn([g1])
+    assert out is g1 and out.tensor_called == 1 and out.shape == [1]
+    with pytest.raises(ValueError, match="batch_size=1"):
+        default_collate_fn([g1, g2])
+
+    class _FakePglGraph:
+        pass
+
+    _FakePglGraph.__module__ = "pgl.graph"
+    _FakePglGraph.__name__ = "Graph"
+    _FakePglGraph.__qualname__ = "Graph"
+    with pytest.raises(ValueError, match="batch_size=1"):
+        default_collate_fn([_FakePglGraph(), _FakePglGraph()])
 
 
 if __name__ == "__main__":

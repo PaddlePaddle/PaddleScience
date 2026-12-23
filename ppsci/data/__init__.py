@@ -158,9 +158,9 @@ def build_dataloader(_dataset, cfg, *, stage_on_host: bool = False):
         # Use special dataloader from "Paddle Graph Learning" toolkit.
         try:
             from pgl.utils import data as pgl_data
-        except ModuleNotFoundError as e:
+        except ModuleNotFoundError:
             logger.error("Please install pgl with `pip install pgl`.")
-            raise ModuleNotFoundError(str(e))
+            raise
 
         if collate_fn is None:
             collate_fn = batch_transform.default_collate_fn

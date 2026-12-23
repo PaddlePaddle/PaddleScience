@@ -13,7 +13,6 @@
 # limitations under the License.
 
 import csv
-import functools
 import json
 import os
 import random
@@ -275,7 +274,6 @@ class CIFData(io.Dataset):
     def __len__(self):
         return len(self.id_prop_data)
 
-    @functools.lru_cache(maxsize=None)  # Cache loaded structures
     def __getitem__(self, idx):
         return (
             {self.input_keys[0]: self.raw_data[idx][0]},

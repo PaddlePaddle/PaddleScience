@@ -57,7 +57,8 @@ def get_edge_index(file_path, bi=True, reduce="mean"):
         adj[edge_index[0], edge_index[1]] = 1.0
     elif reduce == "mean":
         adj[edge_index[0], edge_index[1]] = 1.0
-        adj = adj / adj.sum(axis=-1)
+        deg = adj.sum(axis=-1, keepdims=True)
+        adj = adj / np.where(deg == 0, np.float32(1.0), deg)
     else:
         raise ValueError
 
@@ -119,26 +120,41 @@ class PEMSDataset(Dataset):
         self.scaler = StandardScaler(self.mean, self.std)
 
         X, Y = add_window_horizon(data, input_len, label_len)
+        X = np.asarray(X)
+        Y = np.asarray(Y)
         if norm_input:
             X = self.scaler.transform(X)
         if norm_label:
             Y = self.scaler.transform(Y)
 
         self._len = X.shape[0]
+        self._label_sample_ndim = Y.ndim - 1
 
         self.input = {input_keys[0]: X}
         self.label = {label_keys[0]: Y}
 
         if weight_dict is not None:
-            self.weight_dict = {key: np.array(1.0) for key in self.label_keys}
-            self.weight_dict.update(weight_dict)
+            weight_shape = (1,) * self._label_sample_ndim
+            self.weight = {
+                key: np.ones(weight_shape, dtype=np.float32) for key in self.label_keys
+            }
+            for key, value in weight_dict.items():
+                arr = np.asarray(value, dtype=np.float32)
+                self.weight[key] = (
+                    np.full(weight_shape, arr.item(), dtype=np.float32)
+                    if arr.ndim == 0
+                    else arr
+                )
         else:
             self.weight = {}
 
     def __getitem__(self, idx):
         input_item = {key: value[idx] for key, value in self.input.items()}
         label_item = {key: value[idx] for key, value in self.label.items()}
-        weight_item = {key: value[idx] for key, value in self.weight.items()}
+        weight_item = {
+            key: value[idx] if value.ndim > self._label_sample_ndim else value
+            for key, value in self.weight.items()
+        }
 
         if self.transforms is not None:
             input_item, label_item, weight_item = self.transforms(

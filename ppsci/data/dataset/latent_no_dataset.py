@@ -147,10 +147,6 @@ class LatentNODataset(paddle.io.Dataset):
             x = self.normalizer.apply_x(x_tensor, "cpu").numpy()
             y1 = self.normalizer.apply_y1(y1_tensor, "cpu").numpy()
             y2 = self.normalizer.apply_y2(y2_tensor, "cpu").numpy()
-        else:
-            x = x
-            y1 = y1
-            y2 = y2
 
         self.input_data = {
             self.input_keys[0]: x,
@@ -254,10 +250,6 @@ class LatentNODataset_time(paddle.io.Dataset):
             x = self.normalizer.apply_x(x_tensor, "cpu").numpy()
             y1 = self.normalizer.apply_y1(y1_tensor, "cpu").numpy()
             y2 = self.normalizer.apply_y2(y2_tensor, "cpu").numpy()
-        else:
-            x = x
-            y1 = y1
-            y2 = y2
 
         self.input_data = {
             self.input_keys[0]: x,

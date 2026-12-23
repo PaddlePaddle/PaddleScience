@@ -67,28 +67,25 @@ def load_x_y(data_path, list_simu, out_var):
         input_name = "inputs_" + simu + ".nc"
         output_name = "outputs_" + simu + ".nc"
         if "hist" in simu:
-            input_xr = xr.open_dataset(os.path.join(data_path, input_name))
-            output_xr = xr.open_dataset(os.path.join(data_path, output_name)).mean(
-                dim="member"
-            )
+            with xr.open_dataset(os.path.join(data_path, input_name)) as input_ds:
+                input_xr = input_ds.load()
+            with xr.open_dataset(os.path.join(data_path, output_name)) as output_ds:
+                output_xr = output_ds.mean(dim="member").load()
         else:
-            input_xr = xr.open_mfdataset(
+            with xr.open_mfdataset(
                 [
                     os.path.join(data_path, "inputs_historical.nc"),
                     os.path.join(data_path, input_name),
                 ]
-            ).compute()
-            output_xr = xr.concat(
-                [
-                    xr.open_dataset(
-                        os.path.join(data_path, "outputs_historical.nc")
-                    ).mean(dim="member"),
-                    xr.open_dataset(os.path.join(data_path, output_name)).mean(
-                        dim="member"
-                    ),
-                ],
-                dim="time",
-            ).compute()
+            ) as input_ds:
+                input_xr = input_ds.compute()
+            with xr.open_dataset(
+                os.path.join(data_path, "outputs_historical.nc")
+            ) as hist_output_ds:
+                hist_output_xr = hist_output_ds.mean(dim="member").load()
+            with xr.open_dataset(os.path.join(data_path, output_name)) as output_ds:
+                simu_output_xr = output_ds.mean(dim="member").load()
+            output_xr = xr.concat([hist_output_xr, simu_output_xr], dim="time")
         output_xr = (
             output_xr.assign(
                 {"pr": output_xr.pr * 86400, "pr90": output_xr.pr90 * 86400}
@@ -104,15 +101,15 @@ def load_x_y(data_path, list_simu, out_var):
         y = output_xr[out_var].to_array().to_numpy()
         y = y.transpose(1, 0, 2, 3).astype(np.float32)
         y_all[simu] = y
-    temp = xr.open_dataset(
+    with xr.open_dataset(
         os.path.join(data_path, "inputs_" + list_simu[0] + ".nc")
-    ).compute()
-    if "latitude" in temp:
-        lat = np.array(temp["latitude"])
-        lon = np.array(temp["longitude"])
-    else:
-        lat = np.array(temp["lat"])
-        lon = np.array(temp["lon"])
+    ) as temp:
+        if "latitude" in temp:
+            lat = np.array(temp["latitude"])
+            lon = np.array(temp["longitude"])
+        else:
+            lat = np.array(temp["lat"])
+            lon = np.array(temp["lon"])
     return x_all, y_all, lat, lon
 
 

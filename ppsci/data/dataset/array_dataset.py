@@ -220,7 +220,9 @@ class IterableNamedArrayDataset(io.IterableDataset):
     def __iter__(self):
         if callable(self.transforms):
             input_, label_, weight_ = self.transforms(
-                self.input, self.label, self.weight
+                dict(self.input),
+                dict(self.label),
+                dict(self.weight) if self.weight is not None else None,
             )
         else:
             input_, label_, weight_ = self.input, self.label, self.weight
@@ -406,7 +408,7 @@ class ChipHeatDataset(io.Dataset):
 
         if self.transforms is not None:
             input_item, label_item, weight_item = self.transforms(
-                (input_item, label_item, weight_item)
+                input_item, label_item, weight_item
             )
 
         return (input_item, label_item, weight_item)

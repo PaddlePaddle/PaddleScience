@@ -865,8 +865,8 @@ class GraphGridMesh:
         mesh_num_nodes: int = None,
         grid_num_nodes: int = None,
         mesh_num_edges: int = None,
-        grid2mesh_num_edges: np.ndarray = None,
-        mesh2grid_num_edges: np.ndarray = None,
+        grid2mesh_num_edges: Optional[int] = None,
+        mesh2grid_num_edges: Optional[int] = None,
         grid_node_feat: np.ndarray = None,
         mesh_node_feat: np.ndarray = None,
         mesh_edge_feat: np.ndarray = None,
@@ -1672,7 +1672,8 @@ class GridMeshAtmosphericDataset(io.Dataset):
             self.target_variables = TASK_13_PRECIP_OUT_target_variables
             self.level_variables = PRESSURE_LEVELS[13]
 
-        nc_dataset = xarray.open_dataset(data_path)
+        with xarray.open_dataset(data_path) as ds:
+            nc_dataset = ds.load()
 
         longitude_offsets = nc_dataset.coords["lon"].data
         second_since_epoch = (
@@ -1700,13 +1701,12 @@ class GridMeshAtmosphericDataset(io.Dataset):
             nc_dataset, input_duration="12h", target_lead_times="6h"
         )
 
-        stddev_data = xarray.open_dataset(stddev_path).sel(
-            level=list(self.level_variables)
-        )
-        stddev_diffs_data = xarray.open_dataset(stddev_diffs_path).sel(
-            level=list(self.level_variables)
-        )
-        mean_data = xarray.open_dataset(mean_path).sel(level=list(self.level_variables))
+        with xarray.open_dataset(stddev_path) as ds:
+            stddev_data = ds.sel(level=list(self.level_variables)).load()
+        with xarray.open_dataset(stddev_diffs_path) as ds:
+            stddev_diffs_data = ds.sel(level=list(self.level_variables)).load()
+        with xarray.open_dataset(mean_path) as ds:
+            mean_data = ds.sel(level=list(self.level_variables)).load()
 
         missing_variables = set(self.target_variables) - set(self.input_variables)
         exist_variables = set(self.target_variables) - missing_variables

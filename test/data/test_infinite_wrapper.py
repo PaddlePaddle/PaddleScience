@@ -12,6 +12,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import gc
+import weakref
+
 import numpy as np
 import paddle
 import pytest
@@ -340,6 +343,107 @@ def test_stateful_iterable_dataset_resumes_from_its_state(tmp_path, device):
     resumed_it = iter(resumed.data_loader)
     got = [next(resumed_it)[0]["x"].numpy().ravel().tolist() for _ in range(2)]
     np.testing.assert_allclose(got, expected)
+
+
+class _SingleBatchIterableDataset(paddle.io.IterableDataset):
+    def __iter__(self):
+        yield (paddle.to_tensor([1.0], dtype="float32"),)
+
+
+def test_restart_releases_cyclic_non_pass_iterator_before_next_iter(monkeypatch):
+    events = []
+    refs = []
+
+    class CyclicIter:
+        def __init__(self, idx):
+            self.idx = idx
+            self.done = False
+            self.self_ref = self  # intentional reference cycle
+
+        def __iter__(self):
+            return self
+
+        def __next__(self):
+            if self.done:
+                raise StopIteration
+            self.done = True
+            return ({"x": self.idx}, {}, {})
+
+        def __del__(self):
+            events.append(f"del-{self.idx}")
+
+    class CyclicLoader:
+        def __init__(self):
+            self.count = 0
+
+        def __iter__(self):
+            self.count += 1
+            events.append(
+                f"iter-{self.count}(prev_alive={[r() is not None for r in refs]})"
+            )
+            it = CyclicIter(self.count)
+            refs.append(weakref.ref(it))
+            return it
+
+    class RecordingSync:
+        def __init__(self, enabled=True):
+            self.enabled = enabled
+
+        def __enter__(self):
+            events.append(f"sync_enter(enabled={self.enabled})")
+            return self
+
+        def __exit__(self, exc_type, exc, tb):
+            events.append(
+                f"sync_exit(prev_alive={[r() is not None for r in refs[:-1]]})"
+            )
+
+    monkeypatch.setattr(dataloader_module.dist, "is_initialized", lambda: True)
+    monkeypatch.setattr(dataloader_module.dist, "get_world_size", lambda: 2)
+    monkeypatch.setattr(dataloader_module.misc, "Synchronized", RecordingSync)
+
+    wrapped = dataloader_module.InfiniteLoaderWrapper(CyclicLoader())
+    assert wrapped._has_passes is False
+    it = iter(wrapped)
+    assert next(it)[0]["x"] == 1
+    assert next(it)[0]["x"] == 2
+
+    assert events == [
+        "iter-1(prev_alive=[])",
+        "sync_enter(enabled=True)",
+        "del-1",
+        "iter-2(prev_alive=[False])",
+        "sync_exit(prev_alive=[False])",
+    ]
+    assert refs[0]() is None
+
+
+def test_restart_releases_iterable_dataloader_iterator_before_next_iter():
+    iter_refs = []
+    prev_alive_on_restart = []
+
+    class TrackedDataLoader(paddle.io.DataLoader):
+        def __iter__(self):
+            if iter_refs:
+                prev_alive_on_restart.append(iter_refs[-1]() is not None)
+            res = super().__iter__()
+            iter_refs.append(weakref.ref(res))
+            return res
+
+    loader = TrackedDataLoader(
+        _SingleBatchIterableDataset(), batch_size=None, num_workers=2
+    )
+    wrapped = dataloader_module.InfiniteLoaderWrapper(loader)
+    assert wrapped._has_passes is False
+
+    it = iter(wrapped)
+    while len(iter_refs) < 2:
+        next(it)
+
+    assert prev_alive_on_restart == [False]
+
+    del it, wrapped, loader
+    gc.collect()
 
 
 if __name__ == "__main__":

@@ -19,8 +19,8 @@ class SphericalSWEDataset(io.Dataset):
         data_dir (str): The directory to load data from.
         weight_dict (Optional[Dict[str, float]], optional): Define the weight of each constraint variable.
             Defaults to None.
-        test_resolutions (Tuple[str, ...], optional): The resolutions to test dataset. Defaults to ["34x64", "64x128"].
-        train_resolution (str, optional): The resolutions to train dataset. Defaults to "34x64".
+        test_resolutions (Tuple[str, ...], optional): The resolutions to test dataset. Defaults to ("32x64", "64x128").
+        train_resolution (str, optional): The resolutions to train dataset. Defaults to "32x64".
         data_split (str, optional): Specify the dataset split, either 'train' , 'test_32x64',or 'test_64x128'.
             Defaults to "train".
     """
@@ -31,8 +31,8 @@ class SphericalSWEDataset(io.Dataset):
         label_keys: Tuple[str, ...],
         data_dir: str,
         weight_dict: Optional[Dict[str, float]] = None,
-        test_resolutions: Tuple[str, ...] = ["34x64", "64x128"],
-        train_resolution: str = "34x64",
+        test_resolutions: Tuple[str, ...] = ("32x64", "64x128"),
+        train_resolution: str = "32x64",
         data_split: str = "train",
     ):
         super().__init__()

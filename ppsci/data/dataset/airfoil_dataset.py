@@ -83,7 +83,7 @@ def _get_mesh_graph(
                         raise NotImplementedError
                     elem = elem[1 : 1 + n]
                     edges += [[elem[i], elem[(i + 1) % n]] for i in range(n)]
-                edges = np.array(edges, dtype=np.compat.long).transpose()
+                edges = np.array(edges, dtype=np.int64).transpose()
                 elems = [triangles, quads]
     return nodes, edges, elems, marker_dict
 
@@ -132,6 +132,7 @@ class MeshAirfoilDataset(io.Dataset):
         with open(osp.join(osp.dirname(self.data_dir), "train_max_min.pkl"), "rb") as f:
             self.normalization_factors = pickle.load(f)
 
+        self.transpose_edges = transpose_edges
         self.nodes = self.mesh_graph[0]
         self.edges = self.mesh_graph[1]
         if transpose_edges:
@@ -194,8 +195,12 @@ class MeshAirfoilDataset(io.Dataset):
         data.pos = self.nodes
         data.edge_index = self.edges
 
-        sender = data.x[data.edge_index[0]]
-        receiver = data.x[data.edge_index[1]]
+        if self.transpose_edges:
+            sender = data.x[data.edge_index[:, 0]]
+            receiver = data.x[data.edge_index[:, 1]]
+        else:
+            sender = data.x[data.edge_index[0]]
+            receiver = data.x[data.edge_index[1]]
         relation_pos = sender[:, 0:2] - receiver[:, 0:2]
         post = np.linalg.norm(relation_pos, ord=2, axis=1, keepdims=True).astype(
             paddle.get_default_dtype()

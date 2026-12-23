@@ -4,71 +4,8 @@ from typing import Tuple
 import numpy as np
 import paddle
 import pandas
-
-try:
-    import pgl
-except ModuleNotFoundError:
-    pass
 from paddle import io
-from paddle.io import DataLoader
 from scipy.spatial.distance import cdist
-
-
-def gat_lstmcollate_fn(data):
-    aq_train_data = []
-    mete_train_data = []
-    aq_g_list = []
-    mete_g_list = []
-    label = []
-    for unit in data:
-        aq_train_data.append(unit[0]["aq_train_data"])
-        mete_train_data.append(unit[0]["mete_train_data"])
-        aq_g_list = aq_g_list + unit[0]["aq_g_list"]
-        mete_g_list = mete_g_list + unit[0]["mete_g_list"]
-        label.append(unit[1])
-    label = paddle.stack(x=label)
-    x = label
-    perm_1 = list(range(x.ndim))
-    perm_1[1] = 2
-    perm_1[2] = 1
-    label = paddle.transpose(x=x, perm=perm_1)
-    label = paddle.flatten(x=label, start_axis=0, stop_axis=1)
-    return {
-        "aq_train_data": paddle.stack(x=aq_train_data),
-        "mete_train_data": paddle.stack(x=mete_train_data),
-        "aq_G": pgl.graph.Graph.batch(aq_g_list),
-        "mete_G": pgl.graph.Graph.batch(mete_g_list),
-    }, label
-
-
-class pygmmdataLoader(DataLoader):
-    """
-    MNIST data loading demo using BaseDataLoader
-    """
-
-    def __init__(
-        self,
-        args,
-        data_dir,
-        batch_size,
-        shuffle=True,
-        num_workers=1,
-        training=True,
-        T=24,
-        t=12,
-        collate_fn=gat_lstmcollate_fn,
-    ):
-        self.T = T
-        self.t = t
-        self.dataset = STAFNetDataset(args=args, file_path=data_dir)
-
-        super().__init__(
-            self.dataset,
-            batch_size=batch_size,
-            shuffle=shuffle,
-            num_workers=num_workers,
-            collate_fn=collate_fn,
-        )
 
 
 class STAFNetDataset(io.Dataset):
@@ -106,7 +43,7 @@ class STAFNetDataset(io.Dataset):
 
         self.file_path = file_path
         self.input_keys = input_keys
-        self.label_keys = label_keys
+        self.label_keys = label_keys if label_keys is not None else ("label",)
         self.use_edge_attr = use_edge_attr
 
         self.seq_len = seq_len

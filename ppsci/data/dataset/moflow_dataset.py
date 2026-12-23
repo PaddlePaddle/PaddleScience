@@ -378,13 +378,14 @@ class MOlFLOWDataset(io.Dataset):
         df = pd.read_csv(file, index_col=0)
         all_nodes = []
         all_edges = []
+        valid_indices = []
         # inputs = []
 
         total_count = df.shape[0]
         fail_count = 0
         success_count = 0
         if isinstance(self.molgraph, MolGraph):
-            for smiles in tqdm(df[self.smiles_col], total=df.shape[0]):
+            for idx, smiles in enumerate(tqdm(df[self.smiles_col], total=df.shape[0])):
                 try:
                     mol = Chem.MolFromSmiles(smiles)
                     if mol is None:
@@ -405,12 +406,18 @@ class MOlFLOWDataset(io.Dataset):
 
                 all_nodes.append(nodes)
                 all_edges.append(edges)
+                valid_indices.append(idx)
                 # inputs.append(raw_data)
 
                 success_count += 1
 
             labels = np.array(
-                [*(df[label_col].values for label_col in self.label_keys)]
+                [
+                    *(
+                        df[label_col].values[valid_indices]
+                        for label_col in self.label_keys
+                    )
+                ]
             ).T
             result = [np.array(all_nodes), np.array(all_edges)], labels
             self.logger.message(
@@ -435,6 +442,9 @@ class MOlFLOWDataset(io.Dataset):
         items = np.array(items, dtype=object).T
 
         data_dict = {key: np.stack(items[i], axis=0) for i, key in enumerate(data_dict)}
-        label_dict = {key: np.vstack(item[2]) for key in label_dict}
+        label_dict = {
+            key: np.vstack(items[len(data_dict) + i])
+            for i, key in enumerate(label_dict)
+        }
 
         return data_dict, label_dict
