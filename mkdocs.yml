@@ -50,6 +50,7 @@ nav:
         - Volterra_IDE: examples/volterra_ide.md
         - NLSMB: examples/nlsmb.md
         - SPINN: examples/spinn.md
+        - gPINN: examples/gpinn.md
         - XPINN: examples/xpinns.md
         - NeuralOperator: examples/neuraloperator.md
         - Brusselator3D: examples/brusselator3d.md

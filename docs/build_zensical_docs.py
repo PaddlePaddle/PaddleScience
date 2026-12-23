@@ -41,6 +41,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import time
 import urllib.request
 from pathlib import Path
 from typing import Any
@@ -212,6 +213,53 @@ def _rewrite_rtd_links_in_html(
     return total
 
 
+def _rewrite_alternate_links_in_html(
+    site_dir: Path,
+    locale_base_paths: dict[str, str],
+    site_dirs: dict[str, Path],
+) -> int:
+    """Point every language switcher link at the same page in the other locale.
+
+    `extra.alternate` is global config, so Material renders the same link on
+    every page: switching language always lands on the other locale's home
+    page. Both locales share the same page tree, so rewrite each `hreflang`
+    anchor to the counterpart page -- unless that page has no translation, in
+    which case the locale root is kept so the link never 404s.
+    """
+    tag_re = re.compile(r"<(?:a|link)\b[^>]*hreflang=\"[^\"]+\"[^>]*>", re.I)
+    hreflang_re = re.compile(r'hreflang="([^"]+)"', re.I)
+    href_re = re.compile(r'href="[^"]*"')
+
+    total = 0
+    for html_file in site_dir.rglob("*.html"):
+        text = html_file.read_text(encoding="utf-8", errors="ignore")
+        if "hreflang=" not in text:
+            continue
+        rel = html_file.relative_to(site_dir).as_posix()
+        page_url = "" if rel == "index.html" else rel[: -len("index.html")]
+
+        def repl(match: re.Match[str]) -> str:
+            nonlocal total
+            tag = match.group(0)
+            lang = hreflang_re.search(tag)
+            if lang is None:
+                return tag
+            locale = lang.group(1)
+            target_dir = site_dirs.get(locale)
+            base = locale_base_paths.get(locale)
+            if target_dir is None or base is None:
+                return tag
+            if not (target_dir / rel).is_file():
+                return tag
+            total += 1
+            return href_re.sub(f'href="{base}{page_url}"', tag, count=1)
+
+        updated = tag_re.sub(repl, text)
+        if updated != text:
+            html_file.write_text(updated, encoding="utf-8")
+    return total
+
+
 def _stage_locale_docs(
     src_docs: Path,
     locale: str,
@@ -227,6 +275,10 @@ def _stage_locale_docs(
         src = src_docs / asset_dir
         if src.is_dir():
             shutil.copytree(src, stage_docs / asset_dir)
+
+    # Preview-only helper written by `serve_locales`; never ship it in a build.
+    for stale in (stage_docs / "javascripts").glob("zensical_serve_*.js"):
+        stale.unlink()
 
     if override_extra_css is not None and override_extra_css.is_file():
         dst_css = stage_docs / "stylesheets" / "extra.css"
@@ -429,6 +481,7 @@ def build_bilingual(
         work_dir.mkdir(parents=True)
 
         built_sites: list[tuple[dict[str, Any], Path]] = []
+        locale_base_paths: dict[str, str] = {}
         for lang in languages:
             locale = lang["locale"]
             is_default = bool(lang.get("default", False))
@@ -497,7 +550,21 @@ def build_bilingual(
                 print(
                     f"[build_zensical_docs] Rewrote {rewritten} ReadTheDocs link(s) -> {locale_base_path}"
                 )
+            locale_base_paths[locale] = locale_base_path
             built_sites.append((lang, site_dir))
+
+        # Both locales are built now, so every page knows whether its
+        # counterpart exists in the other language.
+        site_dirs = {lang["locale"]: site for lang, site in built_sites}
+        switched = 0
+        for lang, site_dir in built_sites:
+            switched += _rewrite_alternate_links_in_html(
+                site_dir, locale_base_paths, site_dirs
+            )
+        if switched:
+            print(
+                f"[build_zensical_docs] Rewrote {switched} language switcher link(s) to their counterpart page"
+            )
 
         if version:
             output_dir.mkdir(parents=True, exist_ok=True)
@@ -588,13 +655,100 @@ def build_bilingual(
                 shutil.rmtree(work_dir)
 
 
-def serve_locale(
+def _split_dev_addr(dev_addr: str) -> tuple[str, int]:
+    """Split a `HOST:PORT` dev address, defaulting the host to 127.0.0.1."""
+    host, sep, port = dev_addr.rpartition(":")
+    if not sep or not port.isdigit():
+        raise ValueError(f"Invalid --dev-addr '{dev_addr}', expected HOST:PORT")
+    return host or "127.0.0.1", int(port)
+
+
+SERVE_SWITCH_JS = "zensical_serve_locale_switch.js"
+
+
+def _write_serve_locale_switch_js(source_dir: Path, locales: list[str]) -> Path:
+    """Generate the preview-only shim that keeps the language switcher in place.
+
+    `extra.alternate` is global config, so both preview servers point their
+    switcher at the other locale's home page. The deployed build rewrites
+    those links in the generated HTML, which a live-reloading server cannot
+    do, so the preview patches them client-side instead. The page list is
+    baked in from the source tree, so a page with no translation still falls
+    back to the other locale's home page instead of 404ing.
+
+    The theme bundle ships its own per-page switcher, but it resolves the
+    counterpart through the other locale's `sitemap.xml`. One server per
+    locale means that fetch is cross-origin, CORS blocks it, the page map
+    comes back empty and every switch lands on the locale home page -- so the
+    shim also takes the click before the bundle's listener can rewrite it.
+    """
+    pages: dict[str, list[str]] = {}
+    for locale in locales:
+        locale_dir = source_dir / "docs" / locale
+        urls = []
+        for md_file in sorted(locale_dir.rglob("*.md")):
+            rel = md_file.relative_to(locale_dir).as_posix()
+            if rel == "index.md":
+                urls.append(f"/{locale}/")
+            elif rel.endswith("/index.md"):
+                urls.append(f"/{locale}/{rel[: -len('index.md')]}")
+            else:
+                urls.append(f"/{locale}/{rel[:-3]}/")
+        pages[locale] = urls
+
+    script = f"""/* Preview-only helper generated by `docs/build_zensical_docs.py --serve`.
+   Rewrites the language switcher so it lands on the current page instead of
+   the other locale's home page. Safe to delete. */
+(function () {{
+  var pages = {json.dumps(pages, ensure_ascii=False)};
+
+  // Zensical's Material bundle already switches per page, but it looks the
+  // counterpart up in the other locale's sitemap.xml. The preview runs one
+  // server per locale, so that cross-origin fetch is blocked by CORS, the
+  // page map ends up empty and every switch falls back to the locale home
+  // page. The anchors below already carry the right target, so stop the
+  // click before the bundle's body listener gets to rewrite it.
+  document.addEventListener("click", function (event) {{
+    var anchor = event.target && event.target.closest
+      ? event.target.closest("a[hreflang]")
+      : null;
+    if (anchor) event.stopImmediatePropagation();
+  }}, true);
+
+  var here = location.pathname;
+  var current = (here.match(/^\\/(zh|en)\\//) || [])[1];
+  if (!current) return;
+  document.querySelectorAll("a[hreflang]").forEach(function (anchor) {{
+    var lang = anchor.getAttribute("hreflang");
+    if (lang === current || !pages[lang]) return;
+    var target = here.replace(/^\\/(zh|en)\\//, "/" + lang + "/");
+    if (pages[lang].indexOf(target) === -1) return;
+    var url = new URL(anchor.href);
+    url.pathname = target;
+    url.hash = location.hash;
+    anchor.href = url.toString();
+  }});
+}})();
+"""
+    js_path = source_dir / "docs" / "javascripts" / SERVE_SWITCH_JS
+    js_path.parent.mkdir(parents=True, exist_ok=True)
+    js_path.write_text(script, encoding="utf-8")
+    return js_path
+
+
+def serve_locales(
     source_dir: Path,
-    locale: str,
+    locales: list[str] | None,
     dev_addr: str,
     zensical_cmd: list[str],
 ) -> None:
-    """Start a live-reloading Zensical dev server for a single locale directly on docs/."""
+    """Start one live-reloading Zensical dev server per locale, directly on docs/.
+
+    Zensical serves a single docs_dir with a single nav and has no i18n
+    support, so a bilingual preview is two independent servers on consecutive
+    ports. Each one renders exactly the nav the deployed site uses for its
+    language, and the header language switcher links across the ports.
+    """
     mkdocs_path = source_dir / "mkdocs.yml"
     base_cfg = yaml.load(mkdocs_path.read_text(encoding="utf-8"), Loader=_MkDocsLoader)
     languages = [
@@ -603,65 +757,132 @@ def serve_locale(
         if lang.get("build", True)
     ]
     lang_map = {lang["locale"]: lang for lang in languages}
-    if locale not in lang_map:
-        raise ValueError(
-            f"Unknown locale '{locale}', expected one of {sorted(lang_map)}"
-        )
+    if not locales:
+        locales = [lang["locale"] for lang in languages]
+    for locale in locales:
+        if locale not in lang_map:
+            raise ValueError(
+                f"Unknown locale '{locale}', expected one of {sorted(lang_map)}"
+            )
 
-    cfg = copy.deepcopy(base_cfg)
-    lang_cfg = lang_map[locale]
-    translations = lang_cfg.get("nav_translations") or {}
-    cfg["nav"] = _translate_nav(cfg["nav"], translations, path_prefix=locale)
-    cfg["site_url"] = f"http://{dev_addr}/"
-    cfg["theme"]["language"] = locale
-
-    other_locales = [loc for loc in lang_map if loc != locale]
-    exclude_patterns = [f"{loc}/**" for loc in other_locales] + [
-        "build_zensical_docs.py",
-        "requirements.txt",
+    host, port = _split_dev_addr(dev_addr)
+    addr_map = {loc: f"{host}:{port + i}" for i, loc in enumerate(locales)}
+    alternate = [
+        {
+            "name": lang_map[loc].get("name", loc),
+            "link": f"http://{addr_map[loc]}/",
+            "lang": loc,
+        }
+        for loc in locales
     ]
-    cfg["exclude_docs"] = "\n".join(exclude_patterns) + "\n"
-
-    plugins = _filter_plugins(cfg.get("plugins", []))
-    plugins.append({"redirects": {"redirect_maps": {"index.md": f"{locale}/index.md"}}})
-    cfg["plugins"] = plugins
-    _ensure_snippets_base_path(cfg)
-
-    extra = copy.deepcopy(cfg.get("extra") or {})
-    extra.pop("version", None)
-    cfg["extra"] = extra
-
-    cfg_file = source_dir / f".zensical_serve_{locale}.yml"
-    cfg_file.write_text(_dump_mkdocs_yaml(cfg), encoding="utf-8")
 
     env = os.environ.copy()
     if _needs_poll_watcher():
         env["ZENSICAL_POLL_WATCHER"] = "1"
 
-    print(
-        f"[build_zensical_docs] Serving locale '{locale}' with Zensical at http://{dev_addr}/"
-    )
-    proc = subprocess.Popen(
-        [*zensical_cmd, "serve", "-f", str(cfg_file), "-a", dev_addr],
-        cwd=source_dir,
-        env=env,
+    switch_js = (
+        _write_serve_locale_switch_js(source_dir, locales) if len(locales) > 1 else None
     )
 
-    def _stop(_signum: int, _frame: Any) -> None:
-        if proc.poll() is None:
-            proc.terminate()
-
-    prev_term = signal.signal(signal.SIGTERM, _stop)
+    cfg_files: list[Path] = []
+    procs: list[Any] = []
     try:
-        proc.wait()
-    except KeyboardInterrupt:
-        if proc.poll() is None:
-            proc.terminate()
-            proc.wait(timeout=5)
+        for locale in locales:
+            addr = addr_map[locale]
+            cfg = copy.deepcopy(base_cfg)
+            translations = lang_map[locale].get("nav_translations") or {}
+            cfg["nav"] = _translate_nav(cfg["nav"], translations, path_prefix=locale)
+            cfg["site_url"] = f"http://{addr}/"
+            cfg["theme"]["language"] = locale
+            # Concurrent servers must not share the default `site/` output.
+            cfg["site_dir"] = f".zensical_serve_site_{locale}"
+
+            other_locales = [loc for loc in lang_map if loc != locale]
+            exclude_patterns = [f"{loc}/**" for loc in other_locales] + [
+                "build_zensical_docs.py",
+                "requirements.txt",
+            ]
+            cfg["exclude_docs"] = "\n".join(exclude_patterns) + "\n"
+
+            plugins = _filter_plugins(cfg.get("plugins", []))
+            plugins.append(
+                {"redirects": {"redirect_maps": {"index.md": f"{locale}/index.md"}}}
+            )
+            cfg["plugins"] = plugins
+            _ensure_snippets_base_path(cfg)
+
+            extra = copy.deepcopy(cfg.get("extra") or {})
+            extra.pop("version", None)
+            if len(locales) > 1:
+                extra["alternate"] = alternate
+            cfg["extra"] = extra
+
+            if switch_js is not None:
+                scripts = list(cfg.get("extra_javascript") or [])
+                scripts.append(f"javascripts/{SERVE_SWITCH_JS}")
+                cfg["extra_javascript"] = scripts
+
+            # docs/zh/index.md pulls in README.md through pymdownx.snippets, but only
+            # files listed in `auto_append` are hashed for rebuilds, so a README edit
+            # alone would not trigger one. Watching the READMEs explicitly makes the
+            # dev server pick them up. Paths are relative to the config file, which
+            # lives in the repo root.
+            watch = list(cfg.get("watch") or [])
+            for readme in ("README.md", "README_en.md"):
+                if (source_dir / readme).is_file() and readme not in watch:
+                    watch.append(readme)
+            cfg["watch"] = watch
+
+            cfg_file = source_dir / f".zensical_serve_{locale}.yml"
+            cfg_file.write_text(_dump_mkdocs_yaml(cfg), encoding="utf-8")
+            cfg_files.append(cfg_file)
+
+            print(
+                f"[build_zensical_docs] Serving locale '{locale}' "
+                f"with Zensical at http://{addr}/",
+                flush=True,
+            )
+            procs.append(
+                subprocess.Popen(
+                    [*zensical_cmd, "serve", "-f", str(cfg_file), "-a", addr],
+                    cwd=source_dir,
+                    env=env,
+                )
+            )
+
+        def _stop(_signum: int, _frame: Any) -> None:
+            for proc in procs:
+                if proc.poll() is None:
+                    proc.terminate()
+
+        prev_term = signal.signal(signal.SIGTERM, _stop)
+        try:
+            # Stop the whole preview as soon as one server exits, so a failed
+            # start (e.g. a busy port) never leaves half the languages running.
+            while all(proc.poll() is None for proc in procs):
+                time.sleep(0.5)
+        except KeyboardInterrupt:
+            pass
+        finally:
+            signal.signal(signal.SIGTERM, prev_term)
+            for proc in procs:
+                if proc.poll() is None:
+                    proc.terminate()
+            for proc in procs:
+                try:
+                    proc.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
     finally:
-        signal.signal(signal.SIGTERM, prev_term)
-        if cfg_file.exists():
-            cfg_file.unlink()
+        for cfg_file in cfg_files:
+            if cfg_file.exists():
+                cfg_file.unlink()
+        if switch_js is not None and switch_js.exists():
+            switch_js.unlink()
+        for locale in locales:
+            shutil.rmtree(
+                source_dir / f".zensical_serve_site_{locale}", ignore_errors=True
+            )
 
 
 def main() -> None:
@@ -673,8 +894,11 @@ def main() -> None:
     )
     parser.add_argument(
         "--locale",
-        default="zh",
-        help="Locale to serve when --serve is enabled (default: zh).",
+        default=None,
+        help=(
+            "Locale to serve when --serve is enabled; omit to preview every "
+            "locale (zh + en), one dev server per locale on consecutive ports."
+        ),
     )
     parser.add_argument(
         "--dev-addr",
@@ -762,9 +986,9 @@ def main() -> None:
         [args.zensical_bin] if args.zensical_bin else [sys.executable, "-m", "zensical"]
     )
     if args.serve:
-        serve_locale(
+        serve_locales(
             source_dir=source_dir,
-            locale=args.locale,
+            locales=[args.locale] if args.locale else None,
             dev_addr=args.dev_addr,
             zensical_cmd=zensical_cmd,
         )

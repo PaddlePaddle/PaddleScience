@@ -246,6 +246,98 @@ def test_eval_batch_size_is_valid_for_init_callback(example_cfg, example, batch_
         assert cfg.EVAL.visualizer_batch_size == 100000
 
 
+def _load_gpinn_module(monkeypatch):
+    path = EXAMPLES / "gpinn/poisson_1d.py"
+    module_name = "_example_gpinn_export_infer"
+    monkeypatch.syspath_prepend(str(path.parent))
+    spec = importlib.util.spec_from_file_location(module_name, path)
+    module = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules, module_name, module)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_gpinn_export_infer_config(example_cfg):
+    cfg = example_cfg("gpinn/poisson_1d.py", "mode=export")
+    assert cfg.INFER.pretrained_model_path.endswith(
+        "gpinn_poisson_1d_pretrained.pdparams"
+    )
+    assert cfg.INFER.export_path == "./inference/gpinn_poisson_1d"
+    assert cfg.INFER.pdmodel_path == "./inference/gpinn_poisson_1d.pdmodel"
+    assert cfg.INFER.pdiparams_path == "./inference/gpinn_poisson_1d.pdiparams"
+    assert cfg.INFER.onnx_path == "./inference/gpinn_poisson_1d.onnx"
+    assert cfg.INFER.engine == "native"
+    assert cfg.INFER.precision == "fp32"
+    assert cfg.INFER.memory_optim is False
+    assert cfg.INFER.total_size == 1000
+    assert cfg.INFER.batch_size == 1000
+    assert cfg.INFER.batch_size <= cfg.INFER.max_batch_size
+    assert cfg.MODEL.input_keys == ["x"]
+    assert cfg.MODEL.output_keys == ["u"]
+    validated = SolverConfig(**dict(cfg))
+    assert validated.INFER.pdmodel_path == cfg.INFER.pdmodel_path
+
+
+@pytest.mark.parametrize("mode", ["export", "infer"])
+def test_gpinn_export_infer_mode_dispatch(example_cfg, monkeypatch, mode):
+    module = _load_gpinn_module(monkeypatch)
+    cfg = example_cfg("gpinn/poisson_1d.py", f"mode={mode}")
+    calls = []
+    function_name = "export" if mode == "export" else "inference"
+    monkeypatch.setattr(module, function_name, lambda cfg: calls.append(cfg))
+    module.main.__wrapped__(cfg)
+    assert calls == [cfg]
+
+
+def test_gpinn_export_applies_physical_trial_solution(
+    example_cfg, monkeypatch, tmp_path
+):
+    module = _load_gpinn_module(monkeypatch)
+    export_path = tmp_path / "gpinn_poisson_1d"
+    cfg = example_cfg(
+        "gpinn/poisson_1d.py",
+        "mode=export",
+        f"INFER.export_path={export_path}",
+        "INFER.pretrained_model_path=null",
+    )
+    captured = {}
+
+    class SolverStub:
+        def __init__(self, model, cfg):
+            captured["model"] = model
+
+        def export(self, input_spec, path):
+            captured["input_spec"] = input_spec
+            captured["export_path"] = path
+
+    monkeypatch.setattr(module.ppsci.solver, "Solver", SolverStub)
+    module.export(cfg)
+
+    assert captured["export_path"] == str(export_path)
+    input_spec = captured["input_spec"][0]["x"]
+    assert tuple(input_spec.shape) == (-1, 1)
+    assert input_spec.dtype in ("float32", paddle.float32)
+    assert input_spec.name == "x"
+
+    model = captured["model"]
+    x = paddle.to_tensor(np.array([[0.0], [0.37], [np.pi]], dtype="float32"))
+    with paddle.no_grad():
+        transformed = model({"x": x})["u"]
+        model._output_transform = None
+        raw = model({"x": x})["u"]
+        expected = x + paddle.tanh(x) * paddle.tanh(np.pi - x) * raw
+
+    assert transformed.shape == [3, 1]
+    np.testing.assert_allclose(
+        transformed.numpy(), expected.numpy(), rtol=1e-6, atol=1e-6
+    )
+    np.testing.assert_allclose(
+        transformed.numpy()[[0, -1]],
+        np.array([[0.0], [np.pi]], dtype="float32"),
+        atol=1e-6,
+    )
+
+
 @pytest.mark.parametrize("mode,expected", [("train", 10), ("eval", 10)])
 @pytest.mark.parametrize("log_freq", [None, 7])
 def test_stafnet_keeps_effective_log_frequency_in_yaml(

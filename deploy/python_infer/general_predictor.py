@@ -96,6 +96,7 @@ class GeneralPredictor(base.Predictor):
             precision=cfg.INFER.precision,
             onnx_path=cfg.INFER.onnx_path,
             ir_optim=cfg.INFER.ir_optim,
+            memory_optim=cfg.INFER.get("memory_optim", True),
             min_subgraph_size=cfg.INFER.min_subgraph_size,
             gpu_mem=cfg.INFER.gpu_mem,
             gpu_id=cfg.INFER.gpu_id,

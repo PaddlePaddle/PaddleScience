@@ -18,6 +18,7 @@ from os import path as osp
 
 import hydra
 import numpy as np
+import paddle
 import sympy as sp
 from matplotlib import pyplot as plt
 from omegaconf import DictConfig
@@ -64,8 +65,8 @@ class gPINN1D(ppsci.equation.PDE):
 def trial_solution(invar: str, outvar: str) -> sp.Basic:
     """Trial solution u = x + tanh(x) * tanh(pi - x) * N(x), with N the model output.
 
-    It makes u = 0 at both ends of [0, pi] for any N, so the boundary conditions need
-    no constraint. Written as a sympy expression it can be differentiated by
+    It enforces u(0) = 0 and u(pi) = pi for any N, so no boundary constraint is
+    needed. Written as a sympy expression it can be differentiated by
     `gPINN1D` and evaluated by `lambdify` on its own.
     """
     x = sp.symbols(invar)
@@ -331,14 +332,97 @@ def evaluate(cfg: DictConfig):
     plt.savefig(osp.join(cfg.output_dir, f"pred_d{outvar}d{invar}.png"))
 
 
+def export(cfg: DictConfig):
+    # set model
+    model = ppsci.arch.MLP(**cfg.MODEL)
+    invar: str = cfg.MODEL.input_keys[0]
+    outvar: str = cfg.MODEL.output_keys[0]
+
+    # Include the parameter-free trial solution so the static model returns physical u.
+    def output_transform(in_, out):
+        x = in_[invar]
+        return {outvar: x + paddle.tanh(x) * paddle.tanh(np.pi - x) * out[outvar]}
+
+    model.register_output_transform(output_transform)
+
+    # initialize solver
+    solver = ppsci.solver.Solver(
+        model,
+        cfg=cfg,
+    )
+
+    # export model
+    from paddle.static import InputSpec
+
+    input_spec = [
+        {key: InputSpec([None, 1], "float32", name=key) for key in model.input_keys},
+    ]
+    solver.export(input_spec, cfg.INFER.export_path)
+
+
+def inference(cfg: DictConfig):
+    from deploy.python_infer import GeneralPredictor
+
+    invar: str = cfg.MODEL.input_keys[0]
+    outvar: str = cfg.MODEL.output_keys[0]
+
+    # set geometry
+    geom = {"line": ppsci.geometry.Interval(0, np.pi)}
+    input_dict = {invar: geom["line"].uniform_points(cfg.INFER.total_size)}
+
+    predictor = GeneralPredictor(cfg)
+    output_dict = predictor.predict(input_dict, cfg.INFER.batch_size)
+
+    # The export-time output transform already returns the physical trial solution.
+    output_dict = {
+        store_key: output_dict[infer_key]
+        for store_key, infer_key in zip(cfg.MODEL.output_keys, output_dict.keys())
+    }
+    np.savez(
+        osp.join(cfg.output_dir, f"infer_{outvar}.npz"), **input_dict, **output_dict
+    )
+
+    def u_solution(in_):
+        x = in_[invar]
+        sol = x + 1 / 8 * np.sin(8 * x)
+        for i in range(1, 5):
+            sol += 1 / i * np.sin(i * x)
+        return sol
+
+    x = input_dict[invar]
+    plt.figure()
+    plt.plot(x, u_solution(input_dict), label="Exact", color="black")
+    plt.plot(
+        x,
+        output_dict[outvar],
+        label="gPINN, w = 0.01",
+        color="red",
+        linestyle="dashed",
+    )
+    plt.legend(frameon=False)
+    plt.xlabel(invar)
+    plt.ylabel(outvar)
+
+    x = geom["line"].uniform_points(15, boundary=False)
+    plt.plot(x, u_solution({invar: x}), color="black", marker="o", linestyle="none")
+    plt.savefig(osp.join(cfg.output_dir, f"pred_{outvar}.png"))
+    plt.clf()
+
+
 @hydra.main(version_base=None, config_path="./conf", config_name="poisson_1d.yaml")
 def main(cfg: DictConfig):
     if cfg.mode == "train":
         train(cfg)
     elif cfg.mode == "eval":
         evaluate(cfg)
+    elif cfg.mode == "export":
+        export(cfg)
+    elif cfg.mode == "infer":
+        inference(cfg)
     else:
-        raise ValueError(f"cfg.mode should in ['train', 'eval'], but got '{cfg.mode}'")
+        raise ValueError(
+            f"cfg.mode should in ['train', 'eval', 'export', 'infer'], but got '{cfg.mode}'"
+        )
 
 
 if __name__ == "__main__":

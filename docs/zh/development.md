@@ -972,27 +972,31 @@ mkdocs.yml:38:58
 然后在 `PaddleScience/` 目录下通过 `docs/build_zensical_docs.py` 启动 Zensical 本地热更新预览，等待构建完成后，点击终端显示的链接即可在浏览器中预览文档内容：
 
 ``` sh
-# 默认预览中文文档，监听 127.0.0.1:8000（修改文档自动热更新）
+# 默认同时预览中英文文档，监听 127.0.0.1:8000（中文）与 127.0.0.1:8001（英文），修改文档自动热更新
 python docs/build_zensical_docs.py --serve
 ```
 
 ``` log
 # ====== 终端打印信息如下 ======
 [build_zensical_docs] Serving locale 'zh' with Zensical at http://127.0.0.1:8000/
-Serving .../PaddleScience/site on http://127.0.0.1:8000
+[build_zensical_docs] Serving locale 'en' with Zensical at http://127.0.0.1:8001/
+Serving .../PaddleScience/.zensical_serve_site_zh on http://127.0.0.1:8000
+Serving .../PaddleScience/.zensical_serve_site_en on http://127.0.0.1:8001
 Build started
 No issues found
 ```
 
-!!! tip "切换预览语言、端口或预览完整中英双语站点"
+由于 Zensical 本身不支持多语言，`--serve` 默认会为每种语言各启动一个预览服务（端口依次递增），每个服务的导航栏都与该语言线上站点完全一致，右上角的语言切换按钮可在两个端口之间跳转。
 
-    - 指定英文文档或自定义地址与端口：
+!!! tip "只预览单语言、修改端口或预览与线上一致的双语站点"
+
+    - 只预览中文或英文文档，或自定义地址与端口（多语言时端口从该地址起依次递增）：
 
       ``` sh
-      python docs/build_zensical_docs.py --serve --locale en --dev-addr 127.0.0.1:8687
+      python docs/build_zensical_docs.py --serve --locale zh --dev-addr 127.0.0.1:8687
       ```
 
-    - 若需要完整构建并预览中英双语切换效果（与 GitHub Pages 一致）：
+    - 若需要与 GitHub Pages 完全一致的双语站点（中文在根路径、英文在 `/en/` 下，且右上角语言切换按钮可跳转到同一页面），请使用完整构建：
 
       ``` sh
       python docs/build_zensical_docs.py --site-url http://127.0.0.1:8687/ --output-dir site

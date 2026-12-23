@@ -964,27 +964,31 @@ mkdocs.yml:38:58
 Then start a live-reloading Zensical dev server from the `PaddleScience/` root directory via `docs/build_zensical_docs.py`, and open the printed URL in your browser:
 
 ``` sh
-# Preview English docs with live reload on 127.0.0.1:8000
-python docs/build_zensical_docs.py --serve --locale en
+# Preview both Chinese and English docs with live reload on 127.0.0.1:8000 (zh) and 127.0.0.1:8001 (en)
+python docs/build_zensical_docs.py --serve
 ```
 
 ``` log
 # ====== Terminal output ======
-[build_zensical_docs] Serving locale 'en' with Zensical at http://127.0.0.1:8000/
-Serving .../PaddleScience/site on http://127.0.0.1:8000
+[build_zensical_docs] Serving locale 'zh' with Zensical at http://127.0.0.1:8000/
+[build_zensical_docs] Serving locale 'en' with Zensical at http://127.0.0.1:8001/
+Serving .../PaddleScience/.zensical_serve_site_zh on http://127.0.0.1:8000
+Serving .../PaddleScience/.zensical_serve_site_en on http://127.0.0.1:8001
 Build started
 No issues found
 ```
 
-!!! tip "Custom Locale, Port, or Full Bilingual Preview"
+Zensical has no i18n support of its own, so `--serve` starts one preview server per language on consecutive ports. Each one renders exactly the nav the deployed site uses for its language, and the language switcher in the header links across the two ports.
 
-    - Preview Chinese docs or specify a custom address and port:
+!!! tip "Single Locale, Custom Port, or Production-Like Bilingual Preview"
+
+    - Preview only one language, or specify a custom address and port (extra locales take the following ports):
 
       ``` sh
-      python docs/build_zensical_docs.py --serve --locale zh --dev-addr 127.0.0.1:8687
+      python docs/build_zensical_docs.py --serve --locale en --dev-addr 127.0.0.1:8687
       ```
 
-    - Build and preview the complete bilingual site (matching GitHub Pages):
+    - To build and preview the bilingual site exactly as GitHub Pages serves it (Chinese at the root, English under `/en/`, with the language switch jumping to the same page), run a full build:
 
       ``` sh
       python docs/build_zensical_docs.py --site-url http://127.0.0.1:8687/ --output-dir site

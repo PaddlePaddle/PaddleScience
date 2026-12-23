@@ -1340,7 +1340,7 @@ Scope of `use_jet`:
 - `MLP` and `PirateNet` currently support jet, with activations limited to tanh, sigmoid, silu, sin, cos, siren and identity. When a model does not support it, a message is printed and reverse mode is used automatically.
 - It is only enabled when the highest derivative order of the equation is at least 3; first- and second-order derivatives are usually faster with reverse mode. Mixed partials need no extra handling: once enabled, `lambdify` picks a set of directions for the variables involved and combines the Taylor coefficients along each direction to obtain mixed partials such as $u_{xxyy}$.
 
-The table below compares three modes on [Euler Beam](./examples/euler_beam.md) (fourth order) and [Biharmonic2D](./examples/biharmonic2d.md) (2D fourth order).
+The table below compares three modes on [Euler Beam](./examples/euler_beam.md) (fourth order), [Biharmonic2D](./examples/biharmonic2d.md) (2D fourth order), and [gPINN 1D Poisson](./examples/gpinn.md) (third order).
 
 | Case | Mode | Time per step | Speedup vs. eager | Peak memory | Change vs. eager | 1st iteration (incl. compilation) |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -1350,10 +1350,15 @@ The table below compares three modes on [Euler Beam](./examples/euler_beam.md) (
 | Biharmonic2D | Eager (default) | 147.3 ms | 1.00x | 561 MiB | — | 1.0 s |
 | Biharmonic2D | `to_static=True full_graph=True` | 33.9 ms | 4.35x | 540 MiB | -4% | 176 s |
 | Biharmonic2D | `to_static=True full_graph=True use_jet=True` | 22.1 ms | **6.66x** | 248 MiB | **-56%** | 93 s |
+| gPINN 1D Poisson | Eager (default) | 11.90 ms | 1.00x | N/A | — | 0.57 s |
+| gPINN 1D Poisson | `to_static=True full_graph=True` | 2.48 ms | 4.80x | N/A | N/A | 50.54 s |
+| gPINN 1D Poisson | `to_static=True full_graph=True use_jet=True` | 1.65 ms | **7.21x** | N/A | N/A | 26.18 s |
+
+For the gPINN rows, Time per step is the median `batch_cost` over the 2,000 training log entries after the first iteration (epochs 10–20000), and 1st iteration is the first logged `batch_cost`. These logs do not record peak memory, so those cells are marked N/A.
 
 This shows that:
 
-- **Stacking jet on compilation widens the speedup further.** Euler Beam goes from 5.47x with compilation alone to 7.67x, Biharmonic2D from 4.35x to 6.66x. Even in eager mode, enabling jet on Biharmonic2D brings the step time from 147.3 ms down to 72.2 ms.
+- **Stacking jet on compilation widens the speedup further.** Euler Beam goes from 5.47x with compilation alone to 7.67x, Biharmonic2D from 4.35x to 6.66x, and gPINN from 4.80x to 7.21x. gPINN's first iteration also drops from 50.54 s to 26.18 s. Even in eager mode, enabling jet on Biharmonic2D brings the step time from 147.3 ms down to 72.2 ms.
 - **Memory depends on the form of the equation.** Euler Beam has a single fourth-order pure derivative along one direction, so jet drops the multi-layer graphs saved by nested reverse mode and peak memory falls by 66%. Biharmonic2D needs fourth-order derivatives along both x and y plus the mixed partial $u_{xxyy}$, so each layer carries data for 5 directions and 4 orders of Taylor coefficients, but those derivatives are done in one forward pass and reverse mode no longer has to differentiate the jet outputs again, so peak memory still falls by 56%.
 - **Compilation time depends on the mode.** Euler Beam compiles faster with jet (63 s vs. 73 s); for Biharmonic2D the mixed partials are computed by jet in one pass, so the graph is smaller and compilation drops from 176 s to 93 s. The Adam stage of Biharmonic2D is only 1000 iterations, and by total time eager takes 156 s, compilation alone 215 s (176 s of it compilation) and compilation plus jet 120 s (93 s of it compilation) — even with compilation not yet fully amortized, compilation plus jet is already the fastest of the three. The more iterations, the larger the gain from the per-step speedup.
 - **Training results agree.** With the same initialization, the loss after 1000 iterations is identical in all three modes on Biharmonic2D (0.01913), and the validation errors of the checkpoints saved every 100 epochs nearly coincide (L2Rel at epoch 1000 is 1.189611, 1.189591 and 1.189596). Euler Beam trained for the full 10000 epochs of the default configuration gives best L2Rel of 0.00084, 0.00142 and 0.00031 for eager, compilation alone and compilation plus jet, and final L2Rel of 0.00182, 0.00200 and 0.00593. L2Rel fluctuates during training (e.g. 0.106 at epoch 4000 and 0.00084 at epoch 6000 in eager mode), and the differences between the three modes are within that fluctuation.
