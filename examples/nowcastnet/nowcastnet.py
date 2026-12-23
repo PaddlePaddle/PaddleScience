@@ -6,9 +6,9 @@ from os import path as osp
 import hydra
 import paddle
 from omegaconf import DictConfig
+from omegaconf import OmegaConf
 
 import ppsci
-from ppsci.utils import logger
 
 
 def train(cfg: DictConfig):
@@ -16,11 +16,6 @@ def train(cfg: DictConfig):
 
 
 def evaluate(cfg: DictConfig):
-    # set random seed for reproducibility
-    ppsci.utils.misc.set_random_seed(cfg.seed)
-    # initialize logger
-    logger.init_logger("ppsci", osp.join(cfg.output_dir, "train.log"), "info")
-
     if cfg.CASE_TYPE == "large":
         dataset_path = cfg.LARGE_DATASET_PATH
         model_cfg = cfg.MODEL.large
@@ -54,10 +49,10 @@ def evaluate(cfg: DictConfig):
     )
 
     # initialize solver
+    solver_cfg = OmegaConf.merge(cfg, {"output_dir": output_dir})
     solver = ppsci.solver.Solver(
         model,
-        output_dir=output_dir,
-        pretrained_model_path=cfg.EVAL.pretrained_model_path,
+        cfg=solver_cfg,
     )
 
     for batch_id, test_ims in enumerate(test_data_loader):
@@ -98,7 +93,8 @@ def export(cfg: DictConfig):
 
     # load pretrained model
     solver = ppsci.solver.Solver(
-        model=model, pretrained_model_path=cfg.INFER.pretrained_model_path
+        model=model,
+        cfg=cfg,
     )
     # export models
     input_spec = [

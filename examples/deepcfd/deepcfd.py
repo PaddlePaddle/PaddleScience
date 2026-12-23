@@ -25,7 +25,6 @@ from matplotlib import pyplot as plt
 from omegaconf import DictConfig
 
 import ppsci
-from ppsci.utils import logger
 
 
 def split_tensors(
@@ -199,11 +198,6 @@ def predict_and_save_plot(
 
 
 def train(cfg: DictConfig):
-    # set random seed for reproducibility
-    ppsci.utils.misc.set_random_seed(cfg.seed)
-    # initialize logger
-    logger.init_logger("ppsci", os.path.join(cfg.output_dir, "train.log"), "info")
-
     # initialize datasets
     with open(cfg.DATAX_PATH, "rb") as file:
         x = pickle.load(file)
@@ -317,15 +311,9 @@ def train(cfg: DictConfig):
     solver = ppsci.solver.Solver(
         model,
         constraint,
-        cfg.output_dir,
-        optimizer,
-        epochs=cfg.TRAIN.epochs,
-        eval_during_train=cfg.TRAIN.eval_during_train,
-        eval_freq=cfg.TRAIN.eval_freq,
-        seed=cfg.seed,
+        optimizer=optimizer,
         validator=validator,
-        checkpoint_path=cfg.TRAIN.checkpoint_path,
-        eval_with_no_grad=cfg.EVAL.eval_with_no_grad,
+        cfg=cfg,
     )
 
     # train model
@@ -342,11 +330,6 @@ def train(cfg: DictConfig):
 
 
 def evaluate(cfg: DictConfig):
-    # set random seed for reproducibility
-    ppsci.utils.misc.set_random_seed(cfg.seed)
-    # initialize logger
-    logger.init_logger("ppsci", os.path.join(cfg.output_dir, "eval.log"), "info")
-
     # initialize datasets
     with open(cfg.DATAX_PATH, "rb") as file:
         x = pickle.load(file)
@@ -433,11 +416,8 @@ def evaluate(cfg: DictConfig):
     # initialize solver
     solver = ppsci.solver.Solver(
         model,
-        output_dir=cfg.output_dir,
-        seed=cfg.seed,
         validator=validator,
-        pretrained_model_path=cfg.EVAL.pretrained_model_path,
-        eval_with_no_grad=cfg.EVAL.eval_with_no_grad,
+        cfg=cfg,
     )
 
     # evaluate
@@ -455,7 +435,7 @@ def export(cfg: DictConfig):
 
     solver = ppsci.solver.Solver(
         model,
-        pretrained_model_path=cfg.INFER.pretrained_model_path,
+        cfg=cfg,
     )
 
     from paddle.static import InputSpec

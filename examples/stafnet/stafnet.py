@@ -61,21 +61,14 @@ def train(cfg: DictConfig):
     # set optimizer
     lr_scheduler = ppsci.optimizer.lr_scheduler.Step(**cfg.TRAIN.lr_scheduler)()
     optimizer = ppsci.optimizer.Adam(lr_scheduler)(model)
-    ITERS_PER_EPOCH = len(sup_constraint.data_loader)
 
     # initialize solver
     solver = ppsci.solver.Solver(
         model,
         constraint,
-        cfg.output_dir,
-        optimizer,
-        lr_scheduler,
-        cfg.TRAIN.epochs,
-        ITERS_PER_EPOCH,
-        eval_during_train=cfg.TRAIN.eval_during_train,
+        optimizer=optimizer,
         validator=validator,
-        compute_metric_by_batch=cfg.EVAL.compute_metric_by_batch,
-        eval_with_no_grad=cfg.EVAL.eval_with_no_grad,
+        cfg=cfg,
     )
 
     # train model
@@ -109,9 +102,6 @@ def evaluate(cfg: DictConfig):
         model,
         validator=validator,
         cfg=cfg,
-        pretrained_model_path=cfg.EVAL.pretrained_model_path,
-        compute_metric_by_batch=cfg.EVAL.compute_metric_by_batch,
-        eval_with_no_grad=cfg.EVAL.eval_with_no_grad,
     )
 
     # evaluate model

@@ -18,6 +18,7 @@ import hydra
 import numpy as np
 from matplotlib import pyplot as plt
 from omegaconf import DictConfig
+from omegaconf import OmegaConf
 
 import ppsci
 from ppsci.utils import logger
@@ -233,15 +234,11 @@ def train(cfg: DictConfig):
     solver = ppsci.solver.Solver(
         model,
         constraint,
-        cfg.output_dir,
-        optimizer,
-        epochs=cfg.TRAIN.epochs,
-        iters_per_epoch=cfg.TRAIN.iters_per_epoch,
-        eval_during_train=cfg.TRAIN.eval_during_train,
-        eval_freq=cfg.TRAIN.eval_freq,
+        optimizer=optimizer,
         equation=equation,
         geom=geom,
         validator=validator,
+        cfg=cfg,
     )
     # train model
     solver.train()
@@ -255,19 +252,28 @@ def train(cfg: DictConfig):
     optimizer_lbfgs = ppsci.optimizer.LBFGS(
         cfg.TRAIN.lbfgs.learning_rate, cfg.TRAIN.lbfgs.max_iter
     )(model)
+    solver_cfg = OmegaConf.merge(
+        cfg,
+        {
+            "output_dir": OUTPUT_DIR,
+            "TRAIN": {
+                "epochs": EPOCHS,
+                "iters_per_epoch": cfg.TRAIN.lbfgs.iters_per_epoch,
+                "eval_during_train": cfg.TRAIN.lbfgs.eval_during_train,
+                "eval_freq": cfg.TRAIN.lbfgs.eval_freq,
+                "checkpoint_path": None,
+                "pretrained_model_path": None,
+            },
+        },
+    )
     solver = ppsci.solver.Solver(
         model,
         constraint,
-        OUTPUT_DIR,
-        optimizer_lbfgs,
-        None,
-        EPOCHS,
-        cfg.TRAIN.lbfgs.iters_per_epoch,
-        eval_during_train=cfg.TRAIN.lbfgs.eval_during_train,
-        eval_freq=cfg.TRAIN.lbfgs.eval_freq,
+        optimizer=optimizer_lbfgs,
         equation=equation,
         geom=geom,
         validator=validator,
+        cfg=solver_cfg,
     )
     # train model
     solver.train()
@@ -341,12 +347,10 @@ def evaluate(cfg: DictConfig):
     # initialize solver
     solver = ppsci.solver.Solver(
         model,
-        output_dir=cfg.output_dir,
-        eval_freq=cfg.TRAIN.eval_freq,
         equation=equation,
         geom=geom,
         validator=validator,
-        pretrained_model_path=cfg.EVAL.pretrained_model_path,
+        cfg=cfg,
     )
     solver.eval()
 
@@ -374,7 +378,7 @@ def export(cfg: DictConfig):
     # initialize solver
     solver = ppsci.solver.Solver(
         model,
-        pretrained_model_path=cfg.INFER.pretrained_model_path,
+        cfg=cfg,
     )
     # export model
     from paddle.static import InputSpec

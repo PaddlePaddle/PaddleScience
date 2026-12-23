@@ -36,7 +36,6 @@ class LTAE2d(nn.Layer):
         return_att=False,
         positional_encoding=True,
     ):
-
         super(LTAE2d, self).__init__()
         self.in_channels = in_channels
         self.mlp = copy.deepcopy(mlp)

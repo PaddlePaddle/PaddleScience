@@ -166,9 +166,9 @@ $$Re \sim(100, 750)$$
 
 首先展示代码中定义的各个参数变量，每个参数的具体含义会在下面使用到时进行解释。
 
-``` py linenums="58" title="examples/cylinder/2d_unsteady/transformer_physx/train_enn.py"
+``` py linenums="51" title="examples/cylinder/2d_unsteady/transformer_physx/train_enn.py"
 --8<--
-examples/cylinder/2d_unsteady/transformer_physx/train_enn.py:58:59
+examples/cylinder/2d_unsteady/transformer_physx/train_enn.py:51:52
 --8<--
 ```
 
@@ -176,9 +176,9 @@ examples/cylinder/2d_unsteady/transformer_physx/train_enn.py:58:59
 
 本案例基于数据驱动的方法求解问题，因此需要使用 PaddleScience 内置的 `SupervisedConstraint` 构建监督约束。在定义约束之前，需要首先指定监督约束中用于数据加载的各个参数，代码如下：
 
-``` py linenums="61" title="examples/cylinder/2d_unsteady/transformer_physx/train_enn.py"
+``` py linenums="54" title="examples/cylinder/2d_unsteady/transformer_physx/train_enn.py"
 --8<--
-examples/cylinder/2d_unsteady/transformer_physx/train_enn.py:61:80
+examples/cylinder/2d_unsteady/transformer_physx/train_enn.py:54:73
 --8<--
 ```
 
@@ -197,9 +197,9 @@ examples/cylinder/2d_unsteady/transformer_physx/train_enn.py:61:80
 
 定义监督约束的代码如下：
 
-``` py linenums="82" title="examples/cylinder/2d_unsteady/transformer_physx/train_enn.py"
+``` py linenums="75" title="examples/cylinder/2d_unsteady/transformer_physx/train_enn.py"
 --8<--
-examples/cylinder/2d_unsteady/transformer_physx/train_enn.py:82:94
+examples/cylinder/2d_unsteady/transformer_physx/train_enn.py:75:87
 --8<--
 ```
 
@@ -222,17 +222,17 @@ examples/cylinder/2d_unsteady/transformer_physx/train_enn.py:82:94
 
 用 PaddleScience 代码表示如下：
 
-``` py linenums="104" title="examples/cylinder/2d_unsteady/transformer_physx/train_enn.py"
+``` py linenums="97" title="examples/cylinder/2d_unsteady/transformer_physx/train_enn.py"
 --8<--
-examples/cylinder/2d_unsteady/transformer_physx/train_enn.py:104:109
+examples/cylinder/2d_unsteady/transformer_physx/train_enn.py:97:102
 --8<--
 ```
 
 其中，`CylinderEmbedding` 的前两个参数在前文中已有描述，这里不再赘述，网络模型的第三、四个参数是训练数据集的均值和方差，用于归一化输入数据。计算均值、方差的的代码表示如下：
 
-``` py linenums="32" title="examples/cylinder/2d_unsteady/transformer_physx/train_enn.py"
+``` py linenums="30" title="examples/cylinder/2d_unsteady/transformer_physx/train_enn.py"
 --8<--
-examples/cylinder/2d_unsteady/transformer_physx/train_enn.py:32:49
+examples/cylinder/2d_unsteady/transformer_physx/train_enn.py:30:47
 --8<--
 ```
 
@@ -240,9 +240,9 @@ examples/cylinder/2d_unsteady/transformer_physx/train_enn.py:32:49
 
 本案例中使用的学习率方法为 `ExponentialDecay`，学习率大小设置为0.001。优化器使用 `Adam`，梯度裁剪使用了 Paddle 内置的 `ClipGradByGlobalNorm` 方法。用 PaddleScience 代码表示如下：
 
-``` py linenums="111" title="examples/cylinder/2d_unsteady/transformer_physx/train_enn.py"
+``` py linenums="104" title="examples/cylinder/2d_unsteady/transformer_physx/train_enn.py"
 --8<--
-examples/cylinder/2d_unsteady/transformer_physx/train_enn.py:111:120
+examples/cylinder/2d_unsteady/transformer_physx/train_enn.py:104:113
 --8<--
 ```
 
@@ -250,9 +250,9 @@ examples/cylinder/2d_unsteady/transformer_physx/train_enn.py:111:120
 
 本案例训练过程中会按照一定的训练轮数间隔，使用验证集评估当前模型的训练情况，需要使用 `SupervisedValidator` 构建评估器。代码如下：
 
-``` py linenums="124" title="examples/cylinder/2d_unsteady/transformer_physx/train_enn.py"
+``` py linenums="117" title="examples/cylinder/2d_unsteady/transformer_physx/train_enn.py"
 --8<--
-examples/cylinder/2d_unsteady/transformer_physx/train_enn.py:124:151
+examples/cylinder/2d_unsteady/transformer_physx/train_enn.py:117:144
 --8<--
 ```
 
@@ -262,9 +262,9 @@ examples/cylinder/2d_unsteady/transformer_physx/train_enn.py:124:151
 
 完成上述设置之后，只需要将上述实例化的对象按顺序传递给 `ppsci.solver.Solver`，然后启动训练、评估。
 
-``` py linenums="153" title="examples/cylinder/2d_unsteady/transformer_physx/train_enn.py"
+``` py linenums="146" title="examples/cylinder/2d_unsteady/transformer_physx/train_enn.py"
 --8<--
-examples/cylinder/2d_unsteady/transformer_physx/train_enn.py:153:169
+examples/cylinder/2d_unsteady/transformer_physx/train_enn.py:146:157
 --8<--
 ```
 
@@ -274,7 +274,7 @@ examples/cylinder/2d_unsteady/transformer_physx/train_enn.py:153:169
 
 ``` yaml linenums="23" title="examples/cylinder/2d_unsteady/transformer_physx/conf/transformer.yaml"
 --8<--
-examples/cylinder/2d_unsteady/transformer_physx/conf/transformer.yaml:23:34
+examples/cylinder/2d_unsteady/transformer_physx/conf/transformer.yaml:23:37
 --8<--
 ```
 
@@ -282,9 +282,9 @@ examples/cylinder/2d_unsteady/transformer_physx/conf/transformer.yaml:23:34
 
 Transformer 模型同样基于数据驱动的方法求解问题，因此需要使用 PaddleScience 内置的 `SupervisedConstraint` 构建监督约束。在定义约束之前，需要首先指定监督约束中用于数据加载的各个参数，代码如下：
 
-``` py linenums="68" title="examples/cylinder/2d_unsteady/transformer_physx/train_transformer.py"
+``` py linenums="61" title="examples/cylinder/2d_unsteady/transformer_physx/train_transformer.py"
 --8<--
-examples/cylinder/2d_unsteady/transformer_physx/train_transformer.py:68:85
+examples/cylinder/2d_unsteady/transformer_physx/train_transformer.py:61:78
 --8<--
 ```
 
@@ -292,9 +292,9 @@ examples/cylinder/2d_unsteady/transformer_physx/train_transformer.py:68:85
 
 定义监督约束的代码如下：
 
-``` py linenums="87" title="examples/cylinder/2d_unsteady/transformer_physx/train_transformer.py"
+``` py linenums="80" title="examples/cylinder/2d_unsteady/transformer_physx/train_transformer.py"
 --8<--
-examples/cylinder/2d_unsteady/transformer_physx/train_transformer.py:87:92
+examples/cylinder/2d_unsteady/transformer_physx/train_transformer.py:80:85
 --8<--
 ```
 
@@ -309,9 +309,9 @@ examples/cylinder/2d_unsteady/transformer_physx/train_transformer.py:87:92
 
 用 PaddleScience 代码表示如下：
 
-``` py linenums="98" title="examples/cylinder/2d_unsteady/transformer_physx/train_transformer.py"
+``` py linenums="91" title="examples/cylinder/2d_unsteady/transformer_physx/train_transformer.py"
 --8<--
-examples/cylinder/2d_unsteady/transformer_physx/train_transformer.py:98:98
+examples/cylinder/2d_unsteady/transformer_physx/train_transformer.py:91:91
 --8<--
 ```
 
@@ -321,9 +321,9 @@ examples/cylinder/2d_unsteady/transformer_physx/train_transformer.py:98:98
 
 本案例中使用的学习率方法为 `CosineWarmRestarts`，学习率大小设置为0.001。优化器使用 `Adam`，梯度裁剪使用了 Paddle 内置的 `ClipGradByGlobalNorm` 方法。用 PaddleScience 代码表示如下：
 
-``` py linenums="100" title="examples/cylinder/2d_unsteady/transformer_physx/train_transformer.py"
+``` py linenums="93" title="examples/cylinder/2d_unsteady/transformer_physx/train_transformer.py"
 --8<--
-examples/cylinder/2d_unsteady/transformer_physx/train_transformer.py:100:107
+examples/cylinder/2d_unsteady/transformer_physx/train_transformer.py:93:100
 --8<--
 ```
 
@@ -331,9 +331,9 @@ examples/cylinder/2d_unsteady/transformer_physx/train_transformer.py:100:107
 
 训练过程中会按照一定的训练轮数间隔，使用验证集评估当前模型的训练情况，需要使用 `SupervisedValidator` 构建评估器。用 PaddleScience 代码表示如下：
 
-``` py linenums="110" title="examples/cylinder/2d_unsteady/transformer_physx/train_transformer.py"
+``` py linenums="103" title="examples/cylinder/2d_unsteady/transformer_physx/train_transformer.py"
 --8<--
-examples/cylinder/2d_unsteady/transformer_physx/train_transformer.py:110:135
+examples/cylinder/2d_unsteady/transformer_physx/train_transformer.py:103:128
 --8<--
 ```
 
@@ -343,15 +343,15 @@ examples/cylinder/2d_unsteady/transformer_physx/train_transformer.py:110:135
 
 在本文中首先定义了对 Transformer 模型输出数据变换到物理状态空间的代码：
 
-``` py linenums="35" title="examples/cylinder/2d_unsteady/transformer_physx/train_transformer.py"
+``` py linenums="33" title="examples/cylinder/2d_unsteady/transformer_physx/train_transformer.py"
 --8<--
-examples/cylinder/2d_unsteady/transformer_physx/train_transformer.py:35:56
+examples/cylinder/2d_unsteady/transformer_physx/train_transformer.py:33:54
 --8<--
 ```
 
-``` py linenums="64" title="examples/cylinder/2d_unsteady/transformer_physx/train_transformer.py"
+``` py linenums="57" title="examples/cylinder/2d_unsteady/transformer_physx/train_transformer.py"
 --8<--
-examples/cylinder/2d_unsteady/transformer_physx/train_transformer.py:64:65
+examples/cylinder/2d_unsteady/transformer_physx/train_transformer.py:57:58
 --8<--
 ```
 
@@ -359,9 +359,9 @@ examples/cylinder/2d_unsteady/transformer_physx/train_transformer.py:64:65
 
 在定义好了以上代码之后，就可以实现可视化器代码的构建了：
 
-``` py linenums="146" title="examples/cylinder/2d_unsteady/transformer_physx/train_transformer.py"
+``` py linenums="139" title="examples/cylinder/2d_unsteady/transformer_physx/train_transformer.py"
 --8<--
-examples/cylinder/2d_unsteady/transformer_physx/train_transformer.py:146:164
+examples/cylinder/2d_unsteady/transformer_physx/train_transformer.py:139:157
 --8<--
 ```
 
@@ -371,9 +371,9 @@ examples/cylinder/2d_unsteady/transformer_physx/train_transformer.py:146:164
 
 完成上述设置之后，只需要将上述实例化的对象按顺序传递给 `ppsci.solver.Solver`，然后启动训练、评估。
 
-``` py linenums="166" title="examples/cylinder/2d_unsteady/transformer_physx/train_transformer.py"
+``` py linenums="159" title="examples/cylinder/2d_unsteady/transformer_physx/train_transformer.py"
 --8<--
-examples/cylinder/2d_unsteady/transformer_physx/train_transformer.py:166:184
+examples/cylinder/2d_unsteady/transformer_physx/train_transformer.py:159:172
 --8<--
 ```
 

@@ -10,8 +10,8 @@ defaults:
 
 hydra:
   run:
-    # dynamic output directory according to running time and override name
-    dir: outputs_phygeonet/${now:%Y-%m-%d}/${now:%H-%M-%S}/${hydra.job.override_dirname}
+    # shared output directory for Hydra and Solver
+    dir: './output/'
   job:
     name: ${mode} # name of logfile
     chdir: false # keep current working directory unchanged
@@ -25,7 +25,7 @@ hydra:
 
 # general settings
 mode: train # running mode: train/eval
-log_freq: 50
+log_freq: 10
 seed: 66
 data_dir: ./data/heat_equation_bc.npz
 test_data_dir: ./data/heat_equation_bc_test.npz
@@ -48,13 +48,14 @@ MODEL:
 
 # training settings
 TRAIN:
+  epochs: ${epochs}
   learning_rate: 1e-3
   batch_size: 1
 
 # evaluation settings
 EVAL:
   pretrained_model_path: null
-  eval_with_no_grad: true
+  eval_with_no_grad: false
 
 # inference settings
 INFER:

@@ -159,9 +159,9 @@ $$
 
 上式中 $f$ 即为 MLP 模型本身，用 PaddleScience 代码表示如下
 
-``` py linenums="33"
+``` py linenums="26"
 --8<--
-examples/cylinder/2d_unsteady/cylinder2d_unsteady_Re100.py:33:34
+examples/cylinder/2d_unsteady/cylinder2d_unsteady_Re100.py:26:27
 --8<--
 ```
 
@@ -173,9 +173,9 @@ examples/cylinder/2d_unsteady/cylinder2d_unsteady_Re100.py:33:34
 
 由于 2D-Cylinder 使用的是 Navier-Stokes 方程的2维瞬态形式，因此可以直接使用 PaddleScience 内置的 `NavierStokes`。
 
-``` py linenums="36"
+``` py linenums="29"
 --8<--
-examples/cylinder/2d_unsteady/cylinder2d_unsteady_Re100.py:36:39
+examples/cylinder/2d_unsteady/cylinder2d_unsteady_Re100.py:29:32
 --8<--
 ```
 
@@ -288,9 +288,9 @@ geom = {
 
 在定义约束之前，需要给每一种约束指定采样点个数，表示每一种约束在其对应计算域内采样数据的数量，以及通用的采样配置。
 
-``` py linenums="82"
+``` py linenums="75"
 --8<--
-examples/cylinder/2d_unsteady/cylinder2d_unsteady_Re100.py:82:84
+examples/cylinder/2d_unsteady/cylinder2d_unsteady_Re100.py:75:77
 --8<--
 ```
 
@@ -298,9 +298,9 @@ examples/cylinder/2d_unsteady/cylinder2d_unsteady_Re100.py:82:84
 
 以作用在流体域内部点上的 `InteriorConstraint` 为例，代码如下：
 
-``` py linenums="86"
+``` py linenums="79"
 --8<--
-examples/cylinder/2d_unsteady/cylinder2d_unsteady_Re100.py:86:98
+examples/cylinder/2d_unsteady/cylinder2d_unsteady_Re100.py:79:91
 --8<--
 ```
 
@@ -342,9 +342,9 @@ examples/cylinder/2d_unsteady/cylinder2d_unsteady_Re100.py:86:98
 
 剩下的 `bc_outlet` 按照相同原理构建，代码如下所示：
 
-``` py linenums="99"
+``` py linenums="92"
 --8<--
-examples/cylinder/2d_unsteady/cylinder2d_unsteady_Re100.py:99:127
+examples/cylinder/2d_unsteady/cylinder2d_unsteady_Re100.py:92:120
 --8<--
 ```
 
@@ -352,9 +352,9 @@ examples/cylinder/2d_unsteady/cylinder2d_unsteady_Re100.py:99:127
 
 对于 $t=t_0$ 时刻的流体域内的点，我们还需要对 $u$, $v$, $p$ 施加初值约束，代码如下：
 
-``` py linenums="128"
+``` py linenums="121"
 --8<--
-examples/cylinder/2d_unsteady/cylinder2d_unsteady_Re100.py:128:142
+examples/cylinder/2d_unsteady/cylinder2d_unsteady_Re100.py:121:135
 --8<--
 ```
 
@@ -362,17 +362,17 @@ examples/cylinder/2d_unsteady/cylinder2d_unsteady_Re100.py:128:142
 
 本案例在流体域内部加入了一定数量的监督点来保证模型最终的收敛情况，因此最后还需要加入一个监督约束，数据同样来自 CSV 文件，代码如下：
 
-``` py linenums="143"
+``` py linenums="136"
 --8<--
-examples/cylinder/2d_unsteady/cylinder2d_unsteady_Re100.py:143:157
+examples/cylinder/2d_unsteady/cylinder2d_unsteady_Re100.py:136:150
 --8<--
 ```
 
 在微分方程约束、边界约束、初值约束、监督约束构建完毕之后，以我们刚才的命名为关键字，封装到一个字典中，方便后续访问。
 
-``` py linenums="159"
+``` py linenums="152"
 --8<--
-examples/cylinder/2d_unsteady/cylinder2d_unsteady_Re100.py:159:166
+examples/cylinder/2d_unsteady/cylinder2d_unsteady_Re100.py:152:159
 --8<--
 ```
 
@@ -380,9 +380,9 @@ examples/cylinder/2d_unsteady/cylinder2d_unsteady_Re100.py:159:166
 
 接下来我们需要指定训练轮数和学习率，此处我们按实验经验，使用四万轮训练轮数，评估间隔为四百轮，学习率设为 0.001。
 
-``` yaml linenums="60"
+``` yaml linenums="65"
 --8<--
-examples/cylinder/2d_unsteady/conf/cylinder2d_unsteady.yaml:60:65
+examples/cylinder/2d_unsteady/conf/cylinder2d_unsteady_Re100.yaml:65:69
 --8<--
 ```
 
@@ -390,9 +390,9 @@ examples/cylinder/2d_unsteady/conf/cylinder2d_unsteady.yaml:60:65
 
 训练过程会调用优化器来更新模型参数，此处选择较为常用的 `Adam` 优化器。
 
-``` py linenums="168"
+``` py linenums="161"
 --8<--
-examples/cylinder/2d_unsteady/cylinder2d_unsteady_Re100.py:168:169
+examples/cylinder/2d_unsteady/cylinder2d_unsteady_Re100.py:161:162
 --8<--
 ```
 
@@ -400,9 +400,9 @@ examples/cylinder/2d_unsteady/cylinder2d_unsteady_Re100.py:168:169
 
 在训练过程中通常会按一定轮数间隔，用验证集（测试集）评估当前模型的训练情况，因此使用 `ppsci.validate.GeometryValidator` 构建评估器。
 
-``` py linenums="171"
+``` py linenums="164"
 --8<--
-examples/cylinder/2d_unsteady/cylinder2d_unsteady_Re100.py:171:189
+examples/cylinder/2d_unsteady/cylinder2d_unsteady_Re100.py:164:182
 --8<--
 ```
 
@@ -424,9 +424,9 @@ examples/cylinder/2d_unsteady/cylinder2d_unsteady_Re100.py:171:189
 
 本文中的输出数据是一个区域内的二维点集，每个时刻 $t$ 的坐标是 $(x^t_i, y^t_i)$，对应值是 $(u^t_i, v^t_i, p^t_i)$，因此我们只需要将评估的输出数据按时刻保存成 50 个 **vtu格式** 文件，最后用可视化软件打开查看即可。代码如下：
 
-``` py linenums="191"
+``` py linenums="184"
 --8<--
-examples/cylinder/2d_unsteady/cylinder2d_unsteady_Re100.py:191:204
+examples/cylinder/2d_unsteady/cylinder2d_unsteady_Re100.py:184:197
 --8<--
 ```
 
@@ -434,9 +434,9 @@ examples/cylinder/2d_unsteady/cylinder2d_unsteady_Re100.py:191:204
 
 完成上述设置之后，只需要将上述实例化的对象按顺序传递给 `ppsci.solver.Solver`，然后启动训练、评估、可视化。
 
-``` py linenums="206"
+``` py linenums="199"
 --8<--
-examples/cylinder/2d_unsteady/cylinder2d_unsteady_Re100.py:206:228
+examples/cylinder/2d_unsteady/cylinder2d_unsteady_Re100.py:199:215
 --8<--
 ```
 

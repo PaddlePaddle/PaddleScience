@@ -182,9 +182,9 @@ examples/tgcn/run.py:83:84
 
 完成上述设置之后，只需要将上述实例化的对象按顺序传递给 `ppsci.solver.Solver`，然后启动训练。
 
-``` py linenums="88" title="examples/tgcn/run.py"
+``` py linenums="85" title="examples/tgcn/run.py"
 --8<--
-examples/tgcn/run.py:88:104
+examples/tgcn/run.py:85:95
 --8<--
 ```
 
@@ -192,9 +192,9 @@ examples/tgcn/run.py:88:104
 
 通过设置 `ppsci.solver.Solver` 中的 `eval_during_train` 参数，可以自动保存在验证集上效果最优的模型参数。
 
-``` py linenums="97" title="examples/tgcn/run.py"
+``` yaml linenums="64" title="examples/tgcn/conf/run.yaml"
 --8<--
-examples/tgcn/run.py:97:97
+examples/tgcn/conf/run.yaml:64:64
 --8<--
 ```
 
@@ -204,17 +204,17 @@ examples/tgcn/run.py:97:97
 
 测试集数据加载的代码如下:
 
-``` py linenums="108" title="examples/tgcn/run.py"
+``` py linenums="99" title="examples/tgcn/run.py"
 --8<--
-examples/tgcn/run.py:108:125
+examples/tgcn/run.py:99:116
 --8<--
 ```
 
 定义监督评估器的代码如下：
 
-``` py linenums="127" title="examples/tgcn/run.py"
+``` py linenums="118" title="examples/tgcn/run.py"
 --8<--
-examples/tgcn/run.py:127:134
+examples/tgcn/run.py:118:125
 --8<--
 ```
 
@@ -224,17 +224,17 @@ examples/tgcn/run.py:127:134
 
 设置预训练模型参数的加载路径并加载模型。
 
-``` py linenums="138" title="examples/tgcn/run.py"
+``` py linenums="129" title="examples/tgcn/run.py"
 --8<--
-examples/tgcn/run.py:138:153
+examples/tgcn/run.py:129:144
 --8<--
 ```
 
 实例化 `ppsci.solver.Solver`，然后启动评估。
 
-``` py linenums="155" title="examples/tgcn/run.py"
+``` py linenums="146" title="examples/tgcn/run.py"
 --8<--
-examples/tgcn/run.py:155:166
+examples/tgcn/run.py:146:154
 --8<--
 ```
 

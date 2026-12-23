@@ -115,9 +115,9 @@ $$
 
 在上述问题中，我们确定了输入为 $u$ 和 $y$，输出为 $G(u)$，按照 DeepONet 论文所述，我们使用含有 branch 和 trunk 两个子分支网络的 `DeepONet` 来创建网络模型，用 PaddleScience 代码表示如下：
 
-``` py linenums="27"
+``` py linenums="21"
 --8<--
-examples/operator_learning/deeponet.py:27:27
+examples/operator_learning/deeponet.py:21:21
 --8<--
 ```
 
@@ -129,9 +129,9 @@ examples/operator_learning/deeponet.py:27:27
 
 在定义约束之前，需要给监督约束指定文件路径等数据读取配置，包括文件路径、输入数据字段名、标签数据字段名、数据转换前后的别名字典。
 
-``` py linenums="30"
+``` py linenums="24"
 --8<--
-examples/operator_learning/deeponet.py:30:38
+examples/operator_learning/deeponet.py:24:32
 --8<--
 ```
 
@@ -139,9 +139,9 @@ examples/operator_learning/deeponet.py:30:38
 
 由于我们以监督学习方式进行训练，此处采用监督约束 `SupervisedConstraint`：
 
-``` py linenums="40"
+``` py linenums="34"
 --8<--
-examples/operator_learning/deeponet.py:40:44
+examples/operator_learning/deeponet.py:34:38
 --8<--
 ```
 
@@ -153,9 +153,9 @@ examples/operator_learning/deeponet.py:40:44
 
 在监督约束构建完毕之后，以我们刚才的命名为关键字，封装到一个字典中，方便后续访问。
 
-``` py linenums="45"
+``` py linenums="39"
 --8<--
-examples/operator_learning/deeponet.py:45:46
+examples/operator_learning/deeponet.py:39:40
 --8<--
 ```
 
@@ -163,9 +163,9 @@ examples/operator_learning/deeponet.py:45:46
 
 接下来我们需要指定训练轮数和学习率，此处我们按实验经验，使用一万轮训练轮数，并每隔 500 个 epochs 评估一次模型精度。
 
-``` yaml linenums="49"
+``` yaml linenums="52"
 --8<--
-examples/operator_learning/conf/deeponet.yaml:49:55
+examples/operator_learning/conf/deeponet.yaml:52:58
 --8<--
 ```
 
@@ -173,9 +173,9 @@ examples/operator_learning/conf/deeponet.yaml:49:55
 
 训练过程会调用优化器来更新模型参数，此处选择较为常用的 `Adam` 优化器，学习率设置为 `0.001`。
 
-``` py linenums="48"
+``` py linenums="42"
 --8<--
-examples/operator_learning/deeponet.py:48:49
+examples/operator_learning/deeponet.py:42:43
 --8<--
 ```
 
@@ -183,9 +183,9 @@ examples/operator_learning/deeponet.py:48:49
 
 在训练过程中通常会按一定轮数间隔，用验证集（测试集）评估当前模型的训练情况，因此使用 `ppsci.validate.SupervisedValidator` 构建评估器。
 
-``` py linenums="51"
+``` py linenums="45"
 --8<--
-examples/operator_learning/deeponet.py:51:60
+examples/operator_learning/deeponet.py:45:54
 --8<--
 ```
 
@@ -197,9 +197,9 @@ examples/operator_learning/deeponet.py:51:60
 
 完成上述设置之后，只需要将上述实例化的对象按顺序传递给 `ppsci.solver.Solver`，然后启动训练、评估。
 
-``` py linenums="71"
+``` py linenums="65"
 --8<--
-examples/operator_learning/deeponet.py:71:90
+examples/operator_learning/deeponet.py:65:75
 --8<--
 ```
 
@@ -207,9 +207,9 @@ examples/operator_learning/deeponet.py:71:90
 
 在模型训练完毕之后，我们可以手动构造 $u$、$y$ 并在适当范围内进行离散化，得到对应输入数据，继而预测出 $G(u)(y)$，并和 $G(u)$ 的标准解共同绘制图像，进行对比。（此处我们构造了 9 组 $u-G(u)$ 函数对）进行测试
 
-``` py linenums="92"
+``` py linenums="77"
 --8<--
-examples/operator_learning/deeponet.py:92:151
+examples/operator_learning/deeponet.py:77:129
 --8<--
 ```
 

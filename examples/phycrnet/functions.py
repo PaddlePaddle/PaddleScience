@@ -252,7 +252,6 @@ class GaussianRF(object):
         self.size = tuple(self.size)
 
     def sample(self, N):
-
         coeff = paddle.randn((N, *self.size, 2))
 
         coeff[..., 0] = self.sqrt_eig * coeff[..., 0]

@@ -7,6 +7,7 @@ import hydra
 import paddle
 from functions import plot_velocity
 from omegaconf import DictConfig
+from omegaconf import OmegaConf
 
 import ppsci
 from ppsci.utils import logger
@@ -71,7 +72,7 @@ def evaluate(cfg: DictConfig):
     solver = ppsci.solver.Solver(
         model=model_gen,
         validator=validator_dict,
-        pretrained_model_path=cfg.EVAL.pretrained_model_path,
+        cfg=cfg,
     )
 
     # evaluation
@@ -165,22 +166,40 @@ def train(cfg: DictConfig):
     optimizer_d = optimizer(model_dis)
 
     # initialize solver
+    solver_gen_cfg = OmegaConf.merge(
+        cfg,
+        {
+            "TRAIN": {
+                "epochs": cfg.TRAIN.epochs_gen,
+                "iters_per_epoch": cfg.TRAIN.iters_per_epoch_gen,
+                "checkpoint_path": None,
+                "pretrained_model_path": None,
+            }
+        },
+    )
     solver_gen = ppsci.solver.Solver(
         model=model_gen,
-        output_dir=cfg.output_dir,
         constraint=constraint_gen_dict,
         optimizer=optimizer_g,
-        epochs=cfg.TRAIN.epochs_gen,
-        iters_per_epoch=cfg.TRAIN.iters_per_epoch_gen,
+        cfg=solver_gen_cfg,
     )
 
+    solver_dis_cfg = OmegaConf.merge(
+        cfg,
+        {
+            "TRAIN": {
+                "epochs": cfg.TRAIN.epochs_dis,
+                "iters_per_epoch": cfg.TRAIN.iters_per_epoch_dis,
+                "checkpoint_path": None,
+                "pretrained_model_path": None,
+            }
+        },
+    )
     solver_dis = ppsci.solver.Solver(
         model=model_gen,
-        output_dir=cfg.output_dir,
         constraint=constraint_dis_dict,
         optimizer=optimizer_d,
-        epochs=cfg.TRAIN.epochs_dis,
-        iters_per_epoch=cfg.TRAIN.iters_per_epoch_dis,
+        cfg=solver_dis_cfg,
     )
 
     # training

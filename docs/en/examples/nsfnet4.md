@@ -148,15 +148,15 @@ After completing the above settings, you only need to pass the instantiated obje
 
 ``` py linenums="284"
 --8<--
-examples/nsfnet/VP_NSFNet4.py:284:302
+examples/nsfnet/VP_NSFNet4.py:284:293
 --8<--
 ```
 
 Finally start training:
 
-``` py linenums="303"
+``` py linenums="294"
 --8<--
-examples/nsfnet/VP_NSFNet4.py:303:304
+examples/nsfnet/VP_NSFNet4.py:294:295
 --8<--
 ```
 

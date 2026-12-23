@@ -78,9 +78,9 @@ In order to quickly understand PaddleScience, only key steps such as model const
 
 In the PhyLSTM problem, establish an LSTM network Deep LSTM network, expressed in PaddleScience code as follows
 
-``` py linenums="102"
+``` py linenums="95"
 --8<--
-examples/phylstm/phylstm2.py:102:107
+examples/phylstm/phylstm2.py:95:100
 --8<--
 ```
 
@@ -96,9 +96,9 @@ wget -c -P ./ https://paddle-org.bj.bcebos.com/paddlescience/datasets/PhyLSTM/da
 
 This case involves reading data construction, as shown below
 
-``` py linenums="37"
+``` py linenums="30"
 --8<--
-examples/phylstm/phylstm2.py:37:100
+examples/phylstm/phylstm2.py:30:93
 --8<--
 ```
 
@@ -106,9 +106,9 @@ examples/phylstm/phylstm2.py:37:100
 
 Set training dataset and loss calculation function, return fields, code is as follows:
 
-``` py linenums="120"
+``` py linenums="113"
 --8<--
-examples/phylstm/phylstm2.py:120:146
+examples/phylstm/phylstm2.py:113:139
 --8<--
 ```
 
@@ -116,9 +116,9 @@ examples/phylstm/phylstm2.py:120:146
 
 Set evaluation dataset and loss calculation function, return fields, code is as follows:
 
-``` py linenums="148"
+``` py linenums="141"
 --8<--
-examples/phylstm/phylstm2.py:148:170
+examples/phylstm/phylstm2.py:141:163
 --8<--
 ```
 
@@ -126,9 +126,9 @@ examples/phylstm/phylstm2.py:148:170
 
 Next, we need to specify the number of training epochs. Here we use 100 training epochs based on experimental experience.
 
-``` yaml linenums="38"
+``` yaml linenums="41"
 --8<--
-examples/phylstm/conf/phylstm2.yaml:38:40
+examples/phylstm/conf/phylstm2.yaml:41:43
 --8<--
 ```
 
@@ -136,9 +136,9 @@ examples/phylstm/conf/phylstm2.yaml:38:40
 
 The training process will call the optimizer to update model parameters. Here, the `Adam` optimizer is selected and `learning_rate` is set to 1e-3.
 
-``` py linenums="172"
+``` py linenums="165"
 --8<--
-examples/phylstm/phylstm2.py:172:173
+examples/phylstm/phylstm2.py:165:166
 --8<--
 ```
 
@@ -146,17 +146,17 @@ examples/phylstm/phylstm2.py:172:173
 
 After completing the above settings, you only need to pass the instantiated objects to `ppsci.solver.Solver` in order.
 
-``` py linenums="174"
+``` py linenums="167"
 --8<--
-examples/phylstm/phylstm2.py:174:180
+examples/phylstm/phylstm2.py:167:173
 --8<--
 ```
 
 Finally, start training and evaluation:
 
-``` py linenums="182"
+``` py linenums="175"
 --8<--
-examples/phylstm/phylstm2.py:182:185
+examples/phylstm/phylstm2.py:175:178
 --8<--
 ```
 

@@ -89,9 +89,9 @@ root_dir
 
 CGCNN needs to construct a model through the data used, so `CGCNNDataset` needs to be instantiated first. After instantiating `CGCNNDataset`, information such as the length of training samples and input dimensions can be obtained. Based on this information and the set model hyperparameters `cfg.MODEL.atom_fea_len`, `cfg.MODEL.n_conv`, `cfg.MODEL.h_fea_len`, `cfg.MODEL.n_h`, the instantiation of `CrystalGraphConvNet` is completed.
 
-``` py linenums="18" title="examples/cgcnn/CGCNN.py"
+``` py linenums="17" title="examples/cgcnn/CGCNN.py"
 --8<--
-examples/cgcnn/CGCNN.py:18:32
+examples/cgcnn/CGCNN.py:17:31
 --8<--
 ```
 
@@ -107,9 +107,9 @@ examples/cgcnn/conf/CGCNN.yaml:36:41
 
 The model of this problem is a regression model, trained using supervised learning, so the PaddleScience built-in supervised constraint `SupervisedConstraint` can be used to construct supervised constraints. The code is as follows:
 
-``` py linenums="34" title="examples/cgcnn/CGCNN.py"
+``` py linenums="33" title="examples/cgcnn/CGCNN.py"
 --8<--
-examples/cgcnn/CGCNN.py:34:51
+examples/cgcnn/CGCNN.py:33:50
 --8<--
 ```
 
@@ -125,9 +125,9 @@ ppsci/data/dataset/cgcnn_dataset.py:33:97
 
 In order to monitor the training status of the model in real time, we will evaluate the model after each round of training. Consistent with the training process, we use the `SupervisedValidator` function built into PaddleScience to construct a supervised data validator. The specific code is as follows:
 
-``` py linenums="53" title="examples/cgcnn/CGCNN.py"
+``` py linenums="52" title="examples/cgcnn/CGCNN.py"
 --8<--
-examples/cgcnn/CGCNN.py:53:70
+examples/cgcnn/CGCNN.py:52:69
 --8<--
 ```
 
@@ -135,9 +135,9 @@ examples/cgcnn/CGCNN.py:53:70
 
 The `SGD` optimizer is used for training. The relevant code is as follows:
 
-``` py linenums="72" title="examples/cgcnn/CGCNN.py"
+``` py linenums="71" title="examples/cgcnn/CGCNN.py"
 --8<--
-examples/cgcnn/CGCNN.py:72:76
+examples/cgcnn/CGCNN.py:71:75
 --8<--
 ```
 
@@ -153,9 +153,9 @@ examples/cgcnn/conf/CGCNN.yaml:49:51
 
 Since this problem is modeled as a regression problem, PaddleScience's built-in `psci.loss.MAELoss('mean')` can be used as the loss function for the training process. At the same time, stochastic gradient descent is chosen to optimize the network. And the training process is encapsulated in the `Solver` built into PaddleScience. The specific code is as follows:
 
-``` py linenums="78" title="examples/cgcnn/CGCNN.py"
+``` py linenums="77" title="examples/cgcnn/CGCNN.py"
 --8<--
-examples/cgcnn/CGCNN.py:78:86
+examples/cgcnn/CGCNN.py:77:85
 --8<--
 ```
 

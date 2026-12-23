@@ -10,7 +10,7 @@ defaults:
 
 hydra:
   run:
-    dir: outputs_drivaernetplusplus/${now:%Y-%m-%d}/${now:%H-%M-%S}/${hydra.job.override_dirname}
+    dir: './output/'
   job:
     name: ${mode}
     chdir: false
@@ -25,7 +25,7 @@ hydra:
 mode: train
 seed: 1
 output_dir: ${hydra:run.dir}
-log_freq: 100
+log_freq: 10
 
 # model settings
 MODEL:
@@ -41,7 +41,7 @@ MODEL:
 
 # training settings
 TRAIN:
-  iters_per_epoch: 5399
+  dataset_size: 5399
   epochs: 200
   num_points: 100000
   num_workers: 32

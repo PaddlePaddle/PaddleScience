@@ -12,6 +12,7 @@ import paddle
 # import scipy.io as sio
 from matplotlib import pyplot as plt
 from omegaconf import DictConfig
+from omegaconf import OmegaConf
 
 import ppsci
 from ppsci.autodiff import hessian as hes
@@ -553,18 +554,22 @@ def train(cfg: DictConfig):
             f"cfg.TRAIN.optim should be in ['adam','soap'], but got '{cfg.TRAIN.optim}'."
         )
 
-    output_dir = cfg.output_dir
+    solver_warmup_cfg = OmegaConf.merge(
+        cfg,
+        {
+            "TRAIN": {
+                "eval_freq": 1,
+                "checkpoint_path": None,
+                "pretrained_model_path": None,
+            },
+        },
+    )
     solver_warmup = ppsci.solver.Solver(
         model,
         constraint,
-        output_dir=output_dir,
         optimizer=optimizer_warmup,
-        lr_scheduler=lr_scheduler,
-        epochs=cfg.TRAIN.epochs,
-        iters_per_epoch=cfg.TRAIN.iters_per_epoch,
         equation=None,
-        log_freq=cfg.log_freq,
-        save_freq=cfg.TRAIN.save_freq,
+        cfg=solver_warmup_cfg,
     )
 
     def convert_to_paddle_tensor(in_dict):
@@ -996,17 +1001,26 @@ def evaluate(cfg: DictConfig):
             )
 
         output_dir = f"{cfg_t.output_dir}/a_{a}/"
+        solver_cfg = OmegaConf.merge(
+            cfg_t,
+            {
+                "output_dir": output_dir,
+                "TRAIN": {
+                    "epochs": cfg_t.EVAL.epochs,
+                    "iters_per_epoch": cfg_t.EVAL.iters_per_epoch,
+                    "save_freq": 0,
+                    "eval_freq": 1,
+                    "checkpoint_path": None,
+                },
+                "EVAL": {"pretrained_model_path": None},
+            },
+        )
         solver = ppsci.solver.Solver(
             model,
             constraint,
-            output_dir=output_dir,
             optimizer=optimizer,
-            lr_scheduler=lr_scheduler,
-            epochs=cfg_t.EVAL.epochs,
-            iters_per_epoch=cfg_t.EVAL.iters_per_epoch,
             equation=equation,
-            log_freq=cfg_t.log_freq,
-            save_freq=0,
+            cfg=solver_cfg,
         )
 
         w_real_pred_last_epoch = []

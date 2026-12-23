@@ -4,15 +4,9 @@ import hydra
 from omegaconf import DictConfig
 
 import ppsci
-from ppsci.utils import logger
 
 
 def train(cfg: DictConfig):
-    # set random seed for reproducibility
-    ppsci.utils.misc.set_random_seed(cfg.seed)
-    # initialize logger
-    logger.init_logger("ppsci", osp.join(cfg.output_dir, f"{cfg.mode}.log"), "info")
-
     # set model
     disp_net = ppsci.arch.MLP(**cfg.MODEL.disp_net)
     stress_net = ppsci.arch.MLP(**cfg.MODEL.stress_net)
@@ -104,7 +98,7 @@ def train(cfg: DictConfig):
                 "shuffle": False,
             },
             "total_size": cfg.EVAL.total_size.validator,
-            "batch_size": cfg.EVAL.batch_size.validator,
+            "batch_size": cfg.EVAL.batch_size,
         },
         ppsci.loss.MSELoss("sum"),
         metric={"L2Rel": ppsci.metric.L2Rel()},
@@ -143,22 +137,12 @@ def train(cfg: DictConfig):
     solver = ppsci.solver.Solver(
         model,
         constraint,
-        cfg.output_dir,
-        optimizer,
-        lr_scheduler,
-        cfg.TRAIN.epochs,
-        cfg.TRAIN.iters_per_epoch,
-        seed=cfg.seed,
+        optimizer=optimizer,
         equation=equation,
         geom=geom,
-        save_freq=cfg.TRAIN.save_freq,
-        log_freq=cfg.log_freq,
-        eval_freq=cfg.TRAIN.eval_freq,
-        eval_during_train=cfg.TRAIN.eval_during_train,
-        eval_with_no_grad=cfg.TRAIN.eval_with_no_grad,
         validator=validator,
         visualizer=visualizer,
-        pretrained_model_path=cfg.TRAIN.pretrained_model_path,
+        cfg=cfg,
     )
 
     # train model
@@ -169,11 +153,6 @@ def train(cfg: DictConfig):
 
 
 def evaluate(cfg: DictConfig):
-    # set random seed for reproducibility
-    ppsci.utils.misc.set_random_seed(cfg.seed)
-    # initialize logger
-    logger.init_logger("ppsci", osp.join(cfg.output_dir, f"{cfg.mode}.log"), "info")
-
     # set model
     disp_net = ppsci.arch.MLP(**cfg.MODEL.disp_net)
     stress_net = ppsci.arch.MLP(**cfg.MODEL.stress_net)
@@ -213,7 +192,7 @@ def evaluate(cfg: DictConfig):
                 "shuffle": False,
             },
             "total_size": cfg.EVAL.total_size.validator,
-            "batch_size": cfg.EVAL.batch_size.validator,
+            "batch_size": cfg.EVAL.batch_size,
         },
         ppsci.loss.MSELoss("sum"),
         metric={"L2Rel": ppsci.metric.L2Rel()},
@@ -224,7 +203,7 @@ def evaluate(cfg: DictConfig):
     # set visualizer(optional)
     # add inferencer data
     samples = geom["geo"].sample_interior(
-        cfg.EVAL.batch_size.visualizer_vtu,
+        cfg.EVAL.visualizer_batch_size,
         criteria=lambda x, y, z: (
             (BOUNDS_X[0] < x)
             & (x < BOUNDS_X[1])
@@ -251,13 +230,9 @@ def evaluate(cfg: DictConfig):
     # initialize solver
     solver = ppsci.solver.Solver(
         model,
-        output_dir=cfg.output_dir,
-        seed=cfg.seed,
-        log_freq=cfg.log_freq,
-        eval_with_no_grad=cfg.EVAL.eval_with_no_grad,
         validator=validator,
         visualizer=visualizer,
-        pretrained_model_path=cfg.EVAL.pretrained_model_path,
+        cfg=cfg,
     )
     # evaluate after finished training
     solver.eval()
@@ -280,7 +255,8 @@ def export(cfg: DictConfig):
 
     # load pretrained model
     solver = ppsci.solver.Solver(
-        model=model, pretrained_model_path=cfg.INFER.pretrained_model_path
+        model=model,
+        cfg=cfg,
     )
 
     # export models
@@ -308,7 +284,7 @@ def inference(cfg: DictConfig):
     # set bounds
     BOUNDS_X, BOUNDS_Y, BOUNDS_Z = control_arm.bounds
     samples = geom["geo"].sample_interior(
-        cfg.EVAL.batch_size.visualizer_vtu,
+        cfg.EVAL.visualizer_batch_size,
         criteria=lambda x, y, z: (
             (BOUNDS_X[0] < x)
             & (x < BOUNDS_X[1])

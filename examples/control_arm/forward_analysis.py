@@ -6,14 +6,9 @@ from omegaconf import DictConfig
 from paddle import distributed as dist
 
 import ppsci
-from ppsci.utils import logger
 
 
 def train(cfg: DictConfig):
-    # set random seed for reproducibility
-    ppsci.utils.misc.set_random_seed(cfg.seed)
-    # initialize logger
-    logger.init_logger("ppsci", osp.join(cfg.output_dir, f"{cfg.mode}.log"), "info")
     # set parallel
     enable_parallel = dist.get_world_size() > 1
 
@@ -187,21 +182,11 @@ def train(cfg: DictConfig):
     solver = ppsci.solver.Solver(
         model_list,
         constraint,
-        cfg.output_dir,
-        optimizer,
-        lr_scheduler,
-        cfg.TRAIN.epochs,
-        cfg.TRAIN.iters_per_epoch,
-        seed=cfg.seed,
+        optimizer=optimizer,
         equation=equation,
         geom=geom,
-        save_freq=cfg.TRAIN.save_freq,
-        log_freq=cfg.log_freq,
-        eval_freq=cfg.TRAIN.eval_freq,
-        eval_during_train=cfg.TRAIN.eval_during_train,
-        eval_with_no_grad=cfg.TRAIN.eval_with_no_grad,
         visualizer=visualizer,
-        checkpoint_path=cfg.TRAIN.checkpoint_path,
+        cfg=cfg,
     )
 
     # train model
@@ -212,11 +197,6 @@ def train(cfg: DictConfig):
 
 
 def evaluate(cfg: DictConfig):
-    # set random seed for reproducibility
-    ppsci.utils.misc.set_random_seed(cfg.seed)
-    # initialize logger
-    logger.init_logger("ppsci", osp.join(cfg.output_dir, f"{cfg.mode}.log"), "info")
-
     # set model
     disp_net = ppsci.arch.MLP(**cfg.MODEL.disp_net)
     stress_net = ppsci.arch.MLP(**cfg.MODEL.stress_net)
@@ -268,13 +248,9 @@ def evaluate(cfg: DictConfig):
     # initialize solver
     solver = ppsci.solver.Solver(
         model_list,
-        output_dir=cfg.output_dir,
-        seed=cfg.seed,
         geom=geom,
-        log_freq=cfg.log_freq,
-        eval_with_no_grad=cfg.EVAL.eval_with_no_grad,
         visualizer=visualizer,
-        pretrained_model_path=cfg.EVAL.pretrained_model_path,
+        cfg=cfg,
     )
 
     # visualize prediction after finished training
@@ -292,7 +268,8 @@ def export(cfg: DictConfig):
 
     # load pretrained model
     solver = ppsci.solver.Solver(
-        model=model_list, pretrained_model_path=cfg.INFER.pretrained_model_path
+        model=model_list,
+        cfg=cfg,
     )
 
     # export models

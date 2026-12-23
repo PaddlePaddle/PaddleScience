@@ -168,9 +168,9 @@ examples/synthemol/main.py:249:250
 
 网络模型的参数通过配置文件进行设置如下：
 
-``` yaml linenums="32" title="examples/synthemol/conf/synthemol.yaml"
+``` yaml linenums="35" title="examples/synthemol/conf/synthemol.yaml"
 --8<--
-examples/synthemol/conf/synthemol.yaml:32:36
+examples/synthemol/conf/synthemol.yaml:35:39
 --8<--
 ```
 
@@ -192,7 +192,7 @@ examples/synthemol/main.py:252:256
 
 ``` py linenums="258" title="examples/synthemol/main.py"
 --8<--
-examples/synthemol/main.py:258:275
+examples/synthemol/main.py:258:267
 --8<--
 ```
 
@@ -200,9 +200,9 @@ examples/synthemol/main.py:258:275
 
 构建模型的代码为：
 
-``` py linenums="348" title="examples/synthemol/main.py"
+``` py linenums="340" title="examples/synthemol/main.py"
 --8<--
-examples/synthemol/main.py:348:348
+examples/synthemol/main.py:340:340
 --8<--
 ```
 
@@ -210,9 +210,9 @@ examples/synthemol/main.py:348:348
 
 构建Generator的代码为：
 
-``` py linenums="514" title="examples/synthemol/main.py"
+``` py linenums="506" title="examples/synthemol/main.py"
 --8<--
-examples/synthemol/main.py:514:528
+examples/synthemol/main.py:506:520
 --8<--
 ```
 

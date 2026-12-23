@@ -15,6 +15,9 @@ hydra:
   job:
     name: ${mode} # name of logfile
     chdir: false # keep current working directory unchanged
+  callbacks:
+    init_callback:
+      _target_: ppsci.utils.callbacks.InitCallback
   sweep:
     # output directory for multirun
     dir: ${hydra.run.dir}
@@ -24,6 +27,7 @@ hydra:
 mode: train # running mode: train/eval
 seed: 6
 output_dir: ${hydra:run.dir}
+log_freq: 10
 TRAIN_BLOCK_SIZE: 16
 VALID_BLOCK_SIZE: 32
 TRAIN_FILE_PATH: ./datasets/rossler_training.hdf5
@@ -37,6 +41,8 @@ MODEL:
 # training settings
 TRAIN:
   epochs: 300
+  iters_per_epoch: -1
+  eval_during_train: true
   batch_size: 256
   lr_scheduler:
     epochs: ${TRAIN.epochs}
@@ -52,3 +58,4 @@ TRAIN:
 EVAL:
   batch_size: 8
   pretrained_model_path: null
+  eval_with_no_grad: false

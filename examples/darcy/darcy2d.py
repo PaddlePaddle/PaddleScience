@@ -18,6 +18,7 @@ import hydra
 import numpy as np
 import paddle
 from omegaconf import DictConfig
+from omegaconf import OmegaConf
 
 import ppsci
 from ppsci.autodiff import jacobian
@@ -25,11 +26,6 @@ from ppsci.utils import logger
 
 
 def train(cfg: DictConfig):
-    # set random seed for reproducibility
-    ppsci.utils.misc.set_random_seed(cfg.seed)
-    # initialize logger
-    logger.init_logger("ppsci", osp.join(cfg.output_dir, f"{cfg.mode}.log"), "info")
-
     # set model
     model = ppsci.arch.MLP(**cfg.MODEL)
 
@@ -93,7 +89,7 @@ def train(cfg: DictConfig):
         {
             "dataset": "NamedArrayDataset",
             "total_size": cfg.NPOINT_PDE,
-            "batch_size": cfg.EVAL.batch_size.residual_validator,
+            "batch_size": cfg.EVAL.batch_size,
             "sampler": {"name": "BatchSampler"},
         },
         ppsci.loss.MSELoss("sum"),
@@ -149,17 +145,12 @@ def train(cfg: DictConfig):
     solver = ppsci.solver.Solver(
         model,
         constraint,
-        cfg.output_dir,
-        optimizer,
-        lr_scheduler,
-        cfg.TRAIN.epochs,
-        cfg.TRAIN.iters_per_epoch,
-        eval_during_train=cfg.TRAIN.eval_during_train,
-        eval_freq=cfg.TRAIN.eval_freq,
+        optimizer=optimizer,
         equation=equation,
         geom=geom,
         validator=validator,
         visualizer=visualizer,
+        cfg=cfg,
     )
     # train model
     solver.train()
@@ -175,20 +166,29 @@ def train(cfg: DictConfig):
     optimizer_lbfgs = ppsci.optimizer.LBFGS(
         cfg.TRAIN.lbfgs.learning_rate, cfg.TRAIN.lbfgs.max_iter
     )(model)
+    solver_cfg = OmegaConf.merge(
+        cfg,
+        {
+            "output_dir": OUTPUT_DIR,
+            "TRAIN": {
+                "epochs": EPOCHS,
+                "iters_per_epoch": cfg.TRAIN.lbfgs.iters_per_epoch,
+                "eval_during_train": cfg.TRAIN.lbfgs.eval_during_train,
+                "eval_freq": cfg.TRAIN.lbfgs.eval_freq,
+                "checkpoint_path": None,
+                "pretrained_model_path": None,
+            },
+        },
+    )
     solver = ppsci.solver.Solver(
         model,
         constraint,
-        OUTPUT_DIR,
-        optimizer_lbfgs,
-        None,
-        EPOCHS,
-        cfg.TRAIN.lbfgs.iters_per_epoch,
-        eval_during_train=cfg.TRAIN.lbfgs.eval_during_train,
-        eval_freq=cfg.TRAIN.lbfgs.eval_freq,
+        optimizer=optimizer_lbfgs,
         equation=equation,
         geom=geom,
         validator=validator,
         visualizer=visualizer,
+        cfg=solver_cfg,
     )
     # train model
     solver.train()
@@ -199,11 +199,6 @@ def train(cfg: DictConfig):
 
 
 def evaluate(cfg: DictConfig):
-    # set random seed for reproducibility
-    ppsci.utils.misc.set_random_seed(cfg.seed)
-    # initialize logger
-    logger.init_logger("ppsci", osp.join(cfg.output_dir, f"{cfg.mode}.log"), "info")
-
     # set model
     model = ppsci.arch.MLP(**cfg.MODEL)
 
@@ -230,7 +225,7 @@ def evaluate(cfg: DictConfig):
         {
             "dataset": "NamedArrayDataset",
             "total_size": cfg.NPOINT_PDE,
-            "batch_size": cfg.EVAL.batch_size.residual_validator,
+            "batch_size": cfg.EVAL.batch_size,
             "sampler": {"name": "BatchSampler"},
         },
         ppsci.loss.MSELoss("sum"),
@@ -284,12 +279,11 @@ def evaluate(cfg: DictConfig):
 
     solver = ppsci.solver.Solver(
         model,
-        output_dir=cfg.output_dir,
         equation=equation,
         geom=geom,
         validator=validator,
         visualizer=visualizer,
-        pretrained_model_path=cfg.EVAL.pretrained_model_path,
+        cfg=cfg,
     )
     solver.eval()
     # visualize prediction
@@ -303,7 +297,7 @@ def export(cfg: DictConfig):
     # initialize solver
     solver = ppsci.solver.Solver(
         model,
-        pretrained_model_path=cfg.INFER.pretrained_model_path,
+        cfg=cfg,
     )
     # export model
     from paddle.static import InputSpec

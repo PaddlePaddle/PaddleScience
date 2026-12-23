@@ -250,7 +250,7 @@ examples/chip_heat/chip_heat.py:394:495
 
 ``` py linenums="497"
 --8<--
-examples/chip_heat/chip_heat.py:497:513
+examples/chip_heat/chip_heat.py:497:508
 --8<--
 ```
 
@@ -258,9 +258,9 @@ examples/chip_heat/chip_heat.py:497:513
 
 最后在给定的可视化区域上进行预测并可视化，可视化数据是区域内的二维点集，每个坐标 $(x, y)$ 处，对应的温度值 $T$，在此我们画出 $T$ 在区域上的变化图像。同时可以根据需要，设置不同的边界类型、随机热源分布 $S(x)$ 和边界函数 $Q(x)$，代码如下：
 
-``` py linenums="514"
+``` py linenums="509"
 --8<--
-examples/chip_heat/chip_heat.py:514:535
+examples/chip_heat/chip_heat.py:509:530
 --8<--
 ```
 

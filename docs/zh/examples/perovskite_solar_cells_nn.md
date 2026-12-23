@@ -74,25 +74,25 @@
 
 为了方便数据处理，我们实现了一个辅助函数 `create_tensor_dict` 来创建输入和标签的 tensor 字典：
 
-``` py linenums="84" title="examples/perovskite_solar_cells/psc_nn.py"
+``` py linenums="85" title="examples/perovskite_solar_cells/psc_nn.py"
 --8<--
-examples/perovskite_solar_cells/psc_nn.py:84:89
+examples/perovskite_solar_cells/psc_nn.py:85:90
 --8<--
 ```
 
 数据集的读取和预处理代码如下：
 
-``` py linenums="172" title="examples/perovskite_solar_cells/psc_nn.py"
+``` py linenums="173" title="examples/perovskite_solar_cells/psc_nn.py"
 --8<--
-examples/perovskite_solar_cells/psc_nn.py:172:191
+examples/perovskite_solar_cells/psc_nn.py:173:192
 --8<--
 ```
 
 为了进行超参数优化，我们将训练集进一步划分为训练集和验证集：
 
-``` py linenums="185" title="examples/perovskite_solar_cells/psc_nn.py"
+``` py linenums="186" title="examples/perovskite_solar_cells/psc_nn.py"
 --8<--
-examples/perovskite_solar_cells/psc_nn.py:185:187
+examples/perovskite_solar_cells/psc_nn.py:186:188
 --8<--
 ```
 
@@ -108,9 +108,9 @@ examples/perovskite_solar_cells/psc_nn.py:185:187
 
 模型定义代码如下：
 
-``` py linenums="152" title="examples/perovskite_solar_cells/psc_nn.py"
+``` py linenums="153" title="examples/perovskite_solar_cells/psc_nn.py"
 --8<--
-examples/perovskite_solar_cells/psc_nn.py:152:168
+examples/perovskite_solar_cells/psc_nn.py:153:169
 --8<--
 ```
 
@@ -118,9 +118,9 @@ examples/perovskite_solar_cells/psc_nn.py:152:168
 
 考虑到数据集中不同样本的重要性可能不同，我们设计了一个加权均方误差损失函数。该函数对较大的 Jsc 值赋予更高的权重，以提高模型在高性能太阳能电池上的预测准确性：
 
-``` py linenums="72" title="examples/perovskite_solar_cells/psc_nn.py"
+``` py linenums="73" title="examples/perovskite_solar_cells/psc_nn.py"
 --8<--
-examples/perovskite_solar_cells/psc_nn.py:72:81
+examples/perovskite_solar_cells/psc_nn.py:73:82
 --8<--
 ```
 
@@ -128,9 +128,9 @@ examples/perovskite_solar_cells/psc_nn.py:72:81
 
 本案例基于数据驱动的方法求解问题，因此使用 PaddleScience 内置的 `SupervisedConstraint` 构建监督约束。为了减少代码重复，我们实现了 `create_constraint` 函数来创建监督约束：
 
-``` py linenums="92" title="examples/perovskite_solar_cells/psc_nn.py"
+``` py linenums="93" title="examples/perovskite_solar_cells/psc_nn.py"
 --8<--
-examples/perovskite_solar_cells/psc_nn.py:92:111
+examples/perovskite_solar_cells/psc_nn.py:93:112
 --8<--
 ```
 
@@ -138,9 +138,9 @@ examples/perovskite_solar_cells/psc_nn.py:92:111
 
 为了实时监测模型的训练情况，我们实现了 `create_validator` 函数来创建评估器：
 
-``` py linenums="114" title="examples/perovskite_solar_cells/psc_nn.py"
+``` py linenums="115" title="examples/perovskite_solar_cells/psc_nn.py"
 --8<--
-examples/perovskite_solar_cells/psc_nn.py:114:129
+examples/perovskite_solar_cells/psc_nn.py:115:130
 --8<--
 ```
 
@@ -148,9 +148,9 @@ examples/perovskite_solar_cells/psc_nn.py:114:129
 
 为了统一管理优化器和学习率调度器的创建，我们实现了 `create_optimizer` 函数：
 
-``` py linenums="132" title="examples/perovskite_solar_cells/psc_nn.py"
+``` py linenums="133" title="examples/perovskite_solar_cells/psc_nn.py"
 --8<--
-examples/perovskite_solar_cells/psc_nn.py:132:149
+examples/perovskite_solar_cells/psc_nn.py:133:150
 --8<--
 ```
 
@@ -158,9 +158,9 @@ examples/perovskite_solar_cells/psc_nn.py:132:149
 
 在训练过程中，我们使用上述封装的函数来创建数据字典、约束、评估器和优化器：
 
-``` py linenums="258" title="examples/perovskite_solar_cells/psc_nn.py"
+``` py linenums="263" title="examples/perovskite_solar_cells/psc_nn.py"
 --8<--
-examples/perovskite_solar_cells/psc_nn.py:258:262
+examples/perovskite_solar_cells/psc_nn.py:263:267
 --8<--
 ```
 

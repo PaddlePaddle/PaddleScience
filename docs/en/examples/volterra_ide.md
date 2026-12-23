@@ -73,9 +73,9 @@ In order to quickly understand PaddleScience, only key steps such as model const
 
 In the above problem, we determined that the input is $x$ and the output is $u(x)$, so we use, expressed in PaddleScience code as follows:
 
-``` py linenums="39"
+``` py linenums="34"
 --8<--
-examples/ide/volterra_ide.py:39:40
+examples/ide/volterra_ide.py:34:35
 --8<--
 ```
 
@@ -85,9 +85,9 @@ In order to accurately and quickly access the value of specific variables during
 
 The integration domain of the Volterra_IDE problem is $a$ ~ $t$, where `a` is a fixed constant 0, and the range of `t` is 0 ~ 5, so the built-in one-dimensional geometry `TimeDomain` of PaddleScience can be used as the computational domain.
 
-``` py linenums="42"
+``` py linenums="37"
 --8<--
-examples/ide/volterra_ide.py:42:43
+examples/ide/volterra_ide.py:37:38
 --8<--
 ```
 
@@ -95,9 +95,9 @@ examples/ide/volterra_ide.py:42:43
 
 Since Volterra_IDE uses an integral equation, `ppsci.equation.Volterra` built into PaddleScience can be used directly, and specify the required parameters: lower limit of integration `a`, number of discrete points of `t` `num_points`, number of one-dimensional Gaussian integration points `quad_deg`, $K(t,s)$ kernel function `kernel_func`, $u(t) - f(t)$ right side expression of the equation `func`.
 
-``` py linenums="45"
+``` py linenums="40"
 --8<--
-examples/ide/volterra_ide.py:45:61
+examples/ide/volterra_ide.py:40:56
 --8<--
 ```
 
@@ -109,9 +109,9 @@ This paper uses unsupervised learning to constrain the left and right sides of t
 
 Since the left side of the equation involves integral calculation (actually using Gaussian integration approximate calculation), after sampling multiple `t_i` points in the 0 ~ 5 interval, it is also necessary to calculate the point set used for Gaussian integration, that is, for each `(0, t_i)` interval, calculate the one-to-one corresponding Gaussian integration point set `quad_i` and point weight `weight_i`. PaddleScience adds this step as preprocessing of input data to the code, as shown below
 
-``` py linenums="63"
+``` py linenums="58"
 --8<--
-examples/ide/volterra_ide.py:63:117
+examples/ide/volterra_ide.py:58:112
 --8<--
 ```
 
@@ -125,17 +125,17 @@ $$
 
 Therefore, the initial value condition at `t=0` can be added, and the code is as follows
 
-``` py linenums="119"
+``` py linenums="114"
 --8<--
-examples/ide/volterra_ide.py:119:137
+examples/ide/volterra_ide.py:114:132
 --8<--
 ```
 
 After the differential equation constraint and initial value constraint are constructed, encapsulate them into a dictionary with the name we just named as the keyword for subsequent access.
 
-``` py linenums="138"
+``` py linenums="133"
 --8<--
-examples/ide/volterra_ide.py:138:142
+examples/ide/volterra_ide.py:133:137
 --8<--
 ```
 
@@ -143,9 +143,9 @@ examples/ide/volterra_ide.py:138:142
 
 Next, we need to specify the number of training epochs and learning rate. Here, based on experimental experience, let the `L-BFGS` optimizer perform one round of optimization, but the number of `max_iters` in one round of optimization can be set to a larger number `15000`.
 
-``` yaml linenums="39"
+``` yaml linenums="42"
 --8<--
-examples/ide/conf/volterra_ide.yaml:39:57
+examples/ide/conf/volterra_ide.yaml:42:60
 --8<--
 ```
 
@@ -153,9 +153,9 @@ examples/ide/conf/volterra_ide.yaml:39:57
 
 The training process will call the optimizer to update model parameters. Here, the commonly used `LBFGS` optimizer is selected.
 
-``` py linenums="144"
+``` py linenums="139"
 --8<--
-examples/ide/volterra_ide.py:144:145
+examples/ide/volterra_ide.py:139:140
 --8<--
 ```
 
@@ -163,9 +163,9 @@ examples/ide/volterra_ide.py:144:145
 
 Usually during the training process, the training status of the current model is evaluated using the validation set (test set) at a certain epoch interval, so `ppsci.validate.GeometryValidator` is used to construct the validator.
 
-``` py linenums="147"
+``` py linenums="142"
 --8<--
-examples/ide/volterra_ide.py:147:161
+examples/ide/volterra_ide.py:142:156
 --8<--
 ```
 
@@ -177,9 +177,9 @@ Other configurations are similar to the settings in [3.4 Constraint Construction
 
 After completing the above settings, you only need to pass the instantiated objects to `ppsci.solver.Solver` in order, and then start training.
 
-``` py linenums="163"
+``` py linenums="158"
 --8<--
-examples/ide/volterra_ide.py:163:181
+examples/ide/volterra_ide.py:158:169
 --8<--
 ```
 
@@ -187,9 +187,9 @@ examples/ide/volterra_ide.py:163:181
 
 After the model training is completed, we can manually construct 100 points uniformly in the 0 ~ 5 interval as the integration upper limit `t` for evaluation to predict and visualize the results.
 
-``` py linenums="183"
+``` py linenums="171"
 --8<--
-examples/ide/volterra_ide.py:183:194
+examples/ide/volterra_ide.py:171:182
 --8<--
 ```
 

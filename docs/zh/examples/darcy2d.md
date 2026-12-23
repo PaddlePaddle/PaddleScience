@@ -70,9 +70,9 @@ $$
 
 上式中 $f$ 即为 MLP 模型本身，用 PaddleScience 代码表示如下
 
-``` py linenums="33"
+``` py linenums="29"
 --8<--
-examples/darcy/darcy2d.py:33:34
+examples/darcy/darcy2d.py:29:30
 --8<--
 ```
 
@@ -84,9 +84,9 @@ examples/darcy/darcy2d.py:33:34
 
 由于 2D-Poisson 使用的是 Poisson 方程的2维形式，因此可以直接使用 PaddleScience 内置的 `Poisson`，指定该类的参数 `dim` 为2。
 
-``` py linenums="36"
+``` py linenums="32"
 --8<--
-examples/darcy/darcy2d.py:36:37
+examples/darcy/darcy2d.py:32:33
 --8<--
 ```
 
@@ -95,9 +95,9 @@ examples/darcy/darcy2d.py:36:37
 本文中 2D darcy 问题作用在以 (0.0, 0.0),  (1.0, 1.0) 为对角线的二维矩形区域，
 因此可以直接使用 PaddleScience 内置的空间几何 `Rectangle` 作为计算域。
 
-``` py linenums="39"
+``` py linenums="35"
 --8<--
-examples/darcy/darcy2d.py:39:40
+examples/darcy/darcy2d.py:35:36
 --8<--
 ```
 
@@ -107,9 +107,9 @@ examples/darcy/darcy2d.py:39:40
 
 在定义约束之前，需要给每一种约束指定采样点个数，表示每一种约束在其对应计算域内采样数据的数量，以及通用的采样配置。
 
-``` py linenums="42"
+``` py linenums="38"
 --8<--
-examples/darcy/darcy2d.py:42:46
+examples/darcy/darcy2d.py:38:42
 --8<--
 ```
 
@@ -117,9 +117,9 @@ examples/darcy/darcy2d.py:42:46
 
 以作用在内部点上的 `InteriorConstraint` 为例，代码如下：
 
-``` py linenums="48"
+``` py linenums="44"
 --8<--
-examples/darcy/darcy2d.py:48:65
+examples/darcy/darcy2d.py:44:61
 --8<--
 ```
 
@@ -141,9 +141,9 @@ examples/darcy/darcy2d.py:48:65
 
 同理，我们还需要构建矩形的四个边界的约束。但与构建 `InteriorConstraint` 约束不同的是，由于作用区域是边界，因此我们使用 `BoundaryConstraint` 类，代码如下：
 
-``` py linenums="67"
+``` py linenums="63"
 --8<--
-examples/darcy/darcy2d.py:67:77
+examples/darcy/darcy2d.py:63:73
 --8<--
 ```
 
@@ -159,9 +159,9 @@ lambda _in: np.sin(2.0 * np.pi * _in["x"]) * np.cos(2.0 * np.pi * _in["y"])
 
 在微分方程约束、边界约束、初值约束构建完毕之后，以我们刚才的命名为关键字，封装到一个字典中，方便后续访问。
 
-``` py linenums="78"
+``` py linenums="74"
 --8<--
-examples/darcy/darcy2d.py:78:82
+examples/darcy/darcy2d.py:74:78
 --8<--
 ```
 
@@ -169,9 +169,9 @@ examples/darcy/darcy2d.py:78:82
 
 接下来我们需要指定训练轮数和学习率，此处我们按实验经验，使用一万轮训练轮数。
 
-``` yaml linenums="39"
+``` yaml linenums="42"
 --8<--
-examples/darcy/conf/darcy2d.yaml:39:47
+examples/darcy/conf/darcy2d.yaml:42:50
 --8<--
 ```
 
@@ -179,9 +179,9 @@ examples/darcy/conf/darcy2d.yaml:39:47
 
 训练过程会调用优化器来更新模型参数，此处选择较为常用的 `Adam` 优化器，并配合使用机器学习中常用的 OneCycle 学习率调整策略。
 
-``` py linenums="84"
+``` py linenums="80"
 --8<--
-examples/darcy/darcy2d.py:84:86
+examples/darcy/darcy2d.py:80:82
 --8<--
 ```
 
@@ -189,9 +189,9 @@ examples/darcy/darcy2d.py:84:86
 
 在训练过程中通常会按一定轮数间隔，用验证集（测试集）评估当前模型的训练情况，因此使用 `ppsci.validate.GeometryValidator` 构建评估器。
 
-``` py linenums="88"
+``` py linenums="84"
 --8<--
-examples/darcy/darcy2d.py:88:105
+examples/darcy/darcy2d.py:84:101
 --8<--
 ```
 
@@ -201,9 +201,9 @@ examples/darcy/darcy2d.py:88:105
 
 本文中的输出数据是一个区域内的二维点集，因此我们只需要将评估的输出数据保存成 **vtu格式** 文件，最后用可视化软件打开查看即可。代码如下：
 
-``` py linenums="106"
+``` py linenums="102"
 --8<--
-examples/darcy/darcy2d.py:106:147
+examples/darcy/darcy2d.py:102:143
 --8<--
 ```
 
@@ -213,9 +213,9 @@ examples/darcy/darcy2d.py:106:147
 
 完成上述设置之后，只需要将上述实例化的对象按顺序传递给 `ppsci.solver.Solver`，然后启动训练、评估、可视化。
 
-``` py linenums="148"
+``` py linenums="144"
 --8<--
-examples/darcy/darcy2d.py:148:169
+examples/darcy/darcy2d.py:144:160
 --8<--
 ```
 
@@ -223,9 +223,9 @@ examples/darcy/darcy2d.py:148:169
 
 在使用 `Adam` 优化器训练完毕之后，我们可以将优化器更换成二阶优化器 `L-BFGS` 继续训练少量轮数（此处我们使用 `Adam` 优化轮数的 10% 即可），从而进一步提高模型精度。
 
-``` py linenums="172"
+``` py linenums="163"
 --8<--
-examples/darcy/darcy2d.py:172:198
+examples/darcy/darcy2d.py:163:198
 --8<--
 
 ```

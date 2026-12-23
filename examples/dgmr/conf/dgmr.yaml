@@ -10,8 +10,8 @@ defaults:
 
 hydra:
   run:
-    # dynamic output directory according to running time and override name
-    dir: outputs_dgmr/${now:%Y-%m-%d}/${now:%H-%M-%S}/${hydra.job.override_dirname}
+    # shared output directory for Hydra and Solver
+    dir: './output/'
   job:
     name: ${mode} # name of logfile
     chdir: false # keep current working directory unchanged
@@ -27,6 +27,7 @@ hydra:
 mode: eval # running mode: train/eval
 seed: 42
 output_dir: ${hydra:run.dir}
+log_freq: 10
 
 # dataset settings
 DATASET:
@@ -58,3 +59,4 @@ MODEL:
 # evaluation settings
 EVAL:
   pretrained_model_path: https://paddle-org.bj.bcebos.com/paddlescience/models/dgmr/dgmr_pretrained.pdparams
+  eval_with_no_grad: false

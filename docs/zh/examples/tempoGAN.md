@@ -71,9 +71,9 @@ GAN 网络为无监督学习，本问题网络设计中将目标值作为一个�
 
 运行本问题代码前请下载 [训练数据集](https://paddle-org.bj.bcebos.com/paddlescience/datasets/tempoGAN/2d_train.mat) 和 [验证数据集](https://paddle-org.bj.bcebos.com/paddlescience/datasets/tempoGAN/2d_valid.mat)， 下载后分别存放在路径：
 
-``` yaml linenums="27"
+``` yaml linenums="31"
 --8<--
-examples/tempoGAN/conf/tempogan.yaml:27:28
+examples/tempoGAN/conf/tempogan.yaml:31:32
 --8<--
 ```
 
@@ -98,9 +98,9 @@ examples/tempoGAN/conf/tempogan.yaml:27:28
 
 由于 GAN 网络中生成器和判别器的中间结果要相互调用，参与对方的 loss 计算，因此使用 Model List 实现，用 PaddleScience 代码表示如下：
 
-``` py linenums="57"
+``` py linenums="54"
 --8<--
-examples/tempoGAN/tempoGAN.py:57:76
+examples/tempoGAN/tempoGAN.py:54:73
 --8<--
 ```
 
@@ -140,9 +140,9 @@ examples/tempoGAN/functions.py:369:369
 
 我们需要指定问题相关的参数，如数据集路径、各项 loss 的权重参数等。
 
-``` yaml linenums="27"
+``` yaml linenums="30"
 --8<--
-examples/tempoGAN/conf/tempogan.yaml:27:37
+examples/tempoGAN/conf/tempogan.yaml:30:40
 --8<--
 ```
 
@@ -150,9 +150,9 @@ examples/tempoGAN/conf/tempogan.yaml:27:37
 
 同时需要指定训练轮数和学习率等超参数，注意由于 GAN 网络训练流程与一般单个模型的网络不同，`EPOCHS` 的设置也有所不同。
 
-``` yaml linenums="73"
+``` yaml linenums="76"
 --8<--
-examples/tempoGAN/conf/tempogan.yaml:73:76
+examples/tempoGAN/conf/tempogan.yaml:76:79
 --8<--
 ```
 
@@ -160,9 +160,9 @@ examples/tempoGAN/conf/tempogan.yaml:73:76
 
 训练使用 Adam 优化器，学习率在 `Epoch` 达到一半时减小到原来的 $1/20$，因此使用 `Step` 方法作为学习率策略。如果将 `by_epoch` 设为 True，学习率将根据训练的 `Epoch` 改变，否则将根据 `Iteration` 改变。
 
-``` py linenums="78"
+``` py linenums="75"
 --8<--
-examples/tempoGAN/tempoGAN.py:78:94
+examples/tempoGAN/tempoGAN.py:75:91
 --8<--
 ```
 
@@ -170,9 +170,9 @@ examples/tempoGAN/tempoGAN.py:78:94
 
 本问题采用无监督学习的方式，虽然不是以监督学习方式进行训练，但此处仍然可以采用监督约束 `SupervisedConstraint`，在定义约束之前，需要给监督约束指定文件路径等数据读取配置，因为 tempoGAN 属于自监督学习，数据集中没有标签数据，而是使用一部分输入数据作为 `label`，因此需要设置约束的 `output_expr`。
 
-``` py linenums="122"
+``` py linenums="119"
 --8<--
-examples/tempoGAN/tempoGAN.py:122:125
+examples/tempoGAN/tempoGAN.py:119:122
 --8<--
 ```
 
@@ -180,9 +180,9 @@ examples/tempoGAN/tempoGAN.py:122:125
 
 下面是约束的具体内容，要注意上述提到的 `output_expr`：
 
-``` py linenums="98"
+``` py linenums="95"
 --8<--
-examples/tempoGAN/tempoGAN.py:98:127
+examples/tempoGAN/tempoGAN.py:95:124
 --8<--
 ```
 
@@ -209,17 +209,17 @@ examples/tempoGAN/tempoGAN.py:98:127
 
 在约束构建完毕之后，以我们刚才的命名为关键字，封装到一个字典中，方便后续访问，由于本问题设置了`use_spatialdisc` 和 `use_tempodisc`，导致 Generator 的部分约束不一定存在，因此先封装一定存在的约束到字典中，当其余约束存在时，在向字典中添加约束元素。
 
-``` py linenums="129"
+``` py linenums="126"
 --8<--
-examples/tempoGAN/tempoGAN.py:129:160
+examples/tempoGAN/tempoGAN.py:126:157
 --8<--
 ```
 
 #### 3.6.2 Discriminator 的约束
 
-``` py linenums="164"
+``` py linenums="161"
 --8<--
-examples/tempoGAN/tempoGAN.py:164:201
+examples/tempoGAN/tempoGAN.py:161:198
 --8<--
 ```
 
@@ -227,9 +227,9 @@ examples/tempoGAN/tempoGAN.py:164:201
 
 #### 3.6.3 Discriminator_tempo 的约束
 
-``` py linenums="205"
+``` py linenums="202"
 --8<--
-examples/tempoGAN/tempoGAN.py:205:244
+examples/tempoGAN/tempoGAN.py:202:241
 --8<--
 ```
 
@@ -285,7 +285,7 @@ examples/tempoGAN/functions.py:412:428
 
 ``` py linenums="431"
 --8<--
-examples/tempoGAN/functions.py:431:489
+examples/tempoGAN/functions.py:431:487
 --8<--
 ```
 
@@ -295,9 +295,9 @@ examples/tempoGAN/functions.py:431:489
 
 完成上述设置之后，首先需要将上述实例化的对象按顺序传递给 `ppsci.solver.Solver`，然后启动训练。
 
-``` py linenums="247"
+``` py linenums="256"
 --8<--
-examples/tempoGAN/tempoGAN.py:247:258
+examples/tempoGAN/tempoGAN.py:256:261
 --8<--
 ```
 
@@ -309,15 +309,15 @@ examples/tempoGAN/tempoGAN.py:247:258
 
 训练中仅在特定 `Epoch` 保存特定图片的目标结果和模型输出结果，训练结束后针对最后一个 `Epoch` 的输出结果进行一次评估，以便直观评价模型优化效果。不使用 PaddleScience 中内置的评估器，也不在训练过程中进行评估:
 
-``` py linenums="287"
+``` py linenums="302"
 --8<--
-examples/tempoGAN/tempoGAN.py:287:293
+examples/tempoGAN/tempoGAN.py:302:308
 --8<--
 ```
 
-``` py linenums="307"
+``` py linenums="322"
 --8<--
-examples/tempoGAN/tempoGAN.py:307:323
+examples/tempoGAN/tempoGAN.py:322:338
 --8<--
 ```
 
@@ -327,25 +327,25 @@ examples/tempoGAN/tempoGAN.py:307:323
 
 本问题的评估指标为，将模型输出的超分结果与实际高分辨率图片做对比，使用三个指标 MSE(Mean-Square Error) 、PSNR(Peak Signal-to-Noise Ratio) 、SSIM(Structural SIMilarity) 来评价图片相似度。因此没有使用 PaddleScience 中的内置评估器，也没有 `Solver.eval()` 过程。
 
-``` py linenums="326"
+``` py linenums="341"
 --8<--
-examples/tempoGAN/tempoGAN.py:326:406
+examples/tempoGAN/tempoGAN.py:341:417
 --8<--
 ```
 
 另外，其中：
 
-``` py linenums="396"
+``` py linenums="407"
 --8<--
-examples/tempoGAN/tempoGAN.py:396:403
+examples/tempoGAN/tempoGAN.py:407:414
 --8<--
 ```
 
 提供了保存模型输出结果的选择，以便更直观的看出超分后的结果，是否开启由配置文件 `EVAL` 中的 `save_outs` 指定：
 
-``` yaml linenums="91"
+``` yaml linenums="94"
 --8<--
-examples/tempoGAN/conf/tempogan.yaml:91:94
+examples/tempoGAN/conf/tempogan.yaml:94:97
 --8<--
 ```
 

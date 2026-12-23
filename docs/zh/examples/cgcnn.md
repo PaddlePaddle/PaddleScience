@@ -89,9 +89,9 @@ root_dir
 
 CGCNN 需要通过所使用的数据进行模型构造，因此需要先实例化`CGCNNDataset`。在实例化`CGCNNDataset`后可以得到训练样本的长度和输入维度等信息，根据此信息和设定的模型超参数`cfg.MODEL.atom_fea_len`、`cfg.MODEL.n_conv`、`cfg.MODEL.h_fea_len`、`cfg.MODEL.n_h`完成`CrystalGraphConvNet`的实例化。
 
-``` py linenums="18" title="examples/cgcnn/CGCNN.py"
+``` py linenums="17" title="examples/cgcnn/CGCNN.py"
 --8<--
-examples/cgcnn/CGCNN.py:18:32
+examples/cgcnn/CGCNN.py:17:31
 --8<--
 ```
 
@@ -107,9 +107,9 @@ examples/cgcnn/conf/CGCNN.yaml:36:41
 
 本问题模型为回归模型，采用监督学习方式进行训练，因此可以使用PaddleScience内置监督约束`SupervisedConstraint`构建监督约束。代码如下：
 
-``` py linenums="34" title="examples/cgcnn/CGCNN.py"
+``` py linenums="33" title="examples/cgcnn/CGCNN.py"
 --8<--
-examples/cgcnn/CGCNN.py:34:51
+examples/cgcnn/CGCNN.py:33:50
 --8<--
 ```
 
@@ -125,9 +125,9 @@ ppsci/data/dataset/cgcnn_dataset.py:33:97
 
 为了实时监测模型的训练情况，我们将在每轮训练后对上一轮训练完毕的模型进行评估。与训练过程保持一致，我们使用PaddleScience内置的`SupervisedValidator`函数构建监督数据评估器。具体代码如下：
 
-``` py linenums="53" title="examples/cgcnn/CGCNN.py"
+``` py linenums="52" title="examples/cgcnn/CGCNN.py"
 --8<--
-examples/cgcnn/CGCNN.py:53:70
+examples/cgcnn/CGCNN.py:52:69
 --8<--
 ```
 
@@ -135,9 +135,9 @@ examples/cgcnn/CGCNN.py:53:70
 
 训练时使用`SGD`优化器进行训练，相关代码如下：
 
-``` py linenums="72" title="examples/cgcnn/CGCNN.py"
+``` py linenums="71" title="examples/cgcnn/CGCNN.py"
 --8<--
-examples/cgcnn/CGCNN.py:72:76
+examples/cgcnn/CGCNN.py:71:75
 --8<--
 ```
 
@@ -153,9 +153,9 @@ examples/cgcnn/conf/CGCNN.yaml:49:51
 
 由于本问题被建模为回归问题，因此可以使用PaddleScience内置的`psci.loss.MAELoss('mean')`作为训练过程的损失函数。同时选择使用随机梯度下降法对网络进行优化。并且将训练过程封装至PaddleScience内置的`Solver`中，具体代码如下：
 
-``` py linenums="78" title="examples/cgcnn/CGCNN.py"
+``` py linenums="77" title="examples/cgcnn/CGCNN.py"
 --8<--
-examples/cgcnn/CGCNN.py:78:86
+examples/cgcnn/CGCNN.py:77:85
 --8<--
 ```
 

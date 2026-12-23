@@ -147,9 +147,9 @@ $$
 
 We define the HEDeepONets model class built in PaddleScience and call it. The PaddleScience code is as follows:
 
-``` py linenums="33"
+``` py linenums="26"
 --8<--
-examples/heat_exchanger/heat_exchanger.py:33:34
+examples/heat_exchanger/heat_exchanger.py:26:27
 --8<--
 ```
 
@@ -159,9 +159,9 @@ In this way, we instantiated a HEDeepONets model with 3 MLP models. Each branch 
 
 Construct the training area for the heat exchanger problem in this article, which is a one-dimensional area of [0, 1], and the time domain is 21 moments [0,1,2,...,21]. This area can directly use the spatial geometry `Interval` and time domain `TimeDomain` built in PaddleScience to combine into a time-space `TimeXGeometry` computational domain. The code is as follows:
 
-``` py linenums="36"
+``` py linenums="29"
 --8<--
-examples/heat_exchanger/heat_exchanger.py:36:43
+examples/heat_exchanger/heat_exchanger.py:29:36
 --8<--
 ```
 
@@ -180,17 +180,17 @@ examples/heat_exchanger/heat_exchanger.py:36:43
 
 Combine time and space uniform data with hot and cold side mass flow rate data to obtain the final training and test input data. The code is as follows:
 
-``` py linenums="45"
+``` py linenums="38"
 --8<--
-examples/heat_exchanger/heat_exchanger.py:45:63
+examples/heat_exchanger/heat_exchanger.py:38:56
 --8<--
 ```
 
 Then classify the training data according to spatial coordinates and time, classifying training data and test data into left boundary data, internal data, right boundary data and initial value data. The code is as follows:
 
-``` py linenums="65"
+``` py linenums="58"
 --8<--
-examples/heat_exchanger/heat_exchanger.py:65:124
+examples/heat_exchanger/heat_exchanger.py:58:117
 --8<--
 ```
 
@@ -198,9 +198,9 @@ examples/heat_exchanger/heat_exchanger.py:65:124
 
 The heat exchanger thermal simulation problem consists of equations described in [2.1 Problem Description](#21-problem-description). Here we define the `HeatEquation` equation class built in PaddleScience to construct this equation. Specify that the parameters of this class are all 1. The code is as follows:
 
-``` py linenums="126"
+``` py linenums="119"
 --8<--
-examples/heat_exchanger/heat_exchanger.py:126:136
+examples/heat_exchanger/heat_exchanger.py:119:129
 --8<--
 ```
 
@@ -227,9 +227,9 @@ $$
 
 At this time, we set four constraint conditions for left boundary data, internal data, right boundary data and initial value data. Next, use `SupervisedConstraint` built in PaddleScience to construct the above four constraint conditions. The code is as follows:
 
-``` py linenums="138"
+``` py linenums="131"
 --8<--
-examples/heat_exchanger/heat_exchanger.py:138:263
+examples/heat_exchanger/heat_exchanger.py:131:256
 --8<--
 ```
 
@@ -248,9 +248,9 @@ The third parameter is the name of the constraint condition. We need to name eac
 
 After the differential equation constraint and supervised constraint are constructed, encapsulate them into a dictionary with the names we just named as keys for subsequent access.
 
-``` py linenums="264"
+``` py linenums="257"
 --8<--
-examples/heat_exchanger/heat_exchanger.py:264:270
+examples/heat_exchanger/heat_exchanger.py:257:263
 --8<--
 ```
 
@@ -258,9 +258,9 @@ examples/heat_exchanger/heat_exchanger.py:264:270
 
 Next we need to specify the learning rate, which is set to 0.001. The training process will call the optimizer to update model parameters. Here, the more commonly used `Adam` optimizer is selected.
 
-``` py linenums="272"
+``` py linenums="265"
 --8<--
-examples/heat_exchanger/heat_exchanger.py:272:273
+examples/heat_exchanger/heat_exchanger.py:265:266
 --8<--
 ```
 
@@ -268,9 +268,9 @@ examples/heat_exchanger/heat_exchanger.py:272:273
 
 Usually during the training process, the training status of the current model is evaluated using the validation set (test set) at a certain epoch interval. We use `ppsci.validate.SupervisedValidator` to construct the validator.
 
-``` py linenums="275"
+``` py linenums="268"
 --8<--
-examples/heat_exchanger/heat_exchanger.py:275:349
+examples/heat_exchanger/heat_exchanger.py:268:342
 --8<--
 ```
 
@@ -280,9 +280,9 @@ The configuration is similar to the setting of [3.5 Constraint Construction](#35
 
 After completing the above settings, you only need to pass the instantiated objects to `ppsci.solver.Solver` in order, and then start training and evaluation.
 
-``` py linenums="351"
+``` py linenums="344"
 --8<--
-examples/heat_exchanger/heat_exchanger.py:351:371
+examples/heat_exchanger/heat_exchanger.py:344:359
 --8<--
 ```
 
@@ -290,9 +290,9 @@ examples/heat_exchanger/heat_exchanger.py:351:371
 
 Finally, prediction and visualization are performed on the given visualization area. Assuming that the mass flow rates of the cold and hot sides are both 1, the visualization data is a one-dimensional point set in the area. The coordinate corresponding to each moment $t$ is $x^i$, and the corresponding value is $(T_h^{i}, T_c^i, T_w^i)$. Here we plot the change images of $T_h, T_c, T_w$ with time. At the same time, calculate the heat exchanger efficiency $\eta$ according to the heat exchanger efficiency formula, and plot the change image of heat exchanger efficiency $\eta$ with time. The code is as follows:
 
-``` py linenums="373"
+``` py linenums="361"
 --8<--
-examples/heat_exchanger/heat_exchanger.py:373:430
+examples/heat_exchanger/heat_exchanger.py:361:413
 --8<--
 ```
 

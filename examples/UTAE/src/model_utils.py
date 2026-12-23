@@ -10,7 +10,6 @@ Get the model based on configuration
 
 
 def get_model(config, mode="semantic"):
-
     if mode == "panoptic":
         # For panoptic segmentation, create PaPs model
         if config.backbone == "utae":
@@ -105,5 +104,4 @@ Get number of trainable parameters
 
 
 def get_ntrainparams(model):
-
     return sum(p.numel() for p in model.parameters() if not p.stop_gradient)

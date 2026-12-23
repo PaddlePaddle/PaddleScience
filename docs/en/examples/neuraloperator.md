@@ -223,7 +223,7 @@ After completing the above settings, you only need to pass the instantiated obje
 
 ``` py linenums="159" title="examples/neuraloperator/train_tfno.py"
 --8<--
-examples/neuraloperator/train_tfno.py:159:178
+examples/neuraloperator/train_tfno.py:159:170
 --8<--
 ```
 
@@ -233,17 +233,17 @@ examples/neuraloperator/train_tfno.py:159:178
 
 The code for constructing the model is:
 
-``` py linenums="265" title="examples/neuraloperator/train_tfno.py"
+``` py linenums="257" title="examples/neuraloperator/train_tfno.py"
 --8<--
-examples/neuraloperator/train_tfno.py:265:267
+examples/neuraloperator/train_tfno.py:257:259
 --8<--
 ```
 
 The code for constructing the validator is:
 
-``` py linenums="182" title="examples/neuraloperator/train_tfno.py"
+``` py linenums="174" title="examples/neuraloperator/train_tfno.py"
 --8<--
-examples/neuraloperator/train_tfno.py:182:263
+examples/neuraloperator/train_tfno.py:174:255
 --8<--
 ```
 
@@ -251,25 +251,25 @@ examples/neuraloperator/train_tfno.py:182:263
 
 The code for constructing the model is:
 
-``` py linenums="285" title="examples/neuraloperator/train_tfno.py"
+``` py linenums="272" title="examples/neuraloperator/train_tfno.py"
 --8<--
-examples/neuraloperator/train_tfno.py:285:288
+examples/neuraloperator/train_tfno.py:272:275
 --8<--
 ```
 
 Instantiate `ppsci.solver.Solver`:
 
-``` py linenums="290" title="examples/neuraloperator/train_tfno.py"
+``` py linenums="277" title="examples/neuraloperator/train_tfno.py"
 --8<--
-examples/neuraloperator/train_tfno.py:290:294
+examples/neuraloperator/train_tfno.py:277:281
 --8<--
 ```
 
 Construct model input format and export static model:
 
-``` py linenums="295" title="examples/neuraloperator/train_tfno.py"
+``` py linenums="282" title="examples/neuraloperator/train_tfno.py"
 --8<--
-examples/neuraloperator/train_tfno.py:295:304
+examples/neuraloperator/train_tfno.py:282:291
 --8<--
 ```
 
@@ -279,25 +279,25 @@ In the `InputSpec` function, the first parameter sets the model input size, the 
 
 Create predictor:
 
-``` py linenums="309" title="examples/neuraloperator/train_tfno.py"
+``` py linenums="296" title="examples/neuraloperator/train_tfno.py"
 --8<--
-examples/neuraloperator/train_tfno.py:309:311
+examples/neuraloperator/train_tfno.py:296:298
 --8<--
 ```
 
 Prepare prediction data:
 
-``` py linenums="313" title="examples/neuraloperator/train_tfno.py"
+``` py linenums="300" title="examples/neuraloperator/train_tfno.py"
 --8<--
-examples/neuraloperator/train_tfno.py:313:316
+examples/neuraloperator/train_tfno.py:300:303
 --8<--
 ```
 
 Perform model prediction and prediction value display:
 
-``` py linenums="318" title="examples/neuraloperator/train_tfno.py"
+``` py linenums="305" title="examples/neuraloperator/train_tfno.py"
 --8<--
-examples/neuraloperator/train_tfno.py:318:341
+examples/neuraloperator/train_tfno.py:305:328
 --8<--
 ```
 
@@ -385,7 +385,7 @@ After completing the above settings, you only need to pass the instantiated obje
 
 ``` py linenums="159" title="examples/neuraloperator/train_uno.py"
 --8<--
-examples/neuraloperator/train_uno.py:159:178
+examples/neuraloperator/train_uno.py:159:170
 --8<--
 ```
 
@@ -395,17 +395,17 @@ examples/neuraloperator/train_uno.py:159:178
 
 The code for constructing the model is:
 
-``` py linenums="265" title="examples/neuraloperator/train_uno.py"
+``` py linenums="257" title="examples/neuraloperator/train_uno.py"
 --8<--
-examples/neuraloperator/train_uno.py:265:267
+examples/neuraloperator/train_uno.py:257:259
 --8<--
 ```
 
 The code for constructing the validator is:
 
-``` py linenums="182" title="examples/neuraloperator/train_uno.py"
+``` py linenums="174" title="examples/neuraloperator/train_uno.py"
 --8<--
-examples/neuraloperator/train_uno.py:182:263
+examples/neuraloperator/train_uno.py:174:255
 --8<--
 ```
 
@@ -413,25 +413,25 @@ examples/neuraloperator/train_uno.py:182:263
 
 The code for constructing the model is:
 
-``` py linenums="285" title="examples/neuraloperator/train_uno.py"
+``` py linenums="272" title="examples/neuraloperator/train_uno.py"
 --8<--
-examples/neuraloperator/train_uno.py:285:288
+examples/neuraloperator/train_uno.py:272:275
 --8<--
 ```
 
 Instantiate `ppsci.solver.Solver`:
 
-``` py linenums="290" title="examples/neuraloperator/train_uno.py"
+``` py linenums="277" title="examples/neuraloperator/train_uno.py"
 --8<--
-examples/neuraloperator/train_uno.py:290:294
+examples/neuraloperator/train_uno.py:277:281
 --8<--
 ```
 
 Construct model input format and export static model:
 
-``` py linenums="295" title="examples/neuraloperator/train_uno.py"
+``` py linenums="282" title="examples/neuraloperator/train_uno.py"
 --8<--
-examples/neuraloperator/train_uno.py:295:304
+examples/neuraloperator/train_uno.py:282:291
 --8<--
 ```
 
@@ -441,25 +441,25 @@ In the `InputSpec` function, the first parameter sets the model input size, the 
 
 Create predictor:
 
-``` py linenums="309" title="examples/neuraloperator/train_uno.py"
+``` py linenums="296" title="examples/neuraloperator/train_uno.py"
 --8<--
-examples/neuraloperator/train_uno.py:309:311
+examples/neuraloperator/train_uno.py:296:298
 --8<--
 ```
 
 Prepare prediction data:
 
-``` py linenums="313" title="examples/neuraloperator/train_uno.py"
+``` py linenums="300" title="examples/neuraloperator/train_uno.py"
 --8<--
-examples/neuraloperator/train_uno.py:313:316
+examples/neuraloperator/train_uno.py:300:303
 --8<--
 ```
 
 Perform model prediction and prediction value display:
 
-``` py linenums="318" title="examples/neuraloperator/train_uno.py"
+``` py linenums="305" title="examples/neuraloperator/train_uno.py"
 --8<--
-examples/neuraloperator/train_uno.py:318:341
+examples/neuraloperator/train_uno.py:305:328
 --8<--
 ```
 
@@ -573,7 +573,7 @@ After completing the above settings, you only need to pass the instantiated obje
 
 ``` py linenums="133" title="examples/neuraloperator/train_sfno.py"
 --8<--
-examples/neuraloperator/train_sfno.py:133:152
+examples/neuraloperator/train_sfno.py:133:144
 --8<--
 ```
 
@@ -583,17 +583,17 @@ examples/neuraloperator/train_sfno.py:133:152
 
 The code for constructing the model is:
 
-``` py linenums="217" title="examples/neuraloperator/train_sfno.py"
+``` py linenums="209" title="examples/neuraloperator/train_sfno.py"
 --8<--
-examples/neuraloperator/train_sfno.py:217:219
+examples/neuraloperator/train_sfno.py:209:211
 --8<--
 ```
 
 The code for constructing the validator is:
 
-``` py linenums="156" title="examples/neuraloperator/train_sfno.py"
+``` py linenums="148" title="examples/neuraloperator/train_sfno.py"
 --8<--
-examples/neuraloperator/train_sfno.py:156:215
+examples/neuraloperator/train_sfno.py:148:207
 --8<--
 ```
 
@@ -601,25 +601,25 @@ examples/neuraloperator/train_sfno.py:156:215
 
 The code for constructing the model is:
 
-``` py linenums="237" title="examples/neuraloperator/train_sfno.py"
+``` py linenums="224" title="examples/neuraloperator/train_sfno.py"
 --8<--
-examples/neuraloperator/train_sfno.py:237:240
+examples/neuraloperator/train_sfno.py:224:227
 --8<--
 ```
 
 Instantiate `ppsci.solver.Solver`:
 
-``` py linenums="242" title="examples/neuraloperator/train_sfno.py"
+``` py linenums="229" title="examples/neuraloperator/train_sfno.py"
 --8<--
-examples/neuraloperator/train_sfno.py:242:246
+examples/neuraloperator/train_sfno.py:229:233
 --8<--
 ```
 
 Construct model input format and export static model:
 
-``` py linenums="247" title="examples/neuraloperator/train_sfno.py"
+``` py linenums="234" title="examples/neuraloperator/train_sfno.py"
 --8<--
-examples/neuraloperator/train_sfno.py:247:256
+examples/neuraloperator/train_sfno.py:234:243
 --8<--
 ```
 
@@ -629,25 +629,25 @@ In the `InputSpec` function, the first parameter sets the model input size, the 
 
 Create predictor:
 
-``` py linenums="261" title="examples/neuraloperator/train_sfno.py"
+``` py linenums="248" title="examples/neuraloperator/train_sfno.py"
 --8<--
-examples/neuraloperator/train_sfno.py:261:263
+examples/neuraloperator/train_sfno.py:248:250
 --8<--
 ```
 
 Prepare prediction data:
 
-``` py linenums="265" title="examples/neuraloperator/train_sfno.py"
+``` py linenums="252" title="examples/neuraloperator/train_sfno.py"
 --8<--
-examples/neuraloperator/train_sfno.py:265:267
+examples/neuraloperator/train_sfno.py:252:254
 --8<--
 ```
 
 Perform model prediction and prediction value display:
 
-``` py linenums="269" title="examples/neuraloperator/train_sfno.py"
+``` py linenums="256" title="examples/neuraloperator/train_sfno.py"
 --8<--
-examples/neuraloperator/train_sfno.py:269:291
+examples/neuraloperator/train_sfno.py:256:278
 --8<--
 ```
 

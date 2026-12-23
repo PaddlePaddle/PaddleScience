@@ -118,9 +118,9 @@ ppsci/arch/climax/climatebench.py:188:196
 
 数据集构建参数由 `_dataset_kwargs` 统一装配，train/val/test 三个分区共用同一组参数、只有 `partition` 不同：
 
-```py linenums="51" title="examples/climax/main.py"
+```py linenums="52" title="examples/climax/main.py"
 --8<--
-examples/climax/main.py:51:65
+examples/climax/main.py:52:66
 --8<--
 ```
 
@@ -130,15 +130,15 @@ examples/climax/main.py:51:65
 
 本案例基于数据驱动方法求解问题，训练约束用 `SupervisedConstraint` 构建。训练损失是普通 MSE（`utils.mse_loss`），数据加载配置如下：
 
-```py linenums="184" title="examples/climax/main.py"
+```py linenums="185" title="examples/climax/main.py"
 --8<--
-examples/climax/main.py:184:194
+examples/climax/main.py:185:195
 --8<--
 ```
 
-```py linenums="197" title="examples/climax/main.py"
+```py linenums="198" title="examples/climax/main.py"
 --8<--
-examples/climax/main.py:197:202
+examples/climax/main.py:198:203
 --8<--
 ```
 
@@ -148,9 +148,9 @@ examples/climax/main.py:197:202
 
 训练过程中每个 epoch 都要做验证，所以构建了两个 `SupervisedValidator`：`Val` 用验证集，`Test` 用测试集。两者的损失与指标一致：纬度加权 MSE 作为验证损失（`make_w_mse_loss`），指标为纬度加权的 `w_mse`、`w_rmse`、`w_nrmse`（`make_lat_weighted_metrics`），纬度权重按 `cos(lat) / mean(cos(lat))` 计算。`w_mse` 在归一化空间计算，`w_rmse` 与 `w_nrmse` 先做反归一化。这些函数在 `examples/climax/utils.py` 中实现。
 
-```py linenums="68" title="examples/climax/main.py"
+```py linenums="69" title="examples/climax/main.py"
 --8<--
-examples/climax/main.py:68:83
+examples/climax/main.py:69:84
 --8<--
 ```
 
@@ -160,9 +160,9 @@ examples/climax/main.py:68:83
 
 模型直接由配置文件实例化，本案例的全部模型超参（`img_size`、`patch_size`、`embed_dim`、`depth`、`num_heads` 等）都写在 `conf/climax.yaml` 的 `MODEL` 段：
 
-```py linenums="228" title="examples/climax/main.py"
+```py linenums="229" title="examples/climax/main.py"
 --8<--
-examples/climax/main.py:228:236
+examples/climax/main.py:229:237
 --8<--
 ```
 
@@ -174,9 +174,9 @@ examples/climax/main.py:228:236
 
 优化器是 AdamW，参数分成两组：名称含 `var_embed`、`pos_embed`、`time_pos_embed` 的参数不做权重衰减，其余参数按 `weight_decay: 1e-5` 衰减。被 `freeze_encoder` 冻结的参数（`stop_gradient` 为真）不进入优化器：
 
-```py linenums="156" title="examples/climax/main.py"
+```py linenums="157" title="examples/climax/main.py"
 --8<--
-examples/climax/main.py:156:179
+examples/climax/main.py:157:180
 --8<--
 ```
 
@@ -184,9 +184,9 @@ examples/climax/main.py:156:179
 
 上述对象按顺序传给 `ppsci.solver.Solver`，然后启动训练。训练结束后会自动对测试集做一次评估：
 
-```py linenums="244" title="examples/climax/main.py"
+```py linenums="245" title="examples/climax/main.py"
 --8<--
-examples/climax/main.py:244:264
+examples/climax/main.py:245:258
 --8<--
 ```
 
@@ -198,9 +198,9 @@ examples/climax/main.py:244:264
 
 `mode=eval` 路径只构建测试集评估器。归一化统计量仍然在训练分区上重新拟合（与训练时同一套逻辑），保证评估口径不变：
 
-```py linenums="269" title="examples/climax/main.py"
+```py linenums="263" title="examples/climax/main.py"
 --8<--
-examples/climax/main.py:269:278
+examples/climax/main.py:263:272
 --8<--
 ```
 
@@ -208,9 +208,9 @@ examples/climax/main.py:269:278
 
 待评估的 checkpoint 由 `EVAL.pretrained_model_path` 指定，用 `_load_weights_strict` 严格加载。Solver 内置的加载函数无法解开 `{"state_dict": ...}` 包装结构，所以结构判断放在 `main.py` 里做：
 
-```py linenums="281" title="examples/climax/main.py"
+```py linenums="275" title="examples/climax/main.py"
 --8<--
-examples/climax/main.py:281:299
+examples/climax/main.py:275:294
 --8<--
 ```
 

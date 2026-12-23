@@ -289,9 +289,9 @@ examples/moflow/moflow_train.py:97:128
 
 参数通过配置文件进行设置如下：
 
-``` py linenums="22" title="examples/moflow/conf/moflow_train.yaml"
+``` py linenums="25" title="examples/moflow/conf/moflow_train.yaml"
 --8<--
-examples/moflow/conf/moflow_train.yaml:22:79
+examples/moflow/conf/moflow_train.yaml:25:82
 --8<--
 ```
 
@@ -301,9 +301,9 @@ examples/moflow/conf/moflow_train.yaml:22:79
 
 本案例中使用的学习率大小设置为 `0.001`。优化器使用 `Adam`,用 PaddleScience 代码表示如下：
 
-``` py linenums="181" title="examples/moflow/moflow_train.py"
+``` py linenums="178" title="examples/moflow/moflow_train.py"
 --8<--
-examples/moflow/moflow_train.py:181:183
+examples/moflow/moflow_train.py:178:180
 --8<--
 ```
 
@@ -311,9 +311,9 @@ examples/moflow/moflow_train.py:181:183
 
 本案例训练过程中会按照一定的训练轮数间隔，使用验证集评估当前模型的训练情况，需要使用 `SupervisedValidator` 构建评估器。代码如下：
 
-``` py linenums="184" title="examples/moflow/moflow_train.py"
+``` py linenums="181" title="examples/moflow/moflow_train.py"
 --8<--
-examples/moflow/moflow_train.py:184:213
+examples/moflow/moflow_train.py:181:210
 --8<--
 ```
 
@@ -323,9 +323,9 @@ examples/moflow/moflow_train.py:184:213
 
 完成上述设置之后，只需要将上述实例化的对象按顺序传递给 ppsci.solver.Solver，然后启动训练、评估
 
-``` py linenums="214" title="examples/moflow/moflow_train.py"
+``` py linenums="211" title="examples/moflow/moflow_train.py"
 --8<--
-examples/moflow/moflow_train.py:214:236
+examples/moflow/moflow_train.py:211:224
 --8<--
 ```
 
@@ -333,9 +333,9 @@ examples/moflow/moflow_train.py:214:236
 
 针对不同数据集构建，提供了不同模型的不同方式评估，通过重建，随机生成，插值生成的方式对于模型生成能力进行全面评估，不同方式参数配置不同，参数配置文件如下所示：
 
-``` py linenums="81" title="examples/moflow/conf/moflow_test.yaml"
+``` py linenums="84" title="examples/moflow/conf/moflow_test.yaml"
 --8<--
-examples/moflow/conf/moflow_test.yaml:81:126
+examples/moflow/conf/moflow_test.yaml:84:129
 --8<--
 ```
 
@@ -361,9 +361,9 @@ examples/moflow/optimize_moflow.py:470:586
 
 主要参数与训练相似，需要单独进行评估参数的设置，参数通过配置文件进行设置如下：
 
-``` py linenums="94" title="examples/moflow/conf/moflow_optimize.yaml"
+``` py linenums="97" title="examples/moflow/conf/moflow_optimize.yaml"
 --8<--
-examples/moflow/conf/moflow_optimize.yaml:94:107
+examples/moflow/conf/moflow_optimize.yaml:97:110
 --8<--
 ```
 

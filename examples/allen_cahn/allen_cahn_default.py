@@ -216,7 +216,6 @@ def evaluate(cfg: DictConfig):
     # initialize solver
     solver = ppsci.solver.Solver(
         model,
-        log_freq=cfg.log_freq,
         validator=validator,
         cfg=cfg,
     )

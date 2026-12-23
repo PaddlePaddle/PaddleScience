@@ -15,6 +15,9 @@ hydra:
   job:
     name: ${mode} # name of logfile
     chdir: false # keep current working directory unchanged
+  callbacks:
+    init_callback:
+      _target_: ppsci.utils.callbacks.InitCallback
   sweep:
     # output directory for multirun
     dir: ${hydra.run.dir}
@@ -24,7 +27,7 @@ hydra:
 mode: train # running mode: train/eval/export/infer
 seed: 1024
 output_dir: ${hydra:run.dir}
-log_freq: 20
+log_freq: 10
 
 # set training hyper-parameters
 IMG_H: 720
@@ -58,9 +61,10 @@ MODEL:
 # training settings
 TRAIN:
   epochs: 150
-  save_freq: 20
+  iters_per_epoch: -1
+  save_freq: 0
   eval_during_train: true
-  eval_freq: 20
+  eval_freq: 1
   lr_scheduler:
     epochs: ${TRAIN.epochs}
     learning_rate: 0.0005

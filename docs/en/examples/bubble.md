@@ -151,9 +151,9 @@ The dataset is obtained from CFD results under fine grids, containing unnormaliz
 
 After downloading, we first need to perform Time Discrete Normalization (TDN) on the dataset, and construct the training set and validation set.
 
-``` py linenums="40"
+``` py linenums="35"
 --8<--
-examples/bubble/bubble.py:40:84
+examples/bubble/bubble.py:35:79
 --8<--
 ```
 
@@ -171,25 +171,25 @@ $$
 
 In the above formula, $f_1,f_2,f_3$ are all MLP models, expressed in PaddleScience code as follows
 
-``` py linenums="86"
+``` py linenums="81"
 --8<--
-examples/bubble/bubble.py:86:89
+examples/bubble/bubble.py:81:84
 --8<--
 ```
 
 Use `transform_out` function to implement the transformation from stream function $\psi$ to velocity $u,~v$, the code is as follows
 
-``` py linenums="91"
+``` py linenums="86"
 --8<--
-examples/bubble/bubble.py:91:98
+examples/bubble/bubble.py:86:93
 --8<--
 ```
 
 At the same time, the corresponding transform needs to be registered for the model `model_psi`, and then the 3 MLP models are composed into `Model_List`
 
-``` py linenums="100"
+``` py linenums="95"
 --8<--
-examples/bubble/bubble.py:100:102
+examples/bubble/bubble.py:95:97
 --8<--
 ```
 
@@ -201,9 +201,9 @@ The training area of the single bubble flow in this article is composed of point
 
 At the same time, construct a visualization area, that is, a two-dimensional rectangular area with [0, 0], [15, 5] as the diagonal, and the time domain is 126 moments [1, 2,..., 125, 126]. This area can directly use the spatial geometry `Rectangle` and time domain `TimeDomain` built in PaddleScience, combined into a time-space `TimeXGeometry` computational domain. The code is as follows
 
-``` py linenums="104"
+``` py linenums="99"
 --8<--
-examples/bubble/bubble.py:104:116
+examples/bubble/bubble.py:99:111
 --8<--
 ```
 
@@ -223,9 +223,9 @@ According to the loss function expression defined in [2.2 BubbleNet (Semi-PINNs 
 
 We use the interior point constraint `InteriorConstraint` to implement the constraint of adding the pressure Poisson equation to the loss function. The code is as follows:
 
-``` py linenums="121"
+``` py linenums="116"
 --8<--
-examples/bubble/bubble.py:121:136
+examples/bubble/bubble.py:116:131
 --8<--
 ```
 
@@ -245,9 +245,9 @@ The sixth parameter is the name of the constraint condition. We need to name eac
 
 At the same time, training is performed in a supervised learning manner on the training data. Here, the supervised constraint `SupervisedConstraint` is adopted:
 
-``` py linenums="138"
+``` py linenums="133"
 --8<--
-examples/bubble/bubble.py:138:154
+examples/bubble/bubble.py:133:149
 --8<--
 ```
 
@@ -265,9 +265,9 @@ The third parameter is the name of the constraint condition. We need to name eac
 
 After the differential equation constraint and supervised constraint are constructed, encapsulate them into a dictionary with the names we just named as keys for subsequent access.
 
-``` py linenums="156"
+``` py linenums="151"
 --8<--
-examples/bubble/bubble.py:156:160
+examples/bubble/bubble.py:151:155
 --8<--
 ```
 
@@ -275,9 +275,9 @@ examples/bubble/bubble.py:156:160
 
 Next, we need to specify the number of training epochs and learning rate. Here, based on experimental experience, we use 10,000 training epochs, evaluation interval is 1,000 epochs, and learning rate is set to 0.001.
 
-``` yaml linenums="52"
+``` yaml linenums="55"
 --8<--
-examples/bubble/conf/bubble.yaml:52:56
+examples/bubble/conf/bubble.yaml:55:59
 --8<--
 ```
 
@@ -285,9 +285,9 @@ examples/bubble/conf/bubble.yaml:52:56
 
 The training process will call the optimizer to update model parameters. Here, the more commonly used `Adam` optimizer is selected.
 
-``` py linenums="162"
+``` py linenums="157"
 --8<--
-examples/bubble/bubble.py:162:163
+examples/bubble/bubble.py:157:158
 --8<--
 ```
 
@@ -295,9 +295,9 @@ examples/bubble/bubble.py:162:163
 
 Usually during the training process, the training status of the current model is evaluated using the validation set (test set) at a certain epoch interval, so `ppsci.validate.SupervisedValidator` is used to construct the validator.
 
-``` py linenums="165"
+``` py linenums="160"
 --8<--
-examples/bubble/bubble.py:165:186
+examples/bubble/bubble.py:160:181
 --8<--
 ```
 
@@ -307,9 +307,9 @@ The configuration is similar to the setting of [3.4 Constraint Construction](#34
 
 After completing the above settings, you only need to pass the instantiated objects to `ppsci.solver.Solver` in order, and then start training and evaluation.
 
-``` py linenums="189"
+``` py linenums="184"
 --8<--
-examples/bubble/bubble.py:189:206
+examples/bubble/bubble.py:184:196
 --8<--
 ```
 
@@ -317,9 +317,9 @@ examples/bubble/bubble.py:189:206
 
 Finally, prediction and visualization are performed on the given visualization area. The visualization data is a two-dimensional point set in the area. The coordinates of each moment $t$ are $(x^t_i, y^t_i)$, and the corresponding value is $(u^t_i, v^t_i, p^t_i,\phi^t_i)$. Here we denormalize the predicted $(u^t_i, v^t_i, p^t_i,\phi^t_i)$. We save the denormalized data as 126 **vtu format** files according to time, and finally open them with visualization software to view. The code is as follows:
 
-``` py linenums="222"
+``` py linenums="212"
 --8<--
-examples/bubble/bubble.py:222:248
+examples/bubble/bubble.py:212:238
 --8<--
 ```
 

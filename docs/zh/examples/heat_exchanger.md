@@ -147,9 +147,9 @@ $$
 
 我们定义 PaddleScience 内置的 HEDeepONets 模型类，并调用，PaddleScience 代码表示如下
 
-``` py linenums="33"
+``` py linenums="26"
 --8<--
-examples/heat_exchanger/heat_exchanger.py:33:34
+examples/heat_exchanger/heat_exchanger.py:26:27
 --8<--
 ```
 
@@ -159,9 +159,9 @@ examples/heat_exchanger/heat_exchanger.py:33:34
 
 对本文中换热器问题构造训练区域，即以 [0, 1] 的一维区域，且时间域为 21 个时刻 [0,1,2,...,21]，该区域可以直接使用 PaddleScience 内置的空间几何 `Interval` 和时间域 `TimeDomain`，组合成时间-空间的 `TimeXGeometry` 计算域。代码如下
 
-``` py linenums="36"
+``` py linenums="29"
 --8<--
-examples/heat_exchanger/heat_exchanger.py:36:43
+examples/heat_exchanger/heat_exchanger.py:29:36
 --8<--
 ```
 
@@ -180,17 +180,17 @@ examples/heat_exchanger/heat_exchanger.py:36:43
 
 对时间、空间均匀数据和热边、冷边的质量流量数据进行组合，得到最终的训练和测试输入数据。代码如下
 
-``` py linenums="45"
+``` py linenums="38"
 --8<--
-examples/heat_exchanger/heat_exchanger.py:45:63
+examples/heat_exchanger/heat_exchanger.py:38:56
 --8<--
 ```
 
 然后对训练数据按照空间坐标和时间进行分类，将训练数据和测试数据分类成左边界数据、内部数据、右边界数据以及初值数据。代码如下
 
-``` py linenums="65"
+``` py linenums="58"
 --8<--
-examples/heat_exchanger/heat_exchanger.py:65:124
+examples/heat_exchanger/heat_exchanger.py:58:117
 --8<--
 ```
 
@@ -198,9 +198,9 @@ examples/heat_exchanger/heat_exchanger.py:65:124
 
 换热器热仿真问题由 [2.1 问题描述](#21) 中描述的方程组成，这里我们定义 PaddleScience 内置的 `HeatEquation` 方程类来构建该方程。指定该类的参数均为1，代码如下
 
-``` py linenums="126"
+``` py linenums="119"
 --8<--
-examples/heat_exchanger/heat_exchanger.py:126:136
+examples/heat_exchanger/heat_exchanger.py:119:129
 --8<--
 ```
 
@@ -227,9 +227,9 @@ $$
 
 此时我们对左边界数据、内部数据、右边界数据以及初值数据设置四个约束条件，接下来使用 PaddleScience 内置的 `SupervisedConstraint` 构建上述四种约束条件，代码如下
 
-``` py linenums="138"
+``` py linenums="131"
 --8<--
-examples/heat_exchanger/heat_exchanger.py:138:263
+examples/heat_exchanger/heat_exchanger.py:131:256
 --8<--
 ```
 
@@ -248,9 +248,9 @@ examples/heat_exchanger/heat_exchanger.py:138:263
 
 在微分方程约束和监督约束构建完毕之后，以我们刚才的命名为关键字，封装到一个字典中，方便后续访问。
 
-``` py linenums="264"
+``` py linenums="257"
 --8<--
-examples/heat_exchanger/heat_exchanger.py:264:270
+examples/heat_exchanger/heat_exchanger.py:257:263
 --8<--
 ```
 
@@ -258,9 +258,9 @@ examples/heat_exchanger/heat_exchanger.py:264:270
 
 接下来我们需要指定学习率，学习率设为 0.001，训练过程会调用优化器来更新模型参数，此处选择较为常用的 `Adam` 优化器。
 
-``` py linenums="272"
+``` py linenums="265"
 --8<--
-examples/heat_exchanger/heat_exchanger.py:272:273
+examples/heat_exchanger/heat_exchanger.py:265:266
 --8<--
 ```
 
@@ -268,9 +268,9 @@ examples/heat_exchanger/heat_exchanger.py:272:273
 
 在训练过程中通常会按一定轮数间隔，用验证集（测试集）评估当前模型的训练情况，我们使用 `ppsci.validate.SupervisedValidator` 构建评估器。
 
-``` py linenums="275"
+``` py linenums="268"
 --8<--
-examples/heat_exchanger/heat_exchanger.py:275:349
+examples/heat_exchanger/heat_exchanger.py:268:342
 --8<--
 ```
 
@@ -280,9 +280,9 @@ examples/heat_exchanger/heat_exchanger.py:275:349
 
 完成上述设置之后，只需要将上述实例化的对象按顺序传递给 `ppsci.solver.Solver`，然后启动训练、评估。
 
-``` py linenums="351"
+``` py linenums="344"
 --8<--
-examples/heat_exchanger/heat_exchanger.py:351:371
+examples/heat_exchanger/heat_exchanger.py:344:359
 --8<--
 ```
 
@@ -290,9 +290,9 @@ examples/heat_exchanger/heat_exchanger.py:351:371
 
 最后在给定的可视化区域上进行预测并可视化，设冷边和热边的质量流量均为1，可视化数据是区域内的一维点集，每个时刻 $t$ 对应的坐标是 $x^i$，对应值是 $(T_h^{i}, T_c^i, T_w^i)$，在此我们画出 $T_h,T_c,T_w$ 随时间的变化图像。同时根据换热器效率的公式计算出换热器效率 $\eta$ ，画出换热器效率 $\eta$ 随时间的变化图像，代码如下：
 
-``` py linenums="373"
+``` py linenums="361"
 --8<--
-examples/heat_exchanger/heat_exchanger.py:373:430
+examples/heat_exchanger/heat_exchanger.py:361:413
 --8<--
 ```
 

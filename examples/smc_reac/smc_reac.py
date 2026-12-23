@@ -96,9 +96,6 @@ def train(cfg: DictConfig):
         model,
         constraint=constraint,
         optimizer=optimizer,
-        epochs=cfg.TRAIN.epochs,
-        eval_during_train=False,
-        iters_per_epoch=cfg.TRAIN.iters_per_epoch,
         cfg=cfg,
     )
     solver.train()

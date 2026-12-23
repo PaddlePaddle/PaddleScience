@@ -118,9 +118,9 @@ examples/wgangp/functions.py:167:177
 其中`data_path`传入的是CIFAR-10的路径。
 
 下面给出dataloader的配置代码：
-``` py linenums="108"
+``` py linenums="115"
 --8<--
-examples/wgangp/wgangp_cifar10.py:108:122
+examples/wgangp/wgangp_cifar10.py:115:129
 --8<--
 ```
 
@@ -134,9 +134,9 @@ examples/wgangp/functions.py:368:377
 ```
 
 下面给出dataloader的配置代码：
-``` py linenums="101"
+``` py linenums="108"
 --8<--
-examples/wgangp/wgangp_mnist.py:101:114
+examples/wgangp/wgangp_mnist.py:108:121
 --8<--
 ```
 
@@ -163,16 +163,16 @@ examples/wgangp/wgangp_toy.py:94:107
 模型的构建代码如下：
 
 `WganGpCifar10Generator`和`WganGpCifar10Discriminator`
-``` py linenums="92"
+``` py linenums="99"
 --8<--
-examples/wgangp/wgangp_cifar10.py:92:93
+examples/wgangp/wgangp_cifar10.py:99:100
 --8<--
 ```
 
 `WganGpMnistGenerator`和`WganGpMnistDiscriminator`
-``` py linenums="87"
+``` py linenums="94"
 --8<--
-examples/wgangp/wgangp_mnist.py:87:88
+examples/wgangp/wgangp_mnist.py:94:95
 --8<--
 ```
 
@@ -186,23 +186,23 @@ examples/wgangp/wgangp_toy.py:80:81
 参数配置如下：
 
 `WganGpCifar10Generator`和`WganGpCifar10Discriminator`
-```yaml linenums="29"
+```yaml linenums="33"
 --8<--
-examples/wgangp/conf/wgangp_cifar10.yaml:29:43
+examples/wgangp/conf/wgangp_cifar10.yaml:33:47
 --8<--
 ```
 
 `WganGpMnistGenerator`和`WganGpMnistDiscriminator`
-```yaml linenums="29"
+```yaml linenums="33"
 --8<--
-examples/wgangp/conf/wgangp_mnist.yaml:29:38
+examples/wgangp/conf/wgangp_mnist.yaml:33:42
 --8<--
 ```
 
 `WganGpToyGenerator`和`WganGpToyDiscriminator`
-```yaml linenums="29"
+```yaml linenums="33"
 --8<--
-examples/wgangp/conf/wgangp_toy.yaml:29:37
+examples/wgangp/conf/wgangp_toy.yaml:33:41
 --8<--
 ```
 
@@ -263,16 +263,16 @@ examples/wgangp/functions.py:256:292
 构建代码如下：
 
 针对Cifar10的实验
-``` py linenums="125"
+``` py linenums="132"
 --8<--
-examples/wgangp/wgangp_cifar10.py:125:141
+examples/wgangp/wgangp_cifar10.py:132:148
 --8<--
 ```
 
 针对MNIST的实验
-``` py linenums="117"
+``` py linenums="124"
 --8<--
-examples/wgangp/wgangp_mnist.py:117:132
+examples/wgangp/wgangp_mnist.py:124:139
 --8<--
 ```
 
@@ -288,16 +288,16 @@ examples/wgangp/wgangp_toy.py:110:125
 WGANGP使用Adam优化器，可直接调用`ppsci.optimizer.Adam`构建，代码如下：
 
 针对Cifar10的实验
-``` py linenums="144"
+``` py linenums="151"
 --8<--
-examples/wgangp/wgangp_cifar10.py:144:158
+examples/wgangp/wgangp_cifar10.py:151:165
 --8<--
 ```
 
 针对MNIST的实验
-``` py linenums="135"
+``` py linenums="142"
 --8<--
-examples/wgangp/wgangp_mnist.py:135:137
+examples/wgangp/wgangp_mnist.py:142:144
 --8<--
 ```
 
@@ -313,46 +313,46 @@ examples/wgangp/wgangp_toy.py:128:131
 将构建好的模型、约束、优化器和其它参数传递给 `ppsci.solver.Solver`。
 
 针对Cifar10的实验
-``` py linenums="161"
+``` py linenums="180"
 --8<--
-examples/wgangp/wgangp_cifar10.py:161:178
+examples/wgangp/wgangp_cifar10.py:180:203
 --8<--
 ```
 
 针对MNIST的实验
-``` py linenums="140"
+``` py linenums="159"
 --8<--
-examples/wgangp/wgangp_mnist.py:140:157
+examples/wgangp/wgangp_mnist.py:159:182
 --8<--
 ```
 
 针对玩具数据集的实验
-``` py linenums="134"
+``` py linenums="146"
 --8<--
-examples/wgangp/wgangp_toy.py:134:151
+examples/wgangp/wgangp_toy.py:146:169
 --8<--
 ```
 
 ### 3.8 模型训练
 
 针对Cifar10的实验
-``` py linenums="181"
+``` py linenums="206"
 --8<--
-examples/wgangp/wgangp_cifar10.py:181:186
+examples/wgangp/wgangp_cifar10.py:206:211
 --8<--
 ```
 
 针对MNIST的实验
-``` py linenums="160"
+``` py linenums="185"
 --8<--
-examples/wgangp/wgangp_mnist.py:160:165
+examples/wgangp/wgangp_mnist.py:185:190
 --8<--
 ```
 
 针对玩具数据集的实验
-``` py linenums="154"
+``` py linenums="172"
 --8<--
-examples/wgangp/wgangp_toy.py:154:159
+examples/wgangp/wgangp_toy.py:172:177
 --8<--
 ```
 
@@ -374,7 +374,7 @@ examples/wgangp/functions.py:97:154
 invalid_metric的代码如下
 ``` py linenums="389"
 --8<--
-examples/wgangp/functions.py:389:391
+examples/wgangp/functions.py:389:390
 --8<--
 ```
 
@@ -383,23 +383,23 @@ examples/wgangp/functions.py:389:391
 本案例使用`ppsci.validate.SupervisedValidator`构建评估器。
 
 针对Cifar10的实验
-``` py linenums="53"
+``` py linenums="54"
 --8<--
-examples/wgangp/wgangp_cifar10.py:53:62
+examples/wgangp/wgangp_cifar10.py:54:63
 --8<--
 ```
 
 针对MNIST的实验
-``` py linenums="46"
+``` py linenums="47"
 --8<--
-examples/wgangp/wgangp_mnist.py:46:54
+examples/wgangp/wgangp_mnist.py:47:55
 --8<--
 ```
 
 针对玩具数据集的实验
-``` py linenums="46"
+``` py linenums="47"
 --8<--
-examples/wgangp/wgangp_toy.py:46:52
+examples/wgangp/wgangp_toy.py:47:53
 --8<--
 ```
 
@@ -408,23 +408,23 @@ examples/wgangp/wgangp_toy.py:46:52
 将模型、评估器和权重路径传递给`ppsci.solver.Solver`后，通过`solver.eval()`启动评估。
 
 针对Cifar10的实验
-``` py linenums="65"
+``` py linenums="73"
 --8<--
-examples/wgangp/wgangp_cifar10.py:65:74
+examples/wgangp/wgangp_cifar10.py:73:81
 --8<--
 ```
 
 针对MNIST的实验
-``` py linenums="56"
+``` py linenums="57"
 --8<--
-examples/wgangp/wgangp_mnist.py:56:65
+examples/wgangp/wgangp_mnist.py:57:72
 --8<--
 ```
 
 针对玩具数据集的实验
-``` py linenums="55"
+``` py linenums="56"
 --8<--
-examples/wgangp/wgangp_toy.py:55:63
+examples/wgangp/wgangp_toy.py:56:63
 --8<--
 ```
 
@@ -433,16 +433,16 @@ examples/wgangp/wgangp_toy.py:55:63
 评估完成后，我们以图片的形式对结果进行可视化，代码如下：
 
 针对Cifar10的实验
-``` py linenums="76"
+``` py linenums="83"
 --8<--
-examples/wgangp/wgangp_cifar10.py:76:87
+examples/wgangp/wgangp_cifar10.py:83:94
 --8<--
 ```
 
 针对MNIST的实验
-``` py linenums="67"
+``` py linenums="74"
 --8<--
-examples/wgangp/wgangp_mnist.py:67:83
+examples/wgangp/wgangp_mnist.py:74:90
 --8<--
 ```
 

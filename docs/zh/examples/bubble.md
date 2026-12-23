@@ -151,9 +151,9 @@ $$\mathcal{L}=\frac{1}{m} \sum_{i=1}^m\left(\mathcal{W}_{\text {pred }(i)}-\math
 
 下载后，我们需要首先对数据集进行时间离散归一化（TDN）处理，同时构造训练集和验证集。
 
-``` py linenums="40"
+``` py linenums="35"
 --8<--
-examples/bubble/bubble.py:40:84
+examples/bubble/bubble.py:35:79
 --8<--
 ```
 
@@ -171,25 +171,25 @@ $$
 
 上式中 $f_1,f_2,f_3$ 均为 MLP 模型，用 PaddleScience 代码表示如下
 
-``` py linenums="86"
+``` py linenums="81"
 --8<--
-examples/bubble/bubble.py:86:89
+examples/bubble/bubble.py:81:84
 --8<--
 ```
 
 使用  `transform_out` 函数实现流函数 $\psi$ 到速度 $u,~v$ 的变换，代码如下
 
-``` py linenums="91"
+``` py linenums="86"
 --8<--
-examples/bubble/bubble.py:91:98
+examples/bubble/bubble.py:86:93
 --8<--
 ```
 
 同时需要对模型 `model_psi` 注册相应的 transform ，然后将 3 个 MLP 模型组成 `Model_List`
 
-``` py linenums="100"
+``` py linenums="95"
 --8<--
-examples/bubble/bubble.py:100:102
+examples/bubble/bubble.py:95:97
 --8<--
 ```
 
@@ -201,9 +201,9 @@ examples/bubble/bubble.py:100:102
 
 同时构造可视化区域，即以 [0, 0], [15, 5] 为对角线的二维矩形区域，且时间域为 126 个时刻 [1, 2,..., 125, 126]，该区域可以直接使用 PaddleScience 内置的空间几何 `Rectangle` 和时间域 `TimeDomain`，组合成时间-空间的 `TimeXGeometry` 计算域。代码如下
 
-``` py linenums="104"
+``` py linenums="99"
 --8<--
-examples/bubble/bubble.py:104:116
+examples/bubble/bubble.py:99:111
 --8<--
 ```
 
@@ -223,9 +223,9 @@ examples/bubble/bubble.py:104:116
 
 我们以内部点约束 `InteriorConstraint` 来实现在损失函数中加入压力泊松方程的约束，代码如下：
 
-``` py linenums="121"
+``` py linenums="116"
 --8<--
-examples/bubble/bubble.py:121:136
+examples/bubble/bubble.py:116:131
 --8<--
 ```
 
@@ -245,9 +245,9 @@ examples/bubble/bubble.py:121:136
 
 同时在训练数据上以监督学习方式进行训练，此处采用监督约束 `SupervisedConstraint`：
 
-``` py linenums="138"
+``` py linenums="133"
 --8<--
-examples/bubble/bubble.py:138:154
+examples/bubble/bubble.py:133:149
 --8<--
 ```
 
@@ -265,9 +265,9 @@ examples/bubble/bubble.py:138:154
 
 在微分方程约束和监督约束构建完毕之后，以我们刚才的命名为关键字，封装到一个字典中，方便后续访问。
 
-``` py linenums="156"
+``` py linenums="151"
 --8<--
-examples/bubble/bubble.py:156:160
+examples/bubble/bubble.py:151:155
 --8<--
 ```
 
@@ -275,9 +275,9 @@ examples/bubble/bubble.py:156:160
 
 接下来我们需要指定训练轮数和学习率，此处我们按实验经验，使用一万轮训练轮数，评估间隔为一千轮，学习率设为 0.001。
 
-``` yaml linenums="52"
+``` yaml linenums="55"
 --8<--
-examples/bubble/conf/bubble.yaml:52:56
+examples/bubble/conf/bubble.yaml:55:59
 --8<--
 ```
 
@@ -285,9 +285,9 @@ examples/bubble/conf/bubble.yaml:52:56
 
 训练过程会调用优化器来更新模型参数，此处选择较为常用的 `Adam` 优化器。
 
-``` py linenums="162"
+``` py linenums="157"
 --8<--
-examples/bubble/bubble.py:162:163
+examples/bubble/bubble.py:157:158
 --8<--
 ```
 
@@ -295,9 +295,9 @@ examples/bubble/bubble.py:162:163
 
 在训练过程中通常会按一定轮数间隔，用验证集（测试集）评估当前模型的训练情况，因此使用 `ppsci.validate.SupervisedValidator` 构建评估器。
 
-``` py linenums="165"
+``` py linenums="160"
 --8<--
-examples/bubble/bubble.py:165:186
+examples/bubble/bubble.py:160:181
 --8<--
 ```
 
@@ -307,9 +307,9 @@ examples/bubble/bubble.py:165:186
 
 完成上述设置之后，只需要将上述实例化的对象按顺序传递给 `ppsci.solver.Solver`，然后启动训练、评估。
 
-``` py linenums="189"
+``` py linenums="184"
 --8<--
-examples/bubble/bubble.py:189:206
+examples/bubble/bubble.py:184:196
 --8<--
 ```
 
@@ -317,9 +317,9 @@ examples/bubble/bubble.py:189:206
 
 最后在给定的可视化区域上进行预测并可视化，可视化数据是区域内的二维点集，每个时刻 $t$ 的坐标是 $(x^t_i, y^t_i)$，对应值是 $(u^t_i, v^t_i, p^t_i,\phi^t_i)$，在此我们对预测得到的 $(u^t_i, v^t_i, p^t_i,\phi^t_i)$ 进行反归一化，我们将反归一化后的数据按时刻保存成 126 个 **vtu格式** 文件，最后用可视化软件打开查看即可。代码如下：
 
-``` py linenums="222"
+``` py linenums="212"
 --8<--
-examples/bubble/bubble.py:222:248
+examples/bubble/bubble.py:212:238
 --8<--
 ```
 

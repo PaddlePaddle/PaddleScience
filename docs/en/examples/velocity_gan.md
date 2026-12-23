@@ -93,9 +93,9 @@ Note: All data are not real collected data, but simulated. For specific details,
 Since a dataset consists of 120 data files, passing in all file paths is cumbersome. In order to facilitate data reading, all paths can be packaged into a text file. By parsing the paths in turn, all data can be read. Due to this special reading method, we cannot use the built-in dataset API of PaddleScience, so we customized `ppsci.data.dataset.FWIDataset`.
 
 The configuration code of dataloader is given below:
-``` py linenums="120"
+``` py linenums="121"
 --8<--
-examples/velocityGAN/velocityGAN.py:120:141
+examples/velocityGAN/velocityGAN.py:121:142
 --8<--
 ```
 Among them, `dataset` uses our customized `FWIDataset`, and `anno` passes in the path of the text file, which contains the paths of all data files.
@@ -106,16 +106,16 @@ VelocityGAN in this case is not built into PaddleScience and needs to be impleme
 
 The model construction code is as follows:
 
-``` py linenums="112"
+``` py linenums="113"
 --8<--
-examples/velocityGAN/velocityGAN.py:112:114
+examples/velocityGAN/velocityGAN.py:113:115
 --8<--
 ```
 
 The parameter configuration is as follows:
-``` yaml linenums="41"
+``` yaml linenums="44"
 --8<--
-examples/velocityGAN/conf/velocityGAN.yaml:41:58
+examples/velocityGAN/conf/velocityGAN.yaml:44:61
 --8<--
 ```
 
@@ -158,9 +158,9 @@ This case uses `ppsci.constraint.SupervisedConstraint` to construct constraints.
 
 The construction code is as follows:
 
-``` py linenums="143"
+``` py linenums="144"
 --8<--
-examples/velocityGAN/velocityGAN.py:143:158
+examples/velocityGAN/velocityGAN.py:144:159
 --8<--
 ```
 
@@ -172,9 +172,9 @@ After the constraint construction is completed, it needs to be created in the fo
 
 VelocityGAN uses AdamW optimizer, which can be directly constructed by calling `ppsci.optimizer.AdamW`, code as follows:
 
-``` py linenums="160"
+``` py linenums="161"
 --8<--
-examples/velocityGAN/velocityGAN.py:160:165
+examples/velocityGAN/velocityGAN.py:161:166
 --8<--
 ```
 
@@ -182,17 +182,17 @@ examples/velocityGAN/velocityGAN.py:160:165
 
 Pass the constructed model, constraints, optimizer and other parameters to `ppsci.solver.Solver`.
 
-``` py linenums="167"
+``` py linenums="168"
 --8<--
-examples/velocityGAN/velocityGAN.py:167:184
+examples/velocityGAN/velocityGAN.py:168:203
 --8<--
 ```
 
 ### 3.8 Model Training
 
-``` py linenums="186"
+``` py linenums="205"
 --8<--
-examples/velocityGAN/velocityGAN.py:186:190
+examples/velocityGAN/velocityGAN.py:205:209
 --8<--
 ```
 
@@ -213,9 +213,9 @@ examples/velocityGAN/functions.py:199:312
 
 This case uses `ppsci.validate.SupervisedValidator` to construct the validator.
 
-``` py linenums="56"
+``` py linenums="57"
 --8<--
-examples/velocityGAN/velocityGAN.py:56:68
+examples/velocityGAN/velocityGAN.py:57:69
 --8<--
 ```
 
@@ -223,9 +223,9 @@ examples/velocityGAN/velocityGAN.py:56:68
 
 After passing the model, validator and weight path to `ppsci.solver.Solver`, start evaluation through `solver.eval()`.
 
-``` py linenums="70"
+``` py linenums="71"
 --8<--
-examples/velocityGAN/velocityGAN.py:70:78
+examples/velocityGAN/velocityGAN.py:71:79
 --8<--
 ```
 
@@ -233,9 +233,9 @@ examples/velocityGAN/velocityGAN.py:70:78
 
 After evaluation, we visualize the results in the form of images, code as follows:
 
-``` py linenums="80"
+``` py linenums="81"
 --8<--
-examples/velocityGAN/velocityGAN.py:80:94
+examples/velocityGAN/velocityGAN.py:81:95
 --8<--
 ```
 

@@ -108,9 +108,9 @@ The data file description is as follows:
 
 The inputs are the function $u$ and the coordinate $y$, and the output is the value $G(u)(y)$. Following the DeepONet architecture, we employ a Branch Net (for $u$) and a Trunk Net (for $y$).
 
-``` py linenums="27"
+``` py linenums="21"
 --8<--
-examples/operator_learning/deeponet.py:27:27
+examples/operator_learning/deeponet.py:21:21
 --8<--
 ```
 
@@ -120,9 +120,9 @@ We specify input keys as `u` and `y`, and the output key as `G`. The `DeepONet` 
 
 We use supervised learning to train the model. First, we configure the data loader, specifying file paths, input/label keys, and aliases.
 
-``` py linenums="30"
+``` py linenums="24"
 --8<--
-examples/operator_learning/deeponet.py:30:38
+examples/operator_learning/deeponet.py:24:32
 --8<--
 ```
 
@@ -130,9 +130,9 @@ examples/operator_learning/deeponet.py:30:38
 
 Since we train in a supervised manner, supervised constraint `SupervisedConstraint` is used here:
 
-``` py linenums="40"
+``` py linenums="34"
 --8<--
-examples/operator_learning/deeponet.py:40:44
+examples/operator_learning/deeponet.py:34:38
 --8<--
 ```
 
@@ -142,9 +142,9 @@ examples/operator_learning/deeponet.py:40:44
 
 The constraint is then stored in a dictionary.
 
-``` py linenums="45"
+``` py linenums="39"
 --8<--
-examples/operator_learning/deeponet.py:45:46
+examples/operator_learning/deeponet.py:39:40
 --8<--
 ```
 
@@ -152,9 +152,9 @@ examples/operator_learning/deeponet.py:45:46
 
 We set the training epochs to 10,000 and the evaluation interval to 500 epochs.
 
-``` yaml linenums="49"
+``` yaml linenums="52"
 --8<--
-examples/operator_learning/conf/deeponet.yaml:49:55
+examples/operator_learning/conf/deeponet.yaml:52:58
 --8<--
 ```
 
@@ -162,9 +162,9 @@ examples/operator_learning/conf/deeponet.yaml:49:55
 
 We use the `Adam` optimizer with a learning rate of `0.001`.
 
-``` py linenums="48"
+``` py linenums="42"
 --8<--
-examples/operator_learning/deeponet.py:48:49
+examples/operator_learning/deeponet.py:42:43
 --8<--
 ```
 
@@ -172,9 +172,9 @@ examples/operator_learning/deeponet.py:48:49
 
 To monitor performance, we construct a `SupervisedValidator` for periodic evaluation on the test set.
 
-``` py linenums="51"
+``` py linenums="45"
 --8<--
-examples/operator_learning/deeponet.py:51:60
+examples/operator_learning/deeponet.py:45:54
 --8<--
 ```
 
@@ -186,9 +186,9 @@ Other configurations are similar to the settings of [Constraint Construction](#3
 
 With all components configured, we pass them to `ppsci.solver.Solver` to commence training and evaluation.
 
-``` py linenums="71"
+``` py linenums="65"
 --8<--
-examples/operator_learning/deeponet.py:71:90
+examples/operator_learning/deeponet.py:65:75
 --8<--
 ```
 
@@ -196,9 +196,9 @@ examples/operator_learning/deeponet.py:71:90
 
 Post-training, we verify the model by constructing 9 synthetic $u-G(u)$ function pairs. We discretize $u$ and $y$, predict $G(u)(y)$, and compare the results with the analytical solutions.
 
-``` py linenums="92"
+``` py linenums="77"
 --8<--
-examples/operator_learning/deeponet.py:92:151
+examples/operator_learning/deeponet.py:77:129
 --8<--
 ```
 

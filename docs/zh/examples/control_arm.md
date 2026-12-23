@@ -121,15 +121,15 @@ $$
 
 结构左侧圆环内表面受到受到均匀分布的，沿 z 轴正方向大小为 $0.0025$ 的均匀应力。其它参数包括弹性模量 $E=1$，泊松比 $\nu=0.3$。目标求解该金属件表面每个点的 $u$、$v$、$w$、$\sigma_{xx}$、$\sigma_{yy}$、$\sigma_{zz}$、$\sigma_{xy}$、$\sigma_{xz}$、$\sigma_{yz}$ 共 9 个物理量。常量定义代码如下：
 
-``` yaml linenums="28"
+``` yaml linenums="31"
 --8<--
-examples/control_arm/conf/forward_analysis.yaml:28:32
+examples/control_arm/conf/forward_analysis.yaml:31:35
 --8<--
 ```
 
-``` py linenums="32"
+``` py linenums="27"
 --8<--
-examples/control_arm/forward_analysis.py:32:34
+examples/control_arm/forward_analysis.py:27:29
 --8<--
 ```
 
@@ -159,9 +159,9 @@ $$
 
 上式中 $f$ 即为应变模型 `disp_net`，$g$ 为应力模型 `stress_net`，因为两者共享输入，因此在 PaddleScience 分别定义这两个网络模型后，再使用 `ppsci.arch.ModelList` 进行封装，用 PaddleScience 代码表示如下：
 
-``` py linenums="20"
+``` py linenums="15"
 --8<--
-examples/control_arm/forward_analysis.py:20:24
+examples/control_arm/forward_analysis.py:15:19
 --8<--
 ```
 
@@ -169,9 +169,9 @@ examples/control_arm/forward_analysis.py:20:24
 
 线弹性方程使用 PaddleScience 内置的 `LinearElasticity` 即可。
 
-``` py linenums="36"
+``` py linenums="31"
 --8<--
-examples/control_arm/forward_analysis.py:36:41
+examples/control_arm/forward_analysis.py:31:36
 --8<--
 ```
 
@@ -187,9 +187,9 @@ examples/control_arm/forward_analysis.py:36:41
 
 然后通过 PaddleScience 内置的 STL 几何类 `ppsci.geometry.Mesh` 即可读取、解析几何文件，得到计算域，并获取几何结构边界：
 
-``` py linenums="43"
+``` py linenums="38"
 --8<--
-examples/control_arm/forward_analysis.py:43:47
+examples/control_arm/forward_analysis.py:38:42
 --8<--
 ```
 
@@ -197,9 +197,9 @@ examples/control_arm/forward_analysis.py:43:47
 
 接下来需要在配置文件中指定训练轮数，此处按实验经验，使用 2000 轮训练轮数，每轮进行 1000 步优化。
 
-``` yaml linenums="61"
+``` yaml linenums="64"
 --8<--
-examples/control_arm/conf/forward_analysis.yaml:61:63
+examples/control_arm/conf/forward_analysis.yaml:64:66
 --8<--
 ```
 
@@ -207,9 +207,9 @@ examples/control_arm/conf/forward_analysis.yaml:61:63
 
 训练过程会调用优化器来更新模型参数，此处选择较为常用的 `Adam` 优化器，并配合使用机器学习中常用的 ExponentialDecay 学习率调整策略。
 
-``` py linenums="26"
+``` py linenums="21"
 --8<--
-examples/control_arm/forward_analysis.py:26:30
+examples/control_arm/forward_analysis.py:21:25
 --8<--
 ```
 
@@ -217,9 +217,9 @@ examples/control_arm/forward_analysis.py:26:30
 
 本问题共涉及到 4 个约束，分别为左侧圆环内表面受力的约束、右侧两圆环内表面固定的约束、结构表面边界条件的约束和结构内部点的约束。在具体约束构建之前，可以先构建数据读取配置，以便后续构建多个约束时复用该配置。
 
-``` py linenums="49"
+``` py linenums="44"
 --8<--
-examples/control_arm/forward_analysis.py:49:59
+examples/control_arm/forward_analysis.py:44:54
 --8<--
 ```
 
@@ -227,9 +227,9 @@ examples/control_arm/forward_analysis.py:49:59
 
 以作用在结构内部点的 `InteriorConstraint` 为例，代码如下：
 
-``` py linenums="102"
+``` py linenums="97"
 --8<--
-examples/control_arm/forward_analysis.py:102:138
+examples/control_arm/forward_analysis.py:97:133
 --8<--
 ```
 
@@ -243,7 +243,7 @@ examples/control_arm/forward_analysis.py:102:138
 
 ``` yaml linenums="79"
 --8<--
-examples/control_arm/conf/forward_analysis.yaml:79:79
+examples/control_arm/conf/forward_analysis.yaml:79:84
 --8<--
 ```
 
@@ -259,33 +259,33 @@ examples/control_arm/conf/forward_analysis.yaml:79:79
 
 结构左侧圆环内表面受力，其上的每个点受到均匀分布的载荷，参照 [2. 问题定义](#2)，大小存放在参数 $T$ 中。实际上为 x 负方向的载荷，大小为 $0.0025$，其余方向应力为 0，有如下边界条件约束：
 
-``` py linenums="62"
+``` py linenums="57"
 --8<--
-examples/control_arm/forward_analysis.py:62:74
+examples/control_arm/forward_analysis.py:57:69
 --8<--
 ```
 
 结构右侧两圆环内表面固定，所以其上的点在三个方向的形变均为 0，因此有如下的边界约束条件：
 
-``` py linenums="75"
+``` py linenums="70"
 --8<--
-examples/control_arm/forward_analysis.py:75:88
+examples/control_arm/forward_analysis.py:70:83
 --8<--
 ```
 
 结构表面不受任何载荷，即三个方向的内力平衡，合力为 0，有如下边界条件约束：
 
-``` py linenums="89"
+``` py linenums="84"
 --8<--
-examples/control_arm/forward_analysis.py:89:101
+examples/control_arm/forward_analysis.py:84:96
 --8<--
 ```
 
 在方程约束、边界约束构建完毕之后，以刚才的命名为关键字，封装到一个字典中，方便后续访问。
 
-``` py linenums="144"
+``` py linenums="139"
 --8<--
-examples/control_arm/forward_analysis.py:144:150
+examples/control_arm/forward_analysis.py:139:145
 --8<--
 ```
 
@@ -295,9 +295,9 @@ examples/control_arm/forward_analysis.py:144:150
 
 可视化器的输入数据通过调用 PaddleScience 的 API `sample_interior` 产生，输出数据是对应的 9 个预测的物理量，通过设置 `ppsci.visualize.VisualizerVtu` ，可以将评估的输出数据保存成 **vtu格式** 文件，最后用可视化软件打开查看即可。
 
-``` py linenums="152"
+``` py linenums="147"
 --8<--
-examples/control_arm/forward_analysis.py:152:184
+examples/control_arm/forward_analysis.py:147:179
 --8<--
 ```
 
@@ -305,31 +305,31 @@ examples/control_arm/forward_analysis.py:152:184
 
 完成上述设置之后，只需要将上述实例化的对象按顺序传递给 `ppsci.solver.Solver`，然后启动训练。
 
-``` py linenums="186"
+``` py linenums="181"
 --8<--
-examples/control_arm/forward_analysis.py:186:208
+examples/control_arm/forward_analysis.py:181:193
 --8<--
 ```
 
 训练后调用 `ppsci.solver.Solver.plot_loss_history` 可以将训练中的 `loss` 画出：
 
-``` py linenums="210"
+``` py linenums="195"
 --8<--
-examples/control_arm/forward_analysis.py:210:211
+examples/control_arm/forward_analysis.py:195:196
 --8<--
 ```
 
 另外本案例中提供了并行训练的设置，注意打开数据并行后，应该将学习率应该增大为 `原始学习率*并行卡数`，以保证训练效果。具体细节请参考 [使用指南 2.1.1 数据并行](../user_guide.md)。
 
-``` py linenums="17"
+``` py linenums="12"
 --8<--
-examples/control_arm/forward_analysis.py:17:18
+examples/control_arm/forward_analysis.py:12:13
 --8<--
 ```
 
-``` py linenums="140"
+``` py linenums="135"
 --8<--
-examples/control_arm/forward_analysis.py:140:142
+examples/control_arm/forward_analysis.py:135:137
 --8<--
 ```
 
@@ -339,9 +339,9 @@ examples/control_arm/forward_analysis.py:140:142
 
 评估和可视化过程不需要进行优化器等构建，仅需构建模型、计算域、评估器（本案例不包括）、可视化器，然后按顺序传递给 `ppsci.solver.Solver` 启动评估和可视化。
 
-``` py linenums="214"
+``` py linenums="199"
 --8<--
-examples/control_arm/forward_analysis.py:214:281
+examples/control_arm/forward_analysis.py:199:257
 --8<--
 ```
 
@@ -364,9 +364,9 @@ $$
 
 因为上述两个模型与`disp_net` 和 `stress_net` 共四个模型共享输入，因此在 PaddleScience 分别定义这四个网络模型后，再使用 `ppsci.arch.ModelList` 进行封装，用 PaddleScience 代码表示如下：
 
-``` py linenums="16"
+``` py linenums="10"
 --8<--
-examples/control_arm/inverse_parameter.py:16:27
+examples/control_arm/inverse_parameter.py:10:21
 --8<--
 ```
 
@@ -374,9 +374,9 @@ examples/control_arm/inverse_parameter.py:16:27
 
 线弹性方程使用 PaddleScience 内置的 `LinearElasticity` 即可。
 
-``` py linenums="35"
+``` py linenums="29"
 --8<--
-examples/control_arm/inverse_parameter.py:35:40
+examples/control_arm/inverse_parameter.py:29:34
 --8<--
 ```
 
@@ -392,9 +392,9 @@ examples/control_arm/inverse_parameter.py:35:40
 
 然后通过 PaddleScience 内置的 STL 几何类 `ppsci.geometry.Mesh` 即可读取、解析几何文件，得到计算域，并获取几何结构边界：
 
-``` py linenums="42"
+``` py linenums="36"
 --8<--
-examples/control_arm/inverse_parameter.py:42:48
+examples/control_arm/inverse_parameter.py:36:42
 --8<--
 ```
 
@@ -402,9 +402,9 @@ examples/control_arm/inverse_parameter.py:42:48
 
 接下来需要在配置文件中指定训练轮数，此处按实验经验，使用 100 轮训练轮数，每轮进行 100 步优化。
 
-``` yaml linenums="73"
+``` yaml linenums="76"
 --8<--
-examples/control_arm/conf/inverse_parameter.yaml:73:75
+examples/control_arm/conf/inverse_parameter.yaml:76:78
 --8<--
 ```
 
@@ -414,9 +414,9 @@ examples/control_arm/conf/inverse_parameter.yaml:73:75
 
 训练过程会调用优化器来更新模型参数，此处选择较为常用的 `Adam` 优化器，并配合使用机器学习中常用的 `ExponentialDecay` 学习率调整策略。
 
-``` py linenums="29"
+``` py linenums="23"
 --8<--
-examples/control_arm/inverse_parameter.py:29:33
+examples/control_arm/inverse_parameter.py:23:27
 --8<--
 ```
 
@@ -424,9 +424,9 @@ examples/control_arm/inverse_parameter.py:29:33
 
 本问题共涉及到 1 个约束，为结构内部点的约束 `InteriorConstraint`。
 
-``` py linenums="50"
+``` py linenums="44"
 --8<--
-examples/control_arm/inverse_parameter.py:50:83
+examples/control_arm/inverse_parameter.py:44:77
 --8<--
 ```
 
@@ -438,9 +438,9 @@ examples/control_arm/inverse_parameter.py:50:83
 
 第四个参数是在计算域上的采样配置，此处设置 `batch_size` 为：
 
-``` yaml linenums="88"
+``` yaml linenums="91"
 --8<--
-examples/control_arm/conf/inverse_parameter.yaml:88:88
+examples/control_arm/conf/inverse_parameter.yaml:91:93
 --8<--
 ```
 
@@ -452,9 +452,9 @@ examples/control_arm/conf/inverse_parameter.yaml:88:88
 
 约束构建完毕之后，以刚才的命名为关键字，封装到一个字典中，方便后续访问。
 
-``` py linenums="84"
+``` py linenums="78"
 --8<--
-examples/control_arm/inverse_parameter.py:84:84
+examples/control_arm/inverse_parameter.py:78:78
 --8<--
 ```
 
@@ -462,9 +462,9 @@ examples/control_arm/inverse_parameter.py:84:84
 
 在训练过程中通常会按一定轮数间隔，用验证集（测试集）评估当前模型的训练情况，由于我们使用正问题的预训练模型提供数据，因此已知 `label` 的值约为 $\lambda=0.57692$ 和 $\mu=0.38462$。将其包装成字典传递给 `ppsci.validate.GeometryValidator` 构造评估器并封装。
 
-``` py linenums="86"
+``` py linenums="80"
 --8<--
-examples/control_arm/inverse_parameter.py:86:113
+examples/control_arm/inverse_parameter.py:80:107
 --8<--
 ```
 
@@ -474,9 +474,9 @@ examples/control_arm/inverse_parameter.py:86:113
 
 可视化器的输入数据通过调用 PaddleScience 的 API `sample_interior` 产生，输出数据是$\lambda$ 和 $\mu$预测的物理量，通过设置 `ppsci.visualize.VisualizerVtu` ，可以将评估的输出数据保存成 **vtu格式** 文件，最后用可视化软件打开查看即可。
 
-``` py linenums="115"
+``` py linenums="109"
 --8<--
-examples/control_arm/inverse_parameter.py:115:140
+examples/control_arm/inverse_parameter.py:109:134
 --8<--
 ```
 
@@ -484,17 +484,17 @@ examples/control_arm/inverse_parameter.py:115:140
 
 完成上述设置之后，只需要将上述实例化的对象按顺序传递给 `ppsci.solver.Solver`，然后启动训练。
 
-``` py linenums="142"
+``` py linenums="136"
 --8<--
-examples/control_arm/inverse_parameter.py:142:165
+examples/control_arm/inverse_parameter.py:136:149
 --8<--
 ```
 
 训练后调用 `ppsci.solver.Solver.plot_loss_history` 可以将训练中的 `loss` 画出：
 
-``` py linenums="167"
+``` py linenums="151"
 --8<--
-examples/control_arm/inverse_parameter.py:167:168
+examples/control_arm/inverse_parameter.py:151:152
 --8<--
 ```
 
@@ -504,9 +504,9 @@ examples/control_arm/inverse_parameter.py:167:168
 
 评估和可视化过程不需要进行优化器等构建，仅需构建模型、计算域、评估器（本案例不包括）、可视化器，然后按顺序传递给 `ppsci.solver.Solver` 启动评估和可视化。
 
-``` py linenums="171"
+``` py linenums="155"
 --8<--
-examples/control_arm/inverse_parameter.py:171:265
+examples/control_arm/inverse_parameter.py:155:240
 --8<--
 ```
 

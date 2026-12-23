@@ -87,9 +87,9 @@ examples/phycrnet/main.py:15:37
 --8<--
 ```
 
-``` yaml linenums="34"
+``` yaml linenums="38"
 --8<--
-examples/phycrnet/conf/burgers_equations.yaml:34:42
+examples/phycrnet/conf/burgers_equations.yaml:38:46
 --8<--
 ```
 
@@ -150,9 +150,9 @@ examples/phycrnet/main.py:38:42
 
 And in the evaluation process, we use `function.tranform_output_val` for evaluation and generate accumulated root mean square error.
 
-``` py linenums="124"
+``` py linenums="119"
 --8<--
-examples/phycrnet/main.py:124:125
+examples/phycrnet/main.py:119:120
 --8<--
 ```
 
@@ -160,15 +160,15 @@ After completing the above settings, you only need to pass the instantiated obje
 
 ``` py linenums="108"
 --8<--
-examples/phycrnet/main.py:108:120
+examples/phycrnet/main.py:108:115
 --8<--
 ```
 
 Finally, start training and evaluation:
 
-``` py linenums="122"
+``` py linenums="117"
 --8<--
-examples/phycrnet/main.py:122:126
+examples/phycrnet/main.py:117:121
 --8<--
 ```
 

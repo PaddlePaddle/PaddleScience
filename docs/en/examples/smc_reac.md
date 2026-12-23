@@ -127,7 +127,7 @@ After completing the above settings, you only need to pass the instantiated obje
 
 ``` py linenums="95" title="examples/smc_reac/smc_reac.py"
 --8<--
-examples/smc_reac/smc_reac.py:95:104
+examples/smc_reac/smc_reac.py:95:101
 --8<--
 ```
 

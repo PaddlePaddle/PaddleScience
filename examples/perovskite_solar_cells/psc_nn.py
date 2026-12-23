@@ -10,6 +10,7 @@ import paddle
 import pandas as pd
 from matplotlib import pyplot as plt
 from omegaconf import DictConfig
+from omegaconf import OmegaConf
 from sklearn.metrics import mean_absolute_percentage_error
 from sklearn.metrics import mean_squared_error
 from sklearn.metrics import r2_score
@@ -207,19 +208,23 @@ def train(cfg: DictConfig):
             verif_dict, cfg.EVAL.batch_size, "verif_validator"
         )
 
+        solver_cfg = OmegaConf.merge(
+            cfg,
+            {
+                "TRAIN": {
+                    "epochs": cfg.TRAIN.search_epochs,
+                    "iters_per_epoch": len(X_train) // cfg.TRAIN.batch_size,
+                    "checkpoint_path": None,
+                    "pretrained_model_path": None,
+                }
+            },
+        )
         solver = Solver(
             model=model,
             constraint={"train": train_constraint},
             optimizer=opt,
             validator={"verif": verif_validator},
-            output_dir=cfg.output_dir,
-            epochs=cfg.TRAIN.search_epochs,
-            iters_per_epoch=len(X_train) // cfg.TRAIN.batch_size,
-            eval_during_train=cfg.TRAIN.eval_during_train,
-            eval_freq=cfg.TRAIN.eval_freq,
-            save_freq=cfg.TRAIN.save_freq,
-            eval_with_no_grad=cfg.EVAL.eval_with_no_grad,
-            log_freq=cfg.TRAIN.log_freq,
+            cfg=solver_cfg,
         )
 
         solver.train()
@@ -261,19 +266,22 @@ def train(cfg: DictConfig):
     train_constraint = create_constraint(train_dict, cfg.TRAIN.batch_size)
     val_validator = create_validator(val_dict, cfg.EVAL.batch_size, "val_validator")
 
+    solver_cfg = OmegaConf.merge(
+        cfg,
+        {
+            "TRAIN": {
+                "iters_per_epoch": len(X_train) // cfg.TRAIN.batch_size,
+                "checkpoint_path": None,
+                "pretrained_model_path": None,
+            }
+        },
+    )
     solver = Solver(
         model=final_model,
         constraint={"train": train_constraint},
         optimizer=opt,
         validator={"valid": val_validator},
-        output_dir=cfg.output_dir,
-        epochs=cfg.TRAIN.epochs,
-        iters_per_epoch=len(X_train) // cfg.TRAIN.batch_size,
-        eval_during_train=cfg.TRAIN.eval_during_train,
-        eval_freq=cfg.TRAIN.eval_freq,
-        save_freq=cfg.TRAIN.save_freq,
-        eval_with_no_grad=cfg.EVAL.eval_with_no_grad,
-        log_freq=cfg.TRAIN.log_freq,
+        cfg=solver_cfg,
     )
 
     solver.train()
@@ -336,11 +344,14 @@ def evaluate(cfg: DictConfig):
         valid_dict, cfg.EVAL.batch_size, "valid_validator"
     )
 
+    solver_cfg = OmegaConf.merge(
+        cfg,
+        {"TRAIN": {"checkpoint_path": None}, "EVAL": {"pretrained_model_path": None}},
+    )
     solver = Solver(
         model=model,
-        output_dir=cfg.output_dir,
         validator={"valid": valid_validator},
-        eval_with_no_grad=cfg.EVAL.eval_with_no_grad,
+        cfg=solver_cfg,
     )
 
     # evaluation model

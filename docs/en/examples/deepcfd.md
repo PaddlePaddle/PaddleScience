@@ -105,9 +105,9 @@ The original download address of the dataset is: <https://zenodo.org/record/3666
 
 We divide the dataset into training set and validation set at a ratio of 7:3, the code is as follows:
 
-``` py linenums="202" title="examples/deepcfd/deepcfd.py"
+``` py linenums="207" title="examples/deepcfd/deepcfd.py"
 --8<--
-examples/deepcfd/deepcfd.py:202:216
+examples/deepcfd/deepcfd.py:207:210
 --8<--
 ```
 
@@ -124,9 +124,9 @@ The input of the model contains the SDF (Signed distance function) of the obstac
 
 Model creation is expressed in PaddleScience code as follows:
 
-``` py linenums="218" title="examples/deepcfd/deepcfd.py"
+``` py linenums="212" title="examples/deepcfd/deepcfd.py"
 --8<--
-examples/deepcfd/deepcfd.py:218:219
+examples/deepcfd/deepcfd.py:212:213
 --8<--
 ```
 
@@ -134,9 +134,9 @@ examples/deepcfd/deepcfd.py:218:219
 
 This case solves the problem based on data-driven methods, so it is necessary to use `SupervisedConstraint` built in PaddleScience to construct supervised constraints. Before defining constraints, you need to first specify various parameters used for data loading in supervised constraints, the code is as follows:
 
-``` py linenums="234" title="examples/deepcfd/deepcfd.py"
+``` py linenums="228" title="examples/deepcfd/deepcfd.py"
 --8<--
-examples/deepcfd/deepcfd.py:234:264
+examples/deepcfd/deepcfd.py:228:258
 --8<--
 ```
 
@@ -148,9 +148,9 @@ The third parameter is the name of the constraint condition, which is convenient
 
 After the supervised constraint is constructed, encapsulate it into a dictionary with the name we just named as the key for subsequent access.
 
-``` py linenums="266" title="examples/deepcfd/deepcfd.py"
+``` py linenums="260" title="examples/deepcfd/deepcfd.py"
 --8<--
-examples/deepcfd/deepcfd.py:266:267
+examples/deepcfd/deepcfd.py:260:261
 --8<--
 ```
 
@@ -158,9 +158,9 @@ examples/deepcfd/deepcfd.py:266:267
 
 Next, you need to specify the number of training epochs in the configuration file. Here, based on experimental experience, we use one thousand training epochs.
 
-``` yaml linenums="47" title="examples/deepcfd/conf/deepcfd.yaml"
+``` yaml linenums="50" title="examples/deepcfd/conf/deepcfd.yaml"
 --8<--
-examples/deepcfd/conf/deepcfd.yaml:47:52
+examples/deepcfd/conf/deepcfd.yaml:50:55
 --8<--
 ```
 
@@ -168,9 +168,9 @@ examples/deepcfd/conf/deepcfd.yaml:47:52
 
 The training process will call the optimizer to update model parameters. Here, the more commonly used `Adam` optimizer is selected, the learning rate is set to 0.001, and the weight decay is set to 0.005.
 
-``` py linenums="269" title="examples/deepcfd/deepcfd.py"
+``` py linenums="263" title="examples/deepcfd/deepcfd.py"
 --8<--
-examples/deepcfd/deepcfd.py:269:272
+examples/deepcfd/deepcfd.py:263:266
 --8<--
 ```
 
@@ -178,9 +178,9 @@ examples/deepcfd/deepcfd.py:269:272
 
 Usually during the training process, the training status of the current model is evaluated using the validation set at a certain epoch interval. We use `ppsci.validate.SupervisedValidator` to construct the validator.
 
-``` py linenums="274" title="examples/deepcfd/deepcfd.py"
+``` py linenums="268" title="examples/deepcfd/deepcfd.py"
 --8<--
-examples/deepcfd/deepcfd.py:274:314
+examples/deepcfd/deepcfd.py:268:308
 --8<--
 ```
 
@@ -192,9 +192,9 @@ Other configurations are similar to the settings of [Constraint Construction](#3
 
 After completing the above settings, you only need to pass the instantiated objects to `ppsci.solver.Solver`, and then start training and evaluation.
 
-``` py linenums="316" title="examples/deepcfd/deepcfd.py"
+``` py linenums="310" title="examples/deepcfd/deepcfd.py"
 --8<--
-examples/deepcfd/deepcfd.py:316:335
+examples/deepcfd/deepcfd.py:310:323
 --8<--
 ```
 
@@ -202,9 +202,9 @@ examples/deepcfd/deepcfd.py:316:335
 
 Use matplotlib to plot the calculation results of OpenFOAM and DeepCFD with the same input parameters for comparison. Here, the calculation results of the 0th data of the validation set are plotted.
 
-``` py linenums="337" title="examples/deepcfd/deepcfd.py"
+``` py linenums="325" title="examples/deepcfd/deepcfd.py"
 --8<--
-examples/deepcfd/deepcfd.py:337:342
+examples/deepcfd/deepcfd.py:325:330
 --8<--
 ```
 

@@ -182,9 +182,9 @@ examples/heart/forward.py:36:44
 
 Next, you need to specify the number of training epochs in the configuration file. Here, based on experimental experience, 200 training epochs are used, with 1000 optimization steps per epoch.
 
-``` yaml linenums="61"
+``` yaml linenums="64"
 --8<--
-examples/heart/conf/forward.yaml:61:62
+examples/heart/conf/forward.yaml:64:65
 --8<--
 ```
 
@@ -216,9 +216,9 @@ The third parameter is the computational domain where the constraint equation ac
 
 The fourth parameter is the sampling configuration on the computational domain. Here, set `batch_size` as:
 
-``` yaml linenums="70"
+``` yaml linenums="73"
 --8<--
-examples/heart/conf/forward.yaml:70:74
+examples/heart/conf/forward.yaml:73:77
 --8<--
 ```
 

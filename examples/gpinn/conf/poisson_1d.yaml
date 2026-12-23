@@ -15,6 +15,9 @@ hydra:
   job:
     name: ${mode} # name of logfile
     chdir: false # keep current working directory unchanged
+  callbacks:
+    init_callback:
+      _target_: ppsci.utils.callbacks.InitCallback
   sweep:
     # output directory for multirun
     dir: ${hydra.run.dir}
@@ -24,6 +27,7 @@ hydra:
 mode: train # running mode: train/eval
 seed: 2023
 output_dir: ${hydra:run.dir}
+log_freq: 10
 
 # set working condition
 NPOINT_PDE: 15
@@ -48,6 +52,6 @@ TRAIN:
 
 # evaluation settings
 EVAL:
-  batch_size:
-    l2rel_validator: ${NPOINT_PDE_EVAL}
+  batch_size: ${NPOINT_PDE_EVAL}
   pretrained_model_path: null
+  eval_with_no_grad: false

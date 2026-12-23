@@ -72,9 +72,9 @@ $$
 
 In the above formula, $f$ is the MLP model itself, expressed in PaddleScience code as follows:
 
-``` py linenums="102"
+``` py linenums="98"
 --8<--
-examples/heat_pinn/heat_pinn.py:102:103
+examples/heat_pinn/heat_pinn.py:98:99
 --8<--
 ```
 
@@ -86,9 +86,9 @@ The MLP is instantiated with 9 hidden layers, 20 neurons per layer, and the `tan
 
 Since the governing equation is the 2D Laplace equation, we utilize the built-in `Laplace` class in PaddleScience, setting `dim=2`.
 
-``` py linenums="105"
+``` py linenums="101"
 --8<--
-examples/heat_pinn/heat_pinn.py:105:106
+examples/heat_pinn/heat_pinn.py:101:102
 --8<--
 ```
 
@@ -96,9 +96,9 @@ examples/heat_pinn/heat_pinn.py:105:106
 
 The problem domain is a rectangle defined by corners (-1.0, -1.0) and (1.0, 1.0). We use the built-in `Rectangle` geometry to define this domain.
 
-``` py linenums="108"
+``` py linenums="104"
 --8<--
-examples/heat_pinn/heat_pinn.py:108:109
+examples/heat_pinn/heat_pinn.py:104:105
 --8<--
 ```
 
@@ -108,9 +108,9 @@ In this case, we use two constraints to guide the training of the model in the c
 
 Before defining constraints, you need to specify the number of sampling points for each constraint, indicating the number of sampled data for each constraint in its corresponding computational domain, as well as general sampling configuration.
 
-``` py linenums="117"
+``` py linenums="113"
 --8<--
-examples/heat_pinn/heat_pinn.py:117:122
+examples/heat_pinn/heat_pinn.py:113:118
 --8<--
 ```
 
@@ -118,9 +118,9 @@ examples/heat_pinn/heat_pinn.py:117:122
 
 Taking `InteriorConstraint` acting on internal points as an example, the code is as follows:
 
-``` py linenums="123"
+``` py linenums="119"
 --8<--
-examples/heat_pinn/heat_pinn.py:123:131
+examples/heat_pinn/heat_pinn.py:119:127
 --8<--
 ```
 
@@ -137,9 +137,9 @@ examples/heat_pinn/heat_pinn.py:123:131
 
 Similarly, we also need to construct constraints for the four boundaries of the rectangle. However, unlike constructing `InteriorConstraint`, since the action area is the boundary, we use the `BoundaryConstraint` class, code as follows:
 
-``` py linenums="132"
+``` py linenums="128"
 --8<--
-examples/heat_pinn/heat_pinn.py:132:171
+examples/heat_pinn/heat_pinn.py:128:167
 --8<--
 ```
 
@@ -150,9 +150,9 @@ Other parameters follow the same logic as `InteriorConstraint`.
 
 After the differential equation constraint and boundary constraint are constructed, encapsulate them into a dictionary with the names we just named as keys for subsequent access.
 
-``` py linenums="172"
+``` py linenums="168"
 --8<--
-examples/heat_pinn/heat_pinn.py:172:179
+examples/heat_pinn/heat_pinn.py:168:175
 --8<--
 ```
 
@@ -160,9 +160,9 @@ examples/heat_pinn/heat_pinn.py:172:179
 
 The training process will call the optimizer to update model parameters. Here, the more commonly used `Adam` optimizer is selected, and the learning rate is set to 0.0005.
 
-``` py linenums="181"
+``` py linenums="177"
 --8<--
-examples/heat_pinn/heat_pinn.py:181:182
+examples/heat_pinn/heat_pinn.py:177:178
 --8<--
 ```
 
@@ -170,9 +170,9 @@ examples/heat_pinn/heat_pinn.py:181:182
 
 After completing the above settings, you only need to pass all the instantiated objects to `ppsci.solver.Solver` in order, and then start training.
 
-``` py linenums="184"
+``` py linenums="180"
 --8<--
-examples/heat_pinn/heat_pinn.py:184:201
+examples/heat_pinn/heat_pinn.py:180:190
 --8<--
 ```
 
@@ -181,9 +181,9 @@ examples/heat_pinn/heat_pinn.py:184:201
 After the model training is completed, it is necessary to compare it with the result calculated by the formal FDM method. Here we use `geom["rect"].sample_interior` to sample the coordinate data required for testing.
 Then, input the sampled coordinate data into the model to obtain the prediction result of the model, and finally compare the prediction result with the FDM result to obtain the error of the model.
 
-``` py linenums="203"
+``` py linenums="192"
 --8<--
-examples/heat_pinn/heat_pinn.py:203:212
+examples/heat_pinn/heat_pinn.py:192:201
 --8<--
 ```
 

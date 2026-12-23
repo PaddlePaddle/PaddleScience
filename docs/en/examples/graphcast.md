@@ -225,7 +225,7 @@ With the setup complete, pass the instantiated objects to `ppsci.solver.Solver` 
 
 ``` py linenums="94"
 --8<--
-examples/graphcast/graphcast.py:94:104
+examples/graphcast/graphcast.py:94:102
 --8<--
 ```
 
@@ -233,9 +233,9 @@ examples/graphcast/graphcast.py:94:104
 
 Post-evaluation, we visualize the results as images:
 
-``` py linenums="106"
+``` py linenums="104"
 --8<--
-examples/graphcast/graphcast.py:106:118
+examples/graphcast/graphcast.py:104:116
 --8<--
 ```
 

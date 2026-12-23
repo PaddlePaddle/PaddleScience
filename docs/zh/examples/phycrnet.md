@@ -87,9 +87,9 @@ examples/phycrnet/main.py:15:37
 --8<--
 ```
 
-``` yaml linenums="34"
+``` yaml linenums="38"
 --8<--
-examples/phycrnet/conf/burgers_equations.yaml:34:42
+examples/phycrnet/conf/burgers_equations.yaml:38:46
 --8<--
 ```
 
@@ -150,9 +150,9 @@ examples/phycrnet/main.py:38:42
 
 而在评估过程中，我们使用`function.tranform_output_val`来进行评估，并生成累计均方根误差。
 
-``` py linenums="124"
+``` py linenums="119"
 --8<--
-examples/phycrnet/main.py:124:125
+examples/phycrnet/main.py:119:120
 --8<--
 ```
 
@@ -160,15 +160,15 @@ examples/phycrnet/main.py:124:125
 
 ``` py linenums="108"
 --8<--
-examples/phycrnet/main.py:108:120
+examples/phycrnet/main.py:108:115
 --8<--
 ```
 
 最后启动训练、评估即可：
 
-``` py linenums="122"
+``` py linenums="117"
 --8<--
-examples/phycrnet/main.py:122:126
+examples/phycrnet/main.py:117:121
 --8<--
 ```
 

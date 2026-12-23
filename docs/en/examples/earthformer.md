@@ -199,7 +199,7 @@ After completing the above settings, you only need to pass the instantiated obje
 
 ``` py linenums="128" title="examples/earthformer/earthformer_enso_train.py"
 --8<--
-examples/earthformer/earthformer_enso_train.py:128:146
+examples/earthformer/earthformer_enso_train.py:128:139
 --8<--
 ```
 
@@ -209,17 +209,17 @@ examples/earthformer/earthformer_enso_train.py:128:146
 
 The code for building the model is:
 
-``` py linenums="179" title="examples/earthformer/earthformer_enso_train.py"
+``` py linenums="172" title="examples/earthformer/earthformer_enso_train.py"
 --8<--
-examples/earthformer/earthformer_enso_train.py:179:181
+examples/earthformer/earthformer_enso_train.py:172:174
 --8<--
 ```
 
 The code for building the validator is:
 
-``` py linenums="150" title="examples/earthformer/earthformer_enso_train.py"
+``` py linenums="143" title="examples/earthformer/earthformer_enso_train.py"
 --8<--
-examples/earthformer/earthformer_enso_train.py:150:177
+examples/earthformer/earthformer_enso_train.py:143:170
 --8<--
 ```
 
@@ -227,25 +227,25 @@ examples/earthformer/earthformer_enso_train.py:150:177
 
 The code for building the model is:
 
-``` py linenums="199" title="examples/earthformer/earthformer_enso_train.py"
+``` py linenums="187" title="examples/earthformer/earthformer_enso_train.py"
 --8<--
-examples/earthformer/earthformer_enso_train.py:199:202
+examples/earthformer/earthformer_enso_train.py:187:190
 --8<--
 ```
 
 Instantiate `ppsci.solver.Solver`:
 
-``` py linenums="204" title="examples/earthformer/earthformer_enso_train.py"
+``` py linenums="192" title="examples/earthformer/earthformer_enso_train.py"
 --8<--
-examples/earthformer/earthformer_enso_train.py:204:208
+examples/earthformer/earthformer_enso_train.py:192:196
 --8<--
 ```
 
 Construct model input format and export static model:
 
-``` py linenums="212" title="examples/earthformer/earthformer_enso_train.py"
+``` py linenums="200" title="examples/earthformer/earthformer_enso_train.py"
 --8<--
-examples/earthformer/earthformer_enso_train.py:212:218
+examples/earthformer/earthformer_enso_train.py:200:206
 --8<--
 ```
 
@@ -255,25 +255,25 @@ In `InputSpec` function, the first sets model input size, the second parameter s
 
 Create predictor:
 
-``` py linenums="222" title="examples/earthformer/earthformer_enso_train.py"
+``` py linenums="210" title="examples/earthformer/earthformer_enso_train.py"
 --8<--
-examples/earthformer/earthformer_enso_train.py:222:224
+examples/earthformer/earthformer_enso_train.py:210:212
 --8<--
 ```
 
 Prepare prediction data:
 
-``` py linenums="226" title="examples/earthformer/earthformer_enso_train.py"
+``` py linenums="214" title="examples/earthformer/earthformer_enso_train.py"
 --8<--
-examples/earthformer/earthformer_enso_train.py:226:249
+examples/earthformer/earthformer_enso_train.py:214:237
 --8<--
 ```
 
 Perform model prediction and save predicted values:
 
-``` py linenums="253" title="examples/earthformer/earthformer_enso_train.py"
+``` py linenums="241" title="examples/earthformer/earthformer_enso_train.py"
 --8<--
-examples/earthformer/earthformer_enso_train.py:253:258
+examples/earthformer/earthformer_enso_train.py:241:246
 --8<--
 ```
 
@@ -372,7 +372,7 @@ After completing the above settings, you only need to pass the instantiated obje
 
 ``` py linenums="148" title="examples/earthformer/earthformer_sevir_train.py"
 --8<--
-examples/earthformer/earthformer_sevir_train.py:148:164
+examples/earthformer/earthformer_sevir_train.py:148:157
 --8<--
 ```
 
@@ -384,9 +384,9 @@ Since the validation strategy in `paddlescience` is currently divided into two c
 - 2. Save the cumulative sum of the three values of all `batch` for all data in the dataset.
 - 3. Calculate `csi`, `pod`, `sucr` and `bias` four indicators for the cumulative sum of the three values.
 
-``` py linenums="165" title="examples/earthformer/earthformer_sevir_train.py"
+``` py linenums="158" title="examples/earthformer/earthformer_sevir_train.py"
 --8<--
-examples/earthformer/earthformer_sevir_train.py:165:181
+examples/earthformer/earthformer_sevir_train.py:158:174
 --8<--
 ```
 
@@ -396,25 +396,25 @@ examples/earthformer/earthformer_sevir_train.py:165:181
 
 The code for building the model is:
 
-``` py linenums="231" title="examples/earthformer/earthformer_sevir_train.py"
+``` py linenums="224" title="examples/earthformer/earthformer_sevir_train.py"
 --8<--
-examples/earthformer/earthformer_sevir_train.py:231:233
+examples/earthformer/earthformer_sevir_train.py:224:226
 --8<--
 ```
 
 The code for building the validator is:
 
-``` py linenums="185" title="examples/earthformer/earthformer_sevir_train.py"
+``` py linenums="178" title="examples/earthformer/earthformer_sevir_train.py"
 --8<--
-examples/earthformer/earthformer_sevir_train.py:185:229
+examples/earthformer/earthformer_sevir_train.py:178:222
 --8<--
 ```
 
 Model evaluation:
 
-``` py linenums="246" title="examples/earthformer/earthformer_sevir_train.py"
+``` py linenums="234" title="examples/earthformer/earthformer_sevir_train.py"
 --8<--
-examples/earthformer/earthformer_sevir_train.py:246:262
+examples/earthformer/earthformer_sevir_train.py:234:250
 --8<--
 ```
 
@@ -422,25 +422,25 @@ examples/earthformer/earthformer_sevir_train.py:246:262
 
 The code for building the model is:
 
-``` py linenums="266" title="examples/earthformer/earthformer_sevir_train.py"
+``` py linenums="254" title="examples/earthformer/earthformer_sevir_train.py"
 --8<--
-examples/earthformer/earthformer_sevir_train.py:266:269
+examples/earthformer/earthformer_sevir_train.py:254:257
 --8<--
 ```
 
 Instantiate `ppsci.solver.Solver`:
 
-``` py linenums="271" title="examples/earthformer/earthformer_enso_train.py"
+``` py linenums="259" title="examples/earthformer/earthformer_enso_train.py"
 --8<--
-examples/earthformer/earthformer_sevir_train.py:271:275
+examples/earthformer/earthformer_sevir_train.py:259:263
 --8<--
 ```
 
 Construct model input format and export static model:
 
-``` py linenums="279" title="examples/earthformer/earthformer_sevir_train.py"
+``` py linenums="267" title="examples/earthformer/earthformer_sevir_train.py"
 --8<--
-examples/earthformer/earthformer_sevir_train.py:279:285
+examples/earthformer/earthformer_sevir_train.py:267:273
 --8<--
 ```
 
@@ -450,25 +450,25 @@ In `InputSpec` function, the first sets model input size, the second parameter s
 
 Create predictor:
 
-``` py linenums="293" title="examples/earthformer/earthformer_sevir_train.py"
+``` py linenums="281" title="examples/earthformer/earthformer_sevir_train.py"
 --8<--
-examples/earthformer/earthformer_sevir_train.py:293:294
+examples/earthformer/earthformer_sevir_train.py:281:282
 --8<--
 ```
 
 Prepare prediction data and perform corresponding mode data preprocessing:
 
-``` py linenums="295" title="examples/earthformer/earthformer_sevir_train.py"
+``` py linenums="283" title="examples/earthformer/earthformer_sevir_train.py"
 --8<--
-examples/earthformer/earthformer_sevir_train.py:295:314
+examples/earthformer/earthformer_sevir_train.py:283:302
 --8<--
 ```
 
 Perform model prediction and visualize:
 
-``` py linenums="318" title="examples/earthformer/earthformer_sevir_train.py"
+``` py linenums="306" title="examples/earthformer/earthformer_sevir_train.py"
 --8<--
-examples/earthformer/earthformer_sevir_train.py:318:330
+examples/earthformer/earthformer_sevir_train.py:306:318
 --8<--
 ```
 

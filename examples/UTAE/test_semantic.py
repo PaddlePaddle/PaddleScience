@@ -21,7 +21,6 @@ def prepare_output(res_dir: str):
 
 
 def _auto_pick_ckpt(fold_dir: str) -> str:
-
     pref = os.path.join(fold_dir, "model.pdparams")
     if os.path.isfile(pref):
         return pref
@@ -66,7 +65,6 @@ def iterate_eval(model, data_loader, criterion, num_classes, ignore_index):
 
 
 def _to_eval_string(v, fallback: str):
-
     if v is None:
         return fallback
     if isinstance(v, (list, tuple)):

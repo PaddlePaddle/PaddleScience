@@ -219,9 +219,9 @@ examples/pipe/poiseuille_flow.py:45:69
 
     以作用在流体域内部点上的 `InteriorConstraint` 为例，代码如下：
 
-    ``` py linenums="122"
+    ``` py linenums="123"
     --8<--
-    examples/pipe/poiseuille_flow.py:122:142
+    examples/pipe/poiseuille_flow.py:123:143
     --8<--
     ```
 
@@ -255,9 +255,9 @@ examples/pipe/poiseuille_flow.py:107:108
 
 完成上述设置之后，只需要将上述实例化的对象按顺序传递给 `ppsci.solver.Solver`，然后启动训练。
 
-``` py linenums="144"
+``` py linenums="145"
 --8<--
-examples/pipe/poiseuille_flow.py:144:156
+examples/pipe/poiseuille_flow.py:145:153
 --8<--
 ```
 
@@ -267,9 +267,9 @@ examples/pipe/poiseuille_flow.py:144:156
 
 2. 当我们选取截断高斯分布的动力粘性系数 ${\nu}$ 采样(均值为 $\hat{\nu} = 10^{−3}$， 方差 $\sigma_{\nu}​=2.67 \times 10^{−4}$)，中心处速度的概率密度函数和解析解对比
 
-``` py linenums="159"
+``` py linenums="156"
 --8<--
-examples/pipe/poiseuille_flow.py:159:261
+examples/pipe/poiseuille_flow.py:156:258
 --8<--
 ```
 
@@ -510,7 +510,7 @@ examples/aneurysm/aneurysm_flow.py:43:104
 
 ``` yaml linenums="33"
 --8<--
-examples/aneurysm/conf/aneurysm_flow.yaml:33:42
+examples/aneurysm/conf/aneurysm_flow.yaml:33:43
 --8<--
 ```
 
@@ -528,9 +528,9 @@ examples/aneurysm/aneurysm_flow.py:152:170
 
 完成上述设置之后，只需要将上述实例化的对象按顺序传递给 `ppsci.solver.Solver`，然后推理。
 
-``` py linenums="212"
+``` py linenums="207"
 --8<--
-examples/aneurysm/aneurysm_flow.py:212:212
+examples/aneurysm/aneurysm_flow.py:207:207
 --8<--
 ```
 

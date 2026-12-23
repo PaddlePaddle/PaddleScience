@@ -39,6 +39,7 @@ import hydra  # noqa: E402
 import paddle  # noqa: E402
 import utils  # noqa: E402
 from omegaconf import DictConfig  # noqa: E402
+from omegaconf import OmegaConf  # noqa: E402
 
 import ppsci  # noqa: E402
 from ppsci.arch.climax.pos_embed import interpolate_pos_embed  # noqa: E402
@@ -242,21 +243,14 @@ def train(cfg: DictConfig):
     optimizer = _make_optimizer(model, lr_scheduler, cfg)
 
     # initialize solver (env CLIMAX_USE_CINN overrides cfg.to_static)
+    cfg.to_static = _USE_CINN
+    cfg.TRAIN.iters_per_epoch = ITERS_PER_EPOCH
     solver = ppsci.solver.Solver(
         model=model,
         constraint=constraint,
-        output_dir=cfg.output_dir,
         optimizer=optimizer,
-        epochs=cfg.TRAIN.epochs,
-        iters_per_epoch=ITERS_PER_EPOCH,
-        log_freq=cfg.log_freq,
-        eval_during_train=cfg.TRAIN.eval_during_train,
-        eval_freq=cfg.TRAIN.eval_freq,
         validator=validator,
-        save_freq=cfg.TRAIN.save_freq,
-        compute_metric_by_batch=cfg.EVAL.compute_metric_by_batch,
-        eval_with_no_grad=cfg.EVAL.eval_with_no_grad,
-        to_static=_USE_CINN,
+        cfg=cfg,
     )
     # train model
     solver.train()
@@ -286,14 +280,15 @@ def evaluate(cfg: DictConfig):
         _load_weights_strict(model, cfg.EVAL.pretrained_model_path)
 
     # initialize solver
+    cfg.to_static = _USE_CINN
+    solver_cfg = OmegaConf.merge(
+        cfg,
+        {"TRAIN": {"checkpoint_path": None}, "EVAL": {"pretrained_model_path": None}},
+    )
     solver = ppsci.solver.Solver(
         model,
-        output_dir=cfg.output_dir,
-        log_freq=cfg.log_freq,
         validator=validator,
-        compute_metric_by_batch=cfg.EVAL.compute_metric_by_batch,
-        eval_with_no_grad=cfg.EVAL.eval_with_no_grad,
-        to_static=_USE_CINN,
+        cfg=solver_cfg,
     )
     # evaluate
     solver.eval()

@@ -287,9 +287,9 @@ examples/moflow/moflow_train.py:97:128
 
 Parameters are set through the configuration file as follows:
 
-``` py linenums="22" title="examples/moflow/conf/moflow_train.yaml"
+``` py linenums="25" title="examples/moflow/conf/moflow_train.yaml"
 --8<--
-examples/moflow/conf/moflow_train.yaml:22:79
+examples/moflow/conf/moflow_train.yaml:25:82
 --8<--
 ```
 
@@ -299,9 +299,9 @@ Among them, data_name represents the selection of the dataset. After selection, 
 
 The learning rate size used in this case is set to `0.001`. The optimizer uses `Adam`, expressed in PaddleScience code as follows:
 
-``` py linenums="181" title="examples/moflow/moflow_train.py"
+``` py linenums="178" title="examples/moflow/moflow_train.py"
 --8<--
-examples/moflow/moflow_train.py:181:183
+examples/moflow/moflow_train.py:178:180
 --8<--
 ```
 
@@ -309,9 +309,9 @@ examples/moflow/moflow_train.py:181:183
 
 During the training process of this case, the training status of the current model will be evaluated using the validation set at certain training round intervals, and `SupervisedValidator` is needed to construct the validator. The code is as follows:
 
-``` py linenums="184" title="examples/moflow/moflow_train.py"
+``` py linenums="181" title="examples/moflow/moflow_train.py"
 --8<--
-examples/moflow/moflow_train.py:184:213
+examples/moflow/moflow_train.py:181:210
 --8<--
 ```
 
@@ -321,9 +321,9 @@ Evaluation metric `metric` uses a custom function to generate molecules using mo
 
 After completing the above settings, you only need to pass the instantiated objects to ppsci.solver.Solver in order, and then start training and evaluation.
 
-``` py linenums="214" title="examples/moflow/moflow_train.py"
+``` py linenums="211" title="examples/moflow/moflow_train.py"
 --8<--
-examples/moflow/moflow_train.py:214:236
+examples/moflow/moflow_train.py:211:224
 --8<--
 ```
 
@@ -331,9 +331,9 @@ examples/moflow/moflow_train.py:214:236
 
 For different dataset constructions, different evaluation methods for different models are provided. The model generation ability is comprehensively evaluated through reconstruction, random generation, and interpolation generation. Different methods have different parameter configurations. The parameter configuration file is as follows:
 
-``` py linenums="81" title="examples/moflow/conf/moflow_test.yaml"
+``` py linenums="84" title="examples/moflow/conf/moflow_test.yaml"
 --8<--
-examples/moflow/conf/moflow_test.yaml:81:126
+examples/moflow/conf/moflow_test.yaml:84:129
 --8<--
 ```
 
@@ -359,9 +359,9 @@ examples/moflow/optimize_moflow.py:470:586
 
 The main parameters are similar to training, and evaluation parameters need to be set separately. Parameters are set through the configuration file as follows:
 
-``` py linenums="94" title="examples/moflow/conf/moflow_optimize.yaml"
+``` py linenums="97" title="examples/moflow/conf/moflow_optimize.yaml"
 --8<--
-examples/moflow/conf/moflow_optimize.yaml:94:107
+examples/moflow/conf/moflow_optimize.yaml:97:110
 --8<--
 ```
 

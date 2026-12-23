@@ -219,9 +219,9 @@ Next, use PaddleScience built-in `InteriorConstraint` and model `Transform` cust
 
     Taking `InteriorConstraint` acting on internal points of the fluid domain as an example, the code is as follows:
 
-    ``` py linenums="122"
+    ``` py linenums="123"
     --8<--
-    examples/pipe/poiseuille_flow.py:122:142
+    examples/pipe/poiseuille_flow.py:123:143
     --8<--
     ```
 
@@ -255,9 +255,9 @@ examples/pipe/poiseuille_flow.py:107:108
 
 After completing the above settings, you only need to pass the instantiated objects to `ppsci.solver.Solver` in order, and then start training.
 
-``` py linenums="144"
+``` py linenums="145"
 --8<--
-examples/pipe/poiseuille_flow.py:144:156
+examples/pipe/poiseuille_flow.py:145:153
 --8<--
 ```
 
@@ -267,9 +267,9 @@ On the other hand, the visualization and quantitative evaluation of this case ma
 
 2. When we select truncated Gaussian distribution of dynamic viscosity coefficient ${\nu}$ sampling (mean $\hat{\nu} = 10^{−3}$, variance $\sigma_{\nu}​=2.67 \times 10^{−4}$), comparison of probability density function of velocity at center and analytical solution
 
-``` py linenums="159"
+``` py linenums="156"
 --8<--
-examples/pipe/poiseuille_flow.py:159:261
+examples/pipe/poiseuille_flow.py:156:258
 --8<--
 ```
 
@@ -510,7 +510,7 @@ Next, we need to specify the number of training epochs and learning rate. Use 40
 
 ``` yaml linenums="33"
 --8<--
-examples/aneurysm/conf/aneurysm_flow.yaml:33:42
+examples/aneurysm/conf/aneurysm_flow.yaml:33:43
 --8<--
 ```
 
@@ -528,9 +528,9 @@ examples/aneurysm/aneurysm_flow.py:152:170
 
 After completing the above settings, you only need to pass the instantiated objects to `ppsci.solver.Solver` in order, and then inference.
 
-``` py linenums="212"
+``` py linenums="207"
 --8<--
-examples/aneurysm/aneurysm_flow.py:212:212
+examples/aneurysm/aneurysm_flow.py:207:207
 --8<--
 ```
 

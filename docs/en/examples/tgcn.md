@@ -182,9 +182,9 @@ examples/tgcn/run.py:83:84
 
 After completing the above settings, you only need to pass the instantiated objects to `ppsci.solver.Solver`, and then start training.
 
-``` py linenums="88" title="examples/tgcn/run.py"
+``` py linenums="85" title="examples/tgcn/run.py"
 --8<--
-examples/tgcn/run.py:88:104
+examples/tgcn/run.py:85:95
 --8<--
 ```
 
@@ -192,9 +192,9 @@ examples/tgcn/run.py:88:104
 
 By setting the `eval_during_train` parameter in `ppsci.solver.Solver`, the model parameters with the best effect on the validation set can be automatically saved.
 
-``` py linenums="97" title="examples/tgcn/run.py"
+``` yaml linenums="64" title="examples/tgcn/conf/run.yaml"
 --8<--
-examples/tgcn/run.py:97:97
+examples/tgcn/conf/run.yaml:64:64
 --8<--
 ```
 
@@ -204,17 +204,17 @@ examples/tgcn/run.py:97:97
 
 Test set data loading code is as follows:
 
-``` py linenums="108" title="examples/tgcn/run.py"
+``` py linenums="99" title="examples/tgcn/run.py"
 --8<--
-examples/tgcn/run.py:108:125
+examples/tgcn/run.py:99:116
 --8<--
 ```
 
 The code for defining supervised validator is as follows:
 
-``` py linenums="127" title="examples/tgcn/run.py"
+``` py linenums="118" title="examples/tgcn/run.py"
 --8<--
-examples/tgcn/run.py:127:134
+examples/tgcn/run.py:118:125
 --8<--
 ```
 
@@ -224,17 +224,17 @@ Similar to `SupervisedValidator` for validation set, the evaluation metrics used
 
 Set the loading path of pre-trained model parameters and load the model.
 
-``` py linenums="138" title="examples/tgcn/run.py"
+``` py linenums="129" title="examples/tgcn/run.py"
 --8<--
-examples/tgcn/run.py:138:153
+examples/tgcn/run.py:129:144
 --8<--
 ```
 
 Instantiate `ppsci.solver.Solver`, and then start evaluation.
 
-``` py linenums="155" title="examples/tgcn/run.py"
+``` py linenums="146" title="examples/tgcn/run.py"
 --8<--
-examples/tgcn/run.py:155:166
+examples/tgcn/run.py:146:154
 --8<--
 ```
 

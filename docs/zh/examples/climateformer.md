@@ -170,7 +170,7 @@ examples/climateformer/main.py:100:105
 
 ``` py linenums="107" title="examples/climateformer/main.py"
 --8<--
-examples/climateformer/main.py:107:123
+examples/climateformer/main.py:107:116
 --8<--
 ```
 
@@ -178,9 +178,9 @@ examples/climateformer/main.py:107:123
 
 通过设置 `ppsci.solver.Solver` 中的 `eval_during_train` 参数，可以自动保存在验证集上效果最优的模型参数。
 
-``` py linenums="116" title="examples/climateformer/main.py"
+``` yaml linenums="65" title="examples/climateformer/conf/climateformer.yaml"
 --8<--
-examples/climateformer/main.py:116:116
+examples/climateformer/conf/climateformer.yaml:65:65
 --8<--
 ```
 
@@ -190,17 +190,17 @@ examples/climateformer/main.py:116:116
 
 测试集数据加载的代码如下:
 
-``` py linenums="129" title="examples/climateformer/main.py"
+``` py linenums="122" title="examples/climateformer/main.py"
 --8<--
-examples/climateformer/main.py:129:141
+examples/climateformer/main.py:122:134
 --8<--
 ```
 
 定义监督评估器的代码如下：
 
-``` py linenums="143" title="examples/climateformer/main.py"
+``` py linenums="136" title="examples/climateformer/main.py"
 --8<--
-examples/climateformer/main.py:143:153
+examples/climateformer/main.py:136:146
 --8<--
 ```
 
@@ -210,17 +210,17 @@ examples/climateformer/main.py:143:153
 
 设置预训练模型参数的加载路径并加载模型。
 
-``` py linenums="155" title="examples/climateformer/main.py"
+``` py linenums="148" title="examples/climateformer/main.py"
 --8<--
-examples/climateformer/main.py:155:156
+examples/climateformer/main.py:148:149
 --8<--
 ```
 
 实例化 `ppsci.solver.Solver`，然后启动评估。
 
-``` py linenums="158" title="examples/climateformer/main.py"
+``` py linenums="151" title="examples/climateformer/main.py"
 --8<--
-examples/climateformer/main.py:158:169
+examples/climateformer/main.py:151:158
 --8<--
 ```
 

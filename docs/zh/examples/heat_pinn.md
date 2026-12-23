@@ -73,9 +73,9 @@ $$
 
 上式中 $f$ 即为 MLP 模型本身，用 PaddleScience 代码表示如下
 
-``` py linenums="102"
+``` py linenums="98"
 --8<--
-examples/heat_pinn/heat_pinn.py:102:103
+examples/heat_pinn/heat_pinn.py:98:99
 --8<--
 ```
 
@@ -87,9 +87,9 @@ examples/heat_pinn/heat_pinn.py:102:103
 
 由于二维热传导方程使用的是 Laplace 方程的 2 维形式，因此可以直接使用 PaddleScience 内置的 `Laplace`，指定该类的参数 `dim` 为 2。
 
-``` py linenums="105"
+``` py linenums="101"
 --8<--
-examples/heat_pinn/heat_pinn.py:105:106
+examples/heat_pinn/heat_pinn.py:101:102
 --8<--
 ```
 
@@ -98,9 +98,9 @@ examples/heat_pinn/heat_pinn.py:105:106
 本文中二维热传导问题作用在以 (-1.0, -1.0),  (1.0, 1.0) 为对角线的二维矩形区域，
 因此可以直接使用 PaddleScience 内置的空间几何 `Rectangle` 作为计算域。
 
-``` py linenums="108"
+``` py linenums="104"
 --8<--
-examples/heat_pinn/heat_pinn.py:108:109
+examples/heat_pinn/heat_pinn.py:104:105
 --8<--
 ```
 
@@ -110,9 +110,9 @@ examples/heat_pinn/heat_pinn.py:108:109
 
 在定义约束之前，需要给每一种约束指定采样点个数，表示每一种约束在其对应计算域内采样数据的数量，以及通用的采样配置。
 
-``` py linenums="117"
+``` py linenums="113"
 --8<--
-examples/heat_pinn/heat_pinn.py:117:122
+examples/heat_pinn/heat_pinn.py:113:118
 --8<--
 ```
 
@@ -120,9 +120,9 @@ examples/heat_pinn/heat_pinn.py:117:122
 
 以作用在内部点上的 `InteriorConstraint` 为例，代码如下：
 
-``` py linenums="123"
+``` py linenums="119"
 --8<--
-examples/heat_pinn/heat_pinn.py:123:131
+examples/heat_pinn/heat_pinn.py:119:127
 --8<--
 ```
 
@@ -146,9 +146,9 @@ examples/heat_pinn/heat_pinn.py:123:131
 
 同理，我们还需要构建矩形的四个边界的约束。但与构建 `InteriorConstraint` 约束不同的是，由于作用区域是边界，因此我们使用 `BoundaryConstraint` 类，代码如下：
 
-``` py linenums="132"
+``` py linenums="128"
 --8<--
-examples/heat_pinn/heat_pinn.py:132:171
+examples/heat_pinn/heat_pinn.py:128:167
 --8<--
 ```
 
@@ -160,9 +160,9 @@ examples/heat_pinn/heat_pinn.py:132:171
 
 在微分方程约束和边界约束构建完毕之后，以我们刚才的命名为关键字，封装到一个字典中，方便后续访问。
 
-``` py linenums="172"
+``` py linenums="168"
 --8<--
-examples/heat_pinn/heat_pinn.py:172:179
+examples/heat_pinn/heat_pinn.py:168:175
 --8<--
 ```
 
@@ -170,9 +170,9 @@ examples/heat_pinn/heat_pinn.py:172:179
 
 训练过程会调用优化器来更新模型参数，此处选择较为常用的 `Adam` 优化器，并设置学习率为 0.0005。
 
-``` py linenums="181"
+``` py linenums="177"
 --8<--
-examples/heat_pinn/heat_pinn.py:181:182
+examples/heat_pinn/heat_pinn.py:177:178
 --8<--
 ```
 
@@ -180,9 +180,9 @@ examples/heat_pinn/heat_pinn.py:181:182
 
 完成上述设置之后，只需要将所有上述实例化的对象按顺序传递给 `ppsci.solver.Solver`，然后启动训练。
 
-``` py linenums="184"
+``` py linenums="180"
 --8<--
-examples/heat_pinn/heat_pinn.py:184:201
+examples/heat_pinn/heat_pinn.py:180:190
 --8<--
 ```
 
@@ -191,9 +191,9 @@ examples/heat_pinn/heat_pinn.py:184:201
 模型训练完成之后就需要进行与正式 FDM 方法计算出来的结果进行对比，这里我们使用了 `geom["rect"].sample_interior` 采样出测试所需要的坐标数据。
 然后，再将采样出来的坐标数据输入到模型中，得到模型的预测结果，最后将预测结果与 FDM 结果进行对比，得到模型的误差。
 
-``` py linenums="203"
+``` py linenums="192"
 --8<--
-examples/heat_pinn/heat_pinn.py:203:212
+examples/heat_pinn/heat_pinn.py:192:201
 --8<--
 ```
 

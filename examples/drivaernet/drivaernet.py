@@ -83,14 +83,15 @@ def train(cfg: DictConfig):
     validator = {drivaernet_eval.name: drivaernet_eval}
 
     # set optimizer
+    cfg.TRAIN.iters_per_epoch = (
+        cfg.TRAIN.dataset_size
+        * cfg.TRAIN.train_fractions
+        // (paddle.distributed.get_world_size() * cfg.TRAIN.batch_size)
+        + 1
+    )
     lr_scheduler = ppsci.optimizer.lr_scheduler.ReduceOnPlateau(
         epochs=cfg.TRAIN.epochs,
-        iters_per_epoch=(
-            cfg.TRAIN.iters_per_epoch
-            * cfg.TRAIN.train_fractions
-            // (paddle.distributed.get_world_size() * cfg.TRAIN.batch_size)
-            + 1
-        ),
+        iters_per_epoch=(cfg.TRAIN.iters_per_epoch),
         learning_rate=cfg.optimizer.lr,
         mode=cfg.TRAIN.scheduler.mode,
         patience=cfg.TRAIN.scheduler.patience,
@@ -111,20 +112,10 @@ def train(cfg: DictConfig):
     # initialize solver
     solver = ppsci.solver.Solver(
         model=model,
-        iters_per_epoch=(
-            cfg.TRAIN.iters_per_epoch
-            * cfg.TRAIN.train_fractions
-            // (paddle.distributed.get_world_size() * cfg.TRAIN.batch_size)
-            + 1
-        ),
         constraint=constraint,
-        output_dir=cfg.output_dir,
         optimizer=optimizer,
-        lr_scheduler=lr_scheduler,
-        epochs=cfg.TRAIN.epochs,
         validator=validator,
-        eval_during_train=cfg.TRAIN.eval_during_train,
-        eval_with_no_grad=cfg.EVAL.eval_with_no_grad,
+        cfg=cfg,
     )
 
     lr_scheduler.step = partial(lr_scheduler.step, metrics=solver.cur_metric)
@@ -179,8 +170,7 @@ def evaluate(cfg: DictConfig):
     solver = ppsci.solver.Solver(
         model=model,
         validator=validator,
-        pretrained_model_path=cfg.EVAL.pretrained_model_path,
-        eval_with_no_grad=cfg.EVAL.eval_with_no_grad,
+        cfg=cfg,
     )
 
     # evaluate model

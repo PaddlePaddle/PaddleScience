@@ -122,9 +122,9 @@ Input normalization statistics are fitted on the training partition only and sha
 
 This case is implemented based on the `ClimaXClimateBench` model, configured from the `MODEL` section of `conf/climax.yaml`: `img_size=[32, 64]` (the 5.625 degree grid), `time_history=10`, `patch_size=2`, `embed_dim=1024`, `depth=8`, `num_heads=16`, and `freeze_encoder=true` (the transformer blocks are frozen except their normalization parameters). Expressed in PaddleScience code as follows:
 
-```py linenums="228" title="examples/climax/main.py"
+```py linenums="229" title="examples/climax/main.py"
 --8<--
-examples/climax/main.py:228:236
+examples/climax/main.py:229:237
 --8<--
 ```
 
@@ -134,17 +134,17 @@ The initial weights are loaded before the solver is built: `TRAIN.init_state_pat
 
 This case solves the problem based on data-driven methods, so it is necessary to use `SupervisedConstraint` built in PaddleScience to construct a supervised constraint. Before defining the constraint, you need to first specify the training dataloader configuration, whose `dataset` entry names the dataset class `ClimateBenchDataset` built in PaddleScience together with its constructor arguments taken from the `DATA` section of the config file:
 
-```py linenums="184" title="examples/climax/main.py"
+```py linenums="185" title="examples/climax/main.py"
 --8<--
-examples/climax/main.py:184:194
+examples/climax/main.py:185:195
 --8<--
 ```
 
 The training loss is a plain mean squared error on the normalized fields, wrapped by `ppsci.loss.FunctionalLoss`. The code for defining supervised constraint is as follows:
 
-```py linenums="196" title="examples/climax/main.py"
+```py linenums="197" title="examples/climax/main.py"
 --8<--
-examples/climax/main.py:196:202
+examples/climax/main.py:197:203
 --8<--
 ```
 
@@ -152,17 +152,17 @@ examples/climax/main.py:196:202
 
 In this case, the training process will use the validation set to evaluate the training status of the current model at a certain training epoch interval, and `SupervisedValidator` needs to be used to construct the validator. The validator loss is the latitude-weighted MSE `w_mse`, and the metrics are the latitude-weighted family `w_mse`, `w_rmse` and `w_nrmse` (the latter combining the spread and grid nrmse variants), where `w_rmse` and `w_nrmse` are computed after denormalization. The code for defining the validator is as follows:
 
-```py linenums="68" title="examples/climax/main.py"
+```py linenums="69" title="examples/climax/main.py"
 --8<--
-examples/climax/main.py:68:83
+examples/climax/main.py:69:84
 --8<--
 ```
 
 The validation and test datasets reuse the normalization statistics fitted on the training partition (via `set_normalize`), and two validators are registered: `Val` for evaluation during training and `Test` for `mode=eval` and the post-training evaluation. The code for assembling them is as follows:
 
-```py linenums="207" title="examples/climax/main.py"
+```py linenums="208" title="examples/climax/main.py"
 --8<--
-examples/climax/main.py:207:226
+examples/climax/main.py:208:227
 --8<--
 ```
 
@@ -172,17 +172,17 @@ examples/climax/main.py:207:226
 
 The learning rate follows a step-unit linear-warmup cosine schedule, `LinearWarmupCosineAnnealingLR`: `learning_rate=5e-4`, `warmup_epochs=60`, `eta_min=1e-8`. Both `warmup_epochs` and `max_epochs` count optimizer steps (793 per epoch), and the schedule restarts SGDR-style once `max_epochs=600` steps are exceeded. The optimizer uses `AdamW` (`beta_1=0.9`, `beta_2=0.999`) with two parameter groups: parameters named `var_embed` / `pos_embed` / `time_pos_embed` get no weight decay, the remaining trainable parameters get `weight_decay=1e-5`, and frozen parameters (excluded from gradient updates when `freeze_encoder=true`) are left out. The code for defining the optimizer is as follows:
 
-```py linenums="156" title="examples/climax/main.py"
+```py linenums="157" title="examples/climax/main.py"
 --8<--
-examples/climax/main.py:156:179
+examples/climax/main.py:157:180
 --8<--
 ```
 
 The code for initializing the learning rate scheduler and the optimizer is as follows:
 
-```py linenums="238" title="examples/climax/main.py"
+```py linenums="239" title="examples/climax/main.py"
 --8<--
-examples/climax/main.py:238:242
+examples/climax/main.py:239:243
 --8<--
 ```
 
@@ -190,9 +190,9 @@ examples/climax/main.py:238:242
 
 After completing the above settings, you only need to pass the instantiated objects to `ppsci.solver.Solver` in order, and then start training. `to_static` is controlled by the `CLIMAX_USE_CINN` environment variable. After training finishes, the model is evaluated on both the validation and the test set:
 
-```py linenums="244" title="examples/climax/main.py"
+```py linenums="245" title="examples/climax/main.py"
 --8<--
-examples/climax/main.py:244:264
+examples/climax/main.py:245:258
 --8<--
 ```
 
@@ -200,9 +200,9 @@ examples/climax/main.py:244:264
 
 By setting the `eval_during_train` and `eval_freq` parameters in `ppsci.solver.Solver`, the model is evaluated on the validators once per epoch (`eval_freq=1`) during training, and the model parameters with the best effect on the validation set are automatically saved.
 
-```py linenums="253" title="examples/climax/main.py"
+```yaml linenums="66" title="examples/climax/conf/climax.yaml"
 --8<--
-examples/climax/main.py:253:254
+examples/climax/conf/climax.yaml:66:67
 --8<--
 ```
 
@@ -212,9 +212,9 @@ examples/climax/main.py:253:254
 
 For standalone evaluation (`mode=eval`), the test dataset is constructed in the same way as in training, reusing the normalization statistics fitted on the training partition, and a `Test` validator is built over it:
 
-```py linenums="268" title="examples/climax/main.py"
+```py linenums="262" title="examples/climax/main.py"
 --8<--
-examples/climax/main.py:268:278
+examples/climax/main.py:262:272
 --8<--
 ```
 
@@ -222,9 +222,9 @@ examples/climax/main.py:268:278
 
 The evaluation checkpoint given by `EVAL.pretrained_model_path` is loaded strictly before the solver is built (the `{"state_dict": ...}` wrapper and the `net.` key prefix are unwrapped automatically), then `ppsci.solver.Solver` is instantiated and evaluation starts:
 
-```py linenums="280" title="examples/climax/main.py"
+```py linenums="274" title="examples/climax/main.py"
 --8<--
-examples/climax/main.py:280:299
+examples/climax/main.py:274:294
 --8<--
 ```
 

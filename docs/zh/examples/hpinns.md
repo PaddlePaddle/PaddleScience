@@ -131,9 +131,9 @@ $$
 
 上式中 $f_1,f_2,f_3$ 分别为一个 MLP 模型，三者共同构成了一个 Model List，用 PaddleScience 代码表示如下
 
-``` py linenums="42"
+``` py linenums="38"
 --8<--
-examples/hpinns/holography.py:42:44
+examples/hpinns/holography.py:38:40
 --8<--
 ```
 
@@ -152,9 +152,9 @@ examples/hpinns/functions.py:49:92
 
 需要对每个 MLP 模型分别注册相应的 transform ，然后将 3 个 MLP 模型组成 Model List
 
-``` py linenums="50"
+``` py linenums="46"
 --8<--
-examples/hpinns/holography.py:50:59
+examples/hpinns/holography.py:46:55
 --8<--
 ```
 
@@ -166,13 +166,13 @@ examples/hpinns/holography.py:50:59
 
 ``` py linenums="35"
 --8<--
-examples/hpinns/holography.py:35:40
+examples/hpinns/holography.py:35:36
 --8<--
 ```
 
-``` py linenums="46"
+``` py linenums="42"
 --8<--
-examples/hpinns/holography.py:46:48
+examples/hpinns/holography.py:42:44
 --8<--
 ```
 
@@ -188,9 +188,9 @@ $\mu_k = \beta \mu_{k-1}$, $\lambda_k = \beta \lambda_{k-1}$
 
 同时需要指定训练轮数和学习率等超参数
 
-``` yaml linenums="53"
+``` yaml linenums="56"
 --8<--
-examples/hpinns/conf/hpinns.yaml:53:61
+examples/hpinns/conf/hpinns.yaml:56:64
 --8<--
 ```
 
@@ -198,15 +198,15 @@ examples/hpinns/conf/hpinns.yaml:53:61
 
 训练分为两个阶段，先使用 Adam 优化器进行大致训练，再使用 LBFGS 优化器逼近最优点，因此需要两个优化器，这也对应了上一部分超参数中的两种 `EPOCHS` 值
 
-``` py linenums="62"
+``` py linenums="58"
 --8<--
-examples/hpinns/holography.py:62:64
+examples/hpinns/holography.py:58:60
 --8<--
 ```
 
-``` py linenums="203"
+``` py linenums="194"
 --8<--
-examples/hpinns/holography.py:203:205
+examples/hpinns/holography.py:194:196
 --8<--
 ```
 
@@ -216,9 +216,9 @@ examples/hpinns/holography.py:203:205
 
 虽然我们不是以监督学习方式进行训练，但此处仍然可以采用监督约束 `SupervisedConstraint`，在定义约束之前，需要给监督约束指定文件路径等数据读取配置，因为数据集中没有标签数据，因此在数据读取时我们需要使用训练数据充当标签数据，并注意在之后不要使用这部分“假的”标签数据。
 
-``` py linenums="102"
+``` py linenums="98"
 --8<--
-examples/hpinns/holography.py:102:107
+examples/hpinns/holography.py:98:103
 --8<--
 ```
 
@@ -226,9 +226,9 @@ examples/hpinns/holography.py:102:107
 
 下面是约束等具体内容，要注意上述提到的给定“假的”标签数据：
 
-``` py linenums="66"
+``` py linenums="62"
 --8<--
-examples/hpinns/holography.py:66:127
+examples/hpinns/holography.py:62:123
 --8<--
 ```
 
@@ -248,9 +248,9 @@ examples/hpinns/holography.py:66:127
 
 在约束构建完毕之后，以我们刚才的命名为关键字，封装到一个字典中，方便后续访问。
 
-``` py linenums="128"
+``` py linenums="124"
 --8<--
-examples/hpinns/holography.py:128:131
+examples/hpinns/holography.py:124:127
 --8<--
 ```
 
@@ -258,9 +258,9 @@ examples/hpinns/holography.py:128:131
 
 与约束同理，虽然本问题使用无监督学习，但仍可以使用 `ppsci.validate.SupervisedValidator` 构建评估器。本问题存在两个采样点区域，一个是较大的完整定义区域，另一个是定义域中的一块 objective 区域，评估器分别对这两个区域进行评估，因此需要构建两个评估器。`opt`对应 objective 区域，`val` 对应整个定义域。
 
-``` py linenums="133"
+``` py linenums="129"
 --8<--
-examples/hpinns/holography.py:133:181
+examples/hpinns/holography.py:129:177
 --8<--
 ```
 
@@ -290,9 +290,9 @@ examples/hpinns/functions.py:320:336
 
 完成上述设置之后，只需要将上述实例化的对象按顺序传递给 `ppsci.solver.Solver`，然后启动训练、评估。
 
-``` py linenums="183"
+``` py linenums="179"
 --8<--
-examples/hpinns/holography.py:183:200
+examples/hpinns/holography.py:179:191
 --8<--
 ```
 
@@ -302,9 +302,9 @@ examples/hpinns/holography.py:183:200
 
 PaddleScience 中提供了可视化器，但由于本问题图片数量较多且较为复杂，代码中自定义了可视化函数，调用自定义函数即可实现可视化
 
-``` py linenums="279"
+``` py linenums="278"
 --8<--
-examples/hpinns/holography.py:279:292
+examples/hpinns/holography.py:278:291
 --8<--
 ```
 

@@ -91,9 +91,9 @@ Dataset official website: <https://zenodo.org/record/5148524#.ZDe77-xByrc>
 
 First, show the various parameter variables defined in the code. The specific meaning of each parameter will be explained when used below.
 
-``` yaml linenums="22" title="examples/rossler/conf/enn.yaml"
+``` yaml linenums="25" title="examples/rossler/conf/enn.yaml"
 --8<--
-examples/rossler/conf/enn.yaml:22:34
+examples/rossler/conf/enn.yaml:25:38
 --8<--
 ```
 
@@ -101,9 +101,9 @@ examples/rossler/conf/enn.yaml:22:34
 
 This case solves the problem based on data-driven methods, so it is necessary to use `SupervisedConstraint` built in PaddleScience to construct supervised constraints. Before defining constraints, you need to first specify various parameters used for data loading in supervised constraints. The code is as follows:
 
-``` py linenums="55" title="examples/rossler/train_enn.py"
+``` py linenums="48" title="examples/rossler/train_enn.py"
 --8<--
-examples/rossler/train_enn.py:55:74
+examples/rossler/train_enn.py:48:67
 --8<--
 ```
 
@@ -122,9 +122,9 @@ The "sampler" field defines the used `Sampler` class name as `BatchSampler`, and
 
 The code for defining supervised constraints is as follows:
 
-``` py linenums="76" title="examples/rossler/train_enn.py"
+``` py linenums="69" title="examples/rossler/train_enn.py"
 --8<--
-examples/rossler/train_enn.py:76:86
+examples/rossler/train_enn.py:69:79
 --8<--
 ```
 
@@ -147,17 +147,17 @@ In this case, the input and output of the Embedding model are the position coord
 
 Expressed in PaddleScience code as follows:
 
-``` py linenums="92" title="examples/rossler/train_enn.py"
+``` py linenums="85" title="examples/rossler/train_enn.py"
 --8<--
-examples/rossler/train_enn.py:92:99
+examples/rossler/train_enn.py:85:92
 --8<--
 ```
 
 Among them, the first two parameters of `RosslerEmbedding` have been described above and will not be repeated here. The third and fourth parameters of the network model are the mean and variance of the training dataset, which are used to normalize the input data. The code for calculating mean and variance is expressed as follows:
 
-``` py linenums="32" title="examples/rossler/train_enn.py"
+``` py linenums="30" title="examples/rossler/train_enn.py"
 --8<--
-examples/rossler/train_enn.py:32:43
+examples/rossler/train_enn.py:30:41
 --8<--
 ```
 
@@ -165,9 +165,9 @@ examples/rossler/train_enn.py:32:43
 
 The learning rate method used in this case is `ExponentialDecay`, and the learning rate size is set to 0.001. The optimizer uses `Adam`, and gradient clipping uses Paddle's built-in `ClipGradByGlobalNorm` method. Expressed in PaddleScience code as follows
 
-``` py linenums="101" title="examples/rossler/train_enn.py"
+``` py linenums="94" title="examples/rossler/train_enn.py"
 --8<--
-examples/rossler/train_enn.py:101:110
+examples/rossler/train_enn.py:94:103
 --8<--
 ```
 
@@ -175,9 +175,9 @@ examples/rossler/train_enn.py:101:110
 
 During the training process of this case, the training status of the current model will be evaluated using the validation set at certain training round intervals, and `SupervisedValidator` is needed to construct the validator. The code is as follows:
 
-``` py linenums="114" title="examples/rossler/train_enn.py"
+``` py linenums="107" title="examples/rossler/train_enn.py"
 --8<--
-examples/rossler/train_enn.py:114:141
+examples/rossler/train_enn.py:107:134
 --8<--
 ```
 
@@ -187,9 +187,9 @@ The `SupervisedValidator` validator is similar to `SupervisedConstraint`, the di
 
 After completing the above settings, you only need to pass the instantiated objects to `ppsci.solver.Solver`, and then start training and evaluation.
 
-``` py linenums="143" title="examples/rossler/train_enn.py"
+``` py linenums="136" title="examples/rossler/train_enn.py"
 --8<--
-examples/rossler/train_enn.py:143:157
+examples/rossler/train_enn.py:136:146
 --8<--
 ```
 
@@ -199,7 +199,7 @@ The previous section introduced how to construct the training and evaluation of 
 
 ``` yaml linenums="23" title="examples/rossler/conf/transformer.yaml"
 --8<--
-examples/rossler/conf/transformer.yaml:23:34
+examples/rossler/conf/transformer.yaml:23:37
 --8<--
 ```
 
@@ -207,9 +207,9 @@ examples/rossler/conf/transformer.yaml:23:34
 
 The Transformer model also solves problems based on data-driven methods, so it is necessary to use `SupervisedConstraint` built in PaddleScience to construct supervised constraints. Before defining constraints, you need to first specify various parameters used for data loading in supervised constraints. The code is as follows:
 
-``` py linenums="64" title="examples/rossler/train_transformer.py"
+``` py linenums="57" title="examples/rossler/train_transformer.py"
 --8<--
-examples/rossler/train_transformer.py:64:82
+examples/rossler/train_transformer.py:57:75
 --8<--
 ```
 
@@ -217,9 +217,9 @@ The various parameters for data loading are basically consistent with those in t
 
 The code for defining supervised constraints is as follows:
 
-``` py linenums="84" title="examples/rossler/train_transformer.py"
+``` py linenums="77" title="examples/rossler/train_transformer.py"
 --8<--
-examples/rossler/train_transformer.py:84:89
+examples/rossler/train_transformer.py:77:82
 --8<--
 ```
 
@@ -234,9 +234,9 @@ In this case, the input and output of the Transformer model are vectors in the c
 
 Expressed in PaddleScience code as follows:
 
-``` py linenums="95" title="examples/rossler/train_transformer.py"
+``` py linenums="88" title="examples/rossler/train_transformer.py"
 --8<--
-examples/rossler/train_transformer.py:95:95
+examples/rossler/train_transformer.py:88:88
 --8<--
 ```
 
@@ -246,9 +246,9 @@ In addition to filling in `input_keys` and `output_keys`, the class `PhysformerG
 
 The learning rate method used in this case is `CosineWarmRestarts`, and the learning rate size is set to 0.001. The optimizer uses `Adam`, and gradient clipping uses Paddle's built-in `ClipGradByGlobalNorm` method. Expressed in PaddleScience code as follows:
 
-``` py linenums="97" title="examples/rossler/train_transformer.py"
+``` py linenums="90" title="examples/rossler/train_transformer.py"
 --8<--
-examples/rossler/train_transformer.py:97:104
+examples/rossler/train_transformer.py:90:97
 --8<--
 ```
 
@@ -256,9 +256,9 @@ examples/rossler/train_transformer.py:97:104
 
 During the training process, the training status of the current model will be evaluated using the validation set at certain training round intervals, and `SupervisedValidator` is needed to construct the validator. Expressed in PaddleScience code as follows:
 
-``` py linenums="107" title="examples/rossler/train_transformer.py"
+``` py linenums="100" title="examples/rossler/train_transformer.py"
 --8<--
-examples/rossler/train_transformer.py:107:132
+examples/rossler/train_transformer.py:100:125
 --8<--
 ```
 
@@ -268,15 +268,15 @@ In this case, the visualizer can be constructed to visualize the evaluation resu
 
 In this paper, the code for transforming the output data of the Transformer model to the physical state space is defined first:
 
-``` py linenums="34" title="examples/rossler/train_transformer.py"
+``` py linenums="32" title="examples/rossler/train_transformer.py"
 --8<--
-examples/rossler/train_transformer.py:34:52
+examples/rossler/train_transformer.py:32:50
 --8<--
 ```
 
-``` py linenums="63" title="examples/rossler/train_transformer.py"
+``` py linenums="56" title="examples/rossler/train_transformer.py"
 --8<--
-examples/rossler/train_transformer.py:63:64
+examples/rossler/train_transformer.py:56:57
 --8<--
 ```
 
@@ -284,9 +284,9 @@ It can be seen that the program first loads the trained Embedding model, and the
 
 After defining the above code, you can implement the construction of the visualizer code:
 
-``` py linenums="134" title="examples/rossler/train_transformer.py"
+``` py linenums="127" title="examples/rossler/train_transformer.py"
 --8<--
-examples/rossler/train_transformer.py:134:152
+examples/rossler/train_transformer.py:127:145
 --8<--
 ```
 
@@ -296,9 +296,9 @@ First use the dataset in `mse_validator` above for visualization, and also intro
 
 After completing the above settings, you only need to pass the instantiated objects to `ppsci.solver.Solver`, and then start training and evaluation.
 
-``` py linenums="154" title="examples/rossler/train_transformer.py"
+``` py linenums="147" title="examples/rossler/train_transformer.py"
 --8<--
-examples/rossler/train_transformer.py:154:172
+examples/rossler/train_transformer.py:147:160
 --8<--
 ```
 

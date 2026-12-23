@@ -289,7 +289,7 @@ ppsci/data/dataset/drivaernet_dataset.py:37:103
 
 ``` py linenums="106"
 --8<--
-ppsci/data/dataset/drivaernet_dataset.py:106:330
+ppsci/data/dataset/drivaernet_dataset.py:106:318
 --8<--
 ```
 
@@ -339,9 +339,9 @@ examples/drivaernet/drivaernet.py:34:58
 
 优化器是模型训练中的关键部分，用于通过梯度下降法（或其他算法）调整模型参数。在本场景中，使用了`Adam`和`SGD`优化器，并通过学习率调度器来动态调整学习率。
 
-``` py linenums="86"
+``` py linenums="92"
 --8<--
-examples/drivaernet/drivaernet.py:86:109
+examples/drivaernet/drivaernet.py:92:110
 --8<--
 ```
 
@@ -361,9 +361,9 @@ examples/drivaernet/drivaernet.py:60:81
 
 完成上述设置之后，只需要将上述实例化的对象按顺序传递给 `ppsci.solver.Solver`，然后启动训练、评估。
 
-``` py linenums="112"
+``` py linenums="113"
 --8<--
-examples/drivaernet/drivaernet.py:112:128
+examples/drivaernet/drivaernet.py:113:119
 --8<--
 ```
 
@@ -371,7 +371,7 @@ examples/drivaernet/drivaernet.py:112:128
 
 ``` py linenums="15" title="drivaernet.py"
 --8<--
-examples/drivaernet/drivaernet.py:15:200
+examples/drivaernet/drivaernet.py:15:190
 --8<--
 ```
 

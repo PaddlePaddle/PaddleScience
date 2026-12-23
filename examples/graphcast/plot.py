@@ -86,7 +86,6 @@ def plot_data(
     cols: int = 4,
     file: str = "result.png",
 ) -> Tuple[xarray.Dataset, matplotlib.colors.Normalize, str]:
-
     first_data = next(iter(data.values()))[0]
     max_steps = first_data.sizes.get("time", 1)
     assert all(max_steps == d.sizes.get("time", 1) for d, _, _ in data.values())

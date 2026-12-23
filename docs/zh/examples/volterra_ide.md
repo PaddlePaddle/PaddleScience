@@ -73,9 +73,9 @@ $$
 
 在上述问题中，我们确定了输入为 $x$，输出为 $u(x)$，因此我们使用，用 PaddleScience 代码表示如下：
 
-``` py linenums="39"
+``` py linenums="34"
 --8<--
-examples/ide/volterra_ide.py:39:40
+examples/ide/volterra_ide.py:34:35
 --8<--
 ```
 
@@ -85,9 +85,9 @@ examples/ide/volterra_ide.py:39:40
 
 Volterra_IDE 问题的积分域是 $a$ ~ $t$，其中 `a` 为固定常数 0，`t` 的范围为 0 ~ 5，因此可以使用PaddleScience 内置的一维几何 `TimeDomain` 作为计算域。
 
-``` py linenums="42"
+``` py linenums="37"
 --8<--
-examples/ide/volterra_ide.py:42:43
+examples/ide/volterra_ide.py:37:38
 --8<--
 ```
 
@@ -95,9 +95,9 @@ examples/ide/volterra_ide.py:42:43
 
 由于 Volterra_IDE 使用的是积分方程，因此可以直接使用 PaddleScience 内置的 `ppsci.equation.Volterra`，并指定所需的参数：积分下限 `a`、`t` 的离散取值点数 `num_points`、一维高斯积分点的个数 `quad_deg`、$K(t,s)$ 核函数 `kernel_func`、$u(t) - f(t)$ 等式右侧表达式 `func`。
 
-``` py linenums="45"
+``` py linenums="40"
 --8<--
-examples/ide/volterra_ide.py:45:61
+examples/ide/volterra_ide.py:40:56
 --8<--
 ```
 
@@ -109,9 +109,9 @@ examples/ide/volterra_ide.py:45:61
 
 由于等式左侧涉及到积分计算（实际采用高斯积分近似计算），因此在 0 ~ 5 区间内采样出多个 `t_i` 点后，还需要计算其用于高斯积分的点集，即对每一个 `(0,t_i)` 区间，都计算出一一对应的高斯积分点集 `quad_i` 和点权 `weight_i`。PaddleScience 将这一步作为输入数据的预处理，加入到代码中，如下所示
 
-``` py linenums="63"
+``` py linenums="58"
 --8<--
-examples/ide/volterra_ide.py:63:117
+examples/ide/volterra_ide.py:58:112
 --8<--
 ```
 
@@ -125,17 +125,17 @@ $$
 
 因此可以加入 `t=0` 时的初值条件，代码如下所示
 
-``` py linenums="119"
+``` py linenums="114"
 --8<--
-examples/ide/volterra_ide.py:119:137
+examples/ide/volterra_ide.py:114:132
 --8<--
 ```
 
 在微分方程约束、初值约束构建完毕之后，以我们刚才的命名为关键字，封装到一个字典中，方便后续访问。
 
-``` py linenums="138"
+``` py linenums="133"
 --8<--
-examples/ide/volterra_ide.py:138:142
+examples/ide/volterra_ide.py:133:137
 --8<--
 ```
 
@@ -143,9 +143,9 @@ examples/ide/volterra_ide.py:138:142
 
 接下来我们需要指定训练轮数和学习率，此处我们按实验经验，让 `L-BFGS` 优化器进行一轮优化即可，但一轮优化内的 `max_iters` 数可以设置为一个较大的一个数 `15000`。
 
-``` yaml linenums="39"
+``` yaml linenums="42"
 --8<--
-examples/ide/conf/volterra_ide.yaml:39:57
+examples/ide/conf/volterra_ide.yaml:42:60
 --8<--
 ```
 
@@ -153,9 +153,9 @@ examples/ide/conf/volterra_ide.yaml:39:57
 
 训练过程会调用优化器来更新模型参数，此处选择较为常用的 `LBFGS` 优化器。
 
-``` py linenums="144"
+``` py linenums="139"
 --8<--
-examples/ide/volterra_ide.py:144:145
+examples/ide/volterra_ide.py:139:140
 --8<--
 ```
 
@@ -163,9 +163,9 @@ examples/ide/volterra_ide.py:144:145
 
 在训练过程中通常会按一定轮数间隔，用验证集（测试集）评估当前模型的训练情况，因此使用 `ppsci.validate.GeometryValidator` 构建评估器。
 
-``` py linenums="147"
+``` py linenums="142"
 --8<--
-examples/ide/volterra_ide.py:147:161
+examples/ide/volterra_ide.py:142:156
 --8<--
 ```
 
@@ -177,9 +177,9 @@ examples/ide/volterra_ide.py:147:161
 
 完成上述设置之后，只需要将上述实例化的对象按顺序传递给 `ppsci.solver.Solver`，然后启动训练。
 
-``` py linenums="163"
+``` py linenums="158"
 --8<--
-examples/ide/volterra_ide.py:163:181
+examples/ide/volterra_ide.py:158:169
 --8<--
 ```
 
@@ -187,9 +187,9 @@ examples/ide/volterra_ide.py:163:181
 
 在模型训练完毕之后，我们可以手动构造 0 ~ 5 区间内均匀 100 个点，作为评估的积分上限 `t` 进行预测，并可视化结果。
 
-``` py linenums="183"
+``` py linenums="171"
 --8<--
-examples/ide/volterra_ide.py:183:194
+examples/ide/volterra_ide.py:171:182
 --8<--
 ```
 

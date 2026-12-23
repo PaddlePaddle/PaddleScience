@@ -10,11 +10,14 @@ defaults:
 
 hydra:
   run:
-    # dynamic output directory according to running time and override name
-    dir: outputs_VIV/${now:%Y-%m-%d}/${now:%H-%M-%S}/${hydra.job.override_dirname}
+    # shared output directory for Hydra and Solver
+    dir: './output/'
   job:
     name: ${mode} # name of logfile
     chdir: false # keep current working directory unchanged
+  callbacks:
+    init_callback:
+      _target_: ppsci.utils.callbacks.InitCallback
   sweep:
     # output directory for multirun
     dir: ${hydra.run.dir}
@@ -23,7 +26,7 @@ hydra:
 # general settings
 mode: train # running mode: train/eval
 output_dir: ${hydra:run.dir}
-log_freq: 20
+log_freq: 10
 DATASET: "flatvel-a"
 DATASET_CONFIG: "./dataset_config.json"
 file_size: null
@@ -94,3 +97,4 @@ EVAL:
   use_shared_memory: true
   num_workers: 16
   pretrained_model_path: null
+  eval_with_no_grad: false

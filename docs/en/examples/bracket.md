@@ -318,7 +318,7 @@ After completing the above settings, you only need to pass the instantiated obje
 
 ``` py linenums="324"
 --8<--
-examples/bracket/bracket.py:324:351
+examples/bracket/bracket.py:324:341
 --8<--
 ```
 

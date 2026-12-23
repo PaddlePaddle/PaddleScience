@@ -63,9 +63,9 @@ EPNN 参数 `input_keys` 是输入字段名，`output_keys` 是输出字段名�
 
 本案例涉及读取数据生成，如下所示
 
-``` py linenums="36"
+``` py linenums="28"
 --8<--
-examples/epnn/epnn.py:36:41
+examples/epnn/epnn.py:28:33
 --8<--
 ```
 
@@ -81,9 +81,9 @@ examples/epnn/functions.py:306:321
 
 设置训练数据集和损失计算函数，返回字段，代码如下所示：
 
-``` py linenums="63"
+``` py linenums="55"
 --8<--
-examples/epnn/epnn.py:63:86
+examples/epnn/epnn.py:55:78
 --8<--
 ```
 
@@ -105,9 +105,9 @@ examples/epnn/epnn.py:63:86
 
 与约束同理，本问题使用 `ppsci.validate.SupervisedValidator` 构建评估器，参数含义也与[约束构建](#33)类似，唯一的区别是评价指标 `metric`。代码如下所示：
 
-``` py linenums="88"
+``` py linenums="80"
 --8<--
-examples/epnn/epnn.py:88:103
+examples/epnn/epnn.py:80:95
 --8<--
 ```
 
@@ -115,9 +115,9 @@ examples/epnn/epnn.py:88:103
 
 接下来我们需要指定训练轮数，此处我们按实验经验，使用 10000 轮训练轮数。iters_per_epoch 为 1。
 
-``` yaml linenums="40"
+``` yaml linenums="43"
 --8<--
-examples/epnn/conf/epnn.yaml:40:41
+examples/epnn/conf/epnn.yaml:43:44
 --8<--
 ```
 
@@ -135,17 +135,17 @@ examples/epnn/functions.py:395:404
 
 然后对增加的 gkratio 参数，需要再设置优化器。
 
-``` py linenums="406"
+``` py linenums="410"
 --8<--
-examples/epnn/functions.py:406:413
+examples/epnn/functions.py:410:413
 --8<--
 ```
 
 优化器按顺序优化，代码汇总为：
 
-``` py linenums="395"
+``` py linenums="410"
 --8<--
-examples/epnn/functions.py:395:413
+examples/epnn/functions.py:410:429
 --8<--
 ```
 
@@ -157,9 +157,9 @@ examples/epnn/functions.py:395:413
 
 相关的自定义 loss 函数使用 `MAELoss` 计算，代码为
 
-``` py linenums="114"
+``` py linenums="118"
 --8<--
-examples/epnn/functions.py:114:126
+examples/epnn/functions.py:118:126
 --8<--
 ```
 
@@ -167,25 +167,25 @@ examples/epnn/functions.py:114:126
 
 完成上述设置之后，只需要将上述实例化的对象按顺序传递给 `ppsci.solver.Solver`。
 
-``` py linenums="106"
+``` py linenums="98"
 --8<--
-examples/epnn/epnn.py:106:118
+examples/epnn/epnn.py:98:104
 --8<--
 ```
 
 模型训练时设置 eval_during_train 为 True，将在每次训练后评估。
 
-``` yaml linenums="43"
+``` yaml linenums="47"
 --8<--
-examples/epnn/conf/epnn.yaml:43:43
+examples/epnn/conf/epnn.yaml:47:47
 --8<--
 ```
 
 最后启动训练即可：
 
-``` py linenums="121"
+``` py linenums="107"
 --8<--
-examples/epnn/epnn.py:121:121
+examples/epnn/epnn.py:107:107
 --8<--
 ```
 

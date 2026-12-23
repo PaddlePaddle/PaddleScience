@@ -93,9 +93,9 @@ OpenFWI一共12份数据集，共分成了四类：Vel Family、Fault Family、S
 由于一份数据集由120个数据文件组成，传入所有文件路径是很麻烦的。为了方便读取数据，可以将所有路径打包成一个文本文件。通过依次解析其中的路径，从而读取所有数据。由于这种特殊的读取方式，我们无法使用PaddleScience内置的dataset API，所以自定义了`ppsci.data.dataset.FWIDataset`。
 
 下面给出dataloader的配置代码：
-``` py linenums="120"
+``` py linenums="121"
 --8<--
-examples/velocityGAN/velocityGAN.py:120:141
+examples/velocityGAN/velocityGAN.py:121:142
 --8<--
 ```
 其中，`dataset`使用我们自定义的`FWIDataset`，`anno`传入的是文本文件的路径，它包含了所有数据文件的路径。
@@ -106,16 +106,16 @@ examples/velocityGAN/velocityGAN.py:120:141
 
 模型的构建代码如下：
 
-``` py linenums="112"
+``` py linenums="113"
 --8<--
-examples/velocityGAN/velocityGAN.py:112:114
+examples/velocityGAN/velocityGAN.py:113:115
 --8<--
 ```
 
 参数配置如下：
-``` yaml linenums="41"
+``` yaml linenums="44"
 --8<--
-examples/velocityGAN/conf/velocityGAN.yaml:41:58
+examples/velocityGAN/conf/velocityGAN.yaml:44:61
 --8<--
 ```
 
@@ -158,9 +158,9 @@ examples/velocityGAN/functions.py:80:80
 
 构建代码如下：
 
-``` py linenums="143"
+``` py linenums="144"
 --8<--
-examples/velocityGAN/velocityGAN.py:143:158
+examples/velocityGAN/velocityGAN.py:144:159
 --8<--
 ```
 
@@ -172,9 +172,9 @@ examples/velocityGAN/velocityGAN.py:143:158
 
 VelocityGAN使用AdamW优化器，可直接调用`ppsci.optimizer.AdamW`构建，代码如下：
 
-``` py linenums="160"
+``` py linenums="161"
 --8<--
-examples/velocityGAN/velocityGAN.py:160:165
+examples/velocityGAN/velocityGAN.py:161:166
 --8<--
 ```
 
@@ -182,17 +182,17 @@ examples/velocityGAN/velocityGAN.py:160:165
 
 将构建好的模型、约束、优化器和其它参数传递给 `ppsci.solver.Solver`。
 
-``` py linenums="167"
+``` py linenums="168"
 --8<--
-examples/velocityGAN/velocityGAN.py:167:184
+examples/velocityGAN/velocityGAN.py:168:203
 --8<--
 ```
 
 ### 3.8 模型训练
 
-``` py linenums="186"
+``` py linenums="205"
 --8<--
-examples/velocityGAN/velocityGAN.py:186:190
+examples/velocityGAN/velocityGAN.py:205:209
 --8<--
 ```
 
@@ -213,9 +213,9 @@ examples/velocityGAN/functions.py:199:312
 
 本案例使用`ppsci.validate.SupervisedValidator`构建评估器。
 
-``` py linenums="56"
+``` py linenums="57"
 --8<--
-examples/velocityGAN/velocityGAN.py:56:68
+examples/velocityGAN/velocityGAN.py:57:69
 --8<--
 ```
 
@@ -223,9 +223,9 @@ examples/velocityGAN/velocityGAN.py:56:68
 
 将模型、评估器和权重路径传递给`ppsci.solver.Solver`后，通过`solver.eval()`启动评估。
 
-``` py linenums="70"
+``` py linenums="71"
 --8<--
-examples/velocityGAN/velocityGAN.py:70:78
+examples/velocityGAN/velocityGAN.py:71:79
 --8<--
 ```
 
@@ -233,9 +233,9 @@ examples/velocityGAN/velocityGAN.py:70:78
 
 评估完成后，我们以图片的形式对结果进行可视化，代码如下：
 
-``` py linenums="80"
+``` py linenums="81"
 --8<--
-examples/velocityGAN/velocityGAN.py:80:94
+examples/velocityGAN/velocityGAN.py:81:95
 --8<--
 ```
 

@@ -118,9 +118,9 @@ examples/phygeonet/heat_equation.py:23:23
 
 Among them, the parameters required to build the model can be obtained from the corresponding configuration file.
 
-``` yaml linenums="34"
+``` yaml linenums="35"
 --8<--
-examples/phygeonet/conf/heat_equation.yaml:34:43
+examples/phygeonet/conf/heat_equation.yaml:35:44
 --8<--
 ```
 
@@ -138,9 +138,9 @@ examples/phygeonet/heat_equation.py:15:21
 
 This article is a forced boundary constraint. During training, the corresponding output transformation function is used to calculate the differential of the output result of the model.
 
-``` py linenums="50"
+``` py linenums="54"
 --8<--
-examples/phygeonet/heat_equation.py:50:79
+examples/phygeonet/heat_equation.py:54:83
 --8<--
 ```
 
@@ -150,7 +150,7 @@ Construct corresponding constraint conditions. Since the boundary constraint is 
 
 ``` py linenums="28"
 --8<--
-examples/phygeonet/heat_equation.py:28:48
+examples/phygeonet/heat_equation.py:28:49
 --8<--
 ```
 
@@ -168,17 +168,17 @@ examples/phygeonet/heat_equation.py:25:25
 
 After completing the above settings, you only need to pass the instantiated objects to `ppsci.solver.Solver`.
 
-``` py linenums="82"
+``` py linenums="83"
 --8<--
-examples/phygeonet/heat_equation.py:82:89
+examples/phygeonet/heat_equation.py:83:89
 --8<--
 ```
 
 Finally start training:
 
-``` py linenums="90"
+``` py linenums="89"
 --8<--
-examples/phygeonet/heat_equation.py:90:90
+examples/phygeonet/heat_equation.py:89:89
 --8<--
 ```
 
@@ -186,9 +186,9 @@ examples/phygeonet/heat_equation.py:90:90
 
 After the model training is completed, the evaluate() function can be used to evaluate and visualize the trained model.
 
-``` py linenums="94"
+``` py linenums="93"
 --8<--
-examples/phygeonet/heat_equation.py:94:151
+examples/phygeonet/heat_equation.py:93:150
 --8<--
 ```
 

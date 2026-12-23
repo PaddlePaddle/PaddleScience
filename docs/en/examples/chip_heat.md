@@ -250,7 +250,7 @@ After completing the above settings, you only need to pass the instantiated obje
 
 ``` py linenums="497"
 --8<--
-examples/chip_heat/chip_heat.py:497:513
+examples/chip_heat/chip_heat.py:497:508
 --8<--
 ```
 
@@ -258,9 +258,9 @@ examples/chip_heat/chip_heat.py:497:513
 
 Finally, prediction and visualization are performed on the given visualization area. The visualization data is a two-dimensional point set in the area. At each coordinate $(x, y)$, the corresponding temperature value $T$ is plotted. Here we plot the image of $T$ change on the area. At the same time, different boundary types, random heat source distribution $S(x)$ and boundary function $Q(x)$ can be set as needed. The code is as follows:
 
-``` py linenums="514"
+``` py linenums="509"
 --8<--
-examples/chip_heat/chip_heat.py:514:535
+examples/chip_heat/chip_heat.py:509:530
 --8<--
 ```
 

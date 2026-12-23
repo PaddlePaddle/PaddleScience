@@ -144,9 +144,9 @@ $$
 
 In the above formula, $f$ is the MLP model itself, expressed in PaddleScience code as follows:
 
-``` py linenums="30"
+``` py linenums="23"
 --8<--
-examples/ldc/ldc2d_unsteady_Re10.py:30:31
+examples/ldc/ldc2d_unsteady_Re10.py:23:24
 --8<--
 ```
 
@@ -158,9 +158,9 @@ Next, by specifying the number of layers, number of neurons, and activation func
 
 Since 2D-LDC uses the 2D transient form of the Navier-Stokes equations, the built-in `NavierStokes` in PaddleScience can be used directly.
 
-``` py linenums="33"
+``` py linenums="26"
 --8<--
-examples/ldc/ldc2d_unsteady_Re10.py:33:34
+examples/ldc/ldc2d_unsteady_Re10.py:26:27
 --8<--
 ```
 
@@ -171,9 +171,9 @@ When instantiating the `NavierStokes` class, necessary parameters need to be spe
 In this paper, the 2D-LDC problem acts on a two-dimensional rectangular region with diagonals [-0.05, -0.05] and [0.05, 0.05], and the time domain is 16 moments [0.0, 0.1, ..., 1.4, 1.5].
 Therefore, the built-in spatial geometry `Rectangle` and time domain `TimeDomain` in PaddleScience can be used directly to combine into a time-space `TimeXGeometry` computational domain.
 
-``` py linenums="36"
+``` py linenums="29"
 --8<--
-examples/ldc/ldc2d_unsteady_Re10.py:36:44
+examples/ldc/ldc2d_unsteady_Re10.py:29:37
 --8<--
 ```
 
@@ -227,9 +227,9 @@ Next, use the built-in `InteriorConstraint` and `BoundaryConstraint` in PaddleSc
 
 Before defining constraints, the number of sampling points for each constraint needs to be specified, which indicates the quantity of sampling data for a certain constraint in its corresponding computational domain, as well as specifying general sampling configurations.
 
-``` py linenums="46"
+``` py linenums="39"
 --8<--
-examples/ldc/ldc2d_unsteady_Re10.py:46:58
+examples/ldc/ldc2d_unsteady_Re10.py:39:51
 --8<--
 ```
 
@@ -281,9 +281,9 @@ The sampling point and loss function configurations are similar to `InteriorCons
 
 Since `BoundaryConstraint` samples on all boundaries by default, and we need to apply constraints to the four boundaries separately, we need to further refine the four boundaries by setting the `criteria` parameter. For example, the top boundary is the boundary point set that meets $y = 0.05$.
 
-``` py linenums="71"
+``` py linenums="64"
 --8<--
-examples/ldc/ldc2d_unsteady_Re10.py:71:106
+examples/ldc/ldc2d_unsteady_Re10.py:64:99
 --8<--
 ```
 
@@ -291,17 +291,17 @@ examples/ldc/ldc2d_unsteady_Re10.py:71:106
 
 Finally, we also need to apply N-S equation constraints to the internal points of the rectangle at time $t=t_0$, the code is as follows:
 
-``` py linenums="107"
+``` py linenums="100"
 --8<--
-examples/ldc/ldc2d_unsteady_Re10.py:107:115
+examples/ldc/ldc2d_unsteady_Re10.py:100:108
 --8<--
 ```
 
 After the differential equation constraints, boundary constraints, and initial value constraints are constructed, encapsulate them into a dictionary with the name we just named as the keyword for subsequent access.
 
-``` py linenums="116"
+``` py linenums="109"
 --8<--
-examples/ldc/ldc2d_unsteady_Re10.py:116:124
+examples/ldc/ldc2d_unsteady_Re10.py:109:117
 --8<--
 ```
 
@@ -309,9 +309,9 @@ examples/ldc/ldc2d_unsteady_Re10.py:116:124
 
 Next, you need to specify the number of training epochs in the configuration file. Here, based on experimental experience, 20,000 training epochs and Cosine decay learning rate with warmup are used.
 
-``` yaml linenums="40"
+``` yaml linenums="43"
 --8<--
-examples/ldc/conf/ldc2d_unsteady_Re10.yaml:40:43
+examples/ldc/conf/ldc2d_unsteady_Re10.yaml:43:46
 --8<--
 ```
 
@@ -319,9 +319,9 @@ examples/ldc/conf/ldc2d_unsteady_Re10.yaml:40:43
 
 The training process will call the optimizer to update model parameters. Here, the commonly used `Adam` optimizer is selected.
 
-``` py linenums="132"
+``` py linenums="125"
 --8<--
-examples/ldc/ldc2d_unsteady_Re10.py:132:133
+examples/ldc/ldc2d_unsteady_Re10.py:125:126
 --8<--
 ```
 
@@ -329,9 +329,9 @@ examples/ldc/ldc2d_unsteady_Re10.py:132:133
 
 Usually during the training process, the training status of the current model is evaluated using the validation set (test set) at a certain epoch interval, so `ppsci.validate.GeometryValidator` is used to construct the validator.
 
-``` py linenums="135"
+``` py linenums="128"
 --8<--
-examples/ldc/ldc2d_unsteady_Re10.py:135:153
+examples/ldc/ldc2d_unsteady_Re10.py:128:146
 --8<--
 ```
 
@@ -353,9 +353,9 @@ During model evaluation, if the evaluation result is data that can be visualized
 
 The output data in this article is a two-dimensional point set within a region. The coordinates at each moment $t$ are $(x^t_i,y^t_i)$, and the corresponding values are $(u^t_i, v^t_i, p^t_i)$. Therefore, we only need to save the evaluation output data as 16 **vtu format** files by time, and finally open them with visualization software to view. The code is as follows:
 
-``` py linenums="155"
+``` py linenums="148"
 --8<--
-examples/ldc/ldc2d_unsteady_Re10.py:155:186
+examples/ldc/ldc2d_unsteady_Re10.py:148:179
 --8<--
 ```
 
@@ -363,9 +363,9 @@ examples/ldc/ldc2d_unsteady_Re10.py:155:186
 
 After completing the above settings, pass the instantiated objects to `ppsci.solver.Solver` in sequence, and then start training, evaluation, and visualization.
 
-``` py linenums="188"
+``` py linenums="181"
 --8<--
-examples/ldc/ldc2d_unsteady_Re10.py:188:209
+examples/ldc/ldc2d_unsteady_Re10.py:181:197
 --8<--
 ```
 

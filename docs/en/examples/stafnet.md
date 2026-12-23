@@ -147,9 +147,9 @@ examples/stafnet/stafnet.py:55:55
 
 Since this problem is a time series prediction problem, `psci.loss.MAELoss('mean')` built in PaddleScience can be used as the loss function for the training process. At the same time, stochastic gradient descent is selected to optimize the network. After completing the above settings, just pass the above instantiated objects to `ppsci.solver.Solver` in order, and then start training. Specific code is as follows:
 
-``` py linenums="66" title="examples/stafnet/stafnet.py"
+``` py linenums="65" title="examples/stafnet/stafnet.py"
 --8<--
-examples/stafnet/stafnet.py:66:82
+examples/stafnet/stafnet.py:65:75
 --8<--
 ```
 

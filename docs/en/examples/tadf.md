@@ -134,7 +134,7 @@ After completing the above settings, you only need to pass the instantiated obje
 
 ``` py linenums="127" title="examples/tadf/TADF_angle/angle_model.py"
 --8<--
-examples/tadf/TADF_angle/angle_model.py:127:137
+examples/tadf/TADF_angle/angle_model.py:127:135
 --8<--
 ```
 

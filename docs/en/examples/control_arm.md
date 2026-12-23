@@ -120,15 +120,15 @@ Where $(x,y,z)$ is the input position coordinate point, $(u,v,w)$ is the strain 
 
 The inner surface of the left ring of the structure is subjected to a uniformly distributed uniform stress of magnitude $0.0025$ along the positive z-axis direction. Other parameters include elastic modulus $E=1$, Poisson's ratio $\nu=0.3$. The goal is to solve 9 physical quantities $u$, $v$, $w$, $\sigma_{xx}$, $\sigma_{yy}$, $\sigma_{zz}$, $\sigma_{xy}$, $\sigma_{xz}$, $\sigma_{yz}$ at each point on the surface of the metal part. The constant definition code is as follows:
 
-``` yaml linenums="28"
+``` yaml linenums="31"
 --8<--
-examples/control_arm/conf/forward_analysis.yaml:28:32
+examples/control_arm/conf/forward_analysis.yaml:31:35
 --8<--
 ```
 
-``` py linenums="32"
+``` py linenums="27"
 --8<--
-examples/control_arm/forward_analysis.py:32:34
+examples/control_arm/forward_analysis.py:27:29
 --8<--
 ```
 
@@ -158,9 +158,9 @@ $$
 
 In the above formula, $f$ is the strain model `disp_net`, and $g$ is the stress model `stress_net`. Since they share the input, after defining these two network models in PaddleScience respectively, `ppsci.arch.ModelList` is used for encapsulation. Expressed in PaddleScience code as follows:
 
-``` py linenums="20"
+``` py linenums="15"
 --8<--
-examples/control_arm/forward_analysis.py:20:24
+examples/control_arm/forward_analysis.py:15:19
 --8<--
 ```
 
@@ -168,9 +168,9 @@ examples/control_arm/forward_analysis.py:20:24
 
 The linear elasticity equation can use `LinearElasticity` built in PaddleScience.
 
-``` py linenums="36"
+``` py linenums="31"
 --8<--
-examples/control_arm/forward_analysis.py:36:41
+examples/control_arm/forward_analysis.py:31:36
 --8<--
 ```
 
@@ -186,9 +186,9 @@ The geometric area of this problem is specified by the stl file. Follow the "Mod
 
 Then use PaddleScience's built-in STL geometry class `ppsci.geometry.Mesh` to read and parse the geometric file, obtain the computational domain, and obtain the geometric structure boundary:
 
-``` py linenums="43"
+``` py linenums="38"
 --8<--
-examples/control_arm/forward_analysis.py:43:47
+examples/control_arm/forward_analysis.py:38:42
 --8<--
 ```
 
@@ -196,9 +196,9 @@ examples/control_arm/forward_analysis.py:43:47
 
 Next, you need to specify the number of training epochs in the configuration file. Here, based on experimental experience, 2000 training epochs are used, with 1000 optimization steps per epoch.
 
-``` yaml linenums="61"
+``` yaml linenums="64"
 --8<--
-examples/control_arm/conf/forward_analysis.yaml:61:63
+examples/control_arm/conf/forward_analysis.yaml:64:66
 --8<--
 ```
 
@@ -206,9 +206,9 @@ examples/control_arm/conf/forward_analysis.yaml:61:63
 
 The training process will call the optimizer to update model parameters. Here, the more commonly used `Adam` optimizer is selected, and the ExponentialDecay learning rate adjustment strategy commonly used in machine learning is used together.
 
-``` py linenums="26"
+``` py linenums="21"
 --8<--
-examples/control_arm/forward_analysis.py:26:30
+examples/control_arm/forward_analysis.py:21:25
 --8<--
 ```
 
@@ -216,9 +216,9 @@ examples/control_arm/forward_analysis.py:26:30
 
 This problem involves a total of 4 constraints, which are the constraint of the inner surface of the left ring being stressed, the constraint of the inner surfaces of the two right rings being fixed, the constraint of the structural surface boundary conditions, and the constraint of the internal points of the structure. Before constructing specific constraints, data reading configuration can be constructed first, so that this configuration can be reused when constructing multiple constraints later.
 
-``` py linenums="49"
+``` py linenums="44"
 --8<--
-examples/control_arm/forward_analysis.py:49:59
+examples/control_arm/forward_analysis.py:44:54
 --8<--
 ```
 
@@ -226,9 +226,9 @@ examples/control_arm/forward_analysis.py:49:59
 
 Taking `InteriorConstraint` acting on internal points of the structure as an example, the code is as follows:
 
-``` py linenums="102"
+``` py linenums="97"
 --8<--
-examples/control_arm/forward_analysis.py:102:138
+examples/control_arm/forward_analysis.py:97:133
 --8<--
 ```
 
@@ -242,7 +242,7 @@ The fourth parameter is the sampling configuration on the computational domain. 
 
 ``` yaml linenums="79"
 --8<--
-examples/control_arm/conf/forward_analysis.yaml:79:79
+examples/control_arm/conf/forward_analysis.yaml:79:84
 --8<--
 ```
 
@@ -258,33 +258,33 @@ The eighth parameter is the name of the constraint condition. Each constraint co
 
 The inner surface of the left ring of the structure is stressed, and each point on it is subjected to a uniformly distributed load. Referring to [2. Problem Definition](#2-problem-definition), the magnitude is stored in parameter $T$. Actually, it is a load in the negative x direction with a magnitude of $0.0025$, and the stress in other directions is 0. There are the following boundary constraint conditions:
 
-``` py linenums="62"
+``` py linenums="57"
 --8<--
-examples/control_arm/forward_analysis.py:62:74
+examples/control_arm/forward_analysis.py:57:69
 --8<--
 ```
 
 The inner surfaces of the two right rings of the structure are fixed, so the deformation of points on them in three directions is 0. Therefore, there are the following boundary constraint conditions:
 
-``` py linenums="75"
+``` py linenums="70"
 --8<--
-examples/control_arm/forward_analysis.py:75:88
+examples/control_arm/forward_analysis.py:70:83
 --8<--
 ```
 
 The surface of the structure is not subjected to any load, that is, the internal forces in three directions are balanced and the resultant force is 0. There are the following boundary constraint conditions:
 
-``` py linenums="89"
+``` py linenums="84"
 --8<--
-examples/control_arm/forward_analysis.py:89:101
+examples/control_arm/forward_analysis.py:84:96
 --8<--
 ```
 
 After the equation constraint and boundary constraint are constructed, encapsulate them into a dictionary with the names just given as keys for subsequent access.
 
-``` py linenums="144"
+``` py linenums="139"
 --8<--
-examples/control_arm/forward_analysis.py:144:150
+examples/control_arm/forward_analysis.py:139:145
 --8<--
 ```
 
@@ -294,9 +294,9 @@ During model evaluation, if the evaluation result is data that can be visualized
 
 The input data of the visualizer is generated by calling PaddleScience's API `sample_interior`, and the output data is the corresponding 9 predicted physical quantities. By setting `ppsci.visualize.VisualizerVtu`, the evaluated output data can be saved as a **vtu format** file, which can be viewed by visualization software finally.
 
-``` py linenums="152"
+``` py linenums="147"
 --8<--
-examples/control_arm/forward_analysis.py:152:184
+examples/control_arm/forward_analysis.py:147:179
 --8<--
 ```
 
@@ -304,31 +304,31 @@ examples/control_arm/forward_analysis.py:152:184
 
 After completing the above settings, you only need to pass the instantiated objects to `ppsci.solver.Solver` in order, and then start training.
 
-``` py linenums="186"
+``` py linenums="181"
 --8<--
-examples/control_arm/forward_analysis.py:186:208
+examples/control_arm/forward_analysis.py:181:193
 --8<--
 ```
 
 After training, calling `ppsci.solver.Solver.plot_loss_history` can plot the `loss` during training:
 
-``` py linenums="210"
+``` py linenums="195"
 --8<--
-examples/control_arm/forward_analysis.py:210:211
+examples/control_arm/forward_analysis.py:195:196
 --8<--
 ```
 
 In addition, this case provides parallel training settings. Note that after turning on data parallelism, the learning rate should be increased to `original learning rate * number of parallel cards` to ensure training effect. For details, please refer to [User Guide 2.1.1 Data Parallelism](../user_guide.md).
 
-``` py linenums="17"
+``` py linenums="12"
 --8<--
-examples/control_arm/forward_analysis.py:17:18
+examples/control_arm/forward_analysis.py:12:13
 --8<--
 ```
 
-``` py linenums="140"
+``` py linenums="135"
 --8<--
-examples/control_arm/forward_analysis.py:140:142
+examples/control_arm/forward_analysis.py:135:137
 --8<--
 ```
 
@@ -338,9 +338,9 @@ After training is completed or pretrained model is downloaded, perform model eva
 
 The evaluation and visualization process does not require optimizer construction, etc., only model, computational domain, validator (not included in this case), visualizer need to be constructed, and then passed to `ppsci.solver.Solver` in order to start evaluation and visualization.
 
-``` py linenums="214"
+``` py linenums="199"
 --8<--
-examples/control_arm/forward_analysis.py:214:281
+examples/control_arm/forward_analysis.py:199:257
 --8<--
 ```
 
@@ -363,9 +363,9 @@ In the above formula, $f$ is the model `inverse_lambda_net` for solving $\lambda
 
 Since the above two models share input with `disp_net` and `stress_net`, a total of four models, after defining these four network models in PaddleScience respectively, `ppsci.arch.ModelList` is used for encapsulation. Expressed in PaddleScience code as follows:
 
-``` py linenums="16"
+``` py linenums="10"
 --8<--
-examples/control_arm/inverse_parameter.py:16:27
+examples/control_arm/inverse_parameter.py:10:21
 --8<--
 ```
 
@@ -373,9 +373,9 @@ examples/control_arm/inverse_parameter.py:16:27
 
 The linear elasticity equation can use `LinearElasticity` built in PaddleScience.
 
-``` py linenums="35"
+``` py linenums="29"
 --8<--
-examples/control_arm/inverse_parameter.py:35:40
+examples/control_arm/inverse_parameter.py:29:34
 --8<--
 ```
 
@@ -391,9 +391,9 @@ The geometric area of this problem is specified by the stl file. Follow the "Mod
 
 Then use PaddleScience's built-in STL geometry class `ppsci.geometry.Mesh` to read and parse the geometric file, obtain the computational domain, and obtain the geometric structure boundary:
 
-``` py linenums="42"
+``` py linenums="36"
 --8<--
-examples/control_arm/inverse_parameter.py:42:48
+examples/control_arm/inverse_parameter.py:36:42
 --8<--
 ```
 
@@ -401,9 +401,9 @@ examples/control_arm/inverse_parameter.py:42:48
 
 Next, you need to specify the number of training epochs in the configuration file. Here, based on experimental experience, 100 training epochs are used, with 100 optimization steps per epoch.
 
-``` yaml linenums="73"
+``` yaml linenums="76"
 --8<--
-examples/control_arm/conf/inverse_parameter.yaml:73:75
+examples/control_arm/conf/inverse_parameter.yaml:76:78
 --8<--
 ```
 
@@ -413,9 +413,9 @@ Since the role of `disp_net` and `stress_net` models is only to provide values o
 
 The training process will call the optimizer to update model parameters. Here, the more commonly used `Adam` optimizer is selected, and the `ExponentialDecay` learning rate adjustment strategy commonly used in machine learning is used together.
 
-``` py linenums="29"
+``` py linenums="23"
 --8<--
-examples/control_arm/inverse_parameter.py:29:33
+examples/control_arm/inverse_parameter.py:23:27
 --8<--
 ```
 
@@ -423,9 +423,9 @@ examples/control_arm/inverse_parameter.py:29:33
 
 This problem involves a total of 1 constraint, which is the constraint `InteriorConstraint` of internal points of the structure.
 
-``` py linenums="50"
+``` py linenums="44"
 --8<--
-examples/control_arm/inverse_parameter.py:50:83
+examples/control_arm/inverse_parameter.py:44:77
 --8<--
 ```
 
@@ -437,9 +437,9 @@ The third parameter is the computational domain on which the constraint equation
 
 The fourth parameter is the sampling configuration on the computational domain. Here, `batch_size` is set to:
 
-``` yaml linenums="88"
+``` yaml linenums="91"
 --8<--
-examples/control_arm/conf/inverse_parameter.yaml:88:88
+examples/control_arm/conf/inverse_parameter.yaml:91:93
 --8<--
 ```
 
@@ -451,9 +451,9 @@ The seventh parameter is the name of the constraint condition. Each constraint c
 
 After the constraint is constructed, encapsulate it into a dictionary with the names just given as keys for subsequent access.
 
-``` py linenums="84"
+``` py linenums="78"
 --8<--
-examples/control_arm/inverse_parameter.py:84:84
+examples/control_arm/inverse_parameter.py:78:78
 --8<--
 ```
 
@@ -461,9 +461,9 @@ examples/control_arm/inverse_parameter.py:84:84
 
 In the training process, the training status of the current model is usually evaluated using the validation set (test set) at a certain epoch interval. Since we use the pretrained model of the forward problem to provide data, the value of `label` is known to be approximately $\lambda=0.57692$ and $\mu=0.38462$. Wrap it into a dictionary and pass it to `ppsci.validate.GeometryValidator` to construct the validator and encapsulate it.
 
-``` py linenums="86"
+``` py linenums="80"
 --8<--
-examples/control_arm/inverse_parameter.py:86:113
+examples/control_arm/inverse_parameter.py:80:107
 --8<--
 ```
 
@@ -473,9 +473,9 @@ During model evaluation, if the evaluation result is data that can be visualized
 
 The input data of the visualizer is generated by calling PaddleScience's API `sample_interior`, and the output data is the physical quantities predicted by $\lambda$ and $\mu$. By setting `ppsci.visualize.VisualizerVtu`, the evaluated output data can be saved as a **vtu format** file, which can be viewed by visualization software finally.
 
-``` py linenums="115"
+``` py linenums="109"
 --8<--
-examples/control_arm/inverse_parameter.py:115:140
+examples/control_arm/inverse_parameter.py:109:134
 --8<--
 ```
 
@@ -483,17 +483,17 @@ examples/control_arm/inverse_parameter.py:115:140
 
 After completing the above settings, you only need to pass the instantiated objects to `ppsci.solver.Solver` in order, and then start training.
 
-``` py linenums="142"
+``` py linenums="136"
 --8<--
-examples/control_arm/inverse_parameter.py:142:165
+examples/control_arm/inverse_parameter.py:136:149
 --8<--
 ```
 
 After training, calling `ppsci.solver.Solver.plot_loss_history` can plot the `loss` during training:
 
-``` py linenums="167"
+``` py linenums="151"
 --8<--
-examples/control_arm/inverse_parameter.py:167:168
+examples/control_arm/inverse_parameter.py:151:152
 --8<--
 ```
 
@@ -503,9 +503,9 @@ After training is completed or pretrained model is downloaded, perform model eva
 
 The evaluation and visualization process does not require optimizer construction, etc., only model, computational domain, validator (not included in this case), visualizer need to be constructed, and then passed to `ppsci.solver.Solver` in order to start evaluation and visualization.
 
-``` py linenums="171"
+``` py linenums="155"
 --8<--
-examples/control_arm/inverse_parameter.py:171:265
+examples/control_arm/inverse_parameter.py:155:240
 --8<--
 ```
 

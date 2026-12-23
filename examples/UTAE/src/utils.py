@@ -13,7 +13,6 @@ np_str_obj_array_pattern = re.compile(r"[SaUO]")
 
 
 def pad_tensor(x, target_shape, pad_value=0):
-
     if len(x.shape) != len(target_shape):
         raise ValueError(f"Shape mismatch: {x.shape} vs {target_shape}")
 
@@ -73,7 +72,6 @@ def pad_tensor(x, target_shape, pad_value=0):
 
 
 def get_max_shape(batch):
-
     if not batch:
         return None
 
@@ -92,7 +90,6 @@ Adapted from the original PyTorch implementation
 
 
 def pad_collate(batch, pad_value=0):
-
     elem = batch[0]
     elem_type = type(elem)
 
@@ -147,6 +144,5 @@ Set random seed for reproducibility
 
 
 def set_seed(seed):
-
     np.random.seed(seed)
     paddle.seed(seed)

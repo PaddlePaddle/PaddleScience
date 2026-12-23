@@ -123,7 +123,7 @@ PASTIS数据集，该数据集由2433个 $10\times128\times128$ 形状的多光�
 
 ``` py linenums="12" title="examples/UTAE/src/backbones/utae.py"
 --8<--
-examples/UTAE/src/backbones/utae.py:12:177
+examples/UTAE/src/backbones/utae.py:12:176
 --8<--
 ```
 

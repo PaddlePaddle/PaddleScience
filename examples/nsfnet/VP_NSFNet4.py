@@ -285,20 +285,11 @@ def train(cfg: DictConfig):
     solver = ppsci.solver.Solver(
         model=model,
         constraint=constraint,
-        output_dir=cfg.output_dir,
         optimizer=optimizer,
-        lr_scheduler=lr_scheduler,
-        epochs=cfg.epochs,
-        iters_per_epoch=cfg.TRAIN.lr_scheduler.iters_per_epoch,
-        log_freq=cfg.TRAIN.log_freq,
-        save_freq=cfg.TRAIN.save_freq,
-        eval_freq=cfg.TRAIN.eval_freq,
-        eval_during_train=True,
-        seed=cfg.seed,
         equation=equation,
         geom=geom,
         validator=validator,
-        eval_with_no_grad=cfg.TRAIN.eval_with_no_grad,
+        cfg=cfg,
     )
     # train model
     solver.train()
@@ -457,7 +448,8 @@ def export(cfg: DictConfig):
 
     # load pretrained model
     solver = ppsci.solver.Solver(
-        model=model, pretrained_model_path=cfg.INFER.pretrained_model_path
+        model=model,
+        cfg=cfg,
     )
 
     # export models

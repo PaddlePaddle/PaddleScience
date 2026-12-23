@@ -147,9 +147,9 @@ examples/stafnet/stafnet.py:55:55
 
 由于本问题为时序预测问题，因此可以使用PaddleScience内置的`psci.loss.MAELoss('mean')`作为训练过程的损失函数。同时选择使用随机梯度下降法对网络进行优化。完成述设置之后，只需要将上述实例化的对象按顺序传递给 `ppsci.solver.Solver`，然后启动训练。具体代码如下：
 
-``` py linenums="66" title="examples/stafnet/stafnet.py"
+``` py linenums="65" title="examples/stafnet/stafnet.py"
 --8<--
-examples/stafnet/stafnet.py:66:82
+examples/stafnet/stafnet.py:65:75
 --8<--
 ```
 

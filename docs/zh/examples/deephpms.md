@@ -183,9 +183,9 @@ $$
 
 运行本问题代码前请下载 [模拟数据集1](https://paddle-org.bj.bcebos.com/paddlescience/datasets/DeepHPMs/burgers_sine.mat) 和 [模拟数据集2](https://paddle-org.bj.bcebos.com/paddlescience/datasets/DeepHPMs/burgers.mat)， 下载后分别存放在路径：
 
-``` yaml linenums="26"
+``` yaml linenums="29"
 --8<--
-examples/deephpms/conf/burgers.yaml:26:27
+examples/deephpms/conf/burgers.yaml:29:31
 --8<--
 ```
 
@@ -201,9 +201,9 @@ Net1 通过数据驱动的方式，使用输入的某种模拟情况 1 下的少
 
 因为训练中后一个阶段网络需要使用前一个阶段网络的前向推理值，因此本问题使用 Model List 来实现，上式中 $f_1,f_2,f_3$ 分别为一个 MLP 模型，三者共同构成了一个 Model List，用 PaddleScience 代码表示如下
 
-``` py linenums="103"
+``` py linenums="99"
 --8<--
-examples/deephpms/burgers.py:103:104
+examples/deephpms/burgers.py:99:100
 --8<--
 ```
 
@@ -213,33 +213,33 @@ examples/deephpms/burgers.py:103:104
 
 对于 Net1，输入为 $(x, t)$ 本来不需要 transform，但由于训练中根据数据的定义域对输入数据进行了数值变换，因此同样需要transform，同样，Net3 也需要对输入进行数值变换的 transform
 
-``` py linenums="76"
+``` py linenums="72"
 --8<--
-examples/deephpms/burgers.py:76:81
+examples/deephpms/burgers.py:72:77
 --8<--
 ```
 
 对于 Net2，因为它的输入为 $u, u_x, u_{xx}$ 而 $u$ 为其他两个网络的输出，只要进行 Net2 的前向推理，就需要 transform，因此需要两种 transform。同时，在训练 Net3 之前，需要重新注册 transform
 
-``` py linenums="83"
+``` py linenums="79"
 --8<--
-examples/deephpms/burgers.py:83:93
+examples/deephpms/burgers.py:79:89
 --8<--
 ```
 
 然后依次注册 transform 后，将3 个 MLP 模型组成 Model List
 
-``` py linenums="98"
+``` py linenums="94"
 --8<--
-examples/deephpms/burgers.py:98:104
+examples/deephpms/burgers.py:94:100
 --8<--
 ```
 
 注意 Net3 开始训练前，重新注册 Net2 的transform
 
-``` py linenums="240"
+``` py linenums="231"
 --8<--
-examples/deephpms/burgers.py:240:241
+examples/deephpms/burgers.py:231:232
 --8<--
 ```
 
@@ -249,17 +249,17 @@ examples/deephpms/burgers.py:240:241
 
 我们需要指定问题相关的参数，如数据集路径、输出文件路径、定义域的值等
 
-``` yaml linenums="26"
+``` yaml linenums="29"
 --8<--
-examples/deephpms/conf/burgers.yaml:26:33
+examples/deephpms/conf/burgers.yaml:29:37
 --8<--
 ```
 
 同时需要指定训练轮数和学习率等超参数
 
-``` yaml linenums="57"
+``` yaml linenums="61"
 --8<--
-examples/deephpms/conf/burgers.yaml:57:61
+examples/deephpms/conf/burgers.yaml:61:65
 --8<--
 ```
 
@@ -267,9 +267,9 @@ examples/deephpms/conf/burgers.yaml:57:61
 
 本问题提供了两种优化器，分别为 Adam 优化器和 LBFGS 优化器，训练时只选择其中一种，需要将另一种优化器注释掉。
 
-``` py linenums="106"
+``` py linenums="102"
 --8<--
-examples/deephpms/burgers.py:106:115
+examples/deephpms/burgers.py:102:111
 --8<--
 ```
 
@@ -279,9 +279,9 @@ examples/deephpms/burgers.py:106:115
 
 无监督仍然可以采用监督约束 `SupervisedConstraint`，在定义约束之前，需要给监督约束指定文件路径等数据读取配置，因为数据集中没有标签数据，因此在数据读取时我们需要使用训练数据充当标签数据，并注意在之后不要使用这部分“假的”标签数据，例如
 
-``` py linenums="119"
+``` py linenums="115"
 --8<--
-examples/deephpms/burgers.py:119:127
+examples/deephpms/burgers.py:115:123
 --8<--
 ```
 
@@ -291,9 +291,9 @@ examples/deephpms/burgers.py:119:127
 
 第一阶段对 Net1 的训练是纯监督学习，此处采用监督约束 `SupervisedConstraint`
 
-``` py linenums="129"
+``` py linenums="125"
 --8<--
-examples/deephpms/burgers.py:129:135
+examples/deephpms/burgers.py:125:131
 --8<--
 ```
 
@@ -317,9 +317,9 @@ examples/deephpms/burgers.py:129:135
 
 第二阶段对 Net2 的训练是无监督学习，但仍可采用监督约束 `SupervisedConstraint`，要注意上述提到的给定“假的”标签数据
 
-``` py linenums="187"
+``` py linenums="179"
 --8<--
-examples/deephpms/burgers.py:187:196
+examples/deephpms/burgers.py:179:188
 --8<--
 ```
 
@@ -331,9 +331,9 @@ examples/deephpms/burgers.py:187:196
 
 第三阶段 Net3 的训练复杂，包含了对部分初始点的监督学习、与 PDE 有关的无监督学习以及与边界条件有关的无监督学习，这里仍采用监督约束 `SupervisedConstraint`，同样要注意给定“假的”标签数据，各参数含义同上
 
-``` py linenums="272"
+``` py linenums="263"
 --8<--
-examples/deephpms/burgers.py:272:300
+examples/deephpms/burgers.py:263:291
 --8<--
 ```
 
@@ -347,9 +347,9 @@ examples/deephpms/burgers.py:272:300
 
 评价指标 `metric` 为 `L2` 正则化函数
 
-``` py linenums="148"
+``` py linenums="144"
 --8<--
-examples/deephpms/burgers.py:148:155
+examples/deephpms/burgers.py:144:151
 --8<--
 ```
 
@@ -357,9 +357,9 @@ examples/deephpms/burgers.py:148:155
 
 评价指标 `metric` 为 `FunctionalMetric`，这是 PaddleScience 预留的自定义 metric 函数类，该类支持编写代码时自定义 metric 的计算方法，而不是使用诸如 `MSE`、 `L2` 等现有方法。自定义 metric 函数代码请参考下一部分 [自定义 loss 和 metric](#38-loss-metric)。
 
-``` py linenums="209"
+``` py linenums="201"
 --8<--
-examples/deephpms/burgers.py:209:219
+examples/deephpms/burgers.py:201:211
 --8<--
 ```
 
@@ -367,9 +367,9 @@ examples/deephpms/burgers.py:209:219
 
 因为第三阶段评价时只需要对训练得到的点的值进行评价，而不需要对边界条件满足程度或 PDE 满足程度进行评价，因此评价指标 `metric` 为 `L2` 正则化函数
 
-``` py linenums="313"
+``` py linenums="304"
 --8<--
-examples/deephpms/burgers.py:313:320
+examples/deephpms/burgers.py:304:311
 --8<--
 ```
 
@@ -409,25 +409,25 @@ examples/deephpms/burgers.py:45:56
 
 第一阶段训练、评估
 
-``` py linenums="157"
+``` py linenums="153"
 --8<--
-examples/deephpms/burgers.py:157:173
+examples/deephpms/burgers.py:153:165
 --8<--
 ```
 
 第二阶段训练、评估
 
-``` py linenums="221"
+``` py linenums="213"
 --8<--
-examples/deephpms/burgers.py:221:237
+examples/deephpms/burgers.py:213:228
 --8<--
 ```
 
 第三阶段训练、评估
 
-``` py linenums="322"
+``` py linenums="313"
 --8<--
-examples/deephpms/burgers.py:322:338
+examples/deephpms/burgers.py:313:328
 --8<--
 ```
 
@@ -435,9 +435,9 @@ examples/deephpms/burgers.py:322:338
 
 本问题训练结束后，可以在 `evaluation` 中使用第三阶段网络 Net3 对模拟情况 2 的数据进行推理，结果为 $u|_{(x,t)}$ 值，同时输出 `l2 error` 的值。画图部分在 plotting.py 文件中。
 
-``` py linenums="385"
+``` py linenums="371"
 --8<--
-examples/deephpms/burgers.py:385:427
+examples/deephpms/burgers.py:371:413
 --8<--
 ```
 

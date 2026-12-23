@@ -90,9 +90,9 @@ In order to quickly understand PaddleScience, only key steps such as model const
 
 This paper uses the classic PINN MLP model for training.
 
-``` py linenums="94"
+``` py linenums="95"
 --8<--
-examples/NLS-MB/NLS-MB_optical_soliton.py:94:95
+examples/NLS-MB/NLS-MB_optical_soliton.py:95:96
 --8<--
 ```
 
@@ -100,9 +100,9 @@ examples/NLS-MB/NLS-MB_optical_soliton.py:94:95
 
 Since Optical soliton uses the NLS-MB equation, `NLSMB` built in PaddleScience can be used directly.
 
-``` py linenums="97"
+``` py linenums="98"
 --8<--
-examples/NLS-MB/NLS-MB_optical_soliton.py:97:100
+examples/NLS-MB/NLS-MB_optical_soliton.py:98:101
 --8<--
 ```
 
@@ -111,9 +111,9 @@ examples/NLS-MB/NLS-MB_optical_soliton.py:97:100
 In this paper, the Optical soliton problem acts on the spatiotemporal region of space (-1.0, 1.0), time (-1.0, 1.0),
 so the spatiotemporal geometry `time_interval` built in PaddleScience can be used directly as the computational domain.
 
-``` py linenums="108"
+``` py linenums="109"
 --8<--
-examples/NLS-MB/NLS-MB_optical_soliton.py:108:114
+examples/NLS-MB/NLS-MB_optical_soliton.py:109:115
 --8<--
 ```
 
@@ -121,9 +121,9 @@ examples/NLS-MB/NLS-MB_optical_soliton.py:108:114
 
 Since the dataset is an analytical solution, we first construct the analytical solution function
 
-``` py linenums="26"
+``` py linenums="27"
 --8<--
-examples/NLS-MB/NLS-MB_optical_soliton.py:26:44
+examples/NLS-MB/NLS-MB_optical_soliton.py:27:45
 --8<--
 ```
 
@@ -131,9 +131,9 @@ examples/NLS-MB/NLS-MB_optical_soliton.py:26:44
 
 Taking `InteriorConstraint` acting on internal points as an example, the code is as follows:
 
-``` py linenums="150"
+``` py linenums="151"
 --8<--
-examples/NLS-MB/NLS-MB_optical_soliton.py:150:169
+examples/NLS-MB/NLS-MB_optical_soliton.py:151:170
 --8<--
 ```
 
@@ -153,9 +153,9 @@ The sixth parameter is the name of the constraint condition. Each constraint con
 
 Since our boundary points and initial value points have analytical solutions, we use supervised constraints
 
-``` py linenums="171"
+``` py linenums="172"
 --8<--
-examples/NLS-MB/NLS-MB_optical_soliton.py:171:176
+examples/NLS-MB/NLS-MB_optical_soliton.py:172:177
 --8<--
 ```
 
@@ -173,9 +173,9 @@ examples/NLS-MB/conf/NLS-MB_soliton.yaml:41:54
 
 The training process will call the optimizer to update model parameters. Here, the more commonly used `Adam` optimizer is selected.
 
-``` py linenums="184"
+``` py linenums="185"
 --8<--
-examples/NLS-MB/NLS-MB_optical_soliton.py:184:185
+examples/NLS-MB/NLS-MB_optical_soliton.py:185:186
 --8<--
 ```
 
@@ -183,9 +183,9 @@ examples/NLS-MB/NLS-MB_optical_soliton.py:184:185
 
 Usually during the training process, the training status of the current model is evaluated using the validation set (test set) at a certain epoch interval, so `ppsci.validate.GeometryValidator` is used to construct the validator.
 
-``` py linenums="187"
+``` py linenums="188"
 --8<--
-examples/NLS-MB/NLS-MB_optical_soliton.py:187:208
+examples/NLS-MB/NLS-MB_optical_soliton.py:188:209
 --8<--
 ```
 
@@ -193,9 +193,9 @@ examples/NLS-MB/NLS-MB_optical_soliton.py:187:208
 
 After the model training is completed, we can take points in the computational domain for prediction, manually calculate the amplitude, and visualize the results.
 
-``` py linenums="255"
+``` py linenums="261"
 --8<--
-examples/NLS-MB/NLS-MB_optical_soliton.py:255:269
+examples/NLS-MB/NLS-MB_optical_soliton.py:261:275
 --8<--
 ```
 
@@ -205,9 +205,9 @@ examples/NLS-MB/NLS-MB_optical_soliton.py:255:269
 
 After completing the above settings, you only need to pass the instantiated objects to `ppsci.solver.Solver` in order, and then start training, evaluation, and visualization.
 
-``` py linenums="210"
+``` py linenums="211"
 --8<--
-examples/NLS-MB/NLS-MB_optical_soliton.py:210:227
+examples/NLS-MB/NLS-MB_optical_soliton.py:211:224
 --8<--
 ```
 
@@ -215,9 +215,9 @@ examples/NLS-MB/NLS-MB_optical_soliton.py:210:227
 
 After training with the `Adam` optimizer, we can replace the optimizer with the second-order optimizer `L-BFGS` to continue training for a small number of epochs (here we use 10% of the `Adam` optimization epochs), thereby further improving model accuracy.
 
-``` py linenums="229"
+``` py linenums="226"
 --8<--
-examples/NLS-MB/NLS-MB_optical_soliton.py:229:253
+examples/NLS-MB/NLS-MB_optical_soliton.py:226:259
 --8<--
 ```
 

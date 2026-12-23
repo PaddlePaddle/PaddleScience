@@ -71,9 +71,9 @@ $$
 
 目标求解该平板表面每个点的挠度 $w$，并以此计算出力矩和剪切力 $M_x$、$M_y$、$M_{xy}$、$Q_x$、$Q_y$ 共 6 个物理量。常量定义代码如下：
 
-``` yaml linenums="28"
+``` yaml linenums="31"
 --8<--
-examples/biharmonic2d/conf/biharmonic2d.yaml:28:34
+examples/biharmonic2d/conf/biharmonic2d.yaml:31:37
 --8<--
 ```
 
@@ -90,9 +90,9 @@ $$w = f(x,y)$$
 
 上式中 $f$ 即为挠度模型 `disp_net`，用 PaddleScience 代码表示如下：
 
-``` py linenums="77"
+``` py linenums="73"
 --8<--
-examples/biharmonic2d/biharmonic2d.py:77:78
+examples/biharmonic2d/biharmonic2d.py:73:74
 --8<--
 ```
 
@@ -104,9 +104,9 @@ examples/biharmonic2d/biharmonic2d.py:77:78
 
 本案例涉及到双调和方程，使用 PaddleScience 内置的 `ppsci.equation.Biharmonic` 即可，由于载荷 $q$ 为非均匀载荷，需要自定义载荷分布函数，并传入 API。
 
-``` py linenums="84"
+``` py linenums="80"
 --8<--
-examples/biharmonic2d/biharmonic2d.py:84:91
+examples/biharmonic2d/biharmonic2d.py:80:87
 --8<--
 ```
 
@@ -114,9 +114,9 @@ examples/biharmonic2d/biharmonic2d.py:84:91
 
 由于平板的高很小，本问题的几何区域认为是长为 2 宽为 3 的 2D 矩形，通过 PaddleScience 内置的 `ppsci.geometry.Rectangle` API 构建：
 
-``` py linenums="93"
+``` py linenums="89"
 --8<--
-examples/biharmonic2d/biharmonic2d.py:93:95
+examples/biharmonic2d/biharmonic2d.py:89:91
 --8<--
 ```
 
@@ -124,9 +124,9 @@ examples/biharmonic2d/biharmonic2d.py:93:95
 
 本案例共涉及到 9 个约束，在具体约束构建之前，可以先构建数据读取配置，以便后续构建多个约束时复用该配置。
 
-``` py linenums="97"
+``` py linenums="93"
 --8<--
-examples/biharmonic2d/biharmonic2d.py:97:106
+examples/biharmonic2d/biharmonic2d.py:93:102
 --8<--
 ```
 
@@ -134,9 +134,9 @@ examples/biharmonic2d/biharmonic2d.py:97:106
 
 以作用在背板内部点的 `InteriorConstraint` 为例，代码如下：
 
-``` py linenums="205"
+``` py linenums="201"
 --8<--
-examples/biharmonic2d/biharmonic2d.py:205:214
+examples/biharmonic2d/biharmonic2d.py:201:210
 --8<--
 ```
 
@@ -148,9 +148,9 @@ examples/biharmonic2d/biharmonic2d.py:205:214
 
 第四个参数是在计算域上的采样配置，此处设置 `batch_size` 为：
 
-``` yaml linenums="57"
+``` yaml linenums="60"
 --8<--
-examples/biharmonic2d/conf/biharmonic2d.yaml:57:59
+examples/biharmonic2d/conf/biharmonic2d.yaml:60:62
 --8<--
 ```
 
@@ -160,9 +160,9 @@ examples/biharmonic2d/conf/biharmonic2d.yaml:57:59
 
 第七个参数是每个点参与损失计算时的权重，此处设置为：
 
-``` yaml linenums="60"
+``` yaml linenums="63"
 --8<--
-examples/biharmonic2d/conf/biharmonic2d.yaml:60:62
+examples/biharmonic2d/conf/biharmonic2d.yaml:63:65
 --8<--
 ```
 
@@ -172,17 +172,17 @@ examples/biharmonic2d/conf/biharmonic2d.yaml:60:62
 
 如 [2. 问题定义](#2) 中所述，$x=0$ 处的挠度 $w$ 为 0，有如下边界条件，其他 7 个边界条件也与之类似：
 
-``` py linenums="108"
+``` py linenums="104"
 --8<--
-examples/biharmonic2d/biharmonic2d.py:108:118
+examples/biharmonic2d/biharmonic2d.py:104:114
 --8<--
 ```
 
 在方程约束、边界约束构建完毕之后，以刚才的命名为关键字，封装到一个字典中，方便后续访问。
 
-``` py linenums="215"
+``` py linenums="211"
 --8<--
-examples/biharmonic2d/biharmonic2d.py:215:226
+examples/biharmonic2d/biharmonic2d.py:211:222
 --8<--
 ```
 
@@ -190,9 +190,9 @@ examples/biharmonic2d/biharmonic2d.py:215:226
 
 训练过程会调用优化器来更新模型参数，此处选择使用 `Adam` 先进行少量训练后，再使用 `LBFGS` 优化器精调。
 
-``` py linenums="81"
+``` py linenums="77"
 --8<--
-examples/biharmonic2d/biharmonic2d.py:81:83
+examples/biharmonic2d/biharmonic2d.py:77:79
 --8<--
 ```
 
@@ -200,9 +200,9 @@ examples/biharmonic2d/biharmonic2d.py:81:83
 
 接下来需要在配置文件中指定训练轮数和学习率等优化器参数。
 
-``` yaml linenums="46"
+``` yaml linenums="49"
 --8<--
-examples/biharmonic2d/conf/biharmonic2d.yaml:46:56
+examples/biharmonic2d/conf/biharmonic2d.yaml:49:59
 --8<--
 ```
 
@@ -210,9 +210,9 @@ examples/biharmonic2d/conf/biharmonic2d.yaml:46:56
 
 完成上述设置之后，只需要将上述实例化的对象按顺序传递给 `ppsci.solver.Solver`，然后启动训练，注意两个优化过程需要分别构建 `Solver`。
 
-``` py linenums="228"
+``` py linenums="224"
 --8<--
-examples/biharmonic2d/biharmonic2d.py:228:267
+examples/biharmonic2d/biharmonic2d.py:224:250
 --8<--
 ```
 
@@ -220,9 +220,9 @@ examples/biharmonic2d/biharmonic2d.py:228:267
 
 训练完成后，可以在 `eval` 模式中对训练好的模型进行评估和可视化。由于案例的特殊性，不需构建评估器和可视化器，而是使用自定义代码。
 
-``` py linenums="270"
+``` py linenums="253"
 --8<--
-examples/biharmonic2d/biharmonic2d.py:270:350
+examples/biharmonic2d/biharmonic2d.py:253:329
 --8<--
 ```
 

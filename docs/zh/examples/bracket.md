@@ -319,7 +319,7 @@ examples/bracket/bracket.py:305:322
 
 ``` py linenums="324"
 --8<--
-examples/bracket/bracket.py:324:351
+examples/bracket/bracket.py:324:341
 --8<--
 ```
 

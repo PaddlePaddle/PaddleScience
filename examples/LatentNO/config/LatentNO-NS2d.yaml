@@ -10,8 +10,8 @@ defaults:
 
 hydra:
   run:
-    # dynamic output directory according to running time and override name
-    dir: ./outputs/${data_name}/${now:%Y-%m-%d}/${now:%H-%M-%S}/${hydra.job.override_dirname} #
+    # shared output directory for Hydra and Solver
+    dir: './output/' #
   job:
     name: ${mode} # name of logfile
     chdir: false # keep current working directory unchanged
@@ -69,3 +69,4 @@ TRAIN:
 
 EVAL:
   pretrained_model_path : None
+log_freq: 20

@@ -102,6 +102,7 @@ TRAIN:
 
 # evaluation settings
 EVAL:
+  eval_with_no_grad: false
   num_sample: 10000
   pretrained_model_path_density: null
   n_cells: [150, 50]

@@ -94,9 +94,9 @@ Dataset structure is as follows:
 
 To facilitate data processing, we use the `make_dataset` function to create the dataset:
 
-``` py linenums="73" title="examples/CNN_UTS/main.py"
+``` py linenums="76" title="examples/CNN_UTS/main.py"
 --8<--
-examples/CNN_UTS/main.py:73:74
+examples/CNN_UTS/main.py:76:78
 --8<--
 ```
 

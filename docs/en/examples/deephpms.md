@@ -183,9 +183,9 @@ The dataset is a processed burgers dataset, containing simulated data $x, t, u$ 
 
 Before running the code for this problem, please download [Simulation Dataset 1](https://paddle-org.bj.bcebos.com/paddlescience/datasets/DeepHPMs/burgers_sine.mat) and [Simulation Dataset 2](https://paddle-org.bj.bcebos.com/paddlescience/datasets/DeepHPMs/burgers.mat), and store them in the paths respectively after downloading:
 
-``` yaml linenums="26"
+``` yaml linenums="29"
 --8<--
-examples/deephpms/conf/burgers.yaml:26:27
+examples/deephpms/conf/burgers.yaml:29:31
 --8<--
 ```
 
@@ -201,9 +201,9 @@ Finally, the trained Net2 is used as the PDE formula, and a small amount of data
 
 Since the later stage network in training needs to use the forward inference value of the previous stage network, this problem uses Model List to implement. In the above formula, $f_1,f_2,f_3$ are each an MLP model, and the three together form a Model List, expressed in PaddleScience code as follows
 
-``` py linenums="103"
+``` py linenums="99"
 --8<--
-examples/deephpms/burgers.py:103:104
+examples/deephpms/burgers.py:99:100
 --8<--
 ```
 
@@ -213,33 +213,33 @@ Note that the input of some networks is calculated by previous networks, not jus
 
 For Net1, the input $(x, t)$ originally does not need transform, but since the input data is numerically transformed according to the domain of the data during training, transform is also required. Similarly, Net3 also needs transform for numerical transformation of input.
 
-``` py linenums="76"
+``` py linenums="72"
 --8<--
-examples/deephpms/burgers.py:76:81
+examples/deephpms/burgers.py:72:77
 --8<--
 ```
 
 For Net2, because its input is $u, u_x, u_{xx}$ and $u$ is the output of the other two networks, as long as forward inference of Net2 is performed, transform is required, so two transforms are needed. At the same time, before training Net3, transform needs to be re-registered.
 
-``` py linenums="83"
+``` py linenums="79"
 --8<--
-examples/deephpms/burgers.py:83:93
+examples/deephpms/burgers.py:79:89
 --8<--
 ```
 
 Then register transform in turn, and form Model List with 3 MLP models.
 
-``` py linenums="98"
+``` py linenums="94"
 --8<--
-examples/deephpms/burgers.py:98:104
+examples/deephpms/burgers.py:94:100
 --8<--
 ```
 
 Note that before Net3 starts training, re-register Net2's transform.
 
-``` py linenums="240"
+``` py linenums="231"
 --8<--
-examples/deephpms/burgers.py:240:241
+examples/deephpms/burgers.py:231:232
 --8<--
 ```
 
@@ -249,17 +249,17 @@ In this way, we instantiated a neural network model `model list` with 3 MLP mode
 
 We need to specify problem-related parameters, such as dataset path, output file path, domain value, etc.
 
-``` yaml linenums="26"
+``` yaml linenums="29"
 --8<--
-examples/deephpms/conf/burgers.yaml:26:33
+examples/deephpms/conf/burgers.yaml:29:37
 --8<--
 ```
 
 At the same time, hyperparameters such as training rounds and learning rate need to be specified.
 
-``` yaml linenums="57"
+``` yaml linenums="61"
 --8<--
-examples/deephpms/conf/burgers.yaml:57:61
+examples/deephpms/conf/burgers.yaml:61:65
 --8<--
 ```
 
@@ -267,9 +267,9 @@ examples/deephpms/conf/burgers.yaml:57:61
 
 This problem provides two optimizers, Adam optimizer and LBFGS optimizer. Only one is selected during training, and the other optimizer needs to be commented out.
 
-``` py linenums="106"
+``` py linenums="102"
 --8<--
-examples/deephpms/burgers.py:106:115
+examples/deephpms/burgers.py:102:111
 --8<--
 ```
 
@@ -279,9 +279,9 @@ This problem is divided into three training stages, partly using supervised lear
 
 Unsupervised learning can still use supervised constraint `SupervisedConstraint`. Before defining constraints, data reading configuration such as file path needs to be specified for supervised constraint. Since there is no label data in the dataset, we need to use training data as label data during data reading, and be careful not to use this part of "fake" label data later, for example
 
-``` py linenums="119"
+``` py linenums="115"
 --8<--
-examples/deephpms/burgers.py:119:127
+examples/deephpms/burgers.py:115:123
 --8<--
 ```
 
@@ -291,9 +291,9 @@ examples/deephpms/burgers.py:119:127
 
 The training of Net1 in the first stage is pure supervised learning, here using supervised constraint `SupervisedConstraint`
 
-``` py linenums="129"
+``` py linenums="125"
 --8<--
-examples/deephpms/burgers.py:129:135
+examples/deephpms/burgers.py:125:131
 --8<--
 ```
 
@@ -317,9 +317,9 @@ After the constraint is constructed, encapsulate it into a dictionary with the n
 
 The training of Net2 in the second stage is unsupervised learning, but supervised constraint `SupervisedConstraint` can still be used. Pay attention to the given "fake" label data mentioned above.
 
-``` py linenums="187"
+``` py linenums="179"
 --8<--
-examples/deephpms/burgers.py:187:196
+examples/deephpms/burgers.py:179:188
 --8<--
 ```
 
@@ -331,9 +331,9 @@ After the constraint is constructed, encapsulate it into a dictionary with the n
 
 The training of Net3 in the third stage is complex, including supervised learning for some initial points, unsupervised learning related to PDE, and unsupervised learning related to boundary conditions. Here, supervised constraint `SupervisedConstraint` is still used. Also pay attention to giving "fake" label data. The meanings of parameters are the same as above.
 
-``` py linenums="272"
+``` py linenums="263"
 --8<--
-examples/deephpms/burgers.py:272:300
+examples/deephpms/burgers.py:263:291
 --8<--
 ```
 
@@ -347,9 +347,9 @@ Similar to constraints, although this problem partly uses supervised learning an
 
 Evaluation metric `metric` is `L2` regularization function
 
-``` py linenums="148"
+``` py linenums="144"
 --8<--
-examples/deephpms/burgers.py:148:155
+examples/deephpms/burgers.py:144:151
 --8<--
 ```
 
@@ -357,9 +357,9 @@ examples/deephpms/burgers.py:148:155
 
 The evaluation metric `metric` is `FunctionalMetric`, which is a custom metric function class reserved by PaddleScience. This class supports customizing the calculation method of metric when writing code, rather than using existing methods such as `MSE`, `L2`, etc. For custom metric function code, please refer to the next part [Custom loss and metric](#38-custom-loss-and-metric).
 
-``` py linenums="209"
+``` py linenums="201"
 --8<--
-examples/deephpms/burgers.py:209:219
+examples/deephpms/burgers.py:201:211
 --8<--
 ```
 
@@ -367,9 +367,9 @@ examples/deephpms/burgers.py:209:219
 
 Because only the values of trained points need to be evaluated in the third stage evaluation, and the satisfaction of boundary conditions or PDE satisfaction does not need to be evaluated, the evaluation metric `metric` is `L2` regularization function.
 
-``` py linenums="313"
+``` py linenums="304"
 --8<--
-examples/deephpms/burgers.py:313:320
+examples/deephpms/burgers.py:304:311
 --8<--
 ```
 
@@ -409,25 +409,25 @@ After completing the above settings, you only need to pass the instantiated obje
 
 First stage training and evaluation
 
-``` py linenums="157"
+``` py linenums="153"
 --8<--
-examples/deephpms/burgers.py:157:173
+examples/deephpms/burgers.py:153:165
 --8<--
 ```
 
 Second stage training and evaluation
 
-``` py linenums="221"
+``` py linenums="213"
 --8<--
-examples/deephpms/burgers.py:221:237
+examples/deephpms/burgers.py:213:228
 --8<--
 ```
 
 Third stage training and evaluation
 
-``` py linenums="322"
+``` py linenums="313"
 --8<--
-examples/deephpms/burgers.py:322:338
+examples/deephpms/burgers.py:313:328
 --8<--
 ```
 
@@ -435,9 +435,9 @@ examples/deephpms/burgers.py:322:338
 
 After training this problem, you can use the third stage network Net3 to infer the data of simulation case 2 in `evaluation`, and the result is the value of $u|_{(x,t)}$, and output the value of `l2 error`. The drawing part is in plotting.py file.
 
-``` py linenums="385"
+``` py linenums="371"
 --8<--
-examples/deephpms/burgers.py:385:427
+examples/deephpms/burgers.py:371:413
 --8<--
 ```
 

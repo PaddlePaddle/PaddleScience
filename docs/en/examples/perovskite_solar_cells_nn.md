@@ -74,25 +74,25 @@ The dataset used in this case contains [Perovskite Database Project (PDP) data](
 
 To facilitate data processing, we implemented a helper function `create_tensor_dict` to create a tensor dictionary of inputs and labels:
 
-``` py linenums="84" title="examples/perovskite_solar_cells/psc_nn.py"
+``` py linenums="85" title="examples/perovskite_solar_cells/psc_nn.py"
 --8<--
-examples/perovskite_solar_cells/psc_nn.py:84:89
+examples/perovskite_solar_cells/psc_nn.py:85:90
 --8<--
 ```
 
 The data reading and preprocessing code is as follows:
 
-``` py linenums="172" title="examples/perovskite_solar_cells/psc_nn.py"
+``` py linenums="173" title="examples/perovskite_solar_cells/psc_nn.py"
 --8<--
-examples/perovskite_solar_cells/psc_nn.py:172:191
+examples/perovskite_solar_cells/psc_nn.py:173:192
 --8<--
 ```
 
 For hyperparameter optimization, we further divide the training set into training set and validation set:
 
-``` py linenums="185" title="examples/perovskite_solar_cells/psc_nn.py"
+``` py linenums="186" title="examples/perovskite_solar_cells/psc_nn.py"
 --8<--
-examples/perovskite_solar_cells/psc_nn.py:185:187
+examples/perovskite_solar_cells/psc_nn.py:186:188
 --8<--
 ```
 
@@ -108,9 +108,9 @@ This case uses `ppsci.arch.MLP` built in PaddleScience to build a multi-layer pe
 
 The model definition code is as follows:
 
-``` py linenums="152" title="examples/perovskite_solar_cells/psc_nn.py"
+``` py linenums="153" title="examples/perovskite_solar_cells/psc_nn.py"
 --8<--
-examples/perovskite_solar_cells/psc_nn.py:152:168
+examples/perovskite_solar_cells/psc_nn.py:153:169
 --8<--
 ```
 
@@ -118,9 +118,9 @@ examples/perovskite_solar_cells/psc_nn.py:152:168
 
 Considering that different samples in the dataset may have different importance, we designed a weighted mean square error loss function. This function assigns higher weight to larger Jsc values to improve the prediction accuracy of the model on high-performance solar cells:
 
-``` py linenums="72" title="examples/perovskite_solar_cells/psc_nn.py"
+``` py linenums="73" title="examples/perovskite_solar_cells/psc_nn.py"
 --8<--
-examples/perovskite_solar_cells/psc_nn.py:72:81
+examples/perovskite_solar_cells/psc_nn.py:73:82
 --8<--
 ```
 
@@ -128,9 +128,9 @@ examples/perovskite_solar_cells/psc_nn.py:72:81
 
 This case solves the problem based on data-driven methods, so `SupervisedConstraint` built in PaddleScience is used to construct supervised constraints. To reduce code duplication, we implemented the `create_constraint` function to create supervised constraints:
 
-``` py linenums="92" title="examples/perovskite_solar_cells/psc_nn.py"
+``` py linenums="93" title="examples/perovskite_solar_cells/psc_nn.py"
 --8<--
-examples/perovskite_solar_cells/psc_nn.py:92:111
+examples/perovskite_solar_cells/psc_nn.py:93:112
 --8<--
 ```
 
@@ -138,9 +138,9 @@ examples/perovskite_solar_cells/psc_nn.py:92:111
 
 In order to monitor the training situation of the model in real time, we implemented the `create_validator` function to create a validator:
 
-``` py linenums="114" title="examples/perovskite_solar_cells/psc_nn.py"
+``` py linenums="115" title="examples/perovskite_solar_cells/psc_nn.py"
 --8<--
-examples/perovskite_solar_cells/psc_nn.py:114:129
+examples/perovskite_solar_cells/psc_nn.py:115:130
 --8<--
 ```
 
@@ -148,9 +148,9 @@ examples/perovskite_solar_cells/psc_nn.py:114:129
 
 In order to unify the management of the creation of optimizer and learning rate scheduler, we implemented the `create_optimizer` function:
 
-``` py linenums="132" title="examples/perovskite_solar_cells/psc_nn.py"
+``` py linenums="133" title="examples/perovskite_solar_cells/psc_nn.py"
 --8<--
-examples/perovskite_solar_cells/psc_nn.py:132:149
+examples/perovskite_solar_cells/psc_nn.py:133:150
 --8<--
 ```
 
@@ -158,9 +158,9 @@ examples/perovskite_solar_cells/psc_nn.py:132:149
 
 During the training process, we use the functions encapsulated above to create data dictionaries, constraints, validators and optimizers:
 
-``` py linenums="258" title="examples/perovskite_solar_cells/psc_nn.py"
+``` py linenums="263" title="examples/perovskite_solar_cells/psc_nn.py"
 --8<--
-examples/perovskite_solar_cells/psc_nn.py:258:262
+examples/perovskite_solar_cells/psc_nn.py:263:267
 --8<--
 ```
 

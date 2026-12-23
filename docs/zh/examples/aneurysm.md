@@ -264,7 +264,7 @@ examples/aneurysm/aneurysm.py:206:219
 
 ``` py linenums="221"
 --8<--
-examples/aneurysm/aneurysm.py:221:248
+examples/aneurysm/aneurysm.py:221:237
 --8<--
 ```
 

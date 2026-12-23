@@ -105,9 +105,9 @@ dataX 和 dataY 都具有相同的维度（Ns，Nc，Nx，Ny），其中第一�
 
 我们将数据集以 7:3 的比例划分为训练集和验证集，代码如下：
 
-``` py linenums="202" title="examples/deepcfd/deepcfd.py"
+``` py linenums="207" title="examples/deepcfd/deepcfd.py"
 --8<--
-examples/deepcfd/deepcfd.py:202:216
+examples/deepcfd/deepcfd.py:207:210
 --8<--
 ```
 
@@ -124,9 +124,9 @@ examples/deepcfd/deepcfd.py:202:216
 
 模型创建用 PaddleScience 代码表示如下：
 
-``` py linenums="218" title="examples/deepcfd/deepcfd.py"
+``` py linenums="212" title="examples/deepcfd/deepcfd.py"
 --8<--
-examples/deepcfd/deepcfd.py:218:219
+examples/deepcfd/deepcfd.py:212:213
 --8<--
 ```
 
@@ -134,9 +134,9 @@ examples/deepcfd/deepcfd.py:218:219
 
 本案例基于数据驱动的方法求解问题，因此需要使用 PaddleScience 内置的 `SupervisedConstraint` 构建监督约束。在定义约束之前，需要首先指定监督约束中用于数据加载的各个参数，代码如下：
 
-``` py linenums="234" title="examples/deepcfd/deepcfd.py"
+``` py linenums="228" title="examples/deepcfd/deepcfd.py"
 --8<--
-examples/deepcfd/deepcfd.py:234:264
+examples/deepcfd/deepcfd.py:228:258
 --8<--
 ```
 
@@ -148,9 +148,9 @@ examples/deepcfd/deepcfd.py:234:264
 
 在监督约束构建完毕之后，以我们刚才的命名为关键字，封装到一个字典中，方便后续访问。
 
-``` py linenums="266" title="examples/deepcfd/deepcfd.py"
+``` py linenums="260" title="examples/deepcfd/deepcfd.py"
 --8<--
-examples/deepcfd/deepcfd.py:266:267
+examples/deepcfd/deepcfd.py:260:261
 --8<--
 ```
 
@@ -158,9 +158,9 @@ examples/deepcfd/deepcfd.py:266:267
 
 接下来需要在配置文件中指定训练轮数，此处我们按实验经验，使用一千轮训练轮数。
 
-``` yaml linenums="47" title="examples/deepcfd/conf/deepcfd.yaml"
+``` yaml linenums="50" title="examples/deepcfd/conf/deepcfd.yaml"
 --8<--
-examples/deepcfd/conf/deepcfd.yaml:47:52
+examples/deepcfd/conf/deepcfd.yaml:50:55
 --8<--
 ```
 
@@ -168,9 +168,9 @@ examples/deepcfd/conf/deepcfd.yaml:47:52
 
 训练过程会调用优化器来更新模型参数，此处选择较为常用的 `Adam` 优化器，学习率设置为 0.001，权重衰减设置为 0.005。
 
-``` py linenums="269" title="examples/deepcfd/deepcfd.py"
+``` py linenums="263" title="examples/deepcfd/deepcfd.py"
 --8<--
-examples/deepcfd/deepcfd.py:269:272
+examples/deepcfd/deepcfd.py:263:266
 --8<--
 ```
 
@@ -178,9 +178,9 @@ examples/deepcfd/deepcfd.py:269:272
 
 在训练过程中通常会按一定轮数间隔，用验证集评估当前模型的训练情况，我们使用 `ppsci.validate.SupervisedValidator` 构建评估器。
 
-``` py linenums="274" title="examples/deepcfd/deepcfd.py"
+``` py linenums="268" title="examples/deepcfd/deepcfd.py"
 --8<--
-examples/deepcfd/deepcfd.py:274:314
+examples/deepcfd/deepcfd.py:268:308
 --8<--
 ```
 
@@ -192,9 +192,9 @@ examples/deepcfd/deepcfd.py:274:314
 
 完成上述设置之后，只需要将上述实例化的对象按顺序传递给 `ppsci.solver.Solver`，然后启动训练、评估。
 
-``` py linenums="316" title="examples/deepcfd/deepcfd.py"
+``` py linenums="310" title="examples/deepcfd/deepcfd.py"
 --8<--
-examples/deepcfd/deepcfd.py:316:335
+examples/deepcfd/deepcfd.py:310:323
 --8<--
 ```
 
@@ -202,9 +202,9 @@ examples/deepcfd/deepcfd.py:316:335
 
 使用 matplotlib 绘制相同输入参数时的 OpenFOAM 和 DeepCFD 的计算结果，进行对比。这里绘制了验证集第 0 个数据的计算结果。
 
-``` py linenums="337" title="examples/deepcfd/deepcfd.py"
+``` py linenums="325" title="examples/deepcfd/deepcfd.py"
 --8<--
-examples/deepcfd/deepcfd.py:337:342
+examples/deepcfd/deepcfd.py:325:330
 --8<--
 ```
 

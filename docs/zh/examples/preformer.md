@@ -180,7 +180,7 @@ examples/preformer/main.py:97:102
 
 ``` py linenums="104" title="examples/preformer/main.py"
 --8<--
-examples/preformer/main.py:104:121
+examples/preformer/main.py:104:113
 --8<--
 ```
 
@@ -188,9 +188,9 @@ examples/preformer/main.py:104:121
 
 通过设置 `ppsci.solver.Solver` 中的 `eval_during_train` 参数，可以自动保存在验证集上效果最优的模型参数。
 
-``` py linenums="113" title="examples/preformer/main.py"
+``` yaml linenums="62" title="examples/preformer/conf/preformer.yaml"
 --8<--
-examples/preformer/main.py:113:113
+examples/preformer/conf/preformer.yaml:62:62
 --8<--
 ```
 
@@ -200,17 +200,17 @@ examples/preformer/main.py:113:113
 
 测试集数据加载的代码如下:
 
-``` py linenums="127" title="examples/preformer/main.py"
+``` py linenums="119" title="examples/preformer/main.py"
 --8<--
-examples/preformer/main.py:127:138
+examples/preformer/main.py:119:130
 --8<--
 ```
 
 定义监督评估器的代码如下：
 
-``` py linenums="140" title="examples/preformer/main.py"
+``` py linenums="132" title="examples/preformer/main.py"
 --8<--
-examples/preformer/main.py:140:150
+examples/preformer/main.py:132:142
 --8<--
 ```
 
@@ -220,17 +220,17 @@ examples/preformer/main.py:140:150
 
 设置预训练模型参数的加载路径并加载模型。
 
-``` py linenums="152" title="examples/preformer/main.py"
+``` yaml linenums="74" title="examples/preformer/conf/preformer.yaml"
 --8<--
-examples/preformer/main.py:152:153
+examples/preformer/conf/preformer.yaml:74:74
 --8<--
 ```
 
 实例化 `ppsci.solver.Solver`，然后启动评估。
 
-``` py linenums="155" title="examples/preformer/main.py"
+``` py linenums="147" title="examples/preformer/main.py"
 --8<--
-examples/preformer/main.py:155:166
+examples/preformer/main.py:147:154
 --8<--
 ```
 

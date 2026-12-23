@@ -361,7 +361,7 @@ ppsci/arch/geofno.py:95:205
 
 ```python
 --8<--
-examples/catheter/catheter.py:162:177
+examples/catheter/catheter.py:163:173
 --8<--
 ```
 

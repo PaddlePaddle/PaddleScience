@@ -178,7 +178,7 @@ After completing the above settings, you only need to pass the instantiated obje
 
 ``` py linenums="104" title="examples/meteoformer/main.py"
 --8<--
-examples/meteoformer/main.py:104:120
+examples/meteoformer/main.py:104:113
 --8<--
 ```
 
@@ -186,9 +186,9 @@ examples/meteoformer/main.py:104:120
 
 By setting the `eval_during_train` parameter in `ppsci.solver.Solver`, the model parameters with the best effect on the validation set can be automatically saved.
 
-``` py linenums="113" title="examples/meteoformer/main.py"
+``` yaml linenums="61" title="examples/meteoformer/conf/meteoformer.yaml"
 --8<--
-examples/meteoformer/main.py:113:113
+examples/meteoformer/conf/meteoformer.yaml:61:61
 --8<--
 ```
 
@@ -198,17 +198,17 @@ examples/meteoformer/main.py:113:113
 
 Test set data loading code is as follows:
 
-``` py linenums="126" title="examples/meteoformer/main.py"
+``` py linenums="119" title="examples/meteoformer/main.py"
 --8<--
-examples/meteoformer/main.py:126:137
+examples/meteoformer/main.py:119:130
 --8<--
 ```
 
 The code for defining supervised validator is as follows:
 
-``` py linenums="139" title="examples/meteoformer/main.py"
+``` py linenums="132" title="examples/meteoformer/main.py"
 --8<--
-examples/meteoformer/main.py:139:149
+examples/meteoformer/main.py:132:142
 --8<--
 ```
 
@@ -218,17 +218,17 @@ Similar to `SupervisedValidator` for validation set, the evaluation metrics used
 
 Set the loading path of pre-trained model parameters and load the model.
 
-``` py linenums="151" title="examples/meteoformer/main.py"
+``` py linenums="144" title="examples/meteoformer/main.py"
 --8<--
-examples/meteoformer/main.py:151:152
+examples/meteoformer/main.py:144:145
 --8<--
 ```
 
 Instantiate `ppsci.solver.Solver`, and then start evaluation.
 
-``` py linenums="154" title="examples/meteoformer/main.py"
+``` py linenums="147" title="examples/meteoformer/main.py"
 --8<--
-examples/meteoformer/main.py:154:165
+examples/meteoformer/main.py:147:154
 --8<--
 ```
 

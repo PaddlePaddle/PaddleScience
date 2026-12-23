@@ -84,9 +84,9 @@ examples/ntopo/conf/ntopo_2d.yaml:69:101
 
 训练过程会调用优化器来更新模型参数，此处选择 `Adam` 优化器。
 
-``` py linenums="44"
+``` py linenums="45"
 --8<--
-examples/ntopo/ntopo.py:44:50
+examples/ntopo/ntopo.py:45:51
 --8<--
 ```
 
@@ -108,9 +108,9 @@ examples/ntopo/ntopo.py:44:50
 
 几何内部的点存在约束 `InteriorConstraint`：
 
-``` py linenums="74"
+``` py linenums="75"
 --8<--
-examples/ntopo/ntopo.py:74:86
+examples/ntopo/ntopo.py:75:87
 --8<--
 ```
 
@@ -130,9 +130,9 @@ examples/ntopo/ntopo.py:74:86
 
 由于该案例中自定义了采样方法，因此此处调用监督约束 `SupervisedConstraint`，并将采样点以 input 的形式传递给它：
 
-``` py linenums="95"
+``` py linenums="96"
 --8<--
-examples/ntopo/ntopo.py:95:115
+examples/ntopo/ntopo.py:96:116
 --8<--
 ```
 
@@ -161,9 +161,9 @@ examples/ntopo/ntopo.py:95:115
 
 该案例每隔一定训练间隔，或通过可视化器 `ppsci.visualize.VisualizerVtu`，将优化结果保存为vtu文件：
 
-``` py linenums="130"
+``` py linenums="112"
 --8<--
-examples/ntopo/ntopo.py:130:146
+examples/ntopo/ntopo.py:112:139
 --8<--
 ```
 

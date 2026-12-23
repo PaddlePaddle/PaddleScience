@@ -12,6 +12,7 @@ import numpy as np
 import paddle
 import problems as problems_module
 from omegaconf import DictConfig
+from omegaconf import OmegaConf
 
 import ppsci
 from ppsci.utils import save_load
@@ -138,41 +139,48 @@ def train(cfg: DictConfig):
     }
 
     # initialize solver
+    solver_disp_cfg = OmegaConf.merge(
+        cfg,
+        {
+            "output_dir": cfg.output_dir_disp,
+            "TRAIN": {
+                "epochs": cfg.TRAIN.disp_net.epochs,
+                "iters_per_epoch": cfg.TRAIN.disp_net.iters_per_epoch,
+                "checkpoint_path": cfg.TRAIN.checkpoint_path_disp,
+                "pretrained_model_path": cfg.TRAIN.pretrained_model_path_disp,
+            },
+        },
+    )
     solver_disp = ppsci.solver.Solver(
         model=model_list,
         constraint=constraint_disp,
-        output_dir=cfg.output_dir_disp,
         optimizer=optimizer_disp,
-        epochs=cfg.TRAIN.disp_net.epochs,
-        iters_per_epoch=cfg.TRAIN.disp_net.iters_per_epoch,
-        seed=cfg.seed,
         equation=problem.equation,
         geom=problem.geom,
-        log_freq=cfg.log_freq,
-        save_freq=cfg.TRAIN.save_freq,
-        eval_during_train=cfg.TRAIN.eval_during_train,
-        eval_freq=cfg.TRAIN.eval_freq,
         visualizer=visualizer_disp,
-        pretrained_model_path=cfg.TRAIN.pretrained_model_path_disp,
-        checkpoint_path=cfg.TRAIN.checkpoint_path_disp,
+        cfg=solver_disp_cfg,
     )
 
+    solver_density_cfg = OmegaConf.merge(
+        cfg,
+        {
+            "output_dir": cfg.output_dir_density,
+            "TRAIN": {
+                "epochs": cfg.TRAIN.density_net.epochs,
+                "iters_per_epoch": cfg.TRAIN.density_net.iters_per_epoch,
+                "checkpoint_path": cfg.TRAIN.checkpoint_path_density,
+                "pretrained_model_path": cfg.TRAIN.pretrained_model_path_density,
+            },
+        },
+    )
     solver_density = ppsci.solver.Solver(
         model=model_list,
         constraint=constraint_density,
-        output_dir=cfg.output_dir_density,
         optimizer=optimizer_density,
-        epochs=cfg.TRAIN.density_net.epochs,
-        iters_per_epoch=cfg.TRAIN.density_net.iters_per_epoch,
         equation=problem.equation,
         geom=problem.geom,
-        log_freq=cfg.log_freq,
-        save_freq=cfg.TRAIN.save_freq,
-        eval_during_train=cfg.TRAIN.eval_during_train,
-        eval_freq=cfg.TRAIN.eval_freq,
         visualizer=visualizer_density,
-        pretrained_model_path=cfg.TRAIN.pretrained_model_path_density,
-        checkpoint_path=cfg.TRAIN.checkpoint_path_density,
+        cfg=solver_density_cfg,
     )
 
     # initialize density trainer
@@ -280,11 +288,19 @@ def evaluate(cfg: DictConfig):
             ),
         }
 
+        solver_density_cfg = OmegaConf.merge(
+            cfg,
+            {
+                "TRAIN": {"checkpoint_path": None},
+                "EVAL": {
+                    "pretrained_model_path": cfg.EVAL.pretrained_model_path_density
+                },
+            },
+        )
         solver_density = ppsci.solver.Solver(
             model=problem.density_net,
-            output_dir=cfg.output_dir,
             visualizer=visualizer_density,
-            pretrained_model_path=cfg.EVAL.pretrained_model_path_density,
+            cfg=solver_density_cfg,
         )
         solver_density.visualize()
     elif problem.dim == 3:

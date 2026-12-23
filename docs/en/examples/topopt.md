@@ -126,9 +126,9 @@ examples/topopt/functions.py:68:101
 --8<--
 ```
 
-``` py linenums="40"
+``` py linenums="37"
 --8<--
-examples/topopt/topopt.py:40:48
+examples/topopt/topopt.py:37:45
 --8<--
 ```
 
@@ -137,9 +137,9 @@ examples/topopt/topopt.py:40:48
 The image $I$ obtained after the $N_{0}$ initial iteration steps of SIMP can be seen as the final structure blurred. Since the image $I^*$ given by the final optimization solution does not contain information about the intermediate process, $I^*$ can be interpreted as the mask of image $I$. Thus, the optimization process $I \rightarrow I^*$ can be seen as a binary image segmentation or foreground-background segmentation process, so the Unet model is constructed for prediction. The specific network structure is shown in the figure:
 ![Unet](https://ai-studio-static-online.cdn.bcebos.com/7a0e54df9c9d48e5841423546e851f620e73ea917f9e4258aefc47c498bba85e)
 
-``` py linenums="90"
+``` py linenums="87"
 --8<--
-examples/topopt/topopt.py:90:91
+examples/topopt/topopt.py:87:88
 --8<--
 ```
 
@@ -149,15 +149,15 @@ Detailed model code is in `examples/topopt/topoptmodel.py`.
 
 Based on the paper and original code, the following training parameters are given:
 
-``` yaml linenums="49"
+``` yaml linenums="52"
 --8<--
-examples/topopt/conf/topopt.yaml:49:54
+examples/topopt/conf/topopt.yaml:52:57
 --8<--
 ```
 
-``` py linenums="36"
+``` py linenums="32"
 --8<--
-examples/topopt/topopt.py:36:38
+examples/topopt/topopt.py:32:34
 --8<--
 ```
 
@@ -175,9 +175,9 @@ examples/topopt/functions.py:102:133
 
 In this case, we use supervised learning method for training, so supervised constraint `SupervisedConstraint` is used, code as follows:
 
-``` py linenums="50"
+``` py linenums="47"
 --8<--
-examples/topopt/topopt.py:50:75
+examples/topopt/topopt.py:47:72
 --8<--
 ```
 
@@ -206,9 +206,9 @@ examples/topopt/functions.py:23:67
 --8<--
 ```
 
-``` py linenums="80"
+``` py linenums="77"
 --8<--
-examples/topopt/topopt.py:80:81
+examples/topopt/topopt.py:77:78
 --8<--
 ```
 
@@ -216,9 +216,9 @@ examples/topopt/topopt.py:80:81
 
 The training process will call the optimizer to update model parameters. Here `Adam` optimizer is selected.
 
-``` py linenums="93"
+``` py linenums="90"
 --8<--
-examples/topopt/topopt.py:93:96
+examples/topopt/topopt.py:90:93
 --8<--
 ```
 
@@ -246,9 +246,9 @@ $$
 
 Loss construction code is as follows:
 
-``` py linenums="263"
+``` py linenums="262"
 --8<--
-examples/topopt/topopt.py:263:274
+examples/topopt/topopt.py:262:273
 --8<--
 ```
 
@@ -267,9 +267,9 @@ $$
 Where $n_{0} = w_{00} + w_{01}$, $n_{1} = w_{10} + w_{11}$, $w_{tp}$ represents the number of pixel points that are actually class $t$ and predicted as class $p$
 Metric construction code is as follows:
 
-``` py linenums="277"
+``` py linenums="276"
 --8<--
-examples/topopt/topopt.py:277:317
+examples/topopt/topopt.py:276:316
 --8<--
 ```
 
@@ -285,9 +285,9 @@ examples/topopt/conf/topopt.yaml:29:31
 
 Training code is as follows:
 
-``` py linenums="77"
+``` py linenums="74"
 --8<--
-examples/topopt/topopt.py:77:111
+examples/topopt/topopt.py:74:111
 --8<--
 ```
 
@@ -299,9 +299,9 @@ For the four trained models, different channel samplers are used respectively (t
 
 To apply PaddleScience API, here a validator SupervisedValidator is constructed for evaluation at each evaluation:
 
-``` py linenums="218"
+``` py linenums="217"
 --8<--
-examples/topopt/topopt.py:218:245
+examples/topopt/topopt.py:217:244
 --8<--
 ```
 
@@ -311,9 +311,9 @@ The validator configuration is similar to the setting of [Constraint Constructio
 
 Use `ppsci.utils.misc.plot_curve()` method to directly plot the results of Binary Accuracy and IoU:
 
-``` py linenums="185"
+``` py linenums="180"
 --8<--
-examples/topopt/topopt.py:185:193
+examples/topopt/topopt.py:180:188
 --8<--
 ```
 

@@ -15,6 +15,9 @@ hydra:
   job:
     name: ${mode} # name of logfile
     chdir: false # keep current working directory unchanged
+  callbacks:
+    init_callback:
+      _target_: ppsci.utils.callbacks.InitCallback
   sweep:
     # output directory for multirun
     dir: ${hydra.run.dir}
@@ -26,7 +29,7 @@ seed: 42
 output_dir: ${hydra:run.dir}
 DATASET_PATH: ./datasets/hpinns_holo_train.mat
 DATASET_PATH_VALID: ./datasets/hpinns_holo_valid.mat
-log_freq: 20
+log_freq: 10
 
 # set working condition
 TRAIN_MODE: aug_lag  # "soft", "penalty", "aug_lag"
@@ -67,6 +70,7 @@ TRAIN:
 # evaluation settings
 EVAL:
   pretrained_model_path: null
+  eval_with_no_grad: false
 
 # inference settings
 INFER:

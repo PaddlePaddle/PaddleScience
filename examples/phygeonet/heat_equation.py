@@ -26,6 +26,7 @@ def train(cfg: DictConfig):
     optimizer = ppsci.optimizer.Adam(cfg.TRAIN.learning_rate)(model)
 
     iters_per_epoch = coords.shape[0]
+    cfg.TRAIN.iters_per_epoch = iters_per_epoch
     sup_constraint_res = ppsci.constraint.SupervisedConstraint(
         {
             "dataset": {
@@ -85,10 +86,8 @@ def train(cfg: DictConfig):
     solver = ppsci.solver.Solver(
         model,
         sup_constraint,
-        cfg.output_dir,
-        optimizer,
-        epochs=cfg.epochs,
-        iters_per_epoch=iters_per_epoch,
+        optimizer=optimizer,
+        cfg=cfg,
     )
     solver.train()
     solver.plot_loss_history()
@@ -105,7 +104,7 @@ def evaluate(cfg: DictConfig):
     model = ppsci.arch.USCNN(**cfg.MODEL)
     solver = ppsci.solver.Solver(
         model,
-        pretrained_model_path=cfg.EVAL.pretrained_model_path,  ### the path of the model
+        cfg=cfg,
     )
     output_v = solver.predict({"coords": paddle.to_tensor(coords)})
     output_v = output_v["output_v"]
@@ -159,7 +158,7 @@ def export(cfg: DictConfig):
     # initialize solver
     solver = ppsci.solver.Solver(
         model,
-        pretrained_model_path=cfg.INFER.pretrained_model_path,
+        cfg=cfg,
     )
     # export model
     from paddle.static import InputSpec

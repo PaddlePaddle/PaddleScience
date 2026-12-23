@@ -26,7 +26,7 @@ hydra:
 mode: train # running mode: train/eval
 seed: 42
 output_dir: ${hydra:run.dir}
-log_freq: 20
+log_freq: 10
 # dataset setting
 DATASET:
   label_keys: [label]
@@ -61,15 +61,15 @@ MODEL:
 # training settings
 TRAIN:
   epochs: 100
-  iters_per_epoch: 400
-  save_freq: 10
+  iters_per_epoch: -1
+  save_freq: 0
   eval_during_train: true
-  eval_freq: 10
+  eval_freq: 1
   batch_size: 32
   learning_rate: 0.0001
   lr_scheduler:
     epochs: ${TRAIN.epochs}
-    iters_per_epoch: ${TRAIN.iters_per_epoch}
+    iters_per_epoch: 400 # preserve the original schedule when Solver infers loader length
     learning_rate: 0.0005
     step_size: 20
     gamma: 0.95

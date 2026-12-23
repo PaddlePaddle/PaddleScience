@@ -180,7 +180,7 @@ After completing the above settings, you only need to pass the instantiated obje
 
 ``` py linenums="104" title="examples/preformer/main.py"
 --8<--
-examples/preformer/main.py:104:121
+examples/preformer/main.py:104:113
 --8<--
 ```
 
@@ -188,9 +188,9 @@ examples/preformer/main.py:104:121
 
 By setting the `eval_during_train` parameter in `ppsci.solver.Solver`, the model parameters with the best effect on the validation set can be automatically saved.
 
-``` py linenums="113" title="examples/preformer/main.py"
+``` yaml linenums="62" title="examples/preformer/conf/preformer.yaml"
 --8<--
-examples/preformer/main.py:113:113
+examples/preformer/conf/preformer.yaml:62:62
 --8<--
 ```
 
@@ -200,17 +200,17 @@ examples/preformer/main.py:113:113
 
 The code for loading test set data is as follows:
 
-``` py linenums="127" title="examples/preformer/main.py"
+``` py linenums="119" title="examples/preformer/main.py"
 --8<--
-examples/preformer/main.py:127:138
+examples/preformer/main.py:119:130
 --8<--
 ```
 
 The code for defining supervised validator is as follows:
 
-``` py linenums="140" title="examples/preformer/main.py"
+``` py linenums="132" title="examples/preformer/main.py"
 --8<--
-examples/preformer/main.py:140:150
+examples/preformer/main.py:132:142
 --8<--
 ```
 
@@ -220,17 +220,17 @@ Similar to `SupervisedValidator` of validation set, the evaluation indicators us
 
 Set the loading path of pre-trained model parameters and load the model.
 
-``` py linenums="152" title="examples/preformer/main.py"
+``` yaml linenums="74" title="examples/preformer/conf/preformer.yaml"
 --8<--
-examples/preformer/main.py:152:153
+examples/preformer/conf/preformer.yaml:74:74
 --8<--
 ```
 
 Instantiate `ppsci.solver.Solver`, and then start evaluation.
 
-``` py linenums="155" title="examples/preformer/main.py"
+``` py linenums="147" title="examples/preformer/main.py"
 --8<--
-examples/preformer/main.py:155:166
+examples/preformer/main.py:147:154
 --8<--
 ```
 

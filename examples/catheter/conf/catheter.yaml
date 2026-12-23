@@ -26,7 +26,7 @@ hydra:
 mode: train # running mode: train/eval
 seed: 42
 output_dir: ${hydra:run.dir}
-log_freq: 100
+log_freq: 10
 data_path: ./data
 
 TRAIN_DATA:
@@ -73,6 +73,7 @@ TRAIN:
 # evaluation settings
 EVAL:
   pretrained_model_path: null
+  eval_with_no_grad: true
 
 # inference settings
 INFER:

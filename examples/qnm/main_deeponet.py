@@ -14,6 +14,7 @@ from initial_eigenvalues import Kerrfinit
 # import scipy.io as sio
 from matplotlib import pyplot as plt
 from omegaconf import DictConfig
+from omegaconf import OmegaConf
 
 import ppsci
 from ppsci.autodiff import hessian as hes
@@ -393,7 +394,6 @@ def train(cfg: DictConfig):
 
     # generate sv_input and label batch
     def gen_input_batch(a_list=a_list, n_list=n_list, m_list=m_list):
-
         indices = np.arange(len(a_list))
         cond1 = indices % 10 == 0
         cond2 = (indices + 1) % 100 == 0
@@ -1075,17 +1075,26 @@ def evaluate(cfg: DictConfig):
             )
 
         output_dir = f"{cfg_t.output_dir}/"
+        solver_cfg = OmegaConf.merge(
+            cfg_t,
+            {
+                "output_dir": output_dir,
+                "TRAIN": {
+                    "epochs": cfg_t.EVAL.epochs,
+                    "iters_per_epoch": cfg_t.EVAL.iters_per_epoch,
+                    "save_freq": 0,
+                    "eval_freq": 1,
+                    "checkpoint_path": None,
+                },
+                "EVAL": {"pretrained_model_path": None},
+            },
+        )
         solver = ppsci.solver.Solver(
             model,
             constraint,
-            output_dir=output_dir,
             optimizer=optimizer,
-            lr_scheduler=lr_scheduler,
-            epochs=cfg_t.EVAL.epochs,
-            iters_per_epoch=cfg_t.EVAL.iters_per_epoch,
             equation=equation,
-            log_freq=cfg_t.log_freq,
-            save_freq=0,
+            cfg=solver_cfg,
         )
 
         w_real_pred_last_epoch = []

@@ -36,7 +36,7 @@ from tqdm import tqdm
 import ppsci
 from ppsci.data.dataset.tmtdataset import BatchParser
 from ppsci.utils import save_load
-from ppsci.utils.misc import logger
+from ppsci.utils import logger
 
 dtype = paddle.get_default_dtype()
 

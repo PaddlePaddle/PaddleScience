@@ -182,9 +182,9 @@ examples/heart/forward.py:36:44
 
 接下来需要在配置文件中指定训练轮数，此处按实验经验，使用 200 轮训练轮数，每轮进行 1000 步优化。
 
-``` yaml linenums="61"
+``` yaml linenums="64"
 --8<--
-examples/heart/conf/forward.yaml:61:62
+examples/heart/conf/forward.yaml:64:65
 --8<--
 ```
 
@@ -216,9 +216,9 @@ examples/heart/forward.py:85:102
 
 第四个参数是在计算域上的采样配置，此处设置 `batch_size` 为：
 
-``` yaml linenums="70"
+``` yaml linenums="73"
 --8<--
-examples/heart/conf/forward.yaml:70:74
+examples/heart/conf/forward.yaml:73:77
 --8<--
 ```
 

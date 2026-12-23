@@ -25,6 +25,7 @@ def train(cfg: DictConfig):
     dydetas = data["dydetas"]
 
     iters_per_epoch = coords.shape[0]
+    cfg.TRAIN.iters_per_epoch = iters_per_epoch
     sup_constraint_res = ppsci.constraint.SupervisedConstraint(
         {
             "dataset": {
@@ -89,10 +90,8 @@ def train(cfg: DictConfig):
     solver = ppsci.solver.Solver(
         model,
         sup_constraint,
-        cfg.output_dir,
-        optimizer,
-        epochs=cfg.epochs,
-        iters_per_epoch=iters_per_epoch,
+        optimizer=optimizer,
+        cfg=cfg,
     )
 
     solver.train()
@@ -109,7 +108,7 @@ def evaluate(cfg: DictConfig):
     coords = paddle.to_tensor(data["coords"])
     solver = ppsci.solver.Solver(
         model,
-        pretrained_model_path=cfg.EVAL.pretrained_model_path,  ### the path of the model
+        cfg=cfg,
     )
 
     paras = paras.reshape([paras.shape[0], 1, paras.shape[1], paras.shape[2]])
@@ -193,7 +192,7 @@ def export(cfg: DictConfig):
     # initialize solver
     solver = ppsci.solver.Solver(
         model,
-        pretrained_model_path=cfg.INFER.pretrained_model_path,
+        cfg=cfg,
     )
     # export model
     from paddle.static import InputSpec

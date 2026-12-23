@@ -85,78 +85,78 @@ $$p(x, y, z, t)= -\frac{1}{2} a^2\left[e^{2 a x}+e^{2 a y}+e^{2 a z}+2 \sin (a x
 ## 3. Problem Solving
 ### 3.1 Model Construction
 This paper uses the classic PINN MLP model for training.
-``` py linenums="175"
+``` py linenums="170"
 --8<--
-examples/nsfnet/VP_NSFNet3.py:175:175
+examples/nsfnet/VP_NSFNet3.py:170:170
 --8<--
 ```
 ### 3.2 Hyperparameter Setting
 Specify the number of residual points, boundary points, initial value points, and the weights of boundary loss function and initial value loss function can be specified
-``` py linenums="178"
+``` py linenums="173"
 --8<--
-examples/nsfnet/VP_NSFNet3.py:178:186
+examples/nsfnet/VP_NSFNet3.py:173:181
 --8<--
 ```
 ### 3.3 Data Generation
 Since the dataset is an analytical solution, we first construct the analytical solution function
-``` py linenums="10"
+``` py linenums="11"
 --8<--
-examples/nsfnet/VP_NSFNet3.py:10:51
+examples/nsfnet/VP_NSFNet3.py:11:52
 --8<--
 ```
 
 Then take boundary points, initial value points, and internal points for calculating residuals (see section 3.3 of [paper](https://arxiv.org/abs/2003.06496) for specific selection method) and generate test points.
-``` py linenums="187"
+``` py linenums="182"
 --8<--
-examples/nsfnet/VP_NSFNet3.py:187:214
+examples/nsfnet/VP_NSFNet3.py:182:209
 --8<--
 ```
 ### 3.4 Constraint Construction
 Since our boundary points and initial value points have analytical solutions, we use supervised constraints
-``` py linenums="266"
+``` py linenums="261"
 --8<--
-examples/nsfnet/VP_NSFNet3.py:266:277
+examples/nsfnet/VP_NSFNet3.py:261:272
 --8<--
 ```
 
 where alpha and beta are the weights of the loss function, which are both taken as 100 in this code, consistent with the description in the paper.
 
 Use internal points to construct residual constraints of Navier-Stokes equations
-``` py linenums="280"
+``` py linenums="275"
 --8<--
-examples/nsfnet/VP_NSFNet3.py:280:297
+examples/nsfnet/VP_NSFNet3.py:275:292
 --8<--
 ```
 ### 3.5 Validator Construction
 Use the test set generated during data generation for model evaluation:
-``` py linenums="305"
+``` py linenums="300"
 --8<--
-examples/nsfnet/VP_NSFNet3.py:305:319
+examples/nsfnet/VP_NSFNet3.py:300:314
 --8<--
 ```
 
 ### 3.6 Optimizer Construction
 Consistent with the description in the paper, we use piecewise learning rate to construct the Adam optimizer, where the number of training epochs can be adjusted by adjusting _epoch_list_.
-``` py linenums="321"
+``` py linenums="316"
 --8<--
-examples/nsfnet/VP_NSFNet3.py:321:331
+examples/nsfnet/VP_NSFNet3.py:316:326
 --8<--
 ```
 
 ### 3.7 Model Training and Evaluation
 After completing the above settings, you only need to pass the instantiated objects to `ppsci.solver.Solver`.
 
-``` py linenums="333"
+``` py linenums="327"
 --8<--
-examples/nsfnet/VP_NSFNet3.py:333:350
+examples/nsfnet/VP_NSFNet3.py:327:337
 --8<--
 ```
 
 Finally start training:
 
-``` py linenums="351"
+``` py linenums="338"
 --8<--
-examples/nsfnet/VP_NSFNet3.py:351:352
+examples/nsfnet/VP_NSFNet3.py:338:339
 --8<--
 ```
 

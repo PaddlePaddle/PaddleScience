@@ -64,7 +64,6 @@ class UTAE(nn.Layer):
         pad_value=0,
         padding_mode="reflect",
     ):
-
         super(UTAE, self).__init__()
         self.n_stages = len(encoder_widths)
         self.return_maps = return_maps

@@ -204,7 +204,6 @@ class H1Loss(object):
         fix_y_bnd=False,
         fix_z_bnd=False,
     ):
-
         super().__init__()
 
         assert d > 0 and d < 4, "Currently only implemented for 1, 2, and 3-D."

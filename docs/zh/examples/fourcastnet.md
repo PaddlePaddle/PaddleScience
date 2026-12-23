@@ -161,9 +161,9 @@ FourCastNet论文中训练了风速模型和降水量模型，接下来将介绍
 
 首先展示代码中定义的各个参数变量，每个参数的具体含义会在下面使用到时进行解释。
 
-``` yaml linenums="28" title="examples/fourcastnet/conf/fourcastnet_pretrain.yaml"
+``` yaml linenums="31" title="examples/fourcastnet/conf/fourcastnet_pretrain.yaml"
 --8<--
-examples/fourcastnet/conf/fourcastnet_pretrain.yaml:28:46
+examples/fourcastnet/conf/fourcastnet_pretrain.yaml:31:49
 --8<--
 ```
 
@@ -171,9 +171,9 @@ examples/fourcastnet/conf/fourcastnet_pretrain.yaml:28:46
 
 本案例基于数据驱动的方法求解问题，因此需要使用 PaddleScience 内置的 `SupervisedConstraint` 构建监督约束。在定义约束之前，需要首先指定监督约束中用于数据加载的各个参数，首先介绍数据预处理部分，代码如下：
 
-``` py linenums="46" title="examples/fourcastnet/train_pretrain.py"
+``` py linenums="40" title="examples/fourcastnet/train_pretrain.py"
 --8<--
-examples/fourcastnet/train_pretrain.py:46:60
+examples/fourcastnet/train_pretrain.py:40:54
 --8<--
 ```
 
@@ -194,9 +194,9 @@ examples/fourcastnet/train_pretrain.py:46:60
 
 这种方式下，数据加载的代码如下：
 
-``` py linenums="64" title="examples/fourcastnet/train_pretrain.py"
+``` py linenums="58" title="examples/fourcastnet/train_pretrain.py"
 --8<--
-examples/fourcastnet/train_pretrain.py:64:80
+examples/fourcastnet/train_pretrain.py:58:74
 --8<--
 ```
 
@@ -211,9 +211,9 @@ examples/fourcastnet/train_pretrain.py:64:80
 
 这种方式下，数据加载的代码如下：
 
-``` py linenums="82" title="examples/fourcastnet/train_pretrain.py"
+``` py linenums="76" title="examples/fourcastnet/train_pretrain.py"
 --8<--
-examples/fourcastnet/train_pretrain.py:82:99
+examples/fourcastnet/train_pretrain.py:76:93
 --8<--
 ```
 
@@ -223,9 +223,9 @@ examples/fourcastnet/train_pretrain.py:82:99
 
 定义监督约束的代码如下：
 
-``` py linenums="100" title="examples/fourcastnet/train_pretrain.py"
+``` py linenums="95" title="examples/fourcastnet/train_pretrain.py"
 --8<--
-examples/fourcastnet/train_pretrain.py:100:106
+examples/fourcastnet/train_pretrain.py:95:100
 --8<--
 ```
 
@@ -239,17 +239,17 @@ examples/fourcastnet/train_pretrain.py:100:106
 
 在该案例中，风速模型基于 AFNONet 网络模型，用 PaddleScience 代码表示如下：
 
-``` py linenums="153" title="examples/fourcastnet/train_pretrain.py"
+``` py linenums="147" title="examples/fourcastnet/train_pretrain.py"
 --8<--
-examples/fourcastnet/train_pretrain.py:153:154
+examples/fourcastnet/train_pretrain.py:147:148
 --8<--
 ```
 
 网络模型的参数通过配置文件进行设置如下：
 
-``` yaml linenums="48" title="examples/fourcastnet/conf/fourcastnet_pretrain.yaml"
+``` yaml linenums="51" title="examples/fourcastnet/conf/fourcastnet_pretrain.yaml"
 --8<--
-examples/fourcastnet/conf/fourcastnet_pretrain.yaml:48:52
+examples/fourcastnet/conf/fourcastnet_pretrain.yaml:51:55
 --8<--
 ```
 
@@ -259,9 +259,9 @@ examples/fourcastnet/conf/fourcastnet_pretrain.yaml:48:52
 
 本案例中使用的学习率方法为 `Cosine`，学习率大小设置为 5e-4。优化器使用 `Adam`，用 PaddleScience 代码表示如下：
 
-``` py linenums="156" title="examples/fourcastnet/train_pretrain.py"
+``` py linenums="150" title="examples/fourcastnet/train_pretrain.py"
 --8<--
-examples/fourcastnet/train_pretrain.py:156:161
+examples/fourcastnet/train_pretrain.py:150:155
 --8<--
 ```
 
@@ -269,9 +269,9 @@ examples/fourcastnet/train_pretrain.py:156:161
 
 本案例训练过程中会按照一定的训练轮数间隔，使用验证集评估当前模型的训练情况，需要使用 `SupervisedValidator` 构建评估器。代码如下：
 
-``` py linenums="111" title="examples/fourcastnet/train_pretrain.py"
+``` py linenums="105" title="examples/fourcastnet/train_pretrain.py"
 --8<--
-examples/fourcastnet/train_pretrain.py:111:151
+examples/fourcastnet/train_pretrain.py:105:145
 --8<--
 ```
 
@@ -281,9 +281,9 @@ examples/fourcastnet/train_pretrain.py:111:151
 
 完成上述设置之后，只需要将上述实例化的对象按顺序传递给 `ppsci.solver.Solver`，然后启动训练、评估。
 
-``` py linenums="163" title="examples/fourcastnet/train_pretrain.py"
+``` py linenums="157" title="examples/fourcastnet/train_pretrain.py"
 --8<--
-examples/fourcastnet/train_pretrain.py:163:181
+examples/fourcastnet/train_pretrain.py:157:168
 --8<--
 ```
 
@@ -291,33 +291,33 @@ examples/fourcastnet/train_pretrain.py:163:181
 
 上文介绍了如何对风速模型进行预训练，在本节中将介绍如何利用预训练的模型进行微调。因为风速模型预训练的步骤与微调的步骤基本相似，因此本节在两者的重复部分不再介绍，而仅仅介绍模型微调特有的部分。首先将代码中定义的各个参数变量展示如下，每个参数的具体含义会在下面使用到时进行解释。
 
-``` yaml linenums="28" title="examples/fourcastnet/conf/fourcastnet_finetune.yaml"
+``` yaml linenums="31" title="examples/fourcastnet/conf/fourcastnet_finetune.yaml"
 --8<--
-examples/fourcastnet/conf/fourcastnet_finetune.yaml:28:48
+examples/fourcastnet/conf/fourcastnet_finetune.yaml:31:51
 --8<--
 ```
 
 微调模型的程序新增了 `num_timestamps` 参数，用于控制模型微调训练时迭代的时间步的个数。这个参数首先会在数据加载的设置中用到，用于设置数据集产生的真值的时间步大小，代码如下：
 
-``` py linenums="84" title="examples/fourcastnet/train_finetune.py"
+``` py linenums="72" title="examples/fourcastnet/train_finetune.py"
 --8<--
-examples/fourcastnet/train_finetune.py:84:102
+examples/fourcastnet/train_finetune.py:72:96
 --8<--
 ```
 
 `num_timestamps` 参数通过配置文件进行设置，如下：
 
-``` yaml linenums="66" title="examples/fourcastnet/conf/fourcastnet_finetune.yaml"
+``` yaml linenums="70" title="examples/fourcastnet/conf/fourcastnet_finetune.yaml"
 --8<--
-examples/fourcastnet/conf/fourcastnet_finetune.yaml:66:66
+examples/fourcastnet/conf/fourcastnet_finetune.yaml:70:70
 --8<--
 ```
 
 另外，与预训练不同的是，微调的模型构建也需要设置 `num_timestamps` 参数，用于控制模型输出的预测结果的时间步大小，代码如下：
 
-``` py linenums="160" title="examples/fourcastnet/train_finetune.py"
+``` py linenums="153" title="examples/fourcastnet/train_finetune.py"
 --8<--
-examples/fourcastnet/train_finetune.py:160:164
+examples/fourcastnet/train_finetune.py:153:157
 --8<--
 ```
 
@@ -327,25 +327,25 @@ examples/fourcastnet/train_finetune.py:160:164
 
 根据论文中的设置，在测试集上进行模型评估时，`num_timestamps` 通过配置文件设置的为 32，相邻的两个测试样本的间隔为 8。
 
-``` yaml linenums="70" title="examples/fourcastnet/conf/fourcastnet_finetune.yaml"
+``` yaml linenums="74" title="examples/fourcastnet/conf/fourcastnet_finetune.yaml"
 --8<--
-examples/fourcastnet/conf/fourcastnet_finetune.yaml:70:72
+examples/fourcastnet/conf/fourcastnet_finetune.yaml:74:76
 --8<--
 ```
 
 构建模型的代码为：
 
-``` py linenums="221" title="examples/fourcastnet/train_finetune.py"
+``` py linenums="202" title="examples/fourcastnet/train_finetune.py"
 --8<--
-examples/fourcastnet/train_finetune.py:221:226
+examples/fourcastnet/train_finetune.py:202:207
 --8<--
 ```
 
 构建评估器的代码为：
 
-``` py linenums="228" title="examples/fourcastnet/train_finetune.py"
+``` py linenums="209" title="examples/fourcastnet/train_finetune.py"
 --8<--
-examples/fourcastnet/train_finetune.py:228:273
+examples/fourcastnet/train_finetune.py:209:254
 --8<--
 ```
 
@@ -353,15 +353,15 @@ examples/fourcastnet/train_finetune.py:228:273
 
 风速模型使用自回归的方式进行推理，需要首先设置模型推理的输入数据，代码如下：
 
-``` py linenums="275" title="examples/fourcastnet/train_finetune.py"
+``` py linenums="256" title="examples/fourcastnet/train_finetune.py"
 --8<--
-examples/fourcastnet/train_finetune.py:275:285
+examples/fourcastnet/train_finetune.py:256:266
 --8<--
 ```
 
-``` py linenums="30" title="examples/fourcastnet/train_finetune.py"
+``` py linenums="29" title="examples/fourcastnet/train_finetune.py"
 --8<--
-examples/fourcastnet/train_finetune.py:30:55
+examples/fourcastnet/train_finetune.py:29:54
 --8<--
 ```
 
@@ -369,25 +369,25 @@ examples/fourcastnet/train_finetune.py:30:55
 
 由于模型对风速的纬向和经向分开预测，因此需要把这两个方向上的风速合成为真正的风速，代码如下：
 
-``` py linenums="287" title="examples/fourcastnet/train_finetune.py"
+``` py linenums="268" title="examples/fourcastnet/train_finetune.py"
 --8<--
-examples/fourcastnet/train_finetune.py:287:303
+examples/fourcastnet/train_finetune.py:268:284
 --8<--
 ```
 
 最后，构建可视化器的代码如下：
 
-``` py linenums="304" title="examples/fourcastnet/train_finetune.py"
+``` py linenums="285" title="examples/fourcastnet/train_finetune.py"
 --8<--
-examples/fourcastnet/train_finetune.py:304:320
+examples/fourcastnet/train_finetune.py:285:301
 --8<--
 ```
 
 以上构建好的模型、评估器、可视化器将会传递给 `ppsci.solver.Solver` 用于在测试集上评估性能和进行可视化。
 
-``` py linenums="322" title="examples/fourcastnet/train_finetune.py"
+``` py linenums="303" title="examples/fourcastnet/train_finetune.py"
 --8<--
-examples/fourcastnet/train_finetune.py:322:333
+examples/fourcastnet/train_finetune.py:303:311
 --8<--
 ```
 
@@ -395,9 +395,9 @@ examples/fourcastnet/train_finetune.py:322:333
 
 首先展示代码中定义的各个参数变量，每个参数的具体含义会在下面使用到时进行解释。
 
-``` yaml linenums="28" title="examples/fourcastnet/conf/fourcastnet_precip.yaml"
+``` yaml linenums="31" title="examples/fourcastnet/conf/fourcastnet_precip.yaml"
 --8<--
-examples/fourcastnet/conf/fourcastnet_precip.yaml:28:56
+examples/fourcastnet/conf/fourcastnet_precip.yaml:31:59
 --8<--
 ```
 
@@ -405,9 +405,9 @@ examples/fourcastnet/conf/fourcastnet_precip.yaml:28:56
 
 本案例基于数据驱动的方法求解问题，因此需要使用 PaddleScience 内置的 `SupervisedConstraint` 构建监督约束。在定义约束之前，需要首先指定监督约束中用于数据加载的各个参数，首先介绍数据预处理部分，代码如下：
 
-``` py linenums="66" title="examples/fourcastnet/train_precip.py"
+``` py linenums="60" title="examples/fourcastnet/train_precip.py"
 --8<--
-examples/fourcastnet/train_precip.py:66:85
+examples/fourcastnet/train_precip.py:60:79
 --8<--
 ```
 
@@ -420,9 +420,9 @@ examples/fourcastnet/train_precip.py:66:85
 
 数据加载的代码如下：
 
-``` py linenums="87" title="examples/fourcastnet/train_precip.py"
+``` py linenums="81" title="examples/fourcastnet/train_precip.py"
 --8<--
-examples/fourcastnet/train_precip.py:87:105
+examples/fourcastnet/train_precip.py:81:99
 --8<--
 ```
 
@@ -430,9 +430,9 @@ examples/fourcastnet/train_precip.py:87:105
 
 定义监督约束的代码如下：
 
-``` py linenums="106" title="examples/fourcastnet/train_precip.py"
+``` py linenums="101" title="examples/fourcastnet/train_precip.py"
 --8<--
-examples/fourcastnet/train_precip.py:106:112
+examples/fourcastnet/train_precip.py:101:106
 --8<--
 ```
 
@@ -446,17 +446,17 @@ examples/fourcastnet/train_precip.py:106:112
 
 在该案例中，需要首先定义风速模型的网络结构并加载训练好的参数，然后定义降水量模型，用 PaddleScience 代码表示如下：
 
-``` py linenums="157" title="examples/fourcastnet/train_precip.py"
+``` py linenums="151" title="examples/fourcastnet/train_precip.py"
 --8<--
-examples/fourcastnet/train_precip.py:157:162
+examples/fourcastnet/train_precip.py:151:156
 --8<--
 ```
 
 定义模型的参数通过配置进行设置，如下：
 
-``` yaml linenums="58" title="examples/fourcastnet/conf/fourcastnet_precip.yaml"
+``` yaml linenums="61" title="examples/fourcastnet/conf/fourcastnet_precip.yaml"
 --8<--
-examples/fourcastnet/conf/fourcastnet_precip.yaml:58:65
+examples/fourcastnet/conf/fourcastnet_precip.yaml:61:68
 --8<--
 ```
 
@@ -466,9 +466,9 @@ examples/fourcastnet/conf/fourcastnet_precip.yaml:58:65
 
 本案例中使用的学习率方法为 `Cosine`，学习率大小设置为 2.5e-4。优化器使用 `Adam`，用 PaddleScience 代码表示如下：
 
-``` py linenums="164" title="examples/fourcastnet/train_precip.py"
+``` py linenums="158" title="examples/fourcastnet/train_precip.py"
 --8<--
-examples/fourcastnet/train_precip.py:164:168
+examples/fourcastnet/train_precip.py:158:162
 --8<--
 ```
 
@@ -476,9 +476,9 @@ examples/fourcastnet/train_precip.py:164:168
 
 本案例训练过程中会按照一定的训练轮数间隔，使用验证集评估当前模型的训练情况，需要使用 `SupervisedValidator` 构建评估器。代码如下：
 
-``` py linenums="117" title="examples/fourcastnet/train_precip.py"
+``` py linenums="111" title="examples/fourcastnet/train_precip.py"
 --8<--
-examples/fourcastnet/train_precip.py:117:155
+examples/fourcastnet/train_precip.py:111:149
 --8<--
 ```
 
@@ -488,9 +488,9 @@ examples/fourcastnet/train_precip.py:117:155
 
 完成上述设置之后，只需要将上述实例化的对象按顺序传递给 `ppsci.solver.Solver`，然后启动训练、评估。
 
-``` py linenums="170" title="examples/fourcastnet/train_precip.py"
+``` py linenums="164" title="examples/fourcastnet/train_precip.py"
 --8<--
-examples/fourcastnet/train_precip.py:170:187
+examples/fourcastnet/train_precip.py:164:175
 --8<--
 ```
 
@@ -500,17 +500,17 @@ examples/fourcastnet/train_precip.py:170:187
 
 构建模型的代码为：
 
-``` py linenums="199" title="examples/fourcastnet/train_precip.py"
+``` py linenums="182" title="examples/fourcastnet/train_precip.py"
 --8<--
-examples/fourcastnet/train_precip.py:199:210
+examples/fourcastnet/train_precip.py:182:193
 --8<--
 ```
 
 构建评估器的代码为：
 
-``` py linenums="233" title="examples/fourcastnet/train_precip.py"
+``` py linenums="216" title="examples/fourcastnet/train_precip.py"
 --8<--
-examples/fourcastnet/train_precip.py:233:271
+examples/fourcastnet/train_precip.py:216:254
 --8<--
 ```
 
@@ -518,15 +518,15 @@ examples/fourcastnet/train_precip.py:233:271
 
 降水量模型使用自回归的方式进行推理，需要首先设置模型推理的输入数据，代码如下：
 
-``` py linenums="273" title="examples/fourcastnet/train_precip.py"
+``` py linenums="256" title="examples/fourcastnet/train_precip.py"
 --8<--
-examples/fourcastnet/train_precip.py:273:284
+examples/fourcastnet/train_precip.py:256:267
 --8<--
 ```
 
-``` py linenums="30" title="examples/fourcastnet/train_precip.py"
+``` py linenums="29" title="examples/fourcastnet/train_precip.py"
 --8<--
-examples/fourcastnet/train_precip.py:30:57
+examples/fourcastnet/train_precip.py:29:56
 --8<--
 ```
 
@@ -534,25 +534,25 @@ examples/fourcastnet/train_precip.py:30:57
 
 由于模型对降水量进行了对数处理，因此需要将模型结果重新映射回线性空间，代码如下：
 
-``` py linenums="286" title="examples/fourcastnet/train_precip.py"
+``` py linenums="269" title="examples/fourcastnet/train_precip.py"
 --8<--
-examples/fourcastnet/train_precip.py:286:299
+examples/fourcastnet/train_precip.py:269:282
 --8<--
 ```
 
 最后，构建可视化器的代码如下：
 
-``` py linenums="300" title="examples/fourcastnet/train_precip.py"
+``` py linenums="284" title="examples/fourcastnet/train_precip.py"
 --8<--
-examples/fourcastnet/train_precip.py:300:317
+examples/fourcastnet/train_precip.py:284:300
 --8<--
 ```
 
 以上构建好的模型、评估器、可视化器将会传递给 `ppsci.solver.Solver` 用于在测试集上评估性能和进行可视化。
 
-``` py linenums="319" title="examples/fourcastnet/train_precip.py"
+``` py linenums="303" title="examples/fourcastnet/train_precip.py"
 --8<--
-examples/fourcastnet/train_precip.py:319:330
+examples/fourcastnet/train_precip.py:303:310
 --8<--
 ```
 

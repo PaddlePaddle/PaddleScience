@@ -84,9 +84,9 @@ It is particularly important to note that some techniques are used in this case,
 
 The training process will call the optimizer to update model parameters. Here, the `Adam` optimizer is selected.
 
-``` py linenums="44"
+``` py linenums="45"
 --8<--
-examples/ntopo/ntopo.py:44:50
+examples/ntopo/ntopo.py:45:51
 --8<--
 ```
 
@@ -108,9 +108,9 @@ There are 1 type of interior point constraint and 1 type of supervised constrain
 
 There is constraint `InteriorConstraint` for points inside the geometry:
 
-``` py linenums="74"
+``` py linenums="75"
 --8<--
-examples/ntopo/ntopo.py:74:86
+examples/ntopo/ntopo.py:75:87
 --8<--
 ```
 
@@ -130,9 +130,9 @@ The sixth is the name of the constraint condition. Each constraint condition nee
 
 Since a custom sampling method is defined in this case, the supervised constraint `SupervisedConstraint` is called here, and the sampling points are passed to it in the form of input:
 
-``` py linenums="95"
+``` py linenums="96"
 --8<--
-examples/ntopo/ntopo.py:95:115
+examples/ntopo/ntopo.py:96:116
 --8<--
 ```
 
@@ -161,9 +161,9 @@ The third parameter is the name of the constraint condition. We need to name eac
 
 This case saves the optimization results as vtu files through the visualizer `ppsci.visualize.VisualizerVtu` at certain training intervals:
 
-``` py linenums="130"
+``` py linenums="112"
 --8<--
-examples/ntopo/ntopo.py:130:146
+examples/ntopo/ntopo.py:112:139
 --8<--
 ```
 

@@ -26,7 +26,6 @@ class PanopticMeter:
     def __init__(
         self, num_classes=20, background_label=0, void_label=19, iou_threshold=0.5
     ):
-
         self.num_classes = num_classes
         self.iou_threshold = iou_threshold
         self.class_list = [c for c in range(num_classes) if c != background_label]

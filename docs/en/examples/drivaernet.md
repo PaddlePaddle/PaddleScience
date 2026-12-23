@@ -289,7 +289,7 @@ Used to load the DrivAerNet dataset and process point cloud data (such as sampli
 
 ``` py linenums="106"
 --8<--
-ppsci/data/dataset/drivaernet_dataset.py:106:330
+ppsci/data/dataset/drivaernet_dataset.py:106:318
 --8<--
 ```
 
@@ -339,9 +339,9 @@ examples/drivaernet/drivaernet.py:34:58
 
 The optimizer is a key part of model training, used to adjust model parameters via gradient descent (or other algorithms). In this scenario, `Adam` and `SGD` optimizers are used, and the learning rate is dynamically adjusted through a learning rate scheduler.
 
-``` py linenums="86"
+``` py linenums="92"
 --8<--
-examples/drivaernet/drivaernet.py:86:109
+examples/drivaernet/drivaernet.py:92:110
 --8<--
 ```
 
@@ -361,9 +361,9 @@ Evaluation metric `metric` selects `ppsci.metric.MSE`, or other evaluation metri
 
 After completing the above settings, pass the instantiated objects to `ppsci.solver.Solver`, and then start training and evaluation.
 
-``` py linenums="112"
+``` py linenums="113"
 --8<--
-examples/drivaernet/drivaernet.py:112:128
+examples/drivaernet/drivaernet.py:113:119
 --8<--
 ```
 
@@ -371,7 +371,7 @@ examples/drivaernet/drivaernet.py:112:128
 
 ``` py linenums="15" title="drivaernet.py"
 --8<--
-examples/drivaernet/drivaernet.py:15:200
+examples/drivaernet/drivaernet.py:15:190
 --8<--
 ```
 

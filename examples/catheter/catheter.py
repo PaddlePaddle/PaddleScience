@@ -134,6 +134,7 @@ def train(cfg: DictConfig):
 
     # set optimizer
     ITERS_PER_EPOCH = int(cfg.TRAIN_DATA.n / cfg.TRAIN.batch_size)
+    cfg.TRAIN.iters_per_epoch = ITERS_PER_EPOCH
     scheduler = lr_scheduler.Step(
         **cfg.TRAIN.lr_scheduler, iters_per_epoch=ITERS_PER_EPOCH
     )
@@ -163,14 +164,9 @@ def train(cfg: DictConfig):
     solver = ppsci.solver.Solver(
         model,
         constraint,
-        cfg.output_dir,
-        optimizer,
-        epochs=cfg.TRAIN.epochs,
-        iters_per_epoch=ITERS_PER_EPOCH,
-        eval_with_no_grad=True,
-        eval_during_train=cfg.TRAIN.eval_during_train,
+        optimizer=optimizer,
         validator=l2rel_validator,
-        save_freq=cfg.TRAIN.save_freq,
+        cfg=cfg,
     )
 
     # train model
@@ -244,7 +240,7 @@ def export(cfg: DictConfig):
     # initialize solver
     solver = ppsci.solver.Solver(
         model,
-        pretrained_model_path=cfg.INFER.pretrained_model_path,
+        cfg=cfg,
     )
     # export model
     from paddle.static import InputSpec

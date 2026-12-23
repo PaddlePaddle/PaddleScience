@@ -264,7 +264,7 @@ After completing the above settings, you only need to pass the instantiated obje
 
 ``` py linenums="221"
 --8<--
-examples/aneurysm/aneurysm.py:221:248
+examples/aneurysm/aneurysm.py:221:237
 --8<--
 ```
 

@@ -52,7 +52,6 @@ class Generator:
         verbose: bool,
         replicate: bool = False,
     ) -> None:
-
         self.building_block_smiles_to_id = building_block_smiles_to_id
         self.max_reactions = max_reactions
         self.scoring_fn = scoring_fn

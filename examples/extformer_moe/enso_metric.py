@@ -93,7 +93,6 @@ def train_extformer_moe_func(
     label_dict: Dict[str, "paddle.Tensor"],
     *args,
 ) -> paddle.Tensor:
-
     total_loss = F.mse_loss(output_dict["sst_target"], label_dict["sst_target"])
 
     aux_loss = output_dict["aux_loss"]
@@ -112,7 +111,6 @@ def rnc_pretrain_func(
     label_dict: Dict[str, "paddle.Tensor"],
     *args,
 ) -> paddle.Tensor:
-
     rank_loss = output_dict["rank_loss"]
     assert rank_loss is not None
 
@@ -165,7 +163,6 @@ def eval_rnc_pretrain_func(
     nino_out_len: int = 12,
     *args,
 ) -> Dict[str, paddle.Tensor]:
-
     rank_loss = output_dict["rank_loss"]
     assert rank_loss is not None
 

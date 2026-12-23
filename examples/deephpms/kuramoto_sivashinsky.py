@@ -12,7 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from os import path as osp
 
 import hydra
 import numpy as np
@@ -20,6 +19,7 @@ import paddle
 import paddle.nn.functional as F
 import plotting as plot_func
 from omegaconf import DictConfig
+from omegaconf import OmegaConf
 
 import ppsci
 from ppsci.autodiff import hessian
@@ -65,10 +65,6 @@ def boundary_loss_func(output_dict, *args):
 def train(cfg: DictConfig):
     # open FLAG for higher order differential operator when order >= 4
     paddle.framework.core.set_prim_eager_enabled(True)
-
-    ppsci.utils.misc.set_random_seed(cfg.seed)
-    # initialize logger
-    logger.init_logger("ppsci", osp.join(cfg.output_dir, f"{cfg.mode}.log"), "info")
 
     # initialize boundaries
     t_lb = paddle.to_tensor(cfg.T_LB)
@@ -168,13 +164,9 @@ def train(cfg: DictConfig):
     solver = ppsci.solver.Solver(
         model_list,
         constraint_idn,
-        cfg.output_dir,
-        optimizer_idn,
-        None,
-        cfg.TRAIN.epochs,
-        cfg.TRAIN.iters_per_epoch,
-        eval_during_train=cfg.TRAIN.eval_during_train,
+        optimizer=optimizer_idn,
         validator=validator_idn,
+        cfg=cfg,
     )
 
     # train model
@@ -229,16 +221,15 @@ def train(cfg: DictConfig):
     validator_pde = {sup_validator_pde.name: sup_validator_pde}
 
     # update solver
+    solver_cfg = OmegaConf.merge(
+        cfg, {"TRAIN": {"checkpoint_path": None, "pretrained_model_path": None}}
+    )
     solver = ppsci.solver.Solver(
         model_list,
         constraint_pde,
-        cfg.output_dir,
-        optimizer_pde,
-        None,
-        cfg.TRAIN.epochs,
-        cfg.TRAIN.iters_per_epoch,
-        eval_during_train=cfg.TRAIN.eval_during_train,
+        optimizer=optimizer_pde,
         validator=validator_pde,
+        cfg=solver_cfg,
     )
 
     # train model
@@ -327,16 +318,15 @@ def train(cfg: DictConfig):
     validator_sol = {sup_validator_sol.name: sup_validator_sol}
 
     # update solver
+    solver_cfg = OmegaConf.merge(
+        cfg, {"TRAIN": {"checkpoint_path": None, "pretrained_model_path": None}}
+    )
     solver = ppsci.solver.Solver(
         model_list,
         constraint_sol,
-        cfg.output_dir,
-        optimizer_idn,
-        None,
-        cfg.TRAIN.epochs,
-        cfg.TRAIN.iters_per_epoch,
-        eval_during_train=cfg.TRAIN.eval_during_train,
+        optimizer=optimizer_idn,
         validator=validator_sol,
+        cfg=solver_cfg,
     )
 
     # train model
@@ -348,10 +338,6 @@ def train(cfg: DictConfig):
 def evaluate(cfg: DictConfig):
     # open FLAG for higher order differential operator when order >= 4
     paddle.framework.core.set_prim_eager_enabled(True)
-
-    ppsci.utils.misc.set_random_seed(cfg.seed)
-    # initialize logger
-    logger.init_logger("ppsci", osp.join(cfg.output_dir, f"{cfg.mode}.log"), "info")
 
     # initialize boundaries
     t_lb = paddle.to_tensor(cfg.T_LB)

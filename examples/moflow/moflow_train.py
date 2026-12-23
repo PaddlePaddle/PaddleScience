@@ -175,9 +175,6 @@ def train(cfg: DictConfig):
 
     constraint = {sup_constraint.name: sup_constraint}
 
-    # set iters_per_epoch by dataloader length
-    ITERS_PER_EPOCH = len(sup_constraint.data_loader)
-
     # init optimizer and lr scheduler
     optimizer = ppsci.optimizer.Adam(cfg.TRAIN.learning_rate)(model)
 
@@ -215,18 +212,9 @@ def train(cfg: DictConfig):
     solver = ppsci.solver.Solver(
         model,
         constraint,
-        cfg.output_dir,
-        optimizer,
-        None,
-        cfg.TRAIN.epochs,
-        ITERS_PER_EPOCH,
-        seed=cfg.seed,
+        optimizer=optimizer,
         validator=validator,
-        save_freq=cfg.TRAIN.save_freq,
-        eval_during_train=cfg.TRAIN.eval_during_train,
-        eval_freq=cfg.TRAIN.eval_freq,
-        compute_metric_by_batch=cfg.EVAL.compute_metric_by_batch,
-        eval_with_no_grad=cfg.EVAL.eval_with_no_grad,
+        cfg=cfg,
     )
     # train model
     solver.train()

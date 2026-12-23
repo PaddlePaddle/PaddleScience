@@ -128,9 +128,7 @@ def train(cfg: DictConfig, X, data):
         model,
         constraint={sup.name: sup},
         optimizer=optimizer,
-        epochs=cfg.TRAIN.epochs,
-        eval_during_train=False,
-        iters_per_epoch=cfg.TRAIN.iters_per_epoch,
+        cfg=cfg,
     )
     try:
         solver.train()
