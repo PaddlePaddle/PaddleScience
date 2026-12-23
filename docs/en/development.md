@@ -592,25 +592,73 @@ If you need to add a new visualizer, the steps are similar to the addition metho
 
 ### 2.11 Build Solver
 
-[`Solver`](./api/solver.md) is the global management class responsible for calling training, evaluation, and visualization in PaddleScience. Before training starts, you need to pass the built model, constraint, optimizer and other instances to `Solver` for instantiation, and then call its built-in methods for training, evaluation, and visualization.
+[`Solver`](./api/solver.md) is the global management class responsible for orchestrating training, evaluation, and visualization in PaddleScience. When instantiating `Solver`, **it is recommended to pass runtime objects (such as `model`, `constraint`, and `optimizer`) directly in code, while placing hyperparameters—such as training epochs, output directory, evaluation frequency, logging backends, AMP, and compilation options—in a `yaml` configuration file and passing them via `cfg=cfg`** (see [2.12 Write Configuration File](#212-write-configuration-file-important)). This keeps experiment configurations reproducible and makes switching parameters from the CLI effortless without editing source code.
 
-``` py title="examples/demo/demo.py"
-# initialize solver
-solver = ppsci.solver.Solver(
-    model,
-    constraint,
-    output_dir,
-    optimizer,
-    lr_scheduler,
-    EPOCHS,
-    iters_per_epoch,
-    eval_during_train=True,
-    eval_freq=eval_freq,
-    equation=equation,
-    validator=validator,
-    visualizer=visualizer,
-)
-```
+=== "Via yaml + cfg (Recommended)"
+
+    ``` py title="examples/demo/demo.py"
+    # initialize solver
+    solver = ppsci.solver.Solver(
+        model,
+        constraint,
+        optimizer=optimizer,
+        equation=equation,
+        validator=validator,
+        visualizer=visualizer,
+        cfg=cfg,
+    )
+    ```
+
+    When a Hydra `DictConfig` is passed via `cfg=cfg`, `Solver` automatically parses the following settings from `cfg`:
+
+    - **Global & runtime settings**: `output_dir`, `log_freq`, `device`, `use_amp` / `amp_level`, `to_static` / `full_graph`, `use_vdl` / `use_tbd` / `use_wandb` / `wandb_config`;
+    - **Training settings (`TRAIN.*`)**: `epochs`, `iters_per_epoch`, `update_freq`, `save_freq`, `eval_during_train`, `start_eval_epoch`, `eval_freq`, `checkpoint_path`, `ema` / `swa`;
+    - **Evaluation settings (`EVAL.*`)**: `compute_metric_by_batch`, `eval_with_no_grad`;
+    - **Pretrained weights**: automatically selected from `TRAIN.pretrained_model_path`, `EVAL.pretrained_model_path`, or `INFER.pretrained_model_path` according to `cfg.mode`.
+
+    For evaluation-only workflows, pass only the required objects together with `cfg=cfg` (no `constraint` or `optimizer` needed):
+
+    ``` py title="examples/demo/demo.py"
+    solver = ppsci.solver.Solver(
+        model,
+        equation=equation,
+        validator=validator,
+        visualizer=visualizer,
+        cfg=cfg,
+    )
+    ```
+
+    With YAML configuration in place, you can override hyperparameters directly from the CLI:
+
+    ``` sh
+    python demo.py TRAIN.epochs=20000 TRAIN.eval_freq=500 to_static=True full_graph=True
+    ```
+
+=== "Direct arguments (Quick scripts)"
+
+    For lightweight standalone scripts without Hydra / YAML, passing common hyperparameters directly to `Solver` is still supported:
+
+    ``` py title="examples/demo/demo.py"
+    # initialize solver
+    solver = ppsci.solver.Solver(
+        model,
+        constraint,
+        output_dir=output_dir,
+        optimizer=optimizer,
+        epochs=EPOCHS,
+        iters_per_epoch=iters_per_epoch,
+        eval_during_train=True,
+        eval_freq=eval_freq,
+        equation=equation,
+        validator=validator,
+        visualizer=visualizer,
+    )
+    ```
+
+!!! tip "Notes"
+
+    - **Do not mix `cfg` with individual hyperparameter arguments**: once `cfg=cfg` is provided, `Solver` parses `output_dir`, `epochs`, `eval_freq`, `to_static`, `use_amp`, etc. exclusively from `cfg` and ignores the corresponding standalone arguments. Moreover, features such as `TRAIN.ema`, `TRAIN.swa`, and `full_graph` are only configured via `cfg`.
+    - **Do not pass `lr_scheduler` separately**: `Solver` automatically retrieves the bound learning-rate scheduler from `optimizer`; passing `lr_scheduler` explicitly triggers a deprecation warning.
 
 ### 2.12 Write Configuration File [Important]
 
@@ -881,19 +929,20 @@ solver.visualize()
 
 ## 3. Write Documentation
 
-In addition to case code, PaddleScience also stores detailed documentation for corresponding cases, written and rendered using Markdown + [Mkdocs](https://www.mkdocs.org/) + [Mkdocs-Material](https://squidfunk.github.io/mkdocs-material/). The steps for writing documentation are as follows.
+In addition to example code, PaddleScience maintains detailed documentation written in Markdown and rendered with [Zensical](https://zensical.org/). The steps for writing documentation are as follows.
 
 ### 3.1 Install Necessary Dependent Packages
 
-Instant rendering is required during the documentation writing process to preview the document content to check for errors. Therefore, you need to install mkdocs related dependent packages according to the following command.
+Local rendering preview is needed while writing docs to verify formatting and links. Install Zensical and its required packages with:
 
 ``` sh
-python -m pip install -r docs/requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple
+uv pip install zensical mkdocstrings mkdocstrings-python pyyaml \
+    --default-index https://pypi.tuna.tsinghua.edu.cn/simple
 ```
 
 ### 3.2 Write Document Content
 
-PaddleScience documentation is written based on plugins such as [Mkdocs-Material](https://squidfunk.github.io/mkdocs-material/), [PyMdown](https://facelessuser.github.io/pymdown-extensions/extensions/arithmatex/). Based on Markdown syntax, it supports a variety of extensible functions, which can greatly improve the aesthetics and reading experience of the document. It is recommended to refer to the document content in the hyperlink and select appropriate functions to assist in document writing.
+PaddleScience documentation is written with [Zensical](https://zensical.org/) and [PyMdown](https://facelessuser.github.io/pymdown-extensions/extensions/arithmatex/) extensions, supporting code snippet includes, content tabs, admonitions, and LaTeX math on top of Markdown. Refer to their documentation to choose the right features when authoring pages.
 
 ### 3.3 Use markdownlint to Format Document [Optional]
 
@@ -901,42 +950,46 @@ If your development environment is VSCode, it is recommended to install the [mar
 
 ### 3.4 Preview Document
 
-Assuming the location of the written document is `PaddleScience/docs/en/examples/your_example.md`, in order to display it in the left directory of PaddleScience official website [Classic Cases](https://paddlescience-docs.readthedocs.io/en/latest/examples/allen_cahn/), you need to modify `PaddleScience/mkdocs.yml`. Add the relative path of `your_example.md` to the list under `- Classic Cases:` following other cases, as shown in the highlighted line below.
+Assuming your documentation files are at `PaddleScience/docs/en/examples/your_example.md` (and the corresponding `docs/zh/examples/your_example.md`), add the locale-relative path `examples/your_example.md` to `PaddleScience/mkdocs.yml` under `- 经典案例:` so it appears in the left sidebar of [Case Studies](./examples/allen_cahn.md), as shown in the highlighted line below.
 
 ``` yaml hl_lines="23" title="PaddleScience/mkdocs.yml"
 ...
 --8<--
 mkdocs.yml:38:58
 --8<--
-        - EXAMPLE_NAME: docs/en/examples/your_example.md
+        - EXAMPLE_NAME: examples/your_example.md
 ...
 ```
 
-Then execute the following command in the `PaddleScience/` directory. After waiting for the build to complete, click the displayed link to enter the local webpage to preview the document content.
+Then start a live-reloading Zensical dev server from the `PaddleScience/` root directory via `docs/build_zensical_docs.py`, and open the printed URL in your browser:
 
 ``` sh
-mkdocs serve
+# Preview English docs with live reload on 127.0.0.1:8000
+python docs/build_zensical_docs.py --serve --locale en
 ```
 
 ``` log
-# ====== Terminal printing information is as follows ======
-# INFO     -  Building documentation...
-# INFO     -  Cleaning site directory
-# INFO     -  Documentation built in 20.95 seconds
-# INFO     -  [07:39:35] Watching paths for changes: 'docs', 'mkdocs.yml'
-# INFO     -  [07:39:35] Serving on http://127.0.0.1:8000/PaddlePaddle/PaddleScience/
-# INFO     -  [07:39:41] Browser connected: http://127.0.0.1:58903/PaddlePaddle/PaddleScience/
-# INFO     -  [07:40:41] Browser connected: http://127.0.0.1:58903/PaddlePaddle/PaddleScience/en/development/
+# ====== Terminal output ======
+[build_zensical_docs] Serving locale 'en' with Zensical at http://127.0.0.1:8000/
+Serving .../PaddleScience/site on http://127.0.0.1:8000
+Build started
+No issues found
 ```
 
-!!! tip "Manually Specify Service Address and Port Number"
+!!! tip "Custom Locale, Port, or Full Bilingual Preview"
 
-    If the default port number 8000 is occupied, you can manually specify the address and port for service deployment. Examples are as follows.
+    - Preview Chinese docs or specify a custom address and port:
 
-    ``` sh
-    # Specify 127.0.0.1 as address and 8687 as port number
-    mkdocs serve -a 127.0.0.1:8687
-    ```
+      ``` sh
+      python docs/build_zensical_docs.py --serve --locale zh --dev-addr 127.0.0.1:8687
+      ```
+
+    - Build and preview the complete bilingual site (matching GitHub Pages):
+
+      ``` sh
+      python docs/build_zensical_docs.py --site-url http://127.0.0.1:8687/ --output-dir site
+      python -m http.server 8687 -d site --bind 127.0.0.1
+      ```
 
 ## 4. Organize Code and Submit
 

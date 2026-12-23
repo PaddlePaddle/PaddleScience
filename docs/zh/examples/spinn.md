@@ -106,7 +106,7 @@ Helmholtz 微分方程可以用如下代码表示：
 
 ``` py linenums="102"
 --8<--
-examples/spinn/helmholtz3d.py:102:104
+examples/spinn/helmholtz3d.py:102:103
 --8<--
 ```
 
@@ -126,9 +126,9 @@ examples/spinn/helmholtz3d.py:39:83
 
 用于构建内部点约束的代码如下：
 
-``` py linenums="106"
+``` py linenums="105"
 --8<--
-examples/spinn/helmholtz3d.py:106:156
+examples/spinn/helmholtz3d.py:105:155
 --8<--
 ```
 
@@ -144,9 +144,9 @@ examples/spinn/helmholtz3d.py:106:156
 
 第三个约束条件是边值约束，代码如下：
 
-``` py linenums="158"
+``` py linenums="157"
 --8<--
-examples/spinn/helmholtz3d.py:158:190
+examples/spinn/helmholtz3d.py:157:189
 --8<--
 ```
 
@@ -164,9 +164,9 @@ examples/spinn/conf/helmholtz3d.yaml:47:63
 
 训练过程会调用优化器来更新模型参数，此处选择较为常用的 `Adam` 优化器，并配合使用机器学习中常用的 ExponentialDecay 学习率调整策略。
 
-``` py linenums="192"
+``` py linenums="191"
 --8<--
-examples/spinn/helmholtz3d.py:192:196
+examples/spinn/helmholtz3d.py:191:195
 --8<--
 ```
 
@@ -174,9 +174,9 @@ examples/spinn/helmholtz3d.py:192:196
 
 完成上述设置之后，只需要将上述实例化的对象按顺序传递给 `ppsci.solver.Solver`，然后启动训练、评估、可视化。
 
-``` py linenums="198"
+``` py linenums="197"
 --8<--
-examples/spinn/helmholtz3d.py:198:227
+examples/spinn/helmholtz3d.py:197:226
 --8<--
 ```
 

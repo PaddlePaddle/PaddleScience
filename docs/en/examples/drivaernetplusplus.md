@@ -269,7 +269,7 @@ vim ~/.globusonline/lta/config-paths
 
 9. Add storage path. For more information, please refer to the Globus official tutorial.
 ``` sh
-   ~/,0,0
+~/,0,0
 Your path address,0,1
 ```
 
@@ -582,11 +582,11 @@ In this problem, two models (RegDGCNN and PointNet) are used to learn on the Dri
 | Applicable Scenarios | Tasks with complex geometric shapes and significant local point cloud relationships | Tasks with uniform point cloud distribution or fewer points |
 
 ``` py
-    model = ppsci.arch.RegPointNet(
-        input_keys=cfg.MODEL.input_keys,
-        output_keys=cfg.MODEL.output_keys,
-        weight_keys=cfg.MODEL.weight_keys,
-        args=cfg.MODEL)  # Select model according to your needs, RegDGCNN can refer to DrivAerNet settings.
+model = ppsci.arch.RegPointNet(
+    input_keys=cfg.MODEL.input_keys,
+    output_keys=cfg.MODEL.output_keys,
+    weight_keys=cfg.MODEL.weight_keys,
+    args=cfg.MODEL)  # Select model according to your needs, RegDGCNN can refer to DrivAerNet settings.
 ```
 
 Model parameters are as follows:

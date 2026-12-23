@@ -550,8 +550,9 @@ def montecarlo_integrate(
             N (int): Number of points
             integration_domain (paddle.Tensor): Integration domain.
             seed (int, optional): Random number generation seed for the sampling point creation, only set if provided. Defaults to None.
+
         Returns:
-            Sample points.
+            paddle.Tensor: Random sample points of shape [N, dim].
         """
         dim = integration_domain.shape[0]
         domain_starts = integration_domain[:, 0]
@@ -586,12 +587,13 @@ def _setup_integration_domain(
     dim: int, integration_domain: Union[List[List[float]], paddle.Tensor]
 ) -> paddle.Tensor:
     """Sets up the integration domain if unspecified by the user.
+
     Args:
         dim (int): Dimensionality of the integration domain.
         integration_domain (List or Tensor): Integration domain, e.g. [[-1,1],[0,1]]. Defaults to [-1,1]^dim.
 
     Returns:
-        Integration domain.
+        paddle.Tensor: The integration domain tensor of shape [dim, 2].
     """
     # If no integration_domain is specified, create [-1,1]^d bounds
     if integration_domain is None:

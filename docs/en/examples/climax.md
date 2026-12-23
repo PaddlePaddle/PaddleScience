@@ -2,7 +2,9 @@
 
 Before starting training and evaluation, please download the ClimateBench v1.0 dataset from [Zenodo record 7064308](https://zenodo.org/record/7064308): [train_val.tar.gz](https://zenodo.org/record/7064308/files/train_val.tar.gz?download=1) (839 MB) and [test.tar.gz](https://zenodo.org/record/7064308/files/test.tar.gz?download=1) (74 MB), and extract both archives under `examples/climax/data/climatebench/`.
 
-Then regrid both partitions to the 5.625 degree grid used by this case:
+The source data must be regridded to the 5.625 degree grid. We recommend using the preprocessed [ClimateBench_5.625_degree](https://aistudio.baidu.com/dataset/detail/401312/intro) dataset and skipping the steps below.
+
+To regenerate the data from the raw release, run the case's regridding script:
 
 ```sh
 cd examples/climax
@@ -10,11 +12,19 @@ python regrid_climatebench.py data/climatebench/train_val --save_path data/clima
 python regrid_climatebench.py data/climatebench/test --save_path data/climatebench/5.625deg/test --ddeg_out 5.625
 ```
 
-The regrid script additionally uses `xesmf`, which is installed with `conda install -c conda-forge xesmf`. The remaining extra dependencies (`click`, `netCDF4`, `numpy`, `scipy`, `xarray`) are installed with `pip install -r examples/climax/requirements.txt`.
+The script depends on `xesmf`. Its underlying ESMPy dependency is not distributed on PyPI, so first compile and install ESMF/ESMPy by following the [ESMF installation instructions](https://earthsystemmodeling.org/download/), then install the Python package:
+
+```sh
+uv pip install "xesmf<0.9"
+```
+
+The remaining extra dependencies (`click`, `netCDF4`, `numpy`, `scipy`, `xarray`) are installed with:
+
+```sh
+uv pip install -r examples/climax/requirements.txt
+```
 
 Because the test partition concatenates the historical period with `ssp245`, `inputs_historical.nc` and `outputs_historical.nc` from the regridded `train_val` directory must also be symlinked or copied into `data/climatebench/5.625deg/test/`.
-
-The regridded data produced by the steps above is also available on AI Studio: [ClimateBench_5.625_degree](https://aistudio.baidu.com/dataset/detail/401312/intro).
 
 Before starting training, please prepare the pretrained weights. The released ClimaX checkpoint is hosted on HuggingFace ([tungnd/climax](https://huggingface.co/tungnd/climax)); its `5.625deg.ckpt` file (412 MB) matches the grid used by this case. The `.ckpt` file must be converted to a `.pdparams` file before use. The converted checkpoint wraps the parameters as `{"state_dict": ...}` with keys prefixed by `net.`, and is loaded through `TRAIN.init_state_path`.
 

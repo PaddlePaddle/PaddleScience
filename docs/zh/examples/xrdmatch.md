@@ -1,14 +1,18 @@
 # XRDMatch
 
 ## 1.模型训练与评估
+
 === "模型训练命令"
-``` sh
+
+    ``` sh
     python main.py
-```
+    ```
+
 === "模型评估命令"
-``` sh
+
+    ``` sh
     python main.py --mode eval --exp_id x --epoch x
-```
+    ```
 
 ## 2.背景简介
 

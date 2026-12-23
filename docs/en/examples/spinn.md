@@ -106,7 +106,7 @@ The Helmholtz differential equation can be represented by the following code:
 
 ``` py linenums="102"
 --8<--
-examples/spinn/helmholtz3d.py:102:104
+examples/spinn/helmholtz3d.py:102:103
 --8<--
 ```
 
@@ -126,9 +126,9 @@ examples/spinn/helmholtz3d.py:39:83
 
 The code for constructing interior point constraints is as follows:
 
-``` py linenums="106"
+``` py linenums="105"
 --8<--
-examples/spinn/helmholtz3d.py:106:156
+examples/spinn/helmholtz3d.py:105:155
 --8<--
 ```
 
@@ -144,9 +144,9 @@ The fourth parameter is the name of the constraint condition. Each constraint co
 
 The third constraint condition is the boundary value constraint, and the code is as follows:
 
-``` py linenums="158"
+``` py linenums="157"
 --8<--
-examples/spinn/helmholtz3d.py:158:190
+examples/spinn/helmholtz3d.py:157:189
 --8<--
 ```
 
@@ -164,9 +164,9 @@ examples/spinn/conf/helmholtz3d.yaml:47:63
 
 The training process will call the optimizer to update model parameters. Here, the commonly used `Adam` optimizer is selected, and the ExponentialDecay learning rate adjustment strategy commonly used in machine learning is used together.
 
-``` py linenums="192"
+``` py linenums="191"
 --8<--
-examples/spinn/helmholtz3d.py:192:196
+examples/spinn/helmholtz3d.py:191:195
 --8<--
 ```
 
@@ -174,9 +174,9 @@ examples/spinn/helmholtz3d.py:192:196
 
 After completing the above settings, you only need to pass the instantiated objects to `ppsci.solver.Solver` in order, and then start training, evaluation, and visualization.
 
-``` py linenums="198"
+``` py linenums="197"
 --8<--
-examples/spinn/helmholtz3d.py:198:227
+examples/spinn/helmholtz3d.py:197:226
 --8<--
 ```
 

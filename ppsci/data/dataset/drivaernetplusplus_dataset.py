@@ -146,18 +146,18 @@ class DrivAerNetPlusPlusDataset(paddle.io.Dataset):
             instead of generating them from STL files.
 
     Examples:
-    >>> import ppsci
-    >>> dataset = ppsci.data.dataset.DrivAerNetPlusPlusDataset(
-    ...     input_keys=("vertices",),
-    ...     label_keys=("cd_value",),
-    ...     weight_keys=("weight_keys",),
-    ...     subset_dir="/path/to/subset_dir",
-    ...     ids_file="train_ids.txt",
-    ...     root_dir="/path/to/DrivAerNetPlusPlusDataset",
-    ...     csv_file="/path/to/aero_metadata.csv",
-    ...     num_points=1024,
-    ...     transform=None,
-    ... )  # doctest: +SKIP
+        >>> import ppsci
+        >>> dataset = ppsci.data.dataset.DrivAerNetPlusPlusDataset(
+        ...     input_keys=("vertices",),
+        ...     label_keys=("cd_value",),
+        ...     weight_keys=("weight_keys",),
+        ...     subset_dir="/path/to/subset_dir",
+        ...     ids_file="train_ids.txt",
+        ...     root_dir="/path/to/DrivAerNetPlusPlusDataset",
+        ...     csv_file="/path/to/aero_metadata.csv",
+        ...     num_points=1024,
+        ...     transform=None,
+        ... )  # doctest: +SKIP
     """
 
     def __init__(

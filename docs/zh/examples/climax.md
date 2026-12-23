@@ -2,26 +2,26 @@
 
 开始训练、评估前，请先从 [Zenodo（record 7064308）](https://zenodo.org/records/7064308) 下载 ClimateBench v1.0 数据集，包括 `train_val.tar.gz`（839 MB）与 `test.tar.gz`（74 MB），分别解压。
 
-原始数据的空间分辨率不是 5.625°，需要用案例自带脚本做一次重采样。脚本依赖的 xesmf 需用 conda 安装：
+原始数据的空间分辨率不是 5.625°，需要重采样。推荐直接使用已经处理好的 [ClimateBench_5.625_degree](https://aistudio.baidu.com/dataset/detail/401312/intro)，从而跳过下面的重采样步骤。
 
-```sh
-conda install -c conda-forge xesmf
-```
-
-然后在 `examples/climax` 目录下运行：
+如需从原始数据重新生成，可在 `examples/climax` 目录下运行案例脚本：
 
 ```sh
 python regrid_climatebench.py <解压后的数据目录> --save_path <重采样输出目录> --ddeg_out 5.625
 ```
 
-test 的 ssp245 数据要与历史期拼接才能构成完整样本，而 ClimateBench 发布包里 `inputs_historical.nc`、`outputs_historical.nc` 只在 train_val 目录中。需要把这两个文件软链或复制到 test 目录，否则会导致加载测试集时文件缺失。
+该脚本依赖 `xesmf`。`xesmf` 的底层依赖 ESMPy 不在 PyPI 上，需先按照 [ESMF 官方说明](https://earthsystemmodeling.org/download/)手动编译 ESMF/ESMPy，然后安装 Python 包：
 
-对原始数据集经过上述处理后，直接可用于本案例的数据在 AI Studio 上可用：[ClimateBench_5.625_degree](https://aistudio.baidu.com/dataset/detail/401312/intro)
+```sh
+uv pip install "xesmf<0.9"
+```
+
+test 的 ssp245 数据要与历史期拼接才能构成完整样本，而 ClimateBench 发布包里 `inputs_historical.nc`、`outputs_historical.nc` 只在 train_val 目录中。需要把这两个文件软链或复制到 test 目录，否则会导致加载测试集时文件缺失。
 
 运行本案例还需要额外安装以下依赖：
 
 ```sh
-pip install -r examples/climax/requirements.txt
+uv pip install -r examples/climax/requirements.txt
 ```
 
 权重方面，ClimaX 官方在 [Hugging Face tungnd/climax](https://huggingface.co/tungnd/climax) 发布的 5.625° checkpoint（`5.625deg.ckpt`，412 MB）需要转换成 `.pdparams` 格式。转换后的 checkpoint 结构为 `{"state_dict": {"net.*": ...}}`，配置项 `TRAIN.init_state_path` 指向它即可完成严格加载（见 `examples/climax/main.py` 中的 `_load_weights_strict`）。

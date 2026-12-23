@@ -669,19 +669,19 @@ class TimeXGeometry(geometry.Geometry):
             Dict[str, np.ndarray] : contains the original timestamps and the coordinates of the spatial point after periodic processing.
 
         Examples:
-        >>> import ppsci
-        >>> timedomain = ppsci.geometry.TimeDomain(0, 1, 0.1)
-        >>> geom = ppsci.geometry.Rectangle((0, 0), (1, 1))
-        >>> time_geom = ppsci.geometry.TimeXGeometry(timedomain, geom)
-        >>> ts = time_geom.sample_boundary(1000)
-        >>> result = time_geom.periodic_point(ts, 0)
-        >>> for k,v in result.items():
-        ...     print(k, v.shape)
-        t (1000, 1)
-        x (1000, 1)
-        y (1000, 1)
-        normal_x (1000, 1)
-        normal_y (1000, 1)
+            >>> import ppsci
+            >>> timedomain = ppsci.geometry.TimeDomain(0, 1, 0.1)
+            >>> geom = ppsci.geometry.Rectangle((0, 0), (1, 1))
+            >>> time_geom = ppsci.geometry.TimeXGeometry(timedomain, geom)
+            >>> ts = time_geom.sample_boundary(1000)
+            >>> result = time_geom.periodic_point(ts, 0)
+            >>> for k,v in result.items():
+            ...     print(k, v.shape)
+            t (1000, 1)
+            x (1000, 1)
+            y (1000, 1)
+            normal_x (1000, 1)
+            normal_y (1000, 1)
         """
         xp = self.geometry.periodic_point(x, component)
         txp = {"t": x["t"], **xp}

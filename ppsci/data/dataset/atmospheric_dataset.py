@@ -1302,9 +1302,11 @@ def faces_to_edges(faces: np.ndarray):
     situation, the edges returned by the method are always bidirectional.
 
     Args:
-        faces: Integer array of shape [num_faces, 3]. Contains node indices adjacent to each face.
+        faces (np.ndarray): Integer array of shape [num_faces, 3]. Contains node indices adjacent to each face.
+
     Returns:
-        Tuple with sender/receiver indices, each of shape [num_edges=num_faces*3].
+        Tuple[np.ndarray, np.ndarray]: Sender and receiver indices, each of shape
+            [num_edges=num_faces*3].
     """
 
     assert faces.ndim == 2
@@ -1432,10 +1434,14 @@ def in_mesh_triangle_indices(
 
 def get_year_progress(seconds_since_epoch: np.ndarray) -> np.ndarray:
     """Computes year progress for times in seconds.
+
     Args:
-        seconds_since_epoch: Times in seconds since the "epoch" (the point at which UNIX time starts).
+        seconds_since_epoch (np.ndarray): Times in seconds since the "epoch" (the
+            point at which UNIX time starts).
+
     Returns:
-        Year progress normalized to be in the `[0, 1)` interval for each time point.
+        np.ndarray: Year progress normalized to be in the `[0, 1)` interval for
+            each time point.
     """
     # Start with the pure integer division, and then float at the very end.
     # We will try to keep as much precision as possible.
@@ -1454,11 +1460,16 @@ def get_day_progress(
     longitude: np.ndarray,
 ) -> np.ndarray:
     """Computes day progress for times in seconds at each longitude.
+
     Args:
-        seconds_since_epoch: 1D array of times in seconds since the 'epoch' (the point at which UNIX time starts).
-        longitude: 1D array of longitudes at which day progress is computed.
+        seconds_since_epoch (np.ndarray): 1D array of times in seconds since the
+            'epoch' (the point at which UNIX time starts).
+        longitude (np.ndarray): 1D array of longitudes at which day progress is
+            computed.
+
     Returns:
-        2D array of day progress values normalized to be in the [0, 1) interval for each time point at each longitude.
+        np.ndarray: 2D array of day progress values normalized to be in the
+            [0, 1) interval for each time point at each longitude.
     """
     # [0.0, 1.0) Interval.
     day_progress_greenwich = np.mod(seconds_since_epoch, SEC_PER_DAY) / SEC_PER_DAY

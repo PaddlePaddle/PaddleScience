@@ -67,6 +67,7 @@ class MolGraph:
     def get_input_features(self, mol):
         """
         get input features
+
         Args:
             mol (Mol): mol instance
 
@@ -84,10 +85,12 @@ class MolGraph:
         This method is called before `get_input_features` is called, by parser
         class.
         This method may be overridden to support custom `smile`/`mol` extraction
+
         Args:
             mol (mol): mol instance
 
-        Returns (tuple): (`smiles`, `mol`)
+        Returns:
+            Tuple: A tuple of (smiles, mol).
         """
         canonical_smiles = Chem.MolToSmiles(mol, isomericSmiles=False, canonical=True)
         mol = Chem.MolFromSmiles(canonical_smiles)
@@ -281,15 +284,15 @@ class MOlFLOWDataset(io.Dataset):
     And each ``i``-th dataset is expected to be an instance of numpy.ndarray.
 
     Args:
-    file_path (str): Data set path.
-    data_name (str): Data name,  "qm9" or "zinc250k"
-    valid_idx (List[int]): Data for validate
-    mode (str): "train" or "eval", output Data
-    input_keys (Tuple[str, ...]): Input keys, such as ("nodes","edges",).
-    label_keys (Tuple[str, ...]): labels (str or list or None) .
-    smiles_col (str): smiles column
-    weight_dict (Optional[Dict[str, Union[Callable, float]]]): Define the weight of each constraint variable. Defaults to None.
-    transform_fn: An optional function applied to an item bofre returning
+        file_path (str): Data set path.
+        data_name (str): Data name,  "qm9" or "zinc250k"
+        valid_idx (List[int]): Data for validate
+        mode (str): "train" or "eval", output Data
+        input_keys (Tuple[str, ...]): Input keys, such as ("nodes","edges",).
+        label_keys (Tuple[str, ...]): labels (str or list or None) .
+        smiles_col (str): smiles column
+        weight_dict (Optional[Dict[str, Union[Callable, float]]]): Define the weight of each constraint variable. Defaults to None.
+        transform_fn (Optional[Callable]): An optional function applied to an item before returning
     """
 
     # Whether support batch indexing for speeding up fetching process.

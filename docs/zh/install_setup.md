@@ -36,20 +36,31 @@
 
     更多关于 Paddle Docker 的安装和使用，请参考 [Docker 安装](https://www.paddlepaddle.org.cn/documentation/docs/zh/install/docker/fromdocker.html)。
 
-### 1.2 python 环境安装[可选]
+### 1.2 Python 环境安装[可选]
 
-如果你还没有 python 环境或者 python 版本小于 3.9，则推荐使用 Miniforge 安装并配置 python 环境，否则可以忽略本步骤。
+推荐使用 [uv](https://docs.astral.sh/uv/) 管理 Python 和项目虚拟环境。uv 可以自动下载所需的 Python 版本，并在项目目录中创建轻量的 `.venv`，无需额外的环境管理器。
 
-1. 根据系统环境，从 [Miniforge](https://conda-forge.org/download/) 中下载对应的 Miniforge 安装包并手动安装。
-2. 创建 python 3.10 环境，并进入该环境。
+使用系统 Python 自带的 pip 安装 uv，然后在 PaddleScience 项目根目录创建 Python 3.10 虚拟环境并激活。如果本机没有 Python 3.10，uv 会自动下载。
+
+=== "Linux / macOS"
 
     ``` sh
-    # 使用 conda 创建 python 环境，并命名为 "ppsci_py310"
-    conda create -n ppsci_py310 python=3.10
-
-    # 进入创建好的 "ppsci_py310" 环境
-    conda activate ppsci_py310
+    python3 -m pip install --user uv
+    cd PaddleScience
+    uv venv --python 3.10 .venv
+    source .venv/bin/activate
     ```
+
+=== "Windows PowerShell"
+
+    ``` powershell
+    py -m pip install --user uv
+    cd PaddleScience
+    uv venv --python 3.10 .venv
+    .venv\Scripts\Activate.ps1
+    ```
+
+后续安装 Python 包时，使用 `uv pip install` 将依赖安装到当前 `.venv` 中。
 
 ### 1.3 安装 PaddlePaddle
 
@@ -71,20 +82,12 @@
     ./README.md:git_install
     --8<--
 
-=== "pip 安装"
+=== "PyPI 安装（uv）"
 
-    执行以下命令以 pip 的方式安装最新版本的 PaddleScience。
+    执行以下命令使用 `uv` 从 PyPI 安装最新版本的 PaddleScience。
 
     --8<--
     ./README.md:pip_install
-    --8<--
-
-=== "conda 安装"
-
-    执行以下命令以 conda 的方式安装 release / nightly build 版本的 PaddleScience。
-
-    --8<--
-    ./README.md:conda_install
     --8<--
 
 === "设置 PYTHONPATH"
@@ -96,7 +99,7 @@
         ``` sh
         cd PaddleScience/
         export PYTHONPATH=$PYTHONPATH:$PWD
-        python -m pip install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple # manually install requirements
+        uv pip install -r requirements.txt --default-index https://pypi.tuna.tsinghua.edu.cn/simple # manually install requirements
         ```
 
     === "Windows"
@@ -104,7 +107,7 @@
         ``` sh
         cd PaddleScience/
         set PYTHONPATH=%PYTHONPATH%;%CD%
-        python -m pip install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple # manually install requirements
+        uv pip install -r requirements.txt --default-index https://pypi.tuna.tsinghua.edu.cn/simple # manually install requirements
         ```
 
     上述方式的优点是步骤简单无需安装，缺点是当环境变量生效的终端被关闭后，需要重新执行上述命令设置 `PYTHONPATH` 才能再次使用 PaddleScience，较为繁琐。
@@ -116,7 +119,7 @@ PaddleScience 提供了两种复杂几何类型，如下所示：
 | API 名称 | 支持的文件类型 | 安装方式 | 使用方式 |
 | -- | -- | -- | -- |
 |[`ppsci.geometry.Mesh`](./api/geometry.md#ppsci.geometry.Mesh) | `.obj`, `.ply`, `.off`, `.stl`, `.mesh`, `.node`, `.poly` and `.msh`| 参考下方的 "PyMesh 安装命令"| `ppsci.geometry.Mesh(mesh_path)`|
-|[`ppsci.geometry.SDFMesh`](./api/geometry.md#ppsci.geometry.SDFMesh "实验性功能") | `.stl` | `pip install warp-lang 'numpy-stl>=2.16,<2.17'` | `ppsci.geometry.SDFMesh.from_stl(stl_path)` |
+|[`ppsci.geometry.SDFMesh`](./api/geometry.md#ppsci.geometry.SDFMesh "实验性功能") | `.stl` | `uv pip install warp-lang 'numpy-stl>=2.16,<2.17'` | `ppsci.geometry.SDFMesh.from_stl(stl_path)` |
 
 !!! warning "相关案例运行说明"
 
@@ -132,51 +135,122 @@ PaddleScience 提供了两种复杂几何类型，如下所示：
 === "手动安装"
 
     ``` sh
-    python -m pip install open3d pybind11 pysdf-i https://pypi.tuna.tsinghua.edu.cn/simple
+    set -euxo pipefail
 
-    # 在安装 PyMesh 之前，首先需通过 `cmake --version` 确认环境中是否已安装 cmake。
-    # 如果未安装，可以按照下列命令下载并解压 cmake 包，然后将其添加到 PATH 变量中。
+    [[ "$(uname -s)" == "Linux" && "$(uname -m)" == "x86_64" ]] || {
+        echo "Manual installation supports Linux x86_64 only." >&2
+        exit 1
+    }
+
+    # 确认已激活 Python 3.10～3.12 的 uv 虚拟环境，并具备 Python 开发头文件。
+    python -V
+    PYTHON_VERSION="$(python -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')"
+    case "$PYTHON_VERSION" in
+        3.10|3.11|3.12) ;;
+        *) echo "Expected Python 3.10, 3.11 or 3.12." >&2; exit 1 ;;
+    esac
+    python -c 'import sys; assert sys.prefix != sys.base_prefix, "Activate a uv virtual environment first"'
+    python -c 'import sysconfig; from pathlib import Path; p = Path(sysconfig.get_path("include"), "Python.h"); assert p.is_file(), p'
+
+    # 安装与 install_mesh.sh 一致的 Python 依赖。
+    uv pip install "setuptools>=68" wheel \
+        --default-index https://pypi.tuna.tsinghua.edu.cn/simple
+    uv pip install "numpy>=1.26,<2.0" \
+        --default-index https://pypi.tuna.tsinghua.edu.cn/simple
+    uv pip install "pybind11==2.13.6" "pysdf==0.1.9" "open3d==0.19.0" \
+        --default-index https://pypi.tuna.tsinghua.edu.cn/simple
+
+    # 安装编译工具和系统依赖，自动使用 root 或 sudo。
+    export DEBIAN_FRONTEND=noninteractive
+    if [[ $EUID -eq 0 ]]; then APT_GET=(apt-get); else APT_GET=(sudo apt-get); fi
+    "${APT_GET[@]}" update
+    "${APT_GET[@]}" install -y \
+        build-essential ca-certificates ccache python3-dev wget \
+        libeigen3-dev libgmp-dev libgmpxx4ldbl libmpfr-dev \
+        libboost-dev libboost-thread-dev libtbb-dev
+    if "${APT_GET[@]}" install -y gcc-9 g++-9; then
+        export CC=gcc-9 CXX=g++-9
+    else
+        export CC=gcc CXX=g++
+    fi
+    export LDFLAGS="${LDFLAGS:-} -Wl,--allow-multiple-definition"
+
+    # 下载并启用与 install_mesh.sh 相同的 CMake 版本。
     wget -c https://paddle-org.bj.bcebos.com/paddlescience/cmake-3.23.0-linux-x86_64.tar.gz
     tar -zxvf cmake-3.23.0-linux-x86_64.tar.gz
     rm -f cmake-3.23.0-linux-x86_64.tar.gz
     export PATH=$PWD/cmake-3.23.0-linux-x86_64/bin:$PATH
 
-    # 推荐以 setup 的方式安装 PyMesh 库，命令如下：
+    # 下载并解压 PaddleScience 维护的 PyMesh 源码包。
     wget -c https://paddle-org.bj.bcebos.com/paddlescience/PyMesh.tar.gz
     tar -zxvf PyMesh.tar.gz
 
-    # 也可以使用 git 命令下载，速度可能会比较慢
-    # git clone https://github.com/PyMesh/PyMesh.git
-    # git submodule update --init --recursive --progress
-
-    # 安装必要依赖包
-    apt-get install \
-        libeigen3-dev \
-        libgmp-dev \
-        libgmpxx4ldbl \
-        libmpfr-dev \
-        libboost-dev \
-        libboost-thread-dev \
-        libtbb-dev \
-        python3-dev
-
     cd PyMesh
-    export PYMESH_PATH=`pwd`
-    python -m pip install -r $PYMESH_PATH/python/requirements.txt
+    export PYMESH_PATH="$PWD"
+    uv pip install -r "$PYMESH_PATH/python/requirements.txt" \
+        --default-index https://pypi.tuna.tsinghua.edu.cn/simple
+
+    # 使用外部的现代 pybind11，并显式指定当前虚拟环境的 Python。
+    export PYBIND11_CMAKE_DIR="$(python -m pybind11 --cmakedir)"
+    export pybind11_DIR="$PYBIND11_CMAKE_DIR"
+    export CMAKE_PREFIX_PATH="$PYBIND11_CMAKE_DIR${CMAKE_PREFIX_PATH:+:$CMAKE_PREFIX_PATH}"
+    export PYTHON_EXECUTABLE="$(command -v python)"
+    python - <<'PY'
+    import sys
+    from pathlib import Path
+
+    settings_path = Path("Settings.cmake")
+    settings = settings_path.read_text(encoding="utf-8")
+    vendored = "add_subdirectory(${PROJECT_SOURCE_DIR}/third_party/pybind11)"
+    external = "find_package(pybind11 CONFIG REQUIRED)"
+    if vendored in settings:
+        settings_path.write_text(settings.replace(vendored, external), encoding="utf-8")
+    elif external not in settings:
+        raise RuntimeError("Unable to configure external pybind11.")
+
+    cmake_path = Path("python/CMakeLists.txt")
+    cmake = cmake_path.read_text(encoding="utf-8")
+    if "PYBIND11_ADD_MODULE(PyMesh" in cmake:
+        cmake_path.write_text(
+            cmake.replace("PYBIND11_ADD_MODULE(PyMesh", "pybind11_add_module(PyMesh"),
+            encoding="utf-8",
+        )
+    elif "pybind11_add_module(PyMesh" not in cmake:
+        raise RuntimeError("Unable to update the pybind11 CMake target.")
+
+    setup_path = Path("setup.py")
+    setup = setup_path.read_text(encoding="utf-8")
+    old = '"cmake .. -DCMAKE_BUILD_TYPE=Release" + cmake_args,'
+    new = (
+        '"cmake .. -DCMAKE_BUILD_TYPE=Release '
+        f"-DPYTHON_EXECUTABLE={sys.executable} "
+        '-DPYBIND11_FINDPYTHON=OFF" + cmake_args,'
+    )
+    if old in setup:
+        setup_path.write_text(setup.replace(old, new), encoding="utf-8")
+    elif "-DPYTHON_EXECUTABLE=" not in setup:
+        raise RuntimeError("Unable to configure the CMake Python executable.")
+    PY
+
+    # 构建一次，并在安装时复用已经生成的二进制产物。
+    export NUM_CORES="${NUM_CORES:-$(nproc)}"
+    export CMAKE_BUILD_PARALLEL_LEVEL="$NUM_CORES"
+    export CMAKE_C_COMPILER_LAUNCHER=ccache
+    export CMAKE_CXX_COMPILER_LAUNCHER=ccache
+    rm -rf "build_${PYTHON_VERSION}"
     python setup.py build
-    python setup.py install
+    python setup.py install --skip-build
+
+    # 验证扩展可以从当前虚拟环境正常导入。
+    cd ..
+    python -c "import numpy, open3d, pymesh, pybind11, pysdf; print(pymesh.__version__)"
     ```
 
     !!! warning "安装注意事项"
 
-        1. 由于网络问题，`git submodule update` 过程中可能某些 submodule 会 clone 失败，此时只需
-        反复执行 `git submodule update --init --recursive --progress` 直到所有库都 clone 成功即可。
+        1. PyMesh 的测试依赖 `nose`，它未适配 Python>=3.10，因此不要执行 `pymesh.test()`；这不影响 `import pymesh` 和正常使用。
 
-        2. 所有 submodule 都 clone 成功后，请检查 `PyMesh/third_party/` 下是否有空文件夹，若有则需
-        手动找到并删除这些空文件夹，再执行 `git submodule update --init --recursive --progress` 命
-        令即可恢复这些空文件夹至正常含有文件的状态，此时再继续执行剩余安装命令即可。
-
-        3. 由于自测工具 nose 未适配 Python>=3.10，因此执行 `pymesh.test()` 会报错，**但这不影响 pymesh 正常使用**。
+        2. 手动安装流程当前仅适用于 Linux x86_64。其他平台建议先参考 `install_mesh.sh` 调整系统依赖和 CMake 平台参数。
 
 #### 1.4.3 安装第三方库[可选]
 
@@ -190,10 +264,10 @@ PaddleScience 提供了多种第三方库供用户在开发时使用，这些库
         cd PaddleScience
         git submodule update --init ppsci/externals/deepali
         # install from source(recommended)
-        python -m pip install -e ppsci/externals/deepali
+        uv pip install -e ppsci/externals/deepali
 
         # install from whl
-        python -m pip install https://paddle-qa.bj.bcebos.com/deepali/whl/latest/dist/hf_deepali-0.1.0-py3-none-any.whl
+        uv pip install https://paddle-qa.bj.bcebos.com/deepali/whl/latest/dist/hf_deepali-0.1.0-py3-none-any.whl
         ```
 
     === "neuraloperator"
@@ -202,10 +276,10 @@ PaddleScience 提供了多种第三方库供用户在开发时使用，这些库
         cd PaddleScience
         git submodule update --init ppsci/externals/neuraloperator
         # install from source(recommended)
-        python -m pip install -e ppsci/externals/neuraloperator
+        uv pip install -e ppsci/externals/neuraloperator
 
         # install from whl
-        python -m pip install https://paddle-qa.bj.bcebos.com/neuraloperator/whl/cuda11.8/latest/dist/neuraloperator-0.3.0-py3-none-any.whl
+        uv pip install https://paddle-qa.bj.bcebos.com/neuraloperator/whl/cuda11.8/latest/dist/neuraloperator-0.3.0-py3-none-any.whl
         ```
 
     === "open3d"
@@ -214,9 +288,9 @@ PaddleScience 提供了多种第三方库供用户在开发时使用，这些库
         cd PaddleScience
         git submodule update --init ppsci/externals/Open3D
         # install from whl(cuda 118)(recommended)
-        python -m pip install https://paddle-qa.bj.bcebos.com/Open3D/whl/cuda11.8/latest/open3d-0.18.0-cp310-cp310-linux_x86_64.whl
+        uv pip install https://paddle-qa.bj.bcebos.com/Open3D/whl/cuda11.8/latest/open3d-0.18.0-cp310-cp310-linux_x86_64.whl
         # install from whl(cuda 123)(recommended)
-        python -m pip install https://paddle-qa.bj.bcebos.com/Open3D/whl/cuda12.3/latest/open3d-0.18.0-cp310-cp310-linux_x86_64.whl
+        uv pip install https://paddle-qa.bj.bcebos.com/Open3D/whl/cuda12.3/latest/open3d-0.18.0-cp310-cp310-linux_x86_64.whl
 
         # install from source: https://github.com/PFCCLab/Open3D?tab=readme-ov-file#build-and-install
         ```
@@ -227,10 +301,10 @@ PaddleScience 提供了多种第三方库供用户在开发时使用，这些库
         cd PaddleScience
         git submodule update --init ppsci/externals/paddle_harmonics
         # install from source(recommended)
-        python -m pip install -e ppsci/externals/paddle_harmonics
+        uv pip install -e ppsci/externals/paddle_harmonics
 
         # install from whl(cuda 118)
-        python -m pip install https://paddle-qa.bj.bcebos.com/paddle_harmonics/whl/latest/dist/paddle_harmonics-0.1.0-py3-none-any.whl
+        uv pip install https://paddle-qa.bj.bcebos.com/paddle_harmonics/whl/latest/dist/paddle_harmonics-0.1.0-py3-none-any.whl
         ```
 
     === "paddle_scatter"
@@ -239,7 +313,7 @@ PaddleScience 提供了多种第三方库供用户在开发时使用，这些库
         cd PaddleScience
         git submodule update --init ppsci/externals/paddle_scatter
         # install from source(recommended)
-        python -m pip install ppsci/externals/paddle_scatter --no-build-isolation
+        uv pip install ppsci/externals/paddle_scatter --no-build-isolation
         ```
 
     === "paddle_sparse"
@@ -248,7 +322,7 @@ PaddleScience 提供了多种第三方库供用户在开发时使用，这些库
         cd PaddleScience
         git submodule update --init ppsci/externals/paddle_sparse
         # install from source(recommended)
-        python -m pip install ppsci/externals/paddle_sparse --no-build-isolation
+        uv pip install ppsci/externals/paddle_sparse --no-build-isolation
         ```
 
     === "paddle_cluster"
@@ -257,7 +331,7 @@ PaddleScience 提供了多种第三方库供用户在开发时使用，这些库
         cd PaddleScience
         git submodule update --init ppsci/externals/paddle_cluster
         # install from source(recommended)
-        python -m pip install ppsci/externals/paddle_cluster --no-build-isolation
+        uv pip install ppsci/externals/paddle_cluster --no-build-isolation
         ```
 
     === "tensorly"
@@ -266,10 +340,10 @@ PaddleScience 提供了多种第三方库供用户在开发时使用，这些库
         cd PaddleScience
         git submodule update --init ppsci/externals/tensorly
         # install from source(recommended)
-        python -m pip install -e ppsci/externals/tensorly
+        uv pip install -e ppsci/externals/tensorly
 
         # install from whl
-        python -m pip install https://paddle-qa.bj.bcebos.com/tensorly/whl/latest/dist/tensorly-0.9.0-py3-none-any.whl
+        uv pip install https://paddle-qa.bj.bcebos.com/tensorly/whl/latest/dist/tensorly-0.9.0-py3-none-any.whl
         ```
 
     === "warp"
@@ -278,10 +352,10 @@ PaddleScience 提供了多种第三方库供用户在开发时使用，这些库
         cd PaddleScience
         git submodule update --init ppsci/externals/warp
         # install from source(recommended)
-        python -m pip install -e ppsci/externals/warp
+        uv pip install -e ppsci/externals/warp
 
         # install from whl, see: https://nvidia.github.io/warp/installation.html#
-        python -m pip install warp-lang
+        uv pip install warp-lang
         ```
 
 === "使用"

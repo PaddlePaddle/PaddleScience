@@ -72,13 +72,9 @@
 
 ## 📝案例列表
 
-<style>
-    table  th{
-        background: #C1E6FE;
-    }
-</style>
-
 === "数学"
+
+    <div class="ps-case-tables" markdown="1">
 
     | 问题类型 | 案例名称 | 优化算法 | 模型类型 | 训练方式 | 数据集 | 参考资料 |
     |-----|---------|-----|---------|----|---------|---------|
@@ -100,7 +96,11 @@
     | 符号回归 | [Transformer4SR](./examples/transformer4sr.md) | 数据驱动 | Transformer | 监督学习 | - | [Paper](https://arxiv.org/abs/2312.04070)|
     | 算子学习 | [隐空间神经算子LNO](./examples/latent_no.md) | 数据驱动 | Transformer | 监督学习 | - | [Paper](https://arxiv.org/abs/2406.03923)|
 
+    </div>
+
 === "技术科学"
+
+    <div class="ps-case-tables" markdown="1">
 
     | 问题类型 | 案例名称 | 优化算法 | 模型类型 | 训练方式 | 数据集 | 参考资料 |
     |-----|---------|-----|---------|----|---------|---------|
@@ -142,7 +142,11 @@
     | 热仿真 | [2D 热仿真](./examples/heat_pinn.md) | 机理驱动 | PINN | 无监督学习 | - | [Paper](https://arxiv.org/abs/1711.10561)|
     | 热仿真 | [2D 芯片热仿真](./examples/chip_heat.md) | 机理驱动 | PI-DeepONet | 无监督学习 | - | [Paper](https://doi.org/10.1063/5.0194245)|
 
+    </div>
+
 === "材料科学"
+
+    <div class="ps-case-tables" markdown="1">
 
     | 问题类型 | 案例名称 | 优化算法 | 模型类型 | 训练方式 | 数据集 | 参考资料 |
     |-----|---------|-----|---------|----|---------|---------|
@@ -150,7 +154,11 @@
     | 晶体材料属性预测 | [CGCNN](./examples/cgcnn.md) | 数据驱动 | GNN | 监督学习 | [MP](https://next-gen.materialsproject.org/) / [Perovskite](https://cmr.fysik.dtu.dk/cubic_perovskites/cubic_perovskites.html) / [C2DB](https://cmr.fysik.dtu.dk/c2db/c2db.html) / [test](https://paddle-org.bj.bcebos.com/paddlescience/datasets/cgcnn/cgcnn-test.zip) | [Paper](https://journals.aps.org/prl/abstract/10.1103/PhysRevLett.120.145301) |
     | 二维材料生成与数据库 | [ML2DDB](./examples/ml2ddb.md) | 数据驱动 | GNN/Diffusion | 监督学习 | Coming Soon | [Paper](https://arxiv.org/pdf/2507.00584) |
 
+    </div>
+
 === "地球科学"
+
+    <div class="ps-case-tables" markdown="1">
 
     | 问题类型 | 案例名称 | 优化算法 | 模型类型 | 训练方式 | 数据集 | 参考资料 |
     |-----|---------|-----|---------|----|---------|---------|
@@ -176,12 +184,18 @@
     | 生成模型| [图像生成中的梯度惩罚应用](./examples/wgan_gp.md)|数据驱动|WGAN GP|监督学习|[Data1](https://www.cs.toronto.edu/~kriz/cifar-10-python.tar.gz)<br>[Data2](http://www.iro.umontreal.ca/~lisa/deep/data/mnist/mnist.pkl.gz)| [Paper](https://github.com/igul222/improved_wgan_training) |
     | 遥感图像分割 | [UTAE 遥感时序语义/全景分割](./examples/UTAE.md) | 数据驱动 | UTAE | 监督学习 | [PASTIS](https://zenodo.org/records/5012942) | [Paper](https://arxiv.org/abs/2107.07933) |
 
+    </div>
+
 === "化学科学"
+
+    <div class="ps-case-tables" markdown="1">
 
     | 问题类型 | 案例名称 | 优化算法 | 模型类型 | 训练方式 | 数据集 | 参考资料 |
     |-----|---------|-----|---------|----|---------|---------|
     | 化学分子生成 | [Moflow](./examples/moflow.md) | 数据驱动 | moflow | 监督学习 | qm9/ zinc250k | [MoFlow: An Invertible Flow Model for Generating Molecular Graphs](https://arxiv.org/abs/2006.10137v1) |
     | 化学反应预测 | [IFM](./examples/ifm.md) | 数据驱动 | IFM-MLP | 监督学习 | tox21/sider/hiv/bace/bbbp | [Understanding the Limitations of Deep Models for Molecular property prediction: Insights and Solutions](https://openreview.net/pdf?id=NLFqlDeuzt) |
+
+    </div>
 
 ## 🚀快速安装
 
@@ -191,11 +205,11 @@
     ./README.md:git_install
     --8<--
 
-=== "方式2: pip安装"
+=== "方式2: PyPI 安装（uv）"
 
-    ``` sh
-    python -m pip install -U paddlesci
-    ```
+    --8<--
+    ./README.md:pip_install
+    --8<--
 
 **完整安装流程**：[安装与使用](./install_setup.md)
 
@@ -217,18 +231,6 @@
 ./README.md:support
 --8<--
 
-## 👫开源共建
-
---8<--
-./README.md:contribution
---8<--
-
-## 🎯共创计划
-
---8<--
-./README.md:collaboration
---8<--
-
 ## ❤️致谢
 
 --8<--
@@ -237,21 +239,7 @@
 
 - PaddleScience 的部分代码由以下优秀开发者贡献（按 [Contributors](https://github.com/PaddlePaddle/PaddleScience/graphs/contributors) 排序）：
 
-    <style>
-        .avatar {
-            height: 64px;
-            width: 64px;
-            border: 2px solid rgba(128, 128, 128, 0.308);
-            border-radius: 50%;
-        }
-
-        .avatar:hover {
-            box-shadow: 0 8px 16px 0 rgba(0, 0, 0, 0.4);
-            transition: 0.4s;
-            transform:translateY(-10px);
-        }
-    </style>
-    <div id="contributors"></div>
+<div id="contributors"></div>
 
 ## 🤝合作单位
 

@@ -246,7 +246,7 @@ def _calculate_fan_in_and_fan_out(tensor, reverse=False):
             e.g. : conv.weight [cout, cin, kh, kw] is False; linear.weight [cin, cout]
             is True.
 
-    Return:
+    Returns:
         Tuple[float, float]: (fan_in, fan_out).
     """
     if tensor.ndim < 2:

@@ -599,25 +599,73 @@ visualizer = {
 
 ### 2.11 构建Solver
 
-[`Solver`](./api/solver.md) 是 PaddleScience 负责调用训练、评估、可视化的全局管理类。在训练开始前，需要把构建好的模型、约束、优化器等实例传给 `Solver` 以实例化，再调用它的内置方法进行训练、评估、可视化。
+[`Solver`](./api/solver.md) 是 PaddleScience 负责调度训练、评估和可视化的全局管理类。在实例化 `Solver` 时，**推荐将模型、约束、优化器等运行时对象在代码中传入，而将训练轮数、输出目录、评估频率、日志工具、混合精度、编译加速等超参数统一放在 `yaml` 配置文件中，通过 `cfg=cfg` 传入**（配置文件写法见 [2.12 编写配置文件](#212)）。这样既便于实验配置统一管理与复现，也支持在命令行直接覆盖参数进行实验切换，无需频繁修改源码。
 
-``` py title="examples/demo/demo.py"
-# initialize solver
-solver = ppsci.solver.Solver(
-    model,
-    constraint,
-    output_dir,
-    optimizer,
-    lr_scheduler,
-    EPOCHS,
-    iters_per_epoch,
-    eval_during_train=True,
-    eval_freq=eval_freq,
-    equation=equation,
-    validator=validator,
-    visualizer=visualizer,
-)
-```
+=== "通过 yaml + cfg 传参（推荐）"
+
+    ``` py title="examples/demo/demo.py"
+    # initialize solver
+    solver = ppsci.solver.Solver(
+        model,
+        constraint,
+        optimizer=optimizer,
+        equation=equation,
+        validator=validator,
+        visualizer=visualizer,
+        cfg=cfg,
+    )
+    ```
+
+    通过 `cfg=cfg` 传入 Hydra 解析后的 `DictConfig` 后，`Solver` 会自动从中读取以下配置项：
+
+    - **全局与运行设置**：`output_dir`、`log_freq`、`device`、`use_amp` / `amp_level`、`to_static` / `full_graph`、`use_vdl` / `use_tbd` / `use_wandb` / `wandb_config`；
+    - **训练设置（`TRAIN.*`）**：`epochs`、`iters_per_epoch`、`update_freq`、`save_freq`、`eval_during_train`、`start_eval_epoch`、`eval_freq`、`checkpoint_path`、`ema` / `swa`；
+    - **评估设置（`EVAL.*`）**：`compute_metric_by_batch`、`eval_with_no_grad`；
+    - **预训练权重**：根据 `cfg.mode` 自动读取 `TRAIN.pretrained_model_path`、`EVAL.pretrained_model_path` 或 `INFER.pretrained_model_path`。
+
+    在仅执行评估或推理导出时，也只需传入对应所需的对象和 `cfg=cfg`（无需传入 `constraint` 和 `optimizer`）：
+
+    ``` py title="examples/demo/demo.py"
+    solver = ppsci.solver.Solver(
+        model,
+        equation=equation,
+        validator=validator,
+        visualizer=visualizer,
+        cfg=cfg,
+    )
+    ```
+
+    配合 YAML 配置文件后，可在命令行直接切换超参数运行不同实验，例如：
+
+    ``` sh
+    python demo.py TRAIN.epochs=20000 TRAIN.eval_freq=500 to_static=True full_graph=True
+    ```
+
+=== "直接传参（快速脚本）"
+
+    如果只是编写不引入 Hydra / YAML 的轻量脚本，也仍支持将常用超参数直接传给 `Solver`：
+
+    ``` py title="examples/demo/demo.py"
+    # initialize solver
+    solver = ppsci.solver.Solver(
+        model,
+        constraint,
+        output_dir=output_dir,
+        optimizer=optimizer,
+        epochs=EPOCHS,
+        iters_per_epoch=iters_per_epoch,
+        eval_during_train=True,
+        eval_freq=eval_freq,
+        equation=equation,
+        validator=validator,
+        visualizer=visualizer,
+    )
+    ```
+
+!!! tip "注意事项"
+
+    - **不要混用 `cfg` 与单独的超参参数**：一旦传入 `cfg=cfg`，`Solver` 会统一从 `cfg` 解析 `output_dir`、`epochs`、`eval_freq`、`to_static`、`use_amp` 等配置，同名的散装入参不会生效。此外，`TRAIN.ema`、`TRAIN.swa`、`full_graph` 等能力仅支持通过 `cfg` 开启。
+    - **无需单独传入 `lr_scheduler`**：`Solver` 会自动从 `optimizer` 中获取已绑定的学习率调度器，显式传入 `lr_scheduler` 会触发弃用警告。
 
 ### 2.12 编写配置文件[重要]
 
@@ -889,19 +937,20 @@ solver.visualize()
 
 ## 3. 编写文档
 
-除了案例代码，PaddleScience 同时存放了对应案例的详细文档，使用 Markdown + [Mkdocs](https://www.mkdocs.org/) + [Mkdocs-Material](https://squidfunk.github.io/mkdocs-material/) 进行编写和渲染，撰写文档步骤如下。
+除了案例代码，PaddleScience 同时存放了对应案例的详细文档，使用 Markdown + [Zensical](https://zensical.org/) 进行编写和渲染，撰写文档步骤如下。
 
 ### 3.1 安装必要依赖包
 
-文档撰写过程中需进行即时渲染，预览文档内容以检查撰写的内容是否有误。因此需要按照如下命令，安装 mkdocs 相关依赖包。
+文档撰写过程中需进行本地渲染预览以检查格式与链接是否有误，请执行以下命令安装 Zensical 及相关依赖包：
 
 ``` sh
-python -m pip install -r docs/requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple
+uv pip install zensical mkdocstrings mkdocstrings-python pyyaml \
+    --default-index https://pypi.tuna.tsinghua.edu.cn/simple
 ```
 
 ### 3.2 撰写文档内容
 
-PaddleScience 文档基于 [Mkdocs-Material](https://squidfunk.github.io/mkdocs-material/)、[PyMdown](https://facelessuser.github.io/pymdown-extensions/extensions/arithmatex/) 等插件进行编写，其在 Markdown 语法基础上支持了多种扩展性功能，能极大地提升文档的美观程度和阅读体验。建议参考超链接内的文档内容，选择合适的功能辅助文档撰写。
+PaddleScience 文档基于 [Zensical](https://zensical.org/) 与 [PyMdown](https://facelessuser.github.io/pymdown-extensions/extensions/arithmatex/) 等扩展进行编写，在 Markdown 语法基础上支持代码片段引用、内容选项卡、提示框、数学公式等功能，能显著提升文档的美观程度和阅读体验。建议参考超链接内的文档内容，选择合适的功能辅助文档撰写。
 
 ### 3.3 使用 markdownlint 格式化文档[可选]
 
@@ -909,42 +958,46 @@ PaddleScience 文档基于 [Mkdocs-Material](https://squidfunk.github.io/mkdocs-
 
 ### 3.4 预览文档
 
-假设撰写好的文档位置为 `PaddleScience/docs/zh/examples/your_example.md`，为了让其在 PaddleScience 官网 [经典案例](https://paddlescience-docs.readthedocs.io/zh-cn/latest/examples/allen_cahn/) 左侧目录中展示，需要修改 `PaddleScience/mkdocs.yml`。将 `your_example.md` 的相对路径仿照其他案例，添加到 `- 经典案例:` 下的列表中，如下高亮行所示。
+假设撰写好的中英文文档位置为 `PaddleScience/docs/zh/examples/your_example.md`（以及对应的 `docs/en/examples/your_example.md`），为了让其在 PaddleScience 官网 [经典案例](./examples/allen_cahn.md) 左侧目录中展示，需要修改 `PaddleScience/mkdocs.yml`。将 `your_example.md` 相对于语言目录的路径仿照其他案例，添加到 `- 经典案例:` 下的列表中，如下高亮行所示。
 
 ``` yaml hl_lines="23" title="PaddleScience/mkdocs.yml"
 ...
 --8<--
 mkdocs.yml:38:58
 --8<--
-        - EXAMPLE_NAME: docs/zh/examples/your_example.md
+        - EXAMPLE_NAME: examples/your_example.md
 ...
 ```
 
-然后在 `PaddleScience/` 目录下执行以下命令，等待构建完成后，点击显示的链接进入本地网页预览文档内容。
+然后在 `PaddleScience/` 目录下通过 `docs/build_zensical_docs.py` 启动 Zensical 本地热更新预览，等待构建完成后，点击终端显示的链接即可在浏览器中预览文档内容：
 
 ``` sh
-mkdocs serve
+# 默认预览中文文档，监听 127.0.0.1:8000（修改文档自动热更新）
+python docs/build_zensical_docs.py --serve
 ```
 
 ``` log
 # ====== 终端打印信息如下 ======
-# INFO     -  Building documentation...
-# INFO     -  Cleaning site directory
-# INFO     -  Documentation built in 20.95 seconds
-# INFO     -  [07:39:35] Watching paths for changes: 'docs', 'mkdocs.yml'
-# INFO     -  [07:39:35] Serving on http://127.0.0.1:8000/PaddlePaddle/PaddleScience/
-# INFO     -  [07:39:41] Browser connected: http://127.0.0.1:58903/PaddlePaddle/PaddleScience/
-# INFO     -  [07:40:41] Browser connected: http://127.0.0.1:58903/PaddlePaddle/PaddleScience/zh/development/
+[build_zensical_docs] Serving locale 'zh' with Zensical at http://127.0.0.1:8000/
+Serving .../PaddleScience/site on http://127.0.0.1:8000
+Build started
+No issues found
 ```
 
-!!! tip "手动指定服务地址和端口号"
+!!! tip "切换预览语言、端口或预览完整中英双语站点"
 
-    若默认端口号 8000 被占用，则可以手动指定服务部署的地址和端口，示例如下。
+    - 指定英文文档或自定义地址与端口：
 
-    ``` sh
-    # 指定 127.0.0.1 为地址，8687 为端口号
-    mkdocs serve -a 127.0.0.1:8687
-    ```
+      ``` sh
+      python docs/build_zensical_docs.py --serve --locale en --dev-addr 127.0.0.1:8687
+      ```
+
+    - 若需要完整构建并预览中英双语切换效果（与 GitHub Pages 一致）：
+
+      ``` sh
+      python docs/build_zensical_docs.py --site-url http://127.0.0.1:8687/ --output-dir site
+      python -m http.server 8687 -d site --bind 127.0.0.1
+      ```
 
 ## 4. 整理代码并提交
 

@@ -25,7 +25,7 @@ class SOAP(optim.Optimizer):
     """
     Improving and Stabilizing Shampoo using Adam. Implements SOAP algorithm (https://arxiv.org/abs/2409.11321).
 
-    Parameters:
+    Args:
         parameters (list|tuple):
             List/Tuple of ``Tensor`` names to update to minimize ``loss``.
         learning_rate (float, optional):
@@ -62,8 +62,8 @@ class SOAP(optim.Optimizer):
             For more information, please refer to :ref:`api_guide_Name`.
             The default value is None.
 
-    Return:
-        loss (Tensor): the final loss of closure.
+    Returns:
+        Tensor: the final loss of closure.
 
     Examples:
         .. code-block:: python
@@ -184,7 +184,7 @@ class SOAP(optim.Optimizer):
         """
         Performs a single optimization step.
 
-        Arguments:
+        Args:
             closure (Optional[Callable]): A closure that reevaluates the model and returns the loss.
         """
         with paddle.no_grad():

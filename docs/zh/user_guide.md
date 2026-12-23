@@ -358,7 +358,7 @@ pip install "paddle2onnx>=2.0.0"
     ppsci MESSAGE: Finish loading pretrained model from: /root/.paddlesci/weights/aneurysm_pretrained.pdparams
     ppsci INFO: Using paddlepaddle 3.0.0 on device Place(gpu:0)
     ppsci MESSAGE: Set to_static=False for computational optimization.
-    /workspace/hesensen/anaconda3/envs/conda_py310/lib/python3.10/site-packages/paddle/jit/api.py:662: UserWarning: Found 'dict' in given outputs, the values will be returned in a sequence sorted in lexicographical order by their keys.
+    .venv/lib/python3.10/site-packages/paddle/jit/api.py:662: UserWarning: Found 'dict' in given outputs, the values will be returned in a sequence sorted in lexicographical order by their keys.
     warnings.warn(
     ppsci MESSAGE: Inference model has been exported to: ./inference/aneurysm, including *.json, *.pdiparams files.
     [Paddle2ONNX] Start to parse PaddlePaddle model...
@@ -1110,7 +1110,7 @@ TODO -->
 
 ### 2.5 多任务学习
 
-在机理驱动、数理融合场景中，往往会同时优化多个损失项，如控制方程残差损失、（初）边值条件损失等。在训练过程中这些损失项对参数的梯度方向可能会互相冲突，阻碍训练精度收敛，而这正是多任务学习方法能解决的问题。因此 PaddleScience 在多任务学习模块中引入了几种常见的算法，其主要通过对不同任务的权重或产生的梯度进行调整，从而缓解该问题，最终提升模型收敛精度。下面以 [`Relobralo`](https://paddlescience-docs.readthedocs.io/zh-cn/latest/api/loss/mtl/#ppsci.loss.mtl.Relobralo) 算法进行举例，使用方式如下：
+在机理驱动、数理融合场景中，往往会同时优化多个损失项，如控制方程残差损失、（初）边值条件损失等。在训练过程中这些损失项对参数的梯度方向可能会互相冲突，阻碍训练精度收敛，而这正是多任务学习方法能解决的问题。因此 PaddleScience 在多任务学习模块中引入了几种常见的算法，其主要通过对不同任务的权重或产生的梯度进行调整，从而缓解该问题，最终提升模型收敛精度。下面以 [`Relobralo`](./api/loss/mtl.md#ppsci.loss.mtl.Relobralo) 算法进行举例，使用方式如下：
 
 1. 实例化一个多任务学习方法的对象
 
@@ -1222,7 +1222,7 @@ def show_learnable_params(slv):
 solver.register_callback_on_iter_begin(show_learnable_params)
 ```
 
-### 2.8 编译加速
+### 2.8 编译加速⭐
 
 !!! warning "实验性功能"
 
@@ -1261,6 +1261,36 @@ full_graph: true
 
 首次运行需要执行图转换和 CINN 编译，耗时可能显著高于一次普通迭代；后续相同配置和 shape 通常可以复用编译结果。若日志出现大量 pattern rewrite、shape 推断警告或 CINN fallback，应先确认结果正确，再评估实际加速效果。
 
+以 [SPINN](./examples/spinn.md) 案例（Helmholtz3D）为例，在原有训练命令后追加两个参数即可开启：
+
+``` sh
+cd examples/spinn
+python helmholtz3d.py {++to_static=True full_graph=True++}
+```
+
+下表是该案例按默认配置（50 个 epoch，共 50000 个 iter）训练时，两种模式的对比。测试环境为单卡 NVIDIA A100 40GB、PaddlePaddle 3.5.0.dev20260914：
+
+| 对比项 | 动态图（默认） | `to_static=True full_graph=True` |
+| :--- | :--- | :--- |
+| 第 1 个 iter 耗时 | 0.78 s | 128.0 s（含图转换和 CINN 编译） |
+| 稳定后单步耗时（日志中的 `batch_cost`） | 约 0.161 s | 0.017～0.023 s |
+| 从启动到完成第 1000 个 iter 的累计耗时 | 161 s | 147 s |
+| 完整训练总耗时 | 2 小时 15 分 51 秒（实测） | 18 分 48 秒（实测，含编译） |
+| 最终精度 | l2_err = 0.0179，rmse = 0.0062（实测） | l2_err = 0.0182，rmse = 0.0063（实测） |
+
+<figure markdown>
+  ![SPINN validation error vs. training time](../images/overview/spinn_to_static_speedup.png){ loading=lazy }
+  <figcaption>SPINN（Helmholtz3D）验证误差随训练时间变化对比（每 10 个 epoch 评估一次检查点，横轴含编译耗时）</figcaption>
+</figure>
+
+从中可以看到：
+
+- **单步训练提速约 7～9 倍**，完整 50 个 epoch 训练总耗时（含编译）从 2 小时 15 分 51 秒缩短至 18 分 48 秒，整体提速 **7.2 倍**。
+- **编译开销很快被摊薄**：第 1 个 iter 要多花约 2 分钟做图转换和编译，但在第 1 个 epoch 结束前，累计耗时就已经低于动态图，之后差距持续拉大。
+- **结果与动态图一致**：两种模式下第 1 个 iter 的 loss 完全相同，第 1000 个 iter 的 loss 相对偏差约为 2e-4，各阶段检查点及最终验证精度均基本一致（`l2_err = 0.0182` 对 `0.0179`）。
+
+加速幅度与模型结构和算子组成密切相关，其它案例的提升可能明显不同，应以实测为准。
+
 建议按以下顺序排查和回退：
 
 ``` sh
@@ -1273,14 +1303,15 @@ python example.py to_static=True full_graph=False
 # 3. 若 SOT/PIR 路径仍不兼容，再回退到动态图
 python example.py to_static=False
 ```
+!!! warning
 
-已知限制包括：
+    已知限制包括：
 
-- `mtl.GradNorm` 与 `to_static=True/PIR` 不兼容，应改用 `mtl.Sum()` 或关闭静态图；
-- 数据相关控制流、动态 Python 对象和部分第三方算子可能无法进入 PIR；
-- `full_graph=True` 禁用了 SOT 的自动图打断，遇到不支持的 API 时会直接失败；
-- 当前 Paddle/CINN 的个别算子组合仍可能存在编译器缺陷，需要回退到 `full_graph=False` 并向 Paddle 反馈；
-- 自定义多阶段训练脚本可能自行修改 `to_static` 或 optimizer 配置，应以对应案例文档和代码为准。
+    - `mtl.GradNorm` 与 `to_static=True/PIR` 不兼容，应改用 `mtl.Sum()` 或关闭静态图；
+    - 数据相关控制流、动态 Python 对象和部分第三方算子可能无法进入 PIR；
+    - `full_graph=True` 禁用了 SOT 的自动图打断，遇到不支持的 API 时会直接失败；
+    - 当前 Paddle/CINN 的个别算子组合仍可能存在编译器缺陷，需要回退到 `full_graph=False` 并向 Paddle 反馈；
+    - 自定义多阶段训练脚本可能自行修改 `to_static` 或 optimizer 配置，应以对应案例文档和代码为准。
 
 ## 3. 使用 Nsight 进行性能分析
 

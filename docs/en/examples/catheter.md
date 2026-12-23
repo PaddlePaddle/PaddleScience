@@ -367,8 +367,6 @@ examples/catheter/catheter.py:163:173
 
 ## 4. Result Display
 
-=== "Training, Inference loss"
-
 Below shows first and last prediction results of model on test data after training.
 
 === "First Prediction Result"

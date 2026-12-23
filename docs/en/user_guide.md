@@ -358,7 +358,7 @@ Taking the aneurysm case as an example, we introduce two methods: command line d
     ppsci MESSAGE: Finish loading pretrained model from: /root/.paddlesci/weights/aneurysm_pretrained.pdparams
     ppsci INFO: Using paddlepaddle 3.0.0 on device Place(gpu:0)
     ppsci MESSAGE: Set to_static=False for computational optimization.
-    /workspace/hesensen/anaconda3/envs/conda_py310/lib/python3.10/site-packages/paddle/jit/api.py:662: UserWarning: Found 'dict' in given outputs, the values will be returned in a sequence sorted in lexicographical order by their keys.
+    .venv/lib/python3.10/site-packages/paddle/jit/api.py:662: UserWarning: Found 'dict' in given outputs, the values will be returned in a sequence sorted in lexicographical order by their keys.
     warnings.warn(
     ppsci MESSAGE: Inference model has been exported to: ./inference/aneurysm, including *.json, *.pdiparams files.
     [Paddle2ONNX] Start to parse PaddlePaddle model...
@@ -1110,7 +1110,7 @@ When instantiating `Solver`, specify the `update_freq` parameter as a positive i
 
 ### 2.5 Multi-task Learning
 
-In mechanism-driven and mathematical-physical fusion scenarios, it is often necessary to optimize multiple loss terms at the same time, such as governing equation residual loss, (initial) boundary value condition loss, etc. During the training process, the gradient directions of these loss terms on the parameters may conflict with each other, hindering the convergence of training accuracy, which is exactly the problem that multi-task learning methods can solve. Therefore, PaddleScience introduces several common algorithms in the multi-task learning module, which mainly alleviate this problem by adjusting the weights or generated gradients of different tasks, and ultimately improve model convergence accuracy. Taking the [`Relobralo`](https://paddlescience-docs.readthedocs.io/en/latest/api/loss/mtl/#ppsci.loss.mtl.Relobralo) algorithm as an example, the usage is as follows:
+In mechanism-driven and mathematical-physical fusion scenarios, it is often necessary to optimize multiple loss terms at the same time, such as governing equation residual loss, (initial) boundary value condition loss, etc. During the training process, the gradient directions of these loss terms on the parameters may conflict with each other, hindering the convergence of training accuracy, which is exactly the problem that multi-task learning methods can solve. Therefore, PaddleScience introduces several common algorithms in the multi-task learning module, which mainly alleviate this problem by adjusting the weights or generated gradients of different tasks, and ultimately improve model convergence accuracy. Taking the [`Relobralo`](./api/loss/mtl.md#ppsci.loss.mtl.Relobralo) algorithm as an example, the usage is as follows:
 
 1. Instantiate an object of a multi-task learning method
 
@@ -1222,7 +1222,7 @@ def show_learnable_params(slv):
 solver.register_callback_on_iter_begin(show_learnable_params)
 ```
 
-### 2.8 Graph Compilation
+### 2.8 Graph Compilation⭐
 
 !!! warning "Experimental feature"
 
@@ -1260,6 +1260,36 @@ This feature is most suitable when:
 - the model does not depend on arbitrary Python objects or data-dependent control flow.
 
 The first run includes graph conversion and CINN compilation, which can take much longer than a regular iteration. Later runs with the same configuration and shapes can usually reuse the compiled result. If the log contains repeated pattern-rewrite or shape-inference warnings, or CINN fallback messages, verify correctness and measured performance before enabling the feature broadly.
+
+Taking the [SPINN](./examples/spinn.md) case (Helmholtz3D) as an example, append two arguments to the original training command to enable it:
+
+``` sh
+cd examples/spinn
+python helmholtz3d.py {++to_static=True full_graph=True++}
+```
+
+The table below compares the two modes when training this case with its default configuration (50 epochs, 50000 iterations in total) on a single NVIDIA A100 40GB GPU with PaddlePaddle 3.5.0.dev20260914:
+
+| Item | Eager (default) | `to_static=True full_graph=True` |
+| :--- | :--- | :--- |
+| Time of the 1st iteration | 0.78 s | 128.0 s (including graph conversion and CINN compilation) |
+| Steady time per iteration (`batch_cost` in the log) | about 0.161 s | 0.017-0.023 s |
+| Elapsed time from launch to the 1000th iteration | 161 s | 147 s |
+| Total training time | 2 h 15 min 51 s (measured) | 18 min 48 s (measured, including compilation) |
+| Final accuracy | l2_err = 0.0179, rmse = 0.0062 (measured) | l2_err = 0.0182, rmse = 0.0063 (measured) |
+
+<figure markdown>
+  ![SPINN validation error vs. training time](../images/overview/spinn_to_static_speedup.png){ loading=lazy }
+  <figcaption>Validation error vs. wall-clock training time on SPINN (Helmholtz3D), evaluated on checkpoints every 10 epochs (compilation time included)</figcaption>
+</figure>
+
+This shows that:
+
+- **Each training iteration is about 7-9x faster**, and total wall-clock time for all 50 epochs (including compilation) drops from 2 h 15 min 51 s to 18 min 48 s (**7.2x** faster end-to-end).
+- **The compilation cost is amortized quickly**: the 1st iteration spends about 2 extra minutes on graph conversion and compilation, but the elapsed time already falls below eager execution before the end of the 1st epoch, and the gap keeps growing afterwards.
+- **The result is consistent with eager execution**: the loss of the 1st iteration is identical in both modes, the relative difference of the loss at the 1000th iteration is about 2e-4, and both intermediate checkpoints and final validation accuracy match closely (`l2_err = 0.0182` vs. `0.0179`).
+
+The speedup depends heavily on the model structure and its operators. Other cases may see a noticeably different improvement, so always measure it yourself.
 
 Use the following sequence when troubleshooting:
 

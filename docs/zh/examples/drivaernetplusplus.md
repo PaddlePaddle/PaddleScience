@@ -269,7 +269,7 @@ vim ~/.globusonline/lta/config-paths
 
 9. 添加存储路径，更多信息可参考 Globus 官方教程。
 ``` sh
-   ~/,0,0
+~/,0,0
 你的路径地址,0,1
 ```
 
@@ -582,11 +582,11 @@ ppsci/data/dataset/drivaernetplusplus_dataset.py:109:324
 | 适用场景     | 复杂几何形状、点云局部关系显著的任务 | 点云分布均匀或较少点数的任务     |
 
 ``` py
-    model = ppsci.arch.RegPointNet(
-        input_keys=cfg.MODEL.input_keys,
-        output_keys=cfg.MODEL.output_keys,
-        weight_keys=cfg.MODEL.weight_keys,
-        args=cfg.MODEL)  # 根据自己的需求选择模型，RegDGCNN可参考DrivAerNet的设置。
+model = ppsci.arch.RegPointNet(
+    input_keys=cfg.MODEL.input_keys,
+    output_keys=cfg.MODEL.output_keys,
+    weight_keys=cfg.MODEL.weight_keys,
+    args=cfg.MODEL)  # 根据自己的需求选择模型，RegDGCNN可参考DrivAerNet的设置。
 ```
 
 模型参数具体如下：

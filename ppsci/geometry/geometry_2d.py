@@ -611,6 +611,7 @@ class Polygon(geometry.Geometry):
         Args:
             points (np.ndarray): The coordinate points used to calculate the SDF value,
                 the shape is [N, 2]
+
         Returns:
             np.ndarray: SDF values of input points without squared, the shape is [N, 1].
 

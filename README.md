@@ -5,15 +5,15 @@
 > *Developed with [PaddlePaddle](https://www.paddlepaddle.org.cn/)*
 
 [![Version](https://img.shields.io/pypi/v/paddlesci)](https://pypi.org/project/paddlesci/)
-[![Conda](https://anaconda.org/paddlescience/paddlescience/badges/version.svg)](https://anaconda.org/PaddleScience/paddlescience)
 [![Python Version](https://img.shields.io/pypi/pyversions/paddlesci)](https://pypi.org/project/paddlesci/)
+[![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)
 [![Doc](https://img.shields.io/readthedocs/paddlescience-docs/latest)](https://paddlescience-docs.readthedocs.io/zh-cn/latest/)
 [![Code Style](https://img.shields.io/badge/code_style-black-black)](https://github.com/psf/black)
 [![Hydra](https://img.shields.io/badge/config-hydra-89b8cd)](https://hydra.cc/)
 [![License](https://img.shields.io/github/license/PaddlePaddle/PaddleScience)](https://github.com/PaddlePaddle/PaddleScience/blob/develop/LICENSE)
-[![Update](https://anaconda.org/paddlescience/paddlescience/badges/latest_release_date.svg)](https://anaconda.org/PaddleScience/paddlescience)
 <!-- --8<-- [end:status] -->
 
+[🌐 English](./README_en.md) |
 [📘 使用文档](https://paddlescience-docs.readthedocs.io/zh-cn/latest/) |
 [🛠️ 安装使用](https://paddlescience-docs.readthedocs.io/zh-cn/latest//install_setup/) |
 [📘 快速开始](https://paddlescience-docs.readthedocs.io/zh-cn/latest//quickstart/) |
@@ -35,6 +35,7 @@ PaddleScience 是一个基于深度学习框架 PaddlePaddle 开发的科学计�
 ## ✨特性
 
 <!-- --8<-- [start:feature] -->
+- 支持 **[编译加速](https://paddlescience-docs.readthedocs.io/zh-cn/latest//user_guide/#28)**（实验性功能）：通过 `to_static=True full_graph=True` 一行配置开启 Paddle 静态图与 CINN 编译，加速模型训练。
 - 支持 **[实验源码跟踪](https://paddlescience-docs.readthedocs.io/zh-cn/latest//user_guide/#112)，[一键启动并行实验](https://paddlescience-docs.readthedocs.io/zh-cn/latest//user_guide/#114)**，提高科研效率。
 - 支持简单几何和复杂 STL 几何的采样与布尔运算。
 - 支持包括 Dirichlet、Neumann、Robin 以及自定义边界条件。
@@ -167,19 +168,11 @@ PaddleScience 是一个基于深度学习框架 PaddlePaddle 开发的科学计�
 <summary><b>点击展开</b></summary>
 
 <!-- --8<-- [start:update] -->
+- **编译加速（实验性功能）**：`Solver` 支持 `to_static=True full_graph=True` 静态图与 CINN 整图编译加速，[SPINN](https://paddlescience-docs.readthedocs.io/zh-cn/latest//examples/spinn/) 案例端到端训练提速 **7.2 倍**（详见 [编译加速](https://paddlescience-docs.readthedocs.io/zh-cn/latest//user_guide/#28)）。
+- **环境与工程化升级**：全面适配 **Python 3.10～3.12**（含 `install_mesh.sh` 一键安装 PyMesh 脚本），升级至现代 `pyproject.toml` 打包规范与 `uv` 环境管理（详见 [安装使用](https://paddlescience-docs.readthedocs.io/zh-cn/latest//install_setup/)）。
+- **新增前沿科学计算案例**：原生飞桨版大气基础模型 [Aurora](https://paddlescience-docs.readthedocs.io/zh-cn/latest//examples/aurora/)（ERA5 与 Solver 全流程）、[ClimaX](https://paddlescience-docs.readthedocs.io/zh-cn/latest//examples/climax/)、[KMCast](https://paddlescience-docs.readthedocs.io/zh-cn/latest//examples/kmcast/)、[Transolver](https://paddlescience-docs.readthedocs.io/zh-cn/latest//examples/transolver/)（汽车风阻预测）、[MeteoFormer](https://paddlescience-docs.readthedocs.io/zh-cn/latest//examples/meteoformer/)、[ClimateFormer](https://paddlescience-docs.readthedocs.io/zh-cn/latest//examples/climateformer/)、[Preformer](https://paddlescience-docs.readthedocs.io/zh-cn/latest//examples/preformer/)、[UTAE](https://paddlescience-docs.readthedocs.io/zh-cn/latest//examples/UTAE/)、[xrdmatch](https://paddlescience-docs.readthedocs.io/zh-cn/latest//examples/xrdmatch/)、[CNN_UTS](https://paddlescience-docs.readthedocs.io/zh-cn/latest//examples/CNN_UTS/)、[TADF](https://paddlescience-docs.readthedocs.io/zh-cn/latest//examples/tadf/) 等。
+- **文档升级**：新增完整英文文档支持，并推荐配合 [DeepWiki](https://deepwiki.com/PaddlePaddle/PaddleScience) 辅助理解代码。
 - [沐曦MetaX](https://www.metax-tech.com/) 和 [太初元碁Tecorigin](http://www.tecorigin.com/cn/index.html) 完成与 PaddleScience 的第一阶段适配工作，详见：[多硬件支持](https://paddlescience-docs.readthedocs.io/zh-cn/latest//multi_device/)。
-- 基于 PaddleScience 的 ADR 方程求解方法 [Physics-informed neural networks for advection–diffusion–Langmuir adsorption processes](https://doi.org/10.1063/5.0221924) 被 Physics of Fluids 2024 接受。
-- 添加 [IJCAI 2024: 任意三维几何外形车辆的风阻快速预测竞赛](https://competition.atomgit.com/competitionInfo?id=7f3f276465e9e845fd3a811d2d6925b5)，track A, B, C 的 paddle/pytorch 代码链接。
-- 添加 SPINN(基于 Helmholtz3D 方程求解) [helmholtz3d](https://paddlescience-docs.readthedocs.io/zh-cn/latest//examples/spinn/)。
-- 添加 CVit(基于 Advection 方程和 N-S 方程求解) [CVit(Navier-Stokes)](https://paddlescience-docs.readthedocs.io/zh-cn/latest//examples/ns_cvit/)、[CVit(Advection)](https://paddlescience-docs.readthedocs.io/zh-cn/latest//examples/adv_cvit/)。
-- 添加 PirateNet(基于 Allen-cahn 方程和 N-S 方程求解) [Allen-Cahn](https://paddlescience-docs.readthedocs.io/zh-cn/latest//examples/allen_cahn/)、[LDC2D(Re3200)](https://paddlescience-docs.readthedocs.io/zh-cn/latest//examples/ldc2d_steady/)。
-- 基于 PaddleScience 的快速热仿真方法 [A fast general thermal simulation model based on MultiBranch Physics-Informed deep operator neural network](https://doi.org/10.1063/5.0194245) 被 Physics of Fluids 2024 接受。
-- 添加多目标优化算法 [Relobralo](https://paddlescience-docs.readthedocs.io/zh-cn/latest//api/loss/mtl/#ppsci.loss.mtl.Relobralo) 。
-- 添加气泡流求解案例([Bubble](https://paddlescience-docs.readthedocs.io/zh-cn/latest//examples/bubble))、机翼优化案例([DeepCFD](https://paddlescience-docs.readthedocs.io/zh-cn/latest//examples/deepcfd/))、热传导仿真案例([HeatPINN](https://paddlescience-docs.readthedocs.io/zh-cn/latest//examples/heat_pinn))、非线性短临预报模型([Nowcasting(仅推理)](https://paddlescience-docs.readthedocs.io/zh-cn/latest//examples/nowcastnet))、拓扑优化案例([TopOpt](https://paddlescience-docs.readthedocs.io/zh-cn/latest//examples/topopt))、矩形平板线弹性方程求解案例([Biharmonic2D](https://paddlescience-docs.readthedocs.io/zh-cn/latest//examples/biharmonic2d))。
-- 添加二维血管案例([LabelFree-DNN-Surrogate](https://paddlescience-docs.readthedocs.io/zh-cn/latest//examples/labelfree_DNN_surrogate/#4))、空气激波案例([ShockWave](https://paddlescience-docs.readthedocs.io/zh-cn/latest//examples/shock_wave/))、去噪网络模型([DUCNN](https://github.com/PaddlePaddle/PaddleScience/tree/develop/jointContribution/DU_CNN))、风电预测模型([Deep Spatial Temporal](https://github.com/PaddlePaddle/PaddleScience/tree/develop/jointContribution/Deep-Spatio-Temporal))、域分解模型([XPINNs](https://github.com/PaddlePaddle/PaddleScience/tree/develop/jointContribution/XPINNs))、积分方程求解案例([Volterra Equation](https://paddlescience-docs.readthedocs.io/zh-cn/latest//examples/volterra_ide))、分数阶方程求解案例([Fractional Poisson 2D](https://github.com/PaddlePaddle/PaddleScience/blob/develop/examples/fpde/fractional_poisson_2d.py))。
-- 针对串联方程和复杂方程场景，`Equation` 模块支持基于 [sympy](https://docs.sympy.org/dev/tutorials/intro-tutorial/intro.html) 的符号计算，并支持和 python 函数混合使用([#507](https://github.com/PaddlePaddle/PaddleScience/pull/507)、[#505](https://github.com/PaddlePaddle/PaddleScience/pull/505))。
-- `Geometry` 模块和 `InteriorConstraint`、`InitialConstraint` 支持计算 SDF 微分功能([#539](https://github.com/PaddlePaddle/PaddleScience/pull/539))。
-- 添加 **M**ulti**T**ask**L**earning(`ppsci.loss.mtl`) 多任务学习模块，针对多任务优化(如 PINN 方法)进一步提升性能，使用方式：[多任务学习指南](https://paddlescience-docs.readthedocs.io/zh-cn/latest//user_guide/#24)([#493](https://github.com/PaddlePaddle/PaddleScience/pull/505)、[#492](https://github.com/PaddlePaddle/PaddleScience/pull/505))。
 <!-- --8<-- [end:update] -->
 </details>
 
@@ -203,7 +196,15 @@ python -c "import paddle; paddle.utils.run_check()"
 
 1. 基础功能安装
 
-    **从以下四种安装方式中，任选一种均可安装。**
+    推荐先通过系统 Python 的 pip 安装 `uv`，再创建并激活项目虚拟环境。下面各安装命令均在该环境中执行：
+
+    ``` shell
+    python3 -m pip install --user uv # Windows 使用 py -m pip install --user uv
+    uv venv --python 3.10 .venv
+    source .venv/bin/activate # Windows 使用 .venv\Scripts\Activate.ps1
+    ```
+
+    **从以下三种安装方式中，任选一种均可安装。**
 
     - <details open>
       <summary>git 源码安装<strong>[推荐]</strong></summary>
@@ -218,37 +219,23 @@ python -c "import paddle; paddle.utils.run_check()"
       cd PaddleScience
 
       # install paddlesci with editable mode
-      python -m pip install -e . -i https://pypi.tuna.tsinghua.edu.cn/simple
+      uv pip install -e . --default-index https://pypi.tuna.tsinghua.edu.cn/simple
       ```
         <!-- --8<-- [end:git_install] -->
       </details>
 
     - <details>
-      <summary>pip 安装</summary>
+      <summary>PyPI 安装</summary>
 
-        执行以下命令以 pip 的方式安装 release / nightly build 版本的 PaddleScience。
+        执行以下命令安装 release / nightly build 版本的 PaddleScience。
         <!-- --8<-- [start:pip_install] -->
         ``` shell
         # release
-        python -m pip install -U paddlesci -i https://pypi.tuna.tsinghua.edu.cn/simple
+        uv pip install -U paddlesci --default-index https://pypi.tuna.tsinghua.edu.cn/simple
         # nightly build
-        # python -m pip install https://paddle-qa.bj.bcebos.com/PaddleScience/whl/latest/dist/paddlesci-0.0.0-py3-none-any.whl -i https://pypi.tuna.tsinghua.edu.cn/simple
+        # uv pip install https://paddle-qa.bj.bcebos.com/PaddleScience/whl/latest/dist/paddlesci-0.0.0-py3-none-any.whl --default-index https://pypi.tuna.tsinghua.edu.cn/simple
         ```
         <!-- --8<-- [end:pip_install] -->
-      </details>
-
-    - <details>
-      <summary>conda 安装</summary>
-
-        执行以下命令以 conda 的方式安装 release / nightly build 版本的 PaddleScience。
-        <!-- --8<-- [start:conda_install] -->
-        ``` shell
-        # nightly build
-        conda install paddlescience::paddlesci -c https://mirrors.tuna.tsinghua.edu.cn/anaconda/cloud/Paddle -c conda-forge
-        # release
-        # conda install paddlescience::paddlescience=1.3.0 -c https://mirrors.tuna.tsinghua.edu.cn/anaconda/cloud/Paddle -c conda-forge
-        ```
-        <!-- --8<-- [end:conda_install] -->
       </details>
 
     - <details>
@@ -260,7 +247,7 @@ python -c "import paddle; paddle.utils.run_check()"
         cd PaddleScience
         export PYTHONPATH=$PYTHONPATH:$PWD # for linux
         set PYTHONPATH=%cd% # for windows
-        python -m pip install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple # manually install requirements
+        uv pip install -r requirements.txt --default-index https://pypi.tuna.tsinghua.edu.cn/simple # manually install requirements
         ```
 
         注：上述方式的优点是步骤简单无需安装，缺点是当环境变量生效的终端被关闭后，需要重新执行上述命令设置 `PYTHONPATH` 才能再次使用 PaddleScience，较为繁琐。
@@ -313,26 +300,6 @@ python -c "import paddle; paddle.utils.run_check()"
 <!-- --8<-- [start:support] -->
 如在使用过程中遇到问题或想提出开发建议，欢迎在 [**Discussion**](https://github.com/PaddlePaddle/PaddleScience/discussions/new?category=general) 中提出，或者在 [**Issue**](https://github.com/PaddlePaddle/PaddleScience/issues/new/choose) 页面新建 issue，会有专业的研发人员进行解答。
 <!-- --8<-- [end:support] -->
-
-## 👫开源共建
-
-<!-- --8<-- [start:contribution] -->
-PaddleScience 项目欢迎并依赖开发人员和开源社区中的用户，会不定期推出开源活动。
-
-> 在开源活动中如需使用 PaddleScience 进行开发，可参考 [**PaddleScience 开发与贡献指南**](https://paddlescience-docs.readthedocs.io/zh-cn/latest//development/) 以提升开发效率和质量。
-
-- 🎁快乐开源
-
-    旨在鼓励更多的开发者参与到飞桨科学计算社区的开源建设中，帮助社区修复 bug 或贡献 feature，加入开源、共建飞桨。了解编程基本知识的入门用户即可参与，活动进行中：
-    [PaddleScience 快乐开源活动表单](https://github.com/PaddlePaddle/PaddleScience/issues/379)
-<!-- --8<-- [end:contribution] -->
-
-## 🎯共创计划
-
-<!-- --8<-- [start:collaboration] -->
-PaddleScience 作为一个开源项目，欢迎来各行各业的伙伴携手共建基于飞桨的 AI for Science 领域顶尖开源项目, 打造活跃的前瞻性的 AI for Science 开源社区，建立产学研闭环，推动科研创新与产业赋能。点击了解 [飞桨AI for Science共创计划](https://aistudio.baidu.com/activitydetail/1502019365)。
-<!-- --8<-- [end:collaboration] -->
-
 
 ## ❤️致谢
 

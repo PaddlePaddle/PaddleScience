@@ -1,14 +1,18 @@
 # XRDMatch
 
 ## 1. Model Training and Evaluation
+
 === "Model Training Command"
-``` sh
+
+    ``` sh
     python main.py
-```
+    ```
+
 === "Model Evaluation Command"
-``` sh
+
+    ``` sh
     python main.py --mode eval --exp_id x --epoch x
-```
+    ```
 
 ## 2. Background Introduction
 

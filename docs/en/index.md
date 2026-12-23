@@ -1,11 +1,11 @@
 # PaddleScience
 
 --8<--
-./README.md:status
+./README_en.md:status
 --8<--
 
 --8<--
-./README.md:announcement
+./README_en.md:announcement
 --8<--
 
 <style>
@@ -57,13 +57,13 @@
 ## 👀Description
 
 --8<--
-./README.md:description
+./README_en.md:description
 --8<--
 
 ## ✨Feature
 
 --8<--
-./README.md:feature
+./README_en.md:feature
 --8<--
 
 --8<--
@@ -72,13 +72,9 @@
 
 ## 📝Case List
 
-<style>
-    table  th{
-        background: #C1E6FE;
-    }
-</style>
-
 === "Mathematics"
+
+    <div class="ps-case-tables" markdown="1">
 
     | Problem Type | Case Name | Optimization Method | Model Type | Training Method | Dataset | References |
     |-----|---------|-----|---------|----|---------|---------|
@@ -100,7 +96,11 @@
     | Symbolic Regression | [Transformer4SR](./examples/transformer4sr.md) | Data-driven | Transformer | Supervised Learning | - | [Paper](https://arxiv.org/abs/2312.04070)|
     | Operator Learning | [Latent Neural Operator LNO](./examples/latent_no.md) | Data-driven | Transformer | Supervised Learning | - | [Paper](https://arxiv.org/abs/2406.03923)|
 
+    </div>
+
 === "Engineering Science"
+
+    <div class="ps-case-tables" markdown="1">
 
     | Problem Type | Case Name | Optimization Method | Model Type | Training Method | Dataset | References |
     |-----|---------|-----|---------|----|---------|---------|
@@ -142,7 +142,11 @@
     | Thermal Simulation | [2D Thermal Simulation](./examples/heat_pinn.md) | Physics-driven | PINN | Unsupervised Learning | - | [Paper](https://arxiv.org/abs/1711.10561)|
     | Thermal Simulation | [2D Chip Thermal Simulation](./examples/chip_heat.md) | Physics-driven | PI-DeepONet | Unsupervised Learning | - | [Paper](https://doi.org/10.1063/5.0194245)|
 
+    </div>
+
 === "Materials Science"
+
+    <div class="ps-case-tables" markdown="1">
 
     | Problem Type | Case Name | Optimization Method | Model Type | Training Method | Dataset | References |
     |-----|---------|-----|---------|----|---------|---------|
@@ -150,7 +154,11 @@
     | Crystal Material Property Prediction | [CGCNN](./examples/cgcnn.md) | Data-driven | GNN | Supervised Learning | [MP](https://next-gen.materialsproject.org/) / [Perovskite](https://cmr.fysik.dtu.dk/cubic_perovskites/cubic_perovskites.html) / [C2DB](https://cmr.fysik.dtu.dk/c2db/c2db.html) / [test](https://paddle-org.bj.bcebos.com/paddlescience/datasets/cgcnn/cgcnn-test.zip) | [Paper](https://journals.aps.org/prl/abstract/10.1103/PhysRevLett.120.145301) |
     | 2D Material Generation and Database | [ML2DDB](./examples/ml2ddb.md) | Data-driven | GNN/Diffusion | Supervised Learning | Coming Soon | [Paper](https://arxiv.org/pdf/2507.00584) |
 
+    </div>
+
 === "Earth Sciences"
+
+    <div class="ps-case-tables" markdown="1">
 
     | Problem Type | Case Name | Optimization Method | Model Type | Training Method | Dataset | References |
     |-----|---------|-----|---------|----|---------|---------|
@@ -176,82 +184,62 @@
     | Generative Model | [Gradient Penalty Application in Image Generation](./examples/wgan_gp.md) | Data-driven | WGAN GP | Supervised Learning | [Data1](https://www.cs.toronto.edu/~kriz/cifar-10-python.tar.gz)<br>[Data2](http://www.iro.umontreal.ca/~lisa/deep/data/mnist/mnist.pkl.gz) | [Paper](https://github.com/igul222/improved_wgan_training) |
     | Remote Sensing Image Segmentation | [UTAE Remote Sensing Time Series Semantic/Panoptic Segmentation](./examples/UTAE.md) | Data-driven | UTAE | Supervised Learning | [PASTIS](https://zenodo.org/records/5012942) | [Paper](https://arxiv.org/abs/2107.07933) |
 
+    </div>
+
 === "Chemical Sciences"
+
+    <div class="ps-case-tables" markdown="1">
 
     | Problem Type | Case Name | Optimization Method | Model Type | Training Method | Dataset | References |
     |-----|---------|-----|---------|----|---------|---------|
     | Chemical Molecule Generation | [Moflow](./examples/moflow.md) | Data-driven | moflow | Supervised Learning | qm9/ zinc250k | [MoFlow: An Invertible Flow Model for Generating Molecular Graphs](https://arxiv.org/abs/2006.10137v1) |
     | Chemical Reaction Prediction | [IFM](./examples/ifm.md) | Data-driven | IFM-MLP | Supervised Learning | tox21/sider/hiv/bace/bbbp | [Understanding the Limitations of Deep Models for Molecular property prediction: Insights and Solutions](https://openreview.net/pdf?id=NLFqlDeuzt) |
 
+    </div>
+
 ## 🚀Quick Installation
 
 === "Method 1: Source Code Installation [Recommended]"
 
     --8<--
-    ./README.md:git_install
+    ./README_en.md:git_install
     --8<--
 
-=== "Method 2: pip Installation"
+=== "Method 2: PyPI Installation (uv)"
 
-    ``` sh
-    python -m pip install -U paddlesci
-    ```
+    --8<--
+    ./README_en.md:pip_install
+    --8<--
 
 **Complete Installation Guide**: [Installation and Setup](./install_setup.md)
 
 ## 🕘Recent Updates
 
 --8<--
-./README.md:update
+./README_en.md:update
 --8<--
 
 ## 🎈Ecosystem Tools
 
 --8<--
-./README.md:adaptation
+./README_en.md:adaptation
 --8<--
 
 ## 💬Support
 
 --8<--
-./README.md:support
---8<--
-
-## 👫Contribution
-
---8<--
-./README.md:contribution
---8<--
-
-## 🎯Collaboration
-
---8<--
-./README.md:collaboration
+./README_en.md:support
 --8<--
 
 ## ❤️Thanks
 
 --8<--
-./README.md:thanks
+./README_en.md:thanks
 --8<--
 
 - Part of PaddleScience's code is contributed by the following outstanding developers (sorted by [Contributors](https://github.com/PaddlePaddle/PaddleScience/graphs/contributors)):
 
-    <style>
-        .avatar {
-            height: 64px;
-            width: 64px;
-            border: 2px solid rgba(128, 128, 128, 0.308);
-            border-radius: 50%;
-        }
-
-        .avatar:hover {
-            box-shadow: 0 8px 16px 0 rgba(0, 0, 0, 0.4);
-            transition: 0.4s;
-            transform:translateY(-10px);
-        }
-    </style>
-    <div id="contributors"></div>
+<div id="contributors"></div>
 
 ## 🤝Partner Organizations
 
@@ -260,5 +248,5 @@
 ## 📜License
 
 --8<--
-./README.md:license
+./README_en.md:license
 --8<--

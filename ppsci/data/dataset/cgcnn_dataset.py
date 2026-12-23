@@ -183,50 +183,60 @@ class AtomCustomJSONInitializer(AtomInitializer):
 
 
 class CIFData(io.Dataset):
-    """
-    The CIFData dataset is a wrapper for a dataset where the crystal structures
-    are stored in the form of CIF files. The dataset should have the following
-    directory structure:
+    """Dataset wrapper for crystal structures stored as CIF files.
 
+    The dataset directory should have the following structure:
+
+    ```text
     root_dir
     ├── id_prop.csv
     ├── atom_init.json
     ├── id0.cif
     ├── id1.cif
-    ├── ...
+    └── ...
+    ```
 
-    id_prop.csv: a CSV file with two columns. The first column recodes a
-    unique ID for each crystal, and the second column recodes the value of
-    target property.
+    - `id_prop.csv`: a CSV file with two columns. The first column records a
+      unique ID for each crystal, and the second column records the target
+      property.
+    - `atom_init.json`: a JSON file that stores the initialization vector for
+      each element.
+    - `ID.cif`: a CIF file that records the crystal structure, where `ID` is
+      the unique ID for the crystal.
 
-    atom_init.json: a JSON file that stores the initialization vector for each  element.
+    Each item returned by `__getitem__` is a tuple of `(input_dict, label_dict, id_dict)`:
 
-    ID.cif: a CIF file that recodes the crystal structure, where ID is the
-    unique ID for the crystal.
+    - `atom_fea` (paddle.Tensor): Shape `(n_i, atom_fea_len)`, atom features.
+    - `nbr_fea` (paddle.Tensor): Shape `(n_i, M, nbr_fea_len)`, bond features of
+      each atom's `M` neighbors.
+    - `nbr_fea_idx` (paddle.Tensor): Shape `(n_i, M)`, indices of `M` neighbors
+      of each atom.
+    - `target` (paddle.Tensor): Shape `(1,)`, target property.
+    - `cif_id` (str or int): Unique ID of the crystal.
 
-    Args
-        root_dir (str): The path to the root directory of the dataset
-        max_num_nbr (int): The maximum number of neighbors while constructing the crystal graph
-        radius (float): The cutoff radius for searching neighbors
-        dmin (float): The minimum distance for constructing GaussianDistance
-        step (float): The step size for constructing GaussianDistance
-        random_seed (int): Random seed for shuffling the dataset
-
-
-    Returns
-        atom_fea (paddle.Tensor): Shape (n_i, atom_fea_len)
-        nbr_fea (paddle.Tensor): Shape (n_i, M, nbr_fea_len)
-        nbr_fea_idx (paddle.Tensor): Shape (n_i, M)
-        target (paddle.Tensor): Shape (1, )
-        cif_id (str or int)
+    Args:
+        root_dir (str): The path to the root directory of the dataset.
+        input_keys (Tuple[str, ...]): The key of input data.
+        label_keys (Tuple[str, ...]): The key of label data.
+        id_keys (Tuple[str, ...]): The key of crystal ID.
+        max_num_nbr (int, optional): The maximum number of neighbors while
+            constructing the crystal graph. Defaults to 12.
+        radius (float, optional): The cutoff radius for searching neighbors.
+            Defaults to 8.
+        dmin (float, optional): The minimum distance for constructing
+            GaussianDistance. Defaults to 0.
+        step (float, optional): The step size for constructing GaussianDistance.
+            Defaults to 0.2.
+        random_seed (int, optional): Random seed for shuffling the dataset.
+            Defaults to 123.
 
     Examples:
         >>> import ppsci
         >>> dataset = ppsci.data.dataset.CGCNNDataset(
-        ...     "file_path": "/path/to/CGCNNDataset",
-        ...     "input_keys": "i",
-        ...     "label_keys": "l",
-        ...     "id_keys": "c",
+        ...     "/path/to/CGCNNDataset",
+        ...     ("i",),
+        ...     ("l",),
+        ...     ("c",),
         ... )  # doctest: +SKIP
     """
 

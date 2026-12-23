@@ -1,0 +1,178 @@
+name: Deploy Zensical Docs
+
+on:
+  push:
+    branches:
+      - exp/zensical-pages
+      - develop
+      - "release/*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Target version name (e.g. v1.5, develop). Auto-derived from branch if empty."
+        required: false
+        default: ""
+      alias:
+        description: "Optional version alias (e.g. latest)."
+        required: false
+        default: ""
+      set_default:
+        description: "Set this version as the default landing version."
+        type: boolean
+        required: false
+        default: false
+      ref:
+        description: "Optional git ref/branch to build (defaults to current ref)."
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: deploy-docs-zensical
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Zensical and doc dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install zensical mkdocstrings mkdocstrings-python pyyaml
+
+      - name: Prepare gh-pages worktree
+        run: |
+          if git ls-remote --exit-code --heads origin gh-pages >/dev/null 2>&1; then
+            git fetch origin gh-pages --depth=1
+            git worktree add /tmp/gh-pages origin/gh-pages
+            git -C /tmp/gh-pages checkout -B gh-pages
+          else
+            git worktree add --orphan -b gh-pages /tmp/gh-pages
+          fi
+
+      - name: Build and merge multi-version bilingual docs (zh + en)
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_ALIAS: ${{ inputs.alias }}
+          INPUT_SET_DEFAULT: ${{ inputs.set_default }}
+          INPUT_REF: ${{ inputs.ref }}
+        run: |
+          set -euo pipefail
+          OWNER_LOWER="${GITHUB_REPOSITORY_OWNER,,}"
+          REPO_NAME="${GITHUB_REPOSITORY#*/}"
+          SITE_URL="https://${OWNER_LOWER}.github.io/${REPO_NAME}/"
+          REPO_URL="https://github.com/${GITHUB_REPOSITORY}"
+
+          # Determine target version / alias / default
+          BRANCH="${GITHUB_REF_NAME}"
+          VERSION="${INPUT_VERSION}"
+          ALIAS="${INPUT_ALIAS}"
+          DEFAULT_VER=""
+          CLEAN_ROOT=""
+
+          if [ -z "${VERSION}" ]; then
+            case "${BRANCH}" in
+              exp/zensical-pages)
+                VERSION="fix_legacy_bugs"
+                ALIAS="${ALIAS:-latest}"
+                DEFAULT_VER="fix_legacy_bugs"
+                CLEAN_ROOT="--clean-root"
+                ;;
+              develop)
+                VERSION="develop"
+                ;;
+              release/*)
+                VERSION="v${BRANCH#release/}"
+                ;;
+              *)
+                VERSION="${BRANCH//\//-}"
+                ;;
+            esac
+          fi
+
+          if [ "${INPUT_SET_DEFAULT}" = "true" ]; then
+            DEFAULT_VER="${VERSION}"
+          fi
+
+          # On first multi-version deployment from exp/zensical-pages, also
+          # publish origin/develop as a second version so version switching works immediately.
+          if [ "${BRANCH}" = "exp/zensical-pages" ] && [ ! -f "/tmp/gh-pages/zh/develop/javascripts/contributors.json" ]; then
+            if git rev-parse --verify origin/develop >/dev/null 2>&1; then
+              git worktree add --detach /tmp/wt-develop origin/develop
+              python docs/build_zensical_docs.py \
+                --source-dir /tmp/wt-develop \
+                --site-url "${SITE_URL}" \
+                --repo-url "${REPO_URL}" \
+                --output-dir /tmp/gh-pages \
+                --version develop \
+                --title develop \
+                --edit-branch develop \
+                --override-extra-css "${GITHUB_WORKSPACE}/docs/stylesheets/extra.css" \
+                --clean-root
+              git worktree remove --force /tmp/wt-develop
+              CLEAN_ROOT=""
+            fi
+          fi
+
+          SOURCE_DIR="${GITHUB_WORKSPACE}"
+          EDIT_BRANCH="${BRANCH}"
+          EXTRA_ARGS=()
+
+          if [ -n "${INPUT_REF}" ]; then
+            git worktree add --detach /tmp/wt-target "origin/${INPUT_REF}" 2>/dev/null \
+              || git worktree add --detach /tmp/wt-target "${INPUT_REF}"
+            SOURCE_DIR="/tmp/wt-target"
+            EDIT_BRANCH="${INPUT_REF}"
+            EXTRA_ARGS+=(--override-extra-css "${GITHUB_WORKSPACE}/docs/stylesheets/extra.css")
+          fi
+
+          if [ -n "${ALIAS}" ]; then
+            EXTRA_ARGS+=(--alias "${ALIAS}")
+          fi
+          if [ -n "${DEFAULT_VER}" ]; then
+            EXTRA_ARGS+=(--default-version "${DEFAULT_VER}")
+          fi
+          if [ -n "${CLEAN_ROOT}" ]; then
+            EXTRA_ARGS+=("${CLEAN_ROOT}")
+          fi
+
+          echo "Building version='${VERSION}' from '${SOURCE_DIR}' for ${SITE_URL}"
+          python docs/build_zensical_docs.py \
+            --source-dir "${SOURCE_DIR}" \
+            --site-url "${SITE_URL}" \
+            --repo-url "${REPO_URL}" \
+            --output-dir /tmp/gh-pages \
+            --version "${VERSION}" \
+            --title "${VERSION}" \
+            --edit-branch "${EDIT_BRANCH}" \
+            "${EXTRA_ARGS[@]}"
+
+          if [ "${SOURCE_DIR}" = "/tmp/wt-target" ]; then
+            git worktree remove --force /tmp/wt-target
+          fi
+
+      - name: Push updated gh-pages branch
+        run: |
+          cd /tmp/gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No documentation changes to publish."
+          else
+            git commit -m "Deploy Zensical multi-version docs from ${GITHUB_SHA::7}"
+            git push origin gh-pages
+          fi

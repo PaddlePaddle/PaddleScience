@@ -228,8 +228,9 @@ class Sampler(nn.Layer):
         Args:
             conditioning_states (List[paddle.Tensor]): Outputs from the `ContextConditioningStack` with the 4 input states, ordered from largest to smallest spatially
             latent_dim (paddle.Tensor): Output from `LatentConditioningStack` for input into the ConvGRUs
+
         Returns:
-            forecast_steps-length output of images for future timesteps
+            paddle.Tensor: Forecast of `forecast_steps`-length output of images for future timesteps
 
         """
         init_states = conditioning_states

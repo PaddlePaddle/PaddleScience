@@ -7,25 +7,25 @@
 
 === "Model Training Command"
 
-```sh
-# CIFAR10 Experiment
-python wgangp_cifar10.py
-# MNIST Experiment
-python wgangp_mnist.py
-# Toy Dataset Experiment
-python wgangp_toy.py
-```
+    ```sh
+    # CIFAR10 Experiment
+    python wgangp_cifar10.py
+    # MNIST Experiment
+    python wgangp_mnist.py
+    # Toy Dataset Experiment
+    python wgangp_toy.py
+    ```
 
 === "Model Evaluation Command"
 
-```sh
-# CIFAR10 Experiment
-python wgangp_cifar10.py mode=eval EVAL.pretrained_gen_model_path=https://paddle-org.bj.bcebos.com/paddlescience/models/wgangp/model_generator_cifar10.pdparams #EVAL.pretrained_dis_model_path is the model address after downloading from https://paddle-org.bj.bcebos.com/paddlescience/models/wgangp/model_discriminator_cifar10.pdparams
-# MNIST Experiment
-python wgangp_mnist.py mode=eval EVAL.pretrained_gen_model_path=https://paddle-org.bj.bcebos.com/paddlescience/models/wgangp/model_generator_mnist.pdparams #EVAL.pretrained_dis_model_path is the model address after downloading from https://paddle-org.bj.bcebos.com/paddlescience/models/wgangp/model_discriminator_mnist.pdparams
-# Toy Dataset Experiment
-python wgangp_toy.py mode=eval EVAL.pretrained_gen_model_path=https://paddle-org.bj.bcebos.com/paddlescience/models/wgangp/model_generator_toy_8gaussians.pdparams #EVAL.pretrained_dis_model_path is the model address after downloading from https://paddle-org.bj.bcebos.com/paddlescience/models/wgangp/model_discriminator_toy_8gaussians.pdparams
-```
+    ```sh
+    # CIFAR10 Experiment
+    python wgangp_cifar10.py mode=eval EVAL.pretrained_gen_model_path=https://paddle-org.bj.bcebos.com/paddlescience/models/wgangp/model_generator_cifar10.pdparams #EVAL.pretrained_dis_model_path is the model address after downloading from https://paddle-org.bj.bcebos.com/paddlescience/models/wgangp/model_discriminator_cifar10.pdparams
+    # MNIST Experiment
+    python wgangp_mnist.py mode=eval EVAL.pretrained_gen_model_path=https://paddle-org.bj.bcebos.com/paddlescience/models/wgangp/model_generator_mnist.pdparams #EVAL.pretrained_dis_model_path is the model address after downloading from https://paddle-org.bj.bcebos.com/paddlescience/models/wgangp/model_discriminator_mnist.pdparams
+    # Toy Dataset Experiment
+    python wgangp_toy.py mode=eval EVAL.pretrained_gen_model_path=https://paddle-org.bj.bcebos.com/paddlescience/models/wgangp/model_generator_toy_8gaussians.pdparams #EVAL.pretrained_dis_model_path is the model address after downloading from https://paddle-org.bj.bcebos.com/paddlescience/models/wgangp/model_discriminator_toy_8gaussians.pdparams
+    ```
 
 | Pretrained Model                                                                                      | Metric      |
 |:-------------------------------------------------------------------------------------------|:--------|
@@ -48,9 +48,9 @@ WGAN-GP proposes an alternative to weight clipping: penalize the norm of the gra
 WGAN-GP is a conditional adversarial network containing a noise-to-image generator and a CNN discriminator. The overall structure of the model is shown below.
 
 ```
-    noise===>generator===>fake_image==
-                                      ==>discriminator===>Wasserstein Loss+Gradient Penalty
-                               image==
+noise===>generator===>fake_image==
+                                  ==>discriminator===>Wasserstein Loss+Gradient Penalty
+                           image==
 ```
 
 - `Generator` is a convolutional neural network.
@@ -77,7 +77,7 @@ Where $\mathbb{P}_g$ is the generator distribution
 
 ## 3. Model Construction
 
-Next, we will explain how to use the PaddleScience framework to implement WGAN-GP. The following content only elaborates on key steps. For other details, please refer to [API Documentation](https://paddlescience-docs.readthedocs.io/en/latest/api/arch/).
+Next, we will explain how to use the PaddleScience framework to implement WGAN-GP. The following content only elaborates on key steps. For other details, please refer to [API Documentation](../api/arch.md).
 
 ### 3.1 Dataset Introduction
 

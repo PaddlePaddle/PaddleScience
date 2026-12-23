@@ -245,8 +245,9 @@ class GraphLinear(nn.Layer):
 
     def forward(self, x):
         """Forward propagation.
+
         Args:
-            x (:class:`chainer.Variable`, or :class:`numpy.ndarray` ):
+            x (paddle.Tensor, or numpy.ndarray):
                 Input array that should be a float array whose ``ndim`` is 3.
 
                 It represents a minibatch of atoms, each of which consists
@@ -256,8 +257,7 @@ class GraphLinear(nn.Layer):
                 of molecules.
 
         Returns:
-            class:`chainer.Variable`:
-                A 3-dimeisional array.
+            paddle.Tensor: A 3-dimensional array.
 
         """
         h = x
@@ -269,13 +269,12 @@ class GraphLinear(nn.Layer):
 
 class GraphConv(nn.Layer):
     """
-    graph convolution over batch and multi-graphs
+    Graph convolution over batch and multi-graphs.
+
     Args:
-        in_channels:   e.g. 8
-        out_channels:  e.g. 64
-        num_edge_type (types of edges/bonds):  e.g. 4
-    return:
-        class:`chainer.Variable`:
+        in_channels (int): Number of input channels, e.g. 8.
+        out_channels (int): Number of output channels, e.g. 64.
+        num_edge_type (int): Number of edge/bond types, e.g. 4.
     """
 
     def __init__(self, in_channels, out_channels, num_edge_type=4):
