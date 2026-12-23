@@ -26,6 +26,7 @@ from paddle import optimizer as optim
 from paddle import regularizer
 from typing_extensions import Literal
 
+from ppsci.optimizer.lbfgs import LBFGS as LBFGS_impl
 from ppsci.optimizer.soap import SOAP as SOAP_impl
 from ppsci.utils import logger
 from ppsci.utils import misc
@@ -279,12 +280,15 @@ class LBFGS:
     stops early once L-BFGS converges on a batch.
 
     Args:
-        learning_rate (float, optional): The learning rate
+        learning_rate (Union[float, optim.lr.LRScheduler], optional): The learning rate
             used to update parameter(s). Defaults to 1.0.
-        max_iter (int, optional): Maximal number of iterations per optimization step.
+        max_iter (int, optional): Maximum number of iterations per optimization step.
             Defaults to 1.
-        max_eval (Optional[int]): Maximal number of function evaluations per
-            optimization step. Defaults to None.
+        max_eval (Optional[int]): Maximum number of function evaluations per
+            optimization step. Defaults to None (uses ``max_iter * 5 // 4``).
+            When ``max_iter == 1`` and ``line_search_fn == "strong_wolfe"``,
+            pass an explicit ``max_eval`` (for example, ``26``) to keep the
+            strong-Wolfe zoom budget.
         tolerance_grad (float, optional): Termination tolerance on first order optimality.
             Defaults to 1e-07.
         tolerance_change (float, optional): Termination tolerance on function
@@ -301,7 +305,7 @@ class LBFGS:
 
     def __init__(
         self,
-        learning_rate: float = 1.0,
+        learning_rate: Union[float, optim.lr.LRScheduler] = 1.0,
         max_iter: int = 1,
         max_eval: Optional[int] = None,
         tolerance_grad: float = 1e-07,
@@ -320,7 +324,7 @@ class LBFGS:
     def __call__(self, model_list: Optional[Union[nn.Layer, Tuple[nn.Layer, ...]]]):
         # model_list is None in static graph
         parameters = _collect_parameters(model_list)
-        return optim.LBFGS(
+        return LBFGS_impl(
             learning_rate=self.lr,
             max_iter=self.max_iter,
             max_eval=self.max_eval,

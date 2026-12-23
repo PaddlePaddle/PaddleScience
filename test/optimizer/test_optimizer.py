@@ -245,10 +245,15 @@ def test_adamw_wrapper_reuse_keeps_filters_independent(device):
 
 
 def test_lbfgs_optimizer(device):
+    from ppsci.optimizer.lbfgs import LBFGS as LBFGSImpl
+
     model = _make_model()
-    optimizer = LBFGS(max_iter=3)(model)
+    optimizer = LBFGS(learning_rate=0.5, max_iter=3)(model)
+    assert isinstance(optimizer, LBFGSImpl)
     assert optimizer.__class__.__name__ == "LBFGS"
     assert optimizer.max_iter == 3
+    assert optimizer.max_eval == 3
+    assert optimizer.get_lr() == pytest.approx(0.5)
     _assert_param_shape(optimizer)
 
 

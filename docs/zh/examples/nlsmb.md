@@ -165,7 +165,7 @@ examples/NLS-MB/NLS-MB_optical_soliton.py:172:177
 
 ``` yaml linenums="41"
 --8<--
-examples/NLS-MB/conf/NLS-MB_soliton.yaml:41:54
+examples/NLS-MB/conf/NLS-MB_soliton.yaml:41:55
 --8<--
 ```
 
@@ -193,9 +193,9 @@ examples/NLS-MB/NLS-MB_optical_soliton.py:188:209
 
 在模型训练完毕之后，我们可以在计算域取点进行预测，并手动计算出振幅，并可视化结果。
 
-``` py linenums="261"
+``` py linenums="263"
 --8<--
-examples/NLS-MB/NLS-MB_optical_soliton.py:261:275
+examples/NLS-MB/NLS-MB_optical_soliton.py:263:277
 --8<--
 ```
 
@@ -217,7 +217,7 @@ examples/NLS-MB/NLS-MB_optical_soliton.py:211:224
 
 ``` py linenums="226"
 --8<--
-examples/NLS-MB/NLS-MB_optical_soliton.py:226:259
+examples/NLS-MB/NLS-MB_optical_soliton.py:226:261
 --8<--
 ```
 

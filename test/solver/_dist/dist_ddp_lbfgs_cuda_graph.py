@@ -93,12 +93,11 @@ def _train_global_oracle(
     x_all, y_all, t_all = _make_dataset_arrays(seed, n_samples)
     world_size = dist.get_world_size()
     global_bs = per_rank_bs * world_size
-    opt = paddle.optimizer.LBFGS(
+    opt = ppsci.optimizer.LBFGS(
         learning_rate=1.0,
         max_iter=2,
         line_search_fn=line_search_fn,
-        parameters=list(model.parameters()),
-    )
+    )(model)
     loss_fn = ppsci.loss.MSELoss("mean")
 
     for step in range(iters_per_epoch):

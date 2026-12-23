@@ -165,7 +165,7 @@ Next, the number of training epochs and learning rate need to be specified. Here
 
 ``` yaml linenums="41"
 --8<--
-examples/NLS-MB/conf/NLS-MB_soliton.yaml:41:54
+examples/NLS-MB/conf/NLS-MB_soliton.yaml:41:55
 --8<--
 ```
 
@@ -193,9 +193,9 @@ examples/NLS-MB/NLS-MB_optical_soliton.py:188:209
 
 After the model training is completed, we can take points in the computational domain for prediction, manually calculate the amplitude, and visualize the results.
 
-``` py linenums="261"
+``` py linenums="263"
 --8<--
-examples/NLS-MB/NLS-MB_optical_soliton.py:261:275
+examples/NLS-MB/NLS-MB_optical_soliton.py:263:277
 --8<--
 ```
 
@@ -217,7 +217,7 @@ After training with the `Adam` optimizer, we can replace the optimizer with the 
 
 ``` py linenums="226"
 --8<--
-examples/NLS-MB/NLS-MB_optical_soliton.py:226:259
+examples/NLS-MB/NLS-MB_optical_soliton.py:226:261
 --8<--
 ```
 

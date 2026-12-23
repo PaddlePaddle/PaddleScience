@@ -250,7 +250,9 @@ def train(cfg: DictConfig):
     logger.init_logger("ppsci", osp.join(OUTPUT_DIR, f"{cfg.mode}.log"), "info")
     EPOCHS = cfg.TRAIN.epochs // 10
     optimizer_lbfgs = ppsci.optimizer.LBFGS(
-        cfg.TRAIN.lbfgs.learning_rate, cfg.TRAIN.lbfgs.max_iter
+        cfg.TRAIN.lbfgs.learning_rate,
+        cfg.TRAIN.lbfgs.max_iter,
+        cfg.TRAIN.lbfgs.max_eval,
     )(model)
     solver_cfg = OmegaConf.merge(
         cfg,

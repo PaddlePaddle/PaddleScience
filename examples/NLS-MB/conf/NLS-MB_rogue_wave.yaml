@@ -48,6 +48,7 @@ TRAIN:
     output_dir: ${output_dir}LBFGS
     learning_rate: 1.0
     max_iter: 1
+    max_eval: 26
     eval_freq: ${TRAIN.eval_freq}
     eval_during_train: ${TRAIN.eval_during_train}
   eval_during_train: true
