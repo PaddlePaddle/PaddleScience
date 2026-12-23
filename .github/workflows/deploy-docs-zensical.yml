@@ -3,7 +3,7 @@ name: Deploy Zensical Docs
 on:
   push:
     branches:
-      - fix_legacy_bugs
+      - feat/v2.0
       - develop
       - "release/*"
   workflow_dispatch:
@@ -85,10 +85,10 @@ jobs:
 
           if [ -z "${VERSION}" ]; then
             case "${BRANCH}" in
-              fix_legacy_bugs)
-                VERSION="fix_legacy_bugs"
+              feat/v2.0)
+                VERSION="feat-v2.0"
                 ALIAS="${ALIAS:-latest}"
-                DEFAULT_VER="fix_legacy_bugs"
+                DEFAULT_VER="feat-v2.0"
                 CLEAN_ROOT="--clean-root"
                 ;;
               develop)
@@ -107,9 +107,9 @@ jobs:
             DEFAULT_VER="${VERSION}"
           fi
 
-          # On first multi-version deployment from fix_legacy_bugs, also
+          # On first multi-version deployment from feat/v2.0, also
           # publish origin/develop as a second version so version switching works immediately.
-          if [ "${BRANCH}" = "fix_legacy_bugs" ] && [ ! -f "/tmp/gh-pages/zh/develop/javascripts/contributors.json" ]; then
+          if [ "${BRANCH}" = "feat/v2.0" ] && [ ! -f "/tmp/gh-pages/zh/develop/javascripts/contributors.json" ]; then
             if git rev-parse --verify origin/develop >/dev/null 2>&1; then
               git worktree add --detach /tmp/wt-develop origin/develop
               python docs/build_zensical_docs.py \

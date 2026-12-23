@@ -76,12 +76,12 @@ In some implementations, R² may be calculated for each batch individually and t
 ``` py
 # R² calculation in source code DeepSurrogates/train_RegPointNet.py
 def r2_score(output, target):
-"""Compute R-squared score."""
-target_mean = torch.mean(target)
-ss_tot = torch.sum((target - target_mean) ** 2)
-ss_res = torch.sum((target - output) ** 2)
-r2 = 1 - ss_res / ss_tot
-return r2
+    """Compute R-squared score."""
+    target_mean = torch.mean(target)
+    ss_tot = torch.sum((target - target_mean) ** 2)
+    ss_res = torch.sum((target - output) ** 2)
+    r2 = 1 - ss_res / ss_tot
+    return r2
 
 with torch.no_grad():
     for data, targets in test_dataloader:
@@ -564,7 +564,7 @@ Used to load the DrivAerNetPlusPlus dataset and process point cloud data (such a
 
 ```py linenums="109"
 --8<--
-ppsci/data/dataset/drivaernetplusplus_dataset.py:109:324
+ppsci/data/dataset/drivaernetplusplus_dataset.py:109:329
 --8<--
 ```
 
@@ -610,9 +610,9 @@ MODEL:
 
 Since we train in a supervised learning manner, we use supervised constraint `SupervisedConstraint` here:
 
-```py linenums="35"
+```py linenums="34"
 --8<--
-examples/drivaernetplusplus/drivaernetplusplus.py:35:57
+examples/drivaernetplusplus/drivaernetplusplus.py:34:56
 --8<--
 
 ```
@@ -621,9 +621,9 @@ examples/drivaernetplusplus/drivaernetplusplus.py:35:57
 
 The optimizer is a key part of model training, used to adjust model parameters via gradient descent (or other algorithms). In this scenario, `Adam` and `SGD` optimizers are used, and the learning rate is dynamically adjusted through a learning rate scheduler.
 
-```py linenums="84"
+```py linenums="83"
 --8<--
-examples/drivaernetplusplus/drivaernetplusplus.py:84:108
+examples/drivaernetplusplus/drivaernetplusplus.py:83:107
 --8<--
 ```
 
@@ -631,9 +631,9 @@ examples/drivaernetplusplus/drivaernetplusplus.py:84:108
 
 Usually during the training process, the training status of the current model is evaluated using the validation set (test set) at a certain epoch interval, so `ppsci.validate.SupervisedValidator` is used to construct the validator.
 
-```py linenums="59"
+```py linenums="58"
 --8<--
-examples/drivaernetplusplus/drivaernetplusplus.py:59:82
+examples/drivaernetplusplus/drivaernetplusplus.py:58:81
 --8<--
 ```
 
@@ -643,17 +643,17 @@ Evaluation metric `metric` selects `ppsci.metric.MSE`, or other evaluation metri
 
 After completing the above settings, pass the instantiated objects to `ppsci.solver.Solver`, and then start training and evaluation.
 
-```py linenums="110"
+```py linenums="109"
 --8<--
-examples/drivaernetplusplus/drivaernetplusplus.py:110:117
+examples/drivaernetplusplus/drivaernetplusplus.py:109:121
 --8<--
 ```
 
 ## 4. Complete Code
 
-```py linenums="16"
+```py linenums="1"
 --8<--
-examples/drivaernetplusplus/drivaernetplusplus.py:16:190
+examples/drivaernetplusplus/drivaernetplusplus.py
 --8<--
 ```
 

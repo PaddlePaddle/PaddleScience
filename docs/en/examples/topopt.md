@@ -126,9 +126,9 @@ examples/topopt/functions.py:68:101
 --8<--
 ```
 
-``` py linenums="37"
+``` py linenums="38"
 --8<--
-examples/topopt/topopt.py:37:45
+examples/topopt/topopt.py:38:46
 --8<--
 ```
 
@@ -137,9 +137,9 @@ examples/topopt/topopt.py:37:45
 The image $I$ obtained after the $N_{0}$ initial iteration steps of SIMP can be seen as the final structure blurred. Since the image $I^*$ given by the final optimization solution does not contain information about the intermediate process, $I^*$ can be interpreted as the mask of image $I$. Thus, the optimization process $I \rightarrow I^*$ can be seen as a binary image segmentation or foreground-background segmentation process, so the Unet model is constructed for prediction. The specific network structure is shown in the figure:
 ![Unet](https://ai-studio-static-online.cdn.bcebos.com/7a0e54df9c9d48e5841423546e851f620e73ea917f9e4258aefc47c498bba85e)
 
-``` py linenums="87"
+``` py linenums="88"
 --8<--
-examples/topopt/topopt.py:87:88
+examples/topopt/topopt.py:88:89
 --8<--
 ```
 
@@ -149,15 +149,15 @@ Detailed model code is in `examples/topopt/topoptmodel.py`.
 
 Based on the paper and original code, the following training parameters are given:
 
-``` yaml linenums="52"
+``` yaml linenums="67"
 --8<--
-examples/topopt/conf/topopt.yaml:52:57
+examples/topopt/conf/topopt.yaml:67:72
 --8<--
 ```
 
-``` py linenums="32"
+``` py linenums="34"
 --8<--
-examples/topopt/topopt.py:32:34
+examples/topopt/topopt.py:34:36
 --8<--
 ```
 
@@ -175,9 +175,9 @@ examples/topopt/functions.py:102:133
 
 In this case, we use supervised learning method for training, so supervised constraint `SupervisedConstraint` is used, code as follows:
 
-``` py linenums="47"
+``` py linenums="48"
 --8<--
-examples/topopt/topopt.py:47:72
+examples/topopt/topopt.py:48:73
 --8<--
 ```
 
@@ -206,9 +206,9 @@ examples/topopt/functions.py:23:67
 --8<--
 ```
 
-``` py linenums="77"
+``` py linenums="78"
 --8<--
-examples/topopt/topopt.py:77:78
+examples/topopt/topopt.py:78:79
 --8<--
 ```
 
@@ -216,9 +216,9 @@ examples/topopt/topopt.py:77:78
 
 The training process will call the optimizer to update model parameters. Here `Adam` optimizer is selected.
 
-``` py linenums="90"
+``` py linenums="91"
 --8<--
-examples/topopt/topopt.py:90:93
+examples/topopt/topopt.py:91:94
 --8<--
 ```
 
@@ -246,9 +246,9 @@ $$
 
 Loss construction code is as follows:
 
-``` py linenums="262"
+``` py linenums="263"
 --8<--
-examples/topopt/topopt.py:262:273
+examples/topopt/topopt.py:263:274
 --8<--
 ```
 
@@ -267,9 +267,9 @@ $$
 Where $n_{0} = w_{00} + w_{01}$, $n_{1} = w_{10} + w_{11}$, $w_{tp}$ represents the number of pixel points that are actually class $t$ and predicted as class $p$
 Metric construction code is as follows:
 
-``` py linenums="276"
+``` py linenums="277"
 --8<--
-examples/topopt/topopt.py:276:316
+examples/topopt/topopt.py:277:317
 --8<--
 ```
 
@@ -277,17 +277,17 @@ examples/topopt/topopt.py:276:316
 
 This case has four sub-cases according to different choices of samplers. Case parameters are as follows:
 
-``` yaml linenums="29"
+``` yaml linenums="48"
 --8<--
-examples/topopt/conf/topopt.yaml:29:31
+examples/topopt/conf/topopt.yaml:48:49
 --8<--
 ```
 
 Training code is as follows:
 
-``` py linenums="74"
+``` py linenums="75"
 --8<--
-examples/topopt/topopt.py:74:111
+examples/topopt/topopt.py:75:112
 --8<--
 ```
 
@@ -299,9 +299,9 @@ For the four trained models, different channel samplers are used respectively (t
 
 To apply PaddleScience API, here a validator SupervisedValidator is constructed for evaluation at each evaluation:
 
-``` py linenums="217"
+``` py linenums="218"
 --8<--
-examples/topopt/topopt.py:217:244
+examples/topopt/topopt.py:218:246
 --8<--
 ```
 
@@ -311,9 +311,9 @@ The validator configuration is similar to the setting of [Constraint Constructio
 
 Use `ppsci.utils.misc.plot_curve()` method to directly plot the results of Binary Accuracy and IoU:
 
-``` py linenums="180"
+``` py linenums="181"
 --8<--
-examples/topopt/topopt.py:180:188
+examples/topopt/topopt.py:181:189
 --8<--
 ```
 

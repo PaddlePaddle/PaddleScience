@@ -1,4 +1,4 @@
-# Documentation tooling shared by Python 3.10 CI and Python 3.13 local builds.
+# Documentation tooling shared by Python 3.12 CI and Python 3.13 local builds.
 Jinja2==3.1.6
 matplotlib
 mike==2.2.0
@@ -20,5 +20,5 @@ pymdown-extensions==12.1
 pyyaml==6.0.3
 scipy
 sympy
-# zensical 0.1.x requires Python >= 3.11; skipped on the Python 3.10 build.
+# zensical 0.1.x requires Python >= 3.11.
 zensical; python_version >= "3.11"

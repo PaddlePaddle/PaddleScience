@@ -84,9 +84,9 @@ examples/ntopo/conf/ntopo_2d.yaml:69:101
 
 训练过程会调用优化器来更新模型参数，此处选择 `Adam` 优化器。
 
-``` py linenums="45"
+``` py linenums="41"
 --8<--
-examples/ntopo/ntopo.py:45:51
+examples/ntopo/ntopo.py:41:47
 --8<--
 ```
 
@@ -108,9 +108,9 @@ examples/ntopo/ntopo.py:45:51
 
 几何内部的点存在约束 `InteriorConstraint`：
 
-``` py linenums="75"
+``` py linenums="69"
 --8<--
-examples/ntopo/ntopo.py:75:87
+examples/ntopo/ntopo.py:69:88
 --8<--
 ```
 
@@ -130,9 +130,9 @@ examples/ntopo/ntopo.py:75:87
 
 由于该案例中自定义了采样方法，因此此处调用监督约束 `SupervisedConstraint`，并将采样点以 input 的形式传递给它：
 
-``` py linenums="96"
+``` py linenums="90"
 --8<--
-examples/ntopo/ntopo.py:96:116
+examples/ntopo/ntopo.py:90:110
 --8<--
 ```
 

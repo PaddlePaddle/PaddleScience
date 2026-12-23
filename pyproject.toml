@@ -36,7 +36,7 @@ Homepage = "https://github.com/PaddlePaddle/PaddleScience"
 Repository = "https://github.com/PaddlePaddle/PaddleScience"
 "Bug Tracker" = "https://github.com/PaddlePaddle/PaddleScience/issues"
 Changelog = "https://github.com/PaddlePaddle/PaddleScience/releases"
-Documentation = "https://paddlescience-docs.readthedocs.io/zh-cn/latest/"
+Documentation = "https://paddlepaddle.github.io/PaddleScience/"
 
 [tool.setuptools.packages.find]
 where = ["."]

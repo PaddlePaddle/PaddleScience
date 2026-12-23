@@ -289,7 +289,7 @@ Used to load the DrivAerNet dataset and process point cloud data (such as sampli
 
 ``` py linenums="106"
 --8<--
-ppsci/data/dataset/drivaernet_dataset.py:106:318
+ppsci/data/dataset/drivaernet_dataset.py:106:323
 --8<--
 ```
 
@@ -329,9 +329,9 @@ MODEL:
 
 Since we train in a supervised learning manner, we use supervised constraint `SupervisedConstraint` here:
 
-``` py linenums="34"
+``` py linenums="33"
 --8<--
-examples/drivaernet/drivaernet.py:34:58
+examples/drivaernet/drivaernet.py:33:57
 --8<--
 ```
 
@@ -339,9 +339,9 @@ examples/drivaernet/drivaernet.py:34:58
 
 The optimizer is a key part of model training, used to adjust model parameters via gradient descent (or other algorithms). In this scenario, `Adam` and `SGD` optimizers are used, and the learning rate is dynamically adjusted through a learning rate scheduler.
 
-``` py linenums="92"
+``` py linenums="91"
 --8<--
-examples/drivaernet/drivaernet.py:92:110
+examples/drivaernet/drivaernet.py:91:109
 --8<--
 ```
 
@@ -349,9 +349,9 @@ examples/drivaernet/drivaernet.py:92:110
 
 Usually during the training process, the training status of the current model is evaluated using the validation set (test set) at a certain epoch interval, so `ppsci.validate.SupervisedValidator` is used to construct the validator.
 
-``` py linenums="60"
+``` py linenums="59"
 --8<--
-examples/drivaernet/drivaernet.py:60:81
+examples/drivaernet/drivaernet.py:59:82
 --8<--
 ```
 
@@ -361,9 +361,9 @@ Evaluation metric `metric` selects `ppsci.metric.MSE`, or other evaluation metri
 
 After completing the above settings, pass the instantiated objects to `ppsci.solver.Solver`, and then start training and evaluation.
 
-``` py linenums="113"
+``` py linenums="111"
 --8<--
-examples/drivaernet/drivaernet.py:113:119
+examples/drivaernet/drivaernet.py:111:123
 --8<--
 ```
 
@@ -371,7 +371,7 @@ examples/drivaernet/drivaernet.py:113:119
 
 ``` py linenums="15" title="drivaernet.py"
 --8<--
-examples/drivaernet/drivaernet.py:15:190
+examples/drivaernet/drivaernet.py:15:188
 --8<--
 ```
 

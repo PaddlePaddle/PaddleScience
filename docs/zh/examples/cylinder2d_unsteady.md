@@ -459,4 +459,3 @@ examples/cylinder/2d_unsteady/cylinder2d_unsteady_Re100.py
   ![u_pred.gif](https://paddle-org.bj.bcebos.com/paddlescience/docs/Cylinder2D_unsteady/cylinder_2d_unsteady_Re100.gif){ loading=lazy }
   <figcaption>横向流速u的模型预测结果 </figcaption>
 </figure>
-</figure>

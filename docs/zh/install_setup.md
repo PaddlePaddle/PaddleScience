@@ -40,14 +40,14 @@
 
 推荐使用 [uv](https://docs.astral.sh/uv/) 管理 Python 和项目虚拟环境。uv 可以自动下载所需的 Python 版本，并在项目目录中创建轻量的 `.venv`，无需额外的环境管理器。
 
-使用系统 Python 自带的 pip 安装 uv，然后在 PaddleScience 项目根目录创建 Python 3.10 虚拟环境并激活。如果本机没有 Python 3.10，uv 会自动下载。
+使用系统 Python 自带的 pip 安装 uv，然后在 PaddleScience 项目根目录创建 Python 3.12 虚拟环境并激活。如果本机没有 Python 3.12，uv 会自动下载。
 
 === "Linux / macOS"
 
     ``` sh
     python3 -m pip install --user uv
     cd PaddleScience
-    uv venv --python 3.10 .venv
+    uv venv --python 3.12 .venv
     source .venv/bin/activate
     ```
 
@@ -56,7 +56,7 @@
     ``` powershell
     py -m pip install --user uv
     cd PaddleScience
-    uv venv --python 3.10 .venv
+    uv venv --python 3.12 .venv
     .venv\Scripts\Activate.ps1
     ```
 
@@ -123,7 +123,7 @@ PaddleScience 提供了两种复杂几何类型，如下所示：
 
 !!! warning "相关案例运行说明"
 
-    [Bracket](./examples/aneurysm.md)、[Aneurysm](./examples/aneurysm.md) 等个别案例使用了 `ppsci.geometry.Mesh` 接口构建复杂几何，因此这些案例运行前需要按照下方给出的命令，安装 open3d、
+    [Bracket](./examples/bracket.md)、[Aneurysm](./examples/aneurysm.md) 等个别案例使用了 `ppsci.geometry.Mesh` 接口构建复杂几何，因此这些案例运行前需要按照下方给出的命令，安装 open3d、
     pybind11、pysdf、PyMesh 四个依赖库（上述**1.1 从 docker 镜像启动**中已安装上述依赖库）。如使用 `ppsci.geometry.SDFMesh` 接口构建复杂几何，则只需要安装 `warp-lang` 即可。
 
 === "一键安装[推荐]"
@@ -284,15 +284,17 @@ PaddleScience 提供了多种第三方库供用户在开发时使用，这些库
 
     === "open3d"
 
+        预编译 whl 仅支持 Python 3.10。如果使用 Python 3.12，从源码编译安装。
+
         ``` sh
         cd PaddleScience
         git submodule update --init ppsci/externals/Open3D
-        # install from whl(cuda 118)(recommended)
-        uv pip install https://paddle-qa.bj.bcebos.com/Open3D/whl/cuda11.8/latest/open3d-0.18.0-cp310-cp310-linux_x86_64.whl
-        # install from whl(cuda 123)(recommended)
-        uv pip install https://paddle-qa.bj.bcebos.com/Open3D/whl/cuda12.3/latest/open3d-0.18.0-cp310-cp310-linux_x86_64.whl
+        # 源码编译安装（Python 3.12 推荐）: https://github.com/PFCCLab/Open3D?tab=readme-ov-file#build-and-install
 
-        # install from source: https://github.com/PFCCLab/Open3D?tab=readme-ov-file#build-and-install
+        # 预编译 whl（仅支持 Python 3.10，CUDA 11.8）
+        uv pip install https://paddle-qa.bj.bcebos.com/Open3D/whl/cuda11.8/latest/open3d-0.18.0-cp310-cp310-linux_x86_64.whl
+        # 预编译 whl（仅支持 Python 3.10，CUDA 12.3）
+        uv pip install https://paddle-qa.bj.bcebos.com/Open3D/whl/cuda12.3/latest/open3d-0.18.0-cp310-cp310-linux_x86_64.whl
         ```
 
     === "paddle_harmonics"
@@ -406,6 +408,10 @@ PaddleScience 提供了多种第三方库供用户在开发时使用，这些库
     cd examples/ldc/
     python ./ldc2d_unsteady_Re10.py
     ```
+
+    ???+ example "终端演示：验证安装与首次运行"
+
+        <div class="asciinema-cast" data-cast="install_verify_first_run.cast" data-poster="npt:0:22"></div>
 
 - 编写自己的案例（假设案例名为 demo）
 

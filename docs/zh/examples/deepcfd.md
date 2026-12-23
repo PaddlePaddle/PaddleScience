@@ -134,9 +134,9 @@ examples/deepcfd/deepcfd.py:212:213
 
 本案例基于数据驱动的方法求解问题，因此需要使用 PaddleScience 内置的 `SupervisedConstraint` 构建监督约束。在定义约束之前，需要首先指定监督约束中用于数据加载的各个参数，代码如下：
 
-``` py linenums="228" title="examples/deepcfd/deepcfd.py"
+``` py linenums="233" title="examples/deepcfd/deepcfd.py"
 --8<--
-examples/deepcfd/deepcfd.py:228:258
+examples/deepcfd/deepcfd.py:233:263
 --8<--
 ```
 
@@ -148,9 +148,9 @@ examples/deepcfd/deepcfd.py:228:258
 
 在监督约束构建完毕之后，以我们刚才的命名为关键字，封装到一个字典中，方便后续访问。
 
-``` py linenums="260" title="examples/deepcfd/deepcfd.py"
+``` py linenums="265" title="examples/deepcfd/deepcfd.py"
 --8<--
-examples/deepcfd/deepcfd.py:260:261
+examples/deepcfd/deepcfd.py:265:266
 --8<--
 ```
 
@@ -168,9 +168,9 @@ examples/deepcfd/conf/deepcfd.yaml:50:55
 
 训练过程会调用优化器来更新模型参数，此处选择较为常用的 `Adam` 优化器，学习率设置为 0.001，权重衰减设置为 0.005。
 
-``` py linenums="263" title="examples/deepcfd/deepcfd.py"
+``` py linenums="268" title="examples/deepcfd/deepcfd.py"
 --8<--
-examples/deepcfd/deepcfd.py:263:266
+examples/deepcfd/deepcfd.py:268:271
 --8<--
 ```
 
@@ -178,9 +178,9 @@ examples/deepcfd/deepcfd.py:263:266
 
 在训练过程中通常会按一定轮数间隔，用验证集评估当前模型的训练情况，我们使用 `ppsci.validate.SupervisedValidator` 构建评估器。
 
-``` py linenums="268" title="examples/deepcfd/deepcfd.py"
+``` py linenums="273" title="examples/deepcfd/deepcfd.py"
 --8<--
-examples/deepcfd/deepcfd.py:268:308
+examples/deepcfd/deepcfd.py:273:313
 --8<--
 ```
 
@@ -192,9 +192,9 @@ examples/deepcfd/deepcfd.py:268:308
 
 完成上述设置之后，只需要将上述实例化的对象按顺序传递给 `ppsci.solver.Solver`，然后启动训练、评估。
 
-``` py linenums="310" title="examples/deepcfd/deepcfd.py"
+``` py linenums="315" title="examples/deepcfd/deepcfd.py"
 --8<--
-examples/deepcfd/deepcfd.py:310:323
+examples/deepcfd/deepcfd.py:315:328
 --8<--
 ```
 
@@ -202,9 +202,9 @@ examples/deepcfd/deepcfd.py:310:323
 
 使用 matplotlib 绘制相同输入参数时的 OpenFOAM 和 DeepCFD 的计算结果，进行对比。这里绘制了验证集第 0 个数据的计算结果。
 
-``` py linenums="325" title="examples/deepcfd/deepcfd.py"
+``` py linenums="330" title="examples/deepcfd/deepcfd.py"
 --8<--
-examples/deepcfd/deepcfd.py:325:330
+examples/deepcfd/deepcfd.py:330:335
 --8<--
 ```
 

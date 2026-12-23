@@ -40,14 +40,14 @@
 
 We recommend [uv](https://docs.astral.sh/uv/) for managing Python and the project virtual environment. uv can download the required Python version and create a lightweight `.venv` in the project directory without an additional environment manager.
 
-Install uv with the system Python's pip, then create and activate a Python 3.10 virtual environment from the PaddleScience project root. uv downloads Python 3.10 automatically when it is not installed.
+Install uv with the system Python's pip, then create and activate a Python 3.12 virtual environment from the PaddleScience project root. uv downloads Python 3.12 automatically when it is not installed.
 
 === "Linux / macOS"
 
     ``` sh
     python3 -m pip install --user uv
     cd PaddleScience
-    uv venv --python 3.10 .venv
+    uv venv --python 3.12 .venv
     source .venv/bin/activate
     ```
 
@@ -56,7 +56,7 @@ Install uv with the system Python's pip, then create and activate a Python 3.10 
     ``` powershell
     py -m pip install --user uv
     cd PaddleScience
-    uv venv --python 3.10 .venv
+    uv venv --python 3.12 .venv
     .venv\Scripts\Activate.ps1
     ```
 
@@ -123,7 +123,7 @@ PaddleScience provides two complex geometry types, as shown below:
 
 !!! warning "Relevant Example Running Instructions"
 
-    Individual examples such as [Bracket](./examples/aneurysm.md) and [Aneurysm](./examples/aneurysm.md) use the `ppsci.geometry.Mesh` interface to construct complex geometries, so before running these examples, you need to follow the commands given below to install four dependent libraries: open3d, pybind11, pysdf, and PyMesh (the above dependent libraries have been installed in **1.1 Start from Docker Image**). If you use the `ppsci.geometry.SDFMesh` interface to construct complex geometries, you only need to install `warp-lang`.
+    Individual examples such as [Bracket](./examples/bracket.md) and [Aneurysm](./examples/aneurysm.md) use the `ppsci.geometry.Mesh` interface to construct complex geometries, so before running these examples, you need to follow the commands given below to install four dependent libraries: open3d, pybind11, pysdf, and PyMesh (the above dependent libraries have been installed in **1.1 Start from Docker Image**). If you use the `ppsci.geometry.SDFMesh` interface to construct complex geometries, you only need to install `warp-lang`.
 
 === "One-click Installation [Recommended]"
 
@@ -283,15 +283,17 @@ PaddleScience provides a variety of third-party libraries for users to use durin
 
     === "open3d"
 
+        Prebuilt wheels support Python 3.10 only. If you use Python 3.12, build Open3D from source.
+
         ``` sh
         cd PaddleScience
         git submodule update --init ppsci/externals/Open3D
-        # install from whl(cuda 118)(recommended)
-        uv pip install https://paddle-qa.bj.bcebos.com/Open3D/whl/cuda11.8/latest/open3d-0.18.0-cp310-cp310-linux_x86_64.whl
-        # install from whl(cuda 123)(recommended)
-        uv pip install https://paddle-qa.bj.bcebos.com/Open3D/whl/cuda12.3/latest/open3d-0.18.0-cp310-cp310-linux_x86_64.whl
+        # Build from source (recommended for Python 3.12): https://github.com/PFCCLab/Open3D?tab=readme-ov-file#build-and-install
 
-        # install from source: https://github.com/PFCCLab/Open3D?tab=readme-ov-file#build-and-install
+        # Prebuilt wheel (Python 3.10 only, CUDA 11.8)
+        uv pip install https://paddle-qa.bj.bcebos.com/Open3D/whl/cuda11.8/latest/open3d-0.18.0-cp310-cp310-linux_x86_64.whl
+        # Prebuilt wheel (Python 3.10 only, CUDA 12.3)
+        uv pip install https://paddle-qa.bj.bcebos.com/Open3D/whl/cuda12.3/latest/open3d-0.18.0-cp310-cp310-linux_x86_64.whl
         ```
 
     === "paddle_harmonics"
@@ -404,6 +406,10 @@ Please download, install and use the third-party libraries you need according to
     cd examples/ldc/
     python ./ldc2d_unsteady_Re10.py
     ```
+
+    ???+ example "Terminal Demo: Installation Verification and First Run"
+
+        <div class="asciinema-cast" data-cast="install_verify_first_run.cast" data-poster="npt:0:22"></div>
 
 - Write your own example (assuming the example name is demo)
 

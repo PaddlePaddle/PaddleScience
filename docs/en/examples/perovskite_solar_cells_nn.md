@@ -18,14 +18,14 @@
     # Use local pre-trained model
     wget -c https://paddle-org.bj.bcebos.com/paddlescience/datasets/psc/data.zip
     unzip data.zip
-    python psc_nn.py mode=eval eval.pretrained_model_path="Your pdparams path"
+    python psc_nn.py mode=eval EVAL.pretrained_model_path="Your pdparams path"
     ```
 
     ``` sh
     # Or use provided pre-trained model
     wget -c https://paddle-org.bj.bcebos.com/paddlescience/datasets/psc/data.zip
     unzip data.zip
-    python psc_nn.py mode=eval eval.pretrained_model_path="https://paddle-org.bj.bcebos.com/paddlescience/models/PerovskiteSolarCells/solar_cell_pretrained.pdparams"
+    python psc_nn.py mode=eval EVAL.pretrained_model_path="https://paddle-org.bj.bcebos.com/paddlescience/models/PerovskiteSolarCells/solar_cell_pretrained.pdparams"
     ```
 
 | Pretrained Model | Metrics |

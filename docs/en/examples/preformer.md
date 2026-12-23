@@ -45,9 +45,9 @@ This chapter briefly introduces the model principle of Preformer.
 
 This module uses two layers of Transformers to extract spatial features and update node features:
 
-``` py linenums="243" title="ppsci/arch/preformer.py"
+``` py linenums="245" title="ppsci/arch/preformer.py"
 --8<--
-ppsci/arch/preformer.py:243:277
+ppsci/arch/preformer.py:245:279
 --8<--
 ```
 
@@ -55,9 +55,9 @@ ppsci/arch/preformer.py:243:277
 
 This module uses two layers of Transformers to learn global temporal dynamics:
 
-``` py linenums="280" title="ppsci/arch/preformer.py"
+``` py linenums="282" title="ppsci/arch/preformer.py"
 --8<--
-ppsci/arch/preformer.py:280:325
+ppsci/arch/preformer.py:282:327
 --8<--
 ```
 
@@ -65,9 +65,9 @@ ppsci/arch/preformer.py:280:325
 
 This module uses two layers of convolution to decode spatiotemporal representations into future precipitation:
 
-``` py linenums="329" title="ppsci/arch/preformer.py"
+``` py linenums="331" title="ppsci/arch/preformer.py"
 --8<--
-ppsci/arch/preformer.py:329:344
+ppsci/arch/preformer.py:331:346
 --8<--
 ```
 
@@ -82,25 +82,25 @@ The overall structure of the model is shown in the figure:
 
 The Preformer model first uses a feature embedding layer to encode spatial features of input signals (meteorological elements of the past few hours):
 
-``` py linenums="415" title="ppsci/arch/preformer.py"
+``` py linenums="418" title="ppsci/arch/preformer.py"
 --8<--
-ppsci/arch/preformer.py:415:417
+ppsci/arch/preformer.py:418:420
 --8<--
 ```
 
 Then the model uses the evolver to learn the dynamic characteristics of spatial features and predict the meteorological characteristics of the next few hours:
 
-``` py linenums="419" title="ppsci/arch/preformer.py"
+``` py linenums="422" title="ppsci/arch/preformer.py"
 --8<--
-ppsci/arch/preformer.py:419:422
+ppsci/arch/preformer.py:422:425
 --8<--
 ```
 
 Finally, the model combines spatiotemporal dynamic characteristics with initial meteorological underlying features, and uses two layers of convolution to predict future short-term precipitation intensity:
 
-``` py linenums="424" title="ppsci/arch/preformer.py"
+``` py linenums="427" title="ppsci/arch/preformer.py"
 --8<--
-ppsci/arch/preformer.py:424:428
+ppsci/arch/preformer.py:427:431
 --8<--
 ```
 

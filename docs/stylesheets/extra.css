@@ -79,6 +79,15 @@ html:has(meta[name="generator"][content^="zensical"]) .md-header--lifted ~ .md-c
     transform: translateY(-6px);
 }
 
+.md-typeset .asciinema-cast {
+    margin: 0.6rem 0;
+}
+
+.md-typeset .asciinema-cast .ap-wrapper {
+    border-radius: 0.3rem;
+    overflow: hidden;
+}
+
 /* ------------------------------------------------------------------
    Case tables on the home page (wrapped in .ps-case-tables in
    docs/{zh,en}/index.md). Colours come from theme variables so the

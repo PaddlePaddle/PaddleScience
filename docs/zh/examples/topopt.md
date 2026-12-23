@@ -126,9 +126,9 @@ examples/topopt/functions.py:68:101
 --8<--
 ```
 
-``` py linenums="37"
+``` py linenums="38"
 --8<--
-examples/topopt/topopt.py:37:45
+examples/topopt/topopt.py:38:46
 --8<--
 ```
 
@@ -137,9 +137,9 @@ examples/topopt/topopt.py:37:45
 经过 SIMP 的 $N_{0}$ 次初始迭代步骤得到的图像 $I$ 可以看作是模糊了的最终结构。由于最终的优化解给出的图像 $I^*$ 并不包含中间过程的信息，因此 $I^*$ 可以被解释为图像 $I$ 的掩码。于是 $I \rightarrow I^*$ 这一优化过程可以看作是二分类的图像分割或者前景-背景分割过程，因此构建 Unet 模型进行预测，具体网络结构如图所示：
 ![Unet](https://ai-studio-static-online.cdn.bcebos.com/7a0e54df9c9d48e5841423546e851f620e73ea917f9e4258aefc47c498bba85e)
 
-``` py linenums="87"
+``` py linenums="88"
 --8<--
-examples/topopt/topopt.py:87:88
+examples/topopt/topopt.py:88:89
 --8<--
 ```
 
@@ -149,15 +149,15 @@ examples/topopt/topopt.py:87:88
 
 根据论文以及原始代码给出以下训练参数：
 
-``` yaml linenums="52"
+``` yaml linenums="67"
 --8<--
-examples/topopt/conf/topopt.yaml:52:57
+examples/topopt/conf/topopt.yaml:67:72
 --8<--
 ```
 
-``` py linenums="32"
+``` py linenums="34"
 --8<--
-examples/topopt/topopt.py:32:34
+examples/topopt/topopt.py:34:36
 --8<--
 ```
 
@@ -175,9 +175,9 @@ examples/topopt/functions.py:102:133
 
 在本案例中，我们采用监督学习方式进行训练，所以使用监督约束 `SupervisedConstraint`，代码如下：
 
-``` py linenums="47"
+``` py linenums="48"
 --8<--
-examples/topopt/topopt.py:47:72
+examples/topopt/topopt.py:48:73
 --8<--
 ```
 
@@ -206,9 +206,9 @@ examples/topopt/functions.py:23:67
 --8<--
 ```
 
-``` py linenums="77"
+``` py linenums="78"
 --8<--
-examples/topopt/topopt.py:77:78
+examples/topopt/topopt.py:78:79
 --8<--
 ```
 
@@ -216,9 +216,9 @@ examples/topopt/topopt.py:77:78
 
 训练过程会调用优化器来更新模型参数，此处选择 `Adam` 优化器。
 
-``` py linenums="90"
+``` py linenums="91"
 --8<--
-examples/topopt/topopt.py:90:93
+examples/topopt/topopt.py:91:94
 --8<--
 ```
 
@@ -246,9 +246,9 @@ $$
 
 loss 构建代码如下：
 
-``` py linenums="262"
+``` py linenums="263"
 --8<--
-examples/topopt/topopt.py:262:273
+examples/topopt/topopt.py:263:274
 --8<--
 ```
 
@@ -267,9 +267,9 @@ $$
 其中 $n_{0} = w_{00} + w_{01}$ ， $n_{1} = w_{10} + w_{11}$ ，$w_{tp}$ 表示实际是 $t$ 类且被预测为 $p$ 类的像素点的数量
 metric 构建代码如下：
 
-``` py linenums="276"
+``` py linenums="277"
 --8<--
-examples/topopt/topopt.py:276:316
+examples/topopt/topopt.py:277:317
 --8<--
 ```
 
@@ -277,17 +277,17 @@ examples/topopt/topopt.py:276:316
 
 本案例根据采样器的不同选择共有四组子案例，案例参数如下：
 
-``` yaml linenums="29"
+``` yaml linenums="48"
 --8<--
-examples/topopt/conf/topopt.yaml:29:31
+examples/topopt/conf/topopt.yaml:48:49
 --8<--
 ```
 
 训练代码如下：
 
-``` py linenums="74"
+``` py linenums="75"
 --8<--
-examples/topopt/topopt.py:74:111
+examples/topopt/topopt.py:75:112
 --8<--
 ```
 
@@ -299,9 +299,9 @@ examples/topopt/topopt.py:74:111
 
 为应用 PaddleScience API，此处在每一次评估时构建一个评估器 SupervisedValidator 进行评估：
 
-``` py linenums="217"
+``` py linenums="218"
 --8<--
-examples/topopt/topopt.py:217:244
+examples/topopt/topopt.py:218:246
 --8<--
 ```
 
@@ -311,9 +311,9 @@ examples/topopt/topopt.py:217:244
 
 使用 `ppsci.utils.misc.plot_curve()` 方法直接绘制 Binary Accuracy 和 IoU 的结果：
 
-``` py linenums="180"
+``` py linenums="181"
 --8<--
-examples/topopt/topopt.py:180:188
+examples/topopt/topopt.py:181:189
 --8<--
 ```
 

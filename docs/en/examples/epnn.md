@@ -51,9 +51,9 @@ In order to quickly understand PaddleScience, only key steps such as model const
 
 In the EPNN problem, build the network, expressed in PaddleScience code as follows
 
-``` py linenums="371"
+``` py linenums="385"
 --8<--
-examples/epnn/functions.py:371:391
+examples/epnn/functions.py:385:407
 --8<--
 ```
 
@@ -69,9 +69,9 @@ examples/epnn/epnn.py:28:33
 --8<--
 ```
 
-``` py linenums="306"
+``` py linenums="321"
 --8<--
-examples/epnn/functions.py:306:321
+examples/epnn/functions.py:321:336
 --8<--
 ```
 
@@ -127,17 +127,17 @@ The training process will call the optimizer to update model parameters. Here, t
 
 Since multiple models are used, multiple optimizers need to be set. For the EPNN network part, `Adam` optimizer needs to be set.
 
-``` py linenums="395"
+``` py linenums="410"
 --8<--
-examples/epnn/functions.py:395:404
+examples/epnn/functions.py:410:419
 --8<--
 ```
 
 Then for the added gkratio parameter, another optimizer needs to be set.
 
-``` py linenums="410"
+``` py linenums="421"
 --8<--
-examples/epnn/functions.py:410:413
+examples/epnn/functions.py:421:428
 --8<--
 ```
 
@@ -159,7 +159,7 @@ The relevant custom loss function is calculated using `MAELoss`, code is
 
 ``` py linenums="118"
 --8<--
-examples/epnn/functions.py:118:126
+examples/epnn/functions.py:118:135
 --8<--
 ```
 

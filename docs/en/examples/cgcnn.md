@@ -115,9 +115,9 @@ examples/cgcnn/CGCNN.py:33:50
 
 Where `root_dir` is the training set path, and `batch_size` is the batch training size. In order to perform normal batch training, `collate_fn` needs to be redesigned according to the model. The code for `collate_pool` is as follows:
 
-``` py linenums="33" title="ppsci/data/dataset/cgcnn_dataset.py"
+``` py linenums="32" title="ppsci/data/dataset/cgcnn_dataset.py"
 --8<--
-ppsci/data/dataset/cgcnn_dataset.py:33:97
+ppsci/data/dataset/cgcnn_dataset.py:32:96
 --8<--
 ```
 

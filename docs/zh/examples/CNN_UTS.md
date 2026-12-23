@@ -111,9 +111,9 @@ examples/CNN_UTS/main.py:76:78
 
 模型定义代码如下：
 
-``` py linenums="112" title="examples/CNN_UTS/main.py"
+``` py linenums="115" title="examples/CNN_UTS/main.py"
 --8<--
-examples/CNN_UTS/main.py:112:115
+examples/CNN_UTS/main.py:115:119
 --8<--
 ```
 
@@ -128,9 +128,9 @@ examples/CNN_UTS/main.py:112:115
 
 数据增强配置如下：
 
-``` py linenums="53" title="examples/CNN_UTS/main.py"
+``` py linenums="57" title="examples/CNN_UTS/main.py"
 --8<--
-examples/CNN_UTS/main.py:53:70
+examples/CNN_UTS/main.py:57:74
 --8<--
 ```
 
@@ -144,9 +144,9 @@ examples/CNN_UTS/main.py:53:70
 
 训练过程包括：
 
-``` py linenums="85" title="examples/CNN_UTS/main.py"
+``` py linenums="80" title="examples/CNN_UTS/main.py"
 --8<--
-examples/CNN_UTS/main.py:85:98
+examples/CNN_UTS/main.py:80:114
 --8<--
 ```
 
@@ -154,17 +154,17 @@ examples/CNN_UTS/main.py:85:98
 
 使用均方误差损失函数进行回归任务：
 
-``` py linenums="116" title="examples/CNN_UTS/main.py"
+``` py linenums="120" title="examples/CNN_UTS/main.py"
 --8<--
-examples/CNN_UTS/main.py:116:116
+examples/CNN_UTS/main.py:120:120
 --8<--
 ```
 
 使用Adam优化器进行参数更新：
 
-``` py linenums="117" title="examples/CNN_UTS/main.py"
+``` py linenums="121" title="examples/CNN_UTS/main.py"
 --8<--
-examples/CNN_UTS/main.py:117:119
+examples/CNN_UTS/main.py:121:123
 --8<--
 ```
 
@@ -178,9 +178,9 @@ examples/CNN_UTS/main.py:117:119
 
 评估器构建代码如下：
 
-``` py linenums="156" title="examples/CNN_UTS/main.py"
+``` py linenums="162" title="examples/CNN_UTS/main.py"
 --8<--
-examples/CNN_UTS/main.py:156:188
+examples/CNN_UTS/main.py:162:198
 --8<--
 ```
 

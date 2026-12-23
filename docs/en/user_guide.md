@@ -85,6 +85,10 @@ pip install hydra-core
 
     After enabling this function, the system will record more detailed code version information in the log and automatically save the snapshot of the current code modification difference to `output_dir/code_snapshot/*.diff`. When needed, you can use the `git apply` command to restore the code to the state at the time of the corresponding snapshot.
 
+    ???+ example "Terminal Demo: Code Snapshot (`trace=True`)"
+
+        <div class="asciinema-cast" data-cast="hydra_trace.cast" data-poster="npt:0:17"></div>
+
     !!! warning "Precautions"
 
         - If you need to track new files, you need to use `git add` to add the new files to the staging area before they can be tracked.
@@ -222,6 +226,10 @@ pip install hydra-core
         2. This folder is automatically created by the program at runtime according to the running time (Coordinated Universal Time, UTC), here indicating 04:01:52
         3. This folder is a total configuration directory additionally generated in multirun mode, mainly used to save multirun.yaml, in which the `hydra.overrides.task` field records the original configuration used to combine different running parameters.
 
+        ???+ example "Terminal Demo: Multirun Serial Experiments (`-m`)"
+
+            <div class="asciinema-cast" data-cast="hydra_multirun.cast" data-poster="npt:0:14"></div>
+
     === "Parallel Experiments"
 
         If you have multiple computing devices on your machine, you can use the `hydra-joblib-launcher` plugin to implement parallel experiments and improve experimental efficiency.
@@ -253,358 +261,7 @@ pip install hydra-core
 
     Considering user reading and learning costs, this chapter only introduces commonly used experimental methods. For more advanced usage, please refer to [Hydra Official Tutorial](https://hydra.cc/docs/tutorials/basic/your_first_app/simple_cli/).
 
-### 1.2 Model Export
-
-=== "Paddle"
-
-    !!! warning
-
-        A few cases do not support the export function yet, so the export command is not given in the corresponding document.
-
-    After training, we usually need to export the model into three files: `*.json`, `*.pdiparams`, and `*.pdiparams.info` for subsequent inference and deployment. Taking the [Aneurysm](./examples/aneurysm.md) case as an example, the general command for exporting the model is as follows.
-
-    ``` sh
-    python aneurysm.py mode=export \
-        INFER.pretrained_model_path="https://paddle-org.bj.bcebos.com/paddlescience/models/aneurysm/aneurysm_pretrained.pdparams"
-    ```
-
-    !!! tip
-
-        Since the YAML files of cases supporting model export have set the default value of `INFER.pretrained_model_path` to the officially provided pre-trained model address, the `INFER.pretrained_model_path=...` parameter can be omitted in the command line when exporting the officially provided pre-trained model.
-
-    According to the terminal output information, the exported model will be saved in the relative path of the directory where the export command is executed: `./inference/` folder, as shown below.
-
-    ``` log
-    ...
-    ppsci MESSAGE: Inference model has been exported to: ./inference/aneurysm, including *.json, *.pdiparams files.
-    ```
-
-    ``` sh
-    ./inference/
-    ├── aneurysm.json
-    ├── aneurysm.pdiparams.info
-    ```
-
-    !!! Warning
-
-        In Paddle 3.0 and later versions, PIR is set as the default static graph execution mode, so files in `*.pdmodel` format are removed and replaced by `*.json` files.
-        For this purpose, PaddleScience has been adapted ([deploy/python_infer/base.py](https://github.com/PaddlePaddle/PaddleScience/blob/develop/deploy/python_infer/base.py#L105-L107)). Users do not need to care about the suffix format. When loading the above files, it will be automatically replaced with the correct suffix name according to whether the Paddle version supports PIR.
-
-=== "ONNX"
-
-    Before exporting the ONNX inference model, you need to complete the Paddle Inference Model Export steps above to obtain `inference/aneurysm.json` and `inference/aneurysm.pdiparams`.
-
-    Then install `paddle2onnx>=2.0.0`.
-
-    > For more detailed usage, please refer to [**paddle2onnx Official Documentation**](https://github.com/PaddlePaddle/Paddle2ONNX).
-
-    ``` sh
-    pip install "paddle2onnx>=2.0.0"
-    ```
-
-    Taking the aneurysm case as an example, we introduce two methods: command line direct export and PaddleScience export.
-
-    === "Command Line Export"
-
-        ``` sh
-        paddle2onnx \
-            --model_dir=./inference/ \
-            --model_filename=aneurysm.json \
-            --params_filename=aneurysm.pdiparams \
-            --save_file=./inference/aneurysm.onnx \
-            --opset_version=19 \
-            --enable_onnx_checker=True
-        ```
-
-        If the export is successful, the output information is as follows.
-
-        ``` log
-        [Paddle2ONNX] Start to parse PaddlePaddle model...
-        [Paddle2ONNX] Model file path: ./inference/aneurysm.json
-        [Paddle2ONNX] Parameters file path: ./inference/aneurysm.pdiparams
-        [Paddle2ONNX] Start to parsing Paddle model saved in pir program format...
-        [Paddle2ONNX] Start to parsing Paddle Pir model...
-        [Paddle2ONNX] PIR Program:
-        ...
-
-        [Paddle2ONNX] Load PaddlePaddle pir model successfully
-        [Paddle2ONNX] Start getting paramas value name from pir::program
-        ...
-        [Paddle2ONNX] Construct operation : builtin_split
-        [Paddle2ONNX] PaddlePaddle model is exported as ONNX format now.
-        ```
-
-    === "PaddleScience Export"
-
-        In the `export` function in aneurysm.py, change the `with_onnx` parameter to `True`,
-
-        ``` py hl_lines="16"
-        --8<--
-        examples/aneurysm/aneurysm.py:336:350
-        --8<--
-            solver.export(input_spec, cfg.INFER.export_path, with_onnx=True)
-        ```
-
-        Then execute the model export command.
-
-        ``` sh
-        python aneurysm.py mode=export
-        ```
-
-        If the export is successful, the output information is as follows.
-
-        ``` log
-        ppsci MESSAGE: Found /root/.paddlesci/weights/aneurysm_pretrained.pdparams already in /root/.paddlesci/weights, skip downloading.
-        ppsci MESSAGE: Finish loading pretrained model from: /root/.paddlesci/weights/aneurysm_pretrained.pdparams
-        ppsci INFO: Using paddlepaddle 3.0.0 on device Place(gpu:0)
-        ppsci MESSAGE: Set to_static=False for computational optimization.
-        .venv/lib/python3.10/site-packages/paddle/jit/api.py:662: UserWarning: Found 'dict' in given outputs, the values will be returned in a sequence sorted in lexicographical order by their keys.
-        warnings.warn(
-        ppsci MESSAGE: Inference model has been exported to: ./inference/aneurysm, including *.json, *.pdiparams files.
-        [Paddle2ONNX] Start to parse PaddlePaddle model...
-        [Paddle2ONNX] Model file path: ./inference/aneurysm.json
-        [Paddle2ONNX] Parameters file path: ./inference/aneurysm.pdiparams
-        [Paddle2ONNX] Start to parsing Paddle model saved in pir program format...
-        [Paddle2ONNX] Start to parsing Paddle Pir model...
-        [Paddle2ONNX] PIR Program:
-        ...
-
-        [Paddle2ONNX] Load PaddlePaddle pir model successfully
-        [Paddle2ONNX] Start getting paramas value name from pir::program
-        [Paddle2ONNX] Getting paramas value name from pir::program successfully
-        ...
-        [Paddle2ONNX] PaddlePaddle model is exported as ONNX format now.
-        ppsci MESSAGE: ONNX model has been exported to: ./inference/aneurysm.onnx
-        ```
-
-### 1.3 Model Inference
-
-=== "Dynamic Graph Inference"
-
-    If you need to use the model file `*.pdparams` saved or downloaded after training to perform inference (prediction) directly, you can refer to the following code example.
-
-    1. Load parameters in the `*.pdparams` file into the model
-
-        ``` py hl_lines="9 10"
-        import ppsci
-        import numpy as np
-
-        # Instantiate a model with input as coordinates in three dimensions (x, y, z) and output as velocities in three dimensions (u, v, w)
-        model = ppsci.arch.MLP(("x", "y", "z"), ("u", "v", "w"), 5, 64, "tanh")
-
-        # Initialize solver with the model and its corresponding pretrained model path (or download address url)
-        solver = ppsci.solver.Solver(
-            model=model,
-            pretrained_model_path="/path/to/pretrained.pdparams",
-        )
-        # In Solver(...), parameters will be automatically loaded (downloaded) from the given pretrained_model_path and assigned to the corresponding parameters of the model
-        ```
-
-    2. Prepare input data for prediction and pass it to `solver.predict` as a dictionary `dict`.
-
-        ``` py hl_lines="12 13 14 15 16"
-        N = 100 # Assume predicting the results of 100 samples
-        x = np.random.randn(N, 1) # Input data x
-        y = np.random.randn(N, 1) # Input data y
-        z = np.random.randn(N, 1) # Input data z
-
-        input_dict = {
-            "x": x,
-            "y": y,
-            "z": z,
-        }
-
-        output_dict = solver.predict(
-            input_dict,
-            batch_size=32, # batch_size during inference
-            return_numpy=True, # Whether to convert the result to numpy
-        )
-
-        # output_dict prediction results are also saved in output_dict in the form of a dictionary, the specific content is as follows
-        for k, v in output_dict.items():
-            print(f"{k} {v.shape}")
-        # "u": (100, 1)
-        # "v": (100, 1)
-        # "w": (100, 1)
-        ```
-
-=== "Static Graph Inference"
-
-    > Paddle Inference is PaddlePaddle's native static graph inference library. Compared with the "Dynamic Graph Inference" tab, it has faster inference speed and is suitable for rapid deployment on different platforms and different application scenarios. For detailed information, please refer to: [Paddle Inference Documentation](https://paddle-inference.readthedocs.io/en/latest/index.html).
-
-    !!! warning
-
-        A few cases do not support export and inference functions yet, so export and inference commands are not given in the corresponding documents.
-
-    First, refer to the [1.2 Model Export](#12-model-export) chapter to export `*.json` and `*.pdiparams` files from the `*.pdparams` file.
-
-    Taking the [Aneurysm](./examples/aneurysm.md) case as an example, assuming the exported model file is saved in the form of `./inference/aneurysm.*`, the inference code example is as follows.
-
-    ``` sh
-    # linux
-    wget -c https://paddle-org.bj.bcebos.com/paddlescience/datasets/aneurysm/aneurysm_dataset.tar
-    # windows
-    # curl https://paddle-org.bj.bcebos.com/paddlescience/datasets/aneurysm/aneurysm_dataset.tar -o aneurysm_dataset.tar
-    # unzip it
-    tar -xvf aneurysm_dataset.tar
-    python aneurysm.py mode=infer
-    ```
-
-    The output information is as follows:
-
-    ``` log
-    ...
-    ...
-    ppsci INFO: Predicting batch 2880/2894
-    ppsci INFO: Predicting batch 2894/2894
-    ppsci MESSAGE: Visualization result is saved to: ./aneurysm_pred.vtu
-    ```
-
-    ??? note "Use Different Inference Configurations"
-
-        PaddleScience provides a variety of inference configuration combinations, which can be combined via command line. Currently supported inference configurations are as follows:
-
-        |  | Native | ONNX | TensorRT | macaRT | oneDNN |
-        | :--- | :--- | :--- | :--- | :--- | :--- |
-        | Intel(CPU) | ✅ | ✅ | / | / | ✅ |
-        | NVIDIA | ✅ | ✅ | ✅ | / | / |
-        | MetaX | ✅ | ✅ | / | ✅ | / |
-
-        Next, taking the aneurysm case and Linux x86_64 + TensorRT 8.6 GA + CUDA 11.6 software and hardware environment as an example, we introduce how to use different inference configurations.
-
-        === "Use Paddle Native Inference"
-
-            Paddle provides native inference functionality, supporting CPU and GPU.
-
-            Run the following command to perform inference:
-
-            ``` sh
-            # CPU
-            python aneurysm.py mode=infer \
-                INFER.device=cpu \
-                INFER.engine=native
-
-            # GPU
-            python aneurysm.py mode=infer \
-                INFER.device=gpu \
-                INFER.engine=native
-            ```
-
-        === "Use TensorRT Inference"
-
-            TensorRT is a high-performance inference engine launched by NVIDIA, suitable for GPU inference acceleration. PaddleScience supports TensorRT inference function.
-
-            1. Download and unzip the corresponding TensorRT inference library compression package (.tar file) according to your software and hardware environment: <https://developer.nvidia.com/tensorrt#>.
-            **It is recommended to use newer versions such as TensorRT 8.x, 7.x**.
-
-            2. In the unzipped files, find the directory where the `libnvinfer.so` file is located and add it to the `LD_LIBRARY_PATH` environment variable.
-
-                ``` sh
-                TRT_PATH=/PATH/TO/TensorRT-8.6.1.6
-                find $TRT_PATH -name libnvinfer.so
-
-                # /PATH/TO/TensorRT-8.6.1.6/targets/x86_64-linux-gnu/lib/libnvinfer.so   <---- use this path
-                export LD_LIBRARY_PATH=/PATH/TO/TensorRT-8.6.1.6/targets/x86_64-linux-gnu/lib/:$LD_LIBRARY_PATH
-                ```
-
-            3. [Optional] Ensure that PaddlePaddle with TensorRT inference function is installed.
-
-                === "Pip Installation"
-
-                    ``` sh
-                    # cuda 11.8
-                    pip install --pre paddlepaddle-gpu -i https://www.paddlepaddle.org.cn/packages/nightly/cu118/
-                    # cuda 12.3
-                    pip install --pre paddlepaddle-gpu -i https://www.paddlepaddle.org.cn/packages/nightly/cu123/
-                    ```
-
-                === "Source Compilation"
-
-                    ``` sh hl_lines="11 12"
-                    git clone https://github.com/PaddlePaddle/Paddle.git -b develop && cd Paddle/
-                    mkdir build && cd build
-
-                    cmake .. -DPY_VERSION=3.10 \
-                        -DPYTHON_EXECUTABLE=$(which python3) \
-                        -DWITH_GPU=ON \
-                        -DWITH_DISTRIBUTE=ON \
-                        -DWITH_TESTING=OFF \
-                        -DCMAKE_BUILD_TYPE=Release \
-                        -DPYTHON_INCLUDE_DIR=$(python3 -c "from distutils.sysconfig import get_python_inc; print(get_python_inc())") \
-                        -DPYTHON_LIBRARY=$(python3 -c "import sysconfig; print(sysconfig.get_config_var('LIBDIR'))")/libpython3.so \
-                        -DWITH_TENSORRT=ON \
-                        -DTENSORRT_ROOT=$TRT_PATH
-
-                    pip install python/dist/paddlepaddle_gpu-0.0.0-cp*
-                    ```
-
-            4. Run the inference function of `aneurysm.py` while specifying the inference engine as TensorRT.
-
-                ``` sh
-                # Specify GPU before running, otherwise TensorRT may not start
-                export CUDA_VISIBLE_DEVICES=0
-
-                python aneurysm.py mode=infer \
-                    INFER.device=gpu \
-                    INFER.engine=tensorrt \
-                    INFER.min_subgraph_size=5
-                ```
-
-        === "Use ONNX Inference"
-
-            ONNX is an open source deep learning inference framework by Microsoft. PaddleScience supports ONNX inference function.
-
-            First, convert `*.json` and `*.pdiparams` to `*.onnx` files according to the "ONNX" tab in [1.2 Model Export](#12-model-export),
-            then install the CPU or GPU version of onnxruntime according to the hardware environment:
-
-            ``` sh
-            pip install onnxruntime  # CPU
-            pip install onnxruntime-gpu  # GPU
-            ```
-
-            Finally run the following command to perform inference:
-
-            ``` sh
-            # CPU
-            python aneurysm.py mode=infer \
-                INFER.device=cpu \
-                INFER.engine=onnx
-
-            # GPU
-            python aneurysm.py mode=infer \
-                INFER.device=gpu \
-                INFER.engine=onnx
-            ```
-
-        === "Use oneDNN Inference"
-
-            oneDNN is a high-performance inference engine launched by Intel, suitable for CPU inference acceleration. PaddleScience supports oneDNN inference function.
-
-            Run the following command to perform inference:
-
-            ``` sh
-            python aneurysm.py mode=infer \
-                INFER.device=cpu \
-                INFER.engine=onednn
-            ```
-
-        !!! info "Complete Inference Configuration Parameters"
-
-            | Parameter | Default Value | Description |
-            | :--- | :--- | :--- |
-            | `INFER.device` | `cpu` | Inference device, currently supports `cpu` and `gpu` |
-            | `INFER.engine` | `native` | Inference engine, currently supports `native`, `tensorrt`, `onnx` and `onednn` |
-            | `INFER.precision` | `fp32` | Inference precision, currently supports `fp32`, `fp16` |
-            | `INFER.ir_optim` | `True` | Whether to enable IR optimization |
-            | `INFER.min_subgraph_size` | `30` | Minimum subgraph size in TensorRT. TensorRT calculation is attempted for the subgraph only when its size is greater than this value |
-            | `INFER.gpu_mem` | `2000` | Initial GPU memory size |
-            | `INFER.gpu_id` | `0` | GPU logical device ID |
-            | `INFER.max_batch_size` | `1024` | Maximum batch_size during inference |
-            | `INFER.num_cpu_threads` | `10` | Number of threads for oneDNN and ONNX during CPU inference |
-            | `INFER.batch_size` | `256` | batch_size during inference |
-
-
-### 1.4 Resume Training from Breakpoint
+### 1.2 Resume Training from Breakpoint
 
 In the daily training of models, there may be cases where training is interrupted due to machine failure or user manual operation. For this situation, PaddleScience provides the function of resuming training from a breakpoint, that is, various parameters corresponding to the **last trained epoch** will be saved to the following 6 files by default during training:
 
@@ -654,7 +311,7 @@ In the daily training of models, there may be cases where training is interrupte
 
     Here you only need to fill in the path up to "latest", without adding its suffix. The program will automatically supplement the suffixes corresponding to different files according to "/path/to/latest" to load `latest.pdparams`, `latest.pdopt` and other files.
 
-### 1.5 Transfer Learning
+### 1.3 Transfer Learning
 
 Transfer learning is a widely used and low-cost training method to improve model accuracy. In PaddleScience, you can manually load pre-trained model weights after `model` instantiation and start fine-tuning training; you can also call the `Solver.finetune` interface and specify the `pretrained_model_path` parameter to automatically load pre-trained model weights and start fine-tuning training.
 
@@ -705,7 +362,7 @@ Transfer learning is a widely used and low-cost training method to improve model
 
     In transfer learning, compared with completely randomly initialized parameters, the loaded pre-trained model weight parameters are a better initialization state, so there is no need to use a too large learning rate. Instead, the learning rate can be appropriately reduced by 2~10 times to obtain a more stable training process and better accuracy.
 
-### 1.6 Model Evaluation
+### 1.4 Model Evaluation
 
 After the model training is completed, if you want to manually evaluate the accuracy of a model weight file on the dataset, you can choose one of the following methods for evaluation.
 
@@ -738,7 +395,7 @@ After the model training is completed, if you want to manually evaluate the accu
     solver.eval()
     ```
 
-### 1.7 Experiment Visualization⭐
+### 1.5 Experiment Visualization⭐
 
 === "TensorBoardX"
 
@@ -888,6 +545,360 @@ After the model training is completed, if you want to manually evaluate the accu
 
             Otherwise, the default unit is the `Step` (uppercase S) field built into wandb, which will cause the displayed steps to be several times more than the actual steps.
             ![wandb_step settings](../images/overview/wandb_step.JPG)
+
+### 1.6 Model Export
+
+=== "Paddle"
+
+    !!! warning
+
+        A few cases do not support the export function yet, so the export command is not given in the corresponding document.
+
+    After training, we usually need to export the model into three files: `*.json`, `*.pdiparams`, and `*.pdiparams.info` for subsequent inference and deployment. Taking the [Aneurysm](./examples/aneurysm.md) case as an example, the general command for exporting the model is as follows.
+
+    ``` sh
+    python aneurysm.py mode=export \
+        INFER.pretrained_model_path="https://paddle-org.bj.bcebos.com/paddlescience/models/aneurysm/aneurysm_pretrained.pdparams"
+    ```
+
+    !!! tip
+
+        Since the YAML files of cases supporting model export have set the default value of `INFER.pretrained_model_path` to the officially provided pre-trained model address, the `INFER.pretrained_model_path=...` parameter can be omitted in the command line when exporting the officially provided pre-trained model.
+
+    According to the terminal output information, the exported model will be saved in the relative path of the directory where the export command is executed: `./inference/` folder, as shown below.
+
+    ``` log
+    ...
+    ppsci MESSAGE: Inference model has been exported to: ./inference/aneurysm, including *.json, *.pdiparams files.
+    ```
+
+    ``` sh
+    ./inference/
+    ├── aneurysm.json
+    ├── aneurysm.pdiparams.info
+    ```
+
+    !!! Warning
+
+        In Paddle 3.0 and later versions, PIR is set as the default static graph execution mode, so files in `*.pdmodel` format are removed and replaced by `*.json` files.
+        For this purpose, PaddleScience has been adapted ([deploy/python_infer/base.py](https://github.com/PaddlePaddle/PaddleScience/blob/develop/deploy/python_infer/base.py#L105-L107)). Users do not need to care about the suffix format. When loading the above files, it will be automatically replaced with the correct suffix name according to whether the Paddle version supports PIR.
+
+=== "ONNX"
+
+    Before exporting the ONNX inference model, you need to complete the Paddle Inference Model Export steps above to obtain `inference/aneurysm.json` and `inference/aneurysm.pdiparams`.
+
+    Then install `paddle2onnx>=2.0.0`.
+
+    > For more detailed usage, please refer to [**paddle2onnx Official Documentation**](https://github.com/PaddlePaddle/Paddle2ONNX).
+
+    ``` sh
+    pip install "paddle2onnx>=2.0.0"
+    ```
+
+    Taking the aneurysm case as an example, we introduce two methods: command line direct export and PaddleScience export.
+
+    === "Command Line Export"
+
+        ``` sh
+        paddle2onnx \
+            --model_dir=./inference/ \
+            --model_filename=aneurysm.json \
+            --params_filename=aneurysm.pdiparams \
+            --save_file=./inference/aneurysm.onnx \
+            --opset_version=19 \
+            --enable_onnx_checker=True
+        ```
+
+        If the export is successful, the output information is as follows.
+
+        ``` log
+        [Paddle2ONNX] Start to parse PaddlePaddle model...
+        [Paddle2ONNX] Model file path: ./inference/aneurysm.json
+        [Paddle2ONNX] Parameters file path: ./inference/aneurysm.pdiparams
+        [Paddle2ONNX] Start to parsing Paddle model saved in pir program format...
+        [Paddle2ONNX] Start to parsing Paddle Pir model...
+        [Paddle2ONNX] PIR Program:
+        ...
+
+        [Paddle2ONNX] Load PaddlePaddle pir model successfully
+        [Paddle2ONNX] Start getting paramas value name from pir::program
+        ...
+        [Paddle2ONNX] Construct operation : builtin_split
+        [Paddle2ONNX] PaddlePaddle model is exported as ONNX format now.
+        ```
+
+    === "PaddleScience Export"
+
+        In the `export` function in aneurysm.py, change the `with_onnx` parameter to `True`,
+
+        ``` py hl_lines="16"
+        --8<--
+        examples/aneurysm/aneurysm.py:321:335
+        --8<--
+            solver.export(input_spec, cfg.INFER.export_path, with_onnx=True)
+        ```
+
+        Then execute the model export command.
+
+        ``` sh
+        python aneurysm.py mode=export
+        ```
+
+        If the export is successful, the output information is as follows.
+
+        ``` log
+        ppsci MESSAGE: Found /root/.paddlesci/weights/aneurysm_pretrained.pdparams already in /root/.paddlesci/weights, skip downloading.
+        ppsci MESSAGE: Finish loading pretrained model from: /root/.paddlesci/weights/aneurysm_pretrained.pdparams
+        ppsci INFO: Using paddlepaddle 3.0.0 on device Place(gpu:0)
+        ppsci MESSAGE: Set to_static=False for computational optimization.
+        .venv/lib/python3.12/site-packages/paddle/jit/api.py:662: UserWarning: Found 'dict' in given outputs, the values will be returned in a sequence sorted in lexicographical order by their keys.
+        warnings.warn(
+        ppsci MESSAGE: Inference model has been exported to: ./inference/aneurysm, including *.json, *.pdiparams files.
+        [Paddle2ONNX] Start to parse PaddlePaddle model...
+        [Paddle2ONNX] Model file path: ./inference/aneurysm.json
+        [Paddle2ONNX] Parameters file path: ./inference/aneurysm.pdiparams
+        [Paddle2ONNX] Start to parsing Paddle model saved in pir program format...
+        [Paddle2ONNX] Start to parsing Paddle Pir model...
+        [Paddle2ONNX] PIR Program:
+        ...
+
+        [Paddle2ONNX] Load PaddlePaddle pir model successfully
+        [Paddle2ONNX] Start getting paramas value name from pir::program
+        [Paddle2ONNX] Getting paramas value name from pir::program successfully
+        ...
+        [Paddle2ONNX] PaddlePaddle model is exported as ONNX format now.
+        ppsci MESSAGE: ONNX model has been exported to: ./inference/aneurysm.onnx
+        ```
+
+### 1.7 Model Inference
+
+=== "Dynamic Graph Inference"
+
+    If you need to use the model file `*.pdparams` saved or downloaded after training to perform inference (prediction) directly, you can refer to the following code example.
+
+    1. Load parameters in the `*.pdparams` file into the model
+
+        ``` py hl_lines="9 10"
+        import ppsci
+        import numpy as np
+
+        # Instantiate a model with input as coordinates in three dimensions (x, y, z) and output as velocities in three dimensions (u, v, w)
+        model = ppsci.arch.MLP(("x", "y", "z"), ("u", "v", "w"), 5, 64, "tanh")
+
+        # Initialize solver with the model and its corresponding pretrained model path (or download address url)
+        solver = ppsci.solver.Solver(
+            model=model,
+            pretrained_model_path="/path/to/pretrained.pdparams",
+        )
+        # In Solver(...), parameters will be automatically loaded (downloaded) from the given pretrained_model_path and assigned to the corresponding parameters of the model
+        ```
+
+    2. Prepare input data for prediction and pass it to `solver.predict` as a dictionary `dict`.
+
+        ``` py hl_lines="12 13 14 15 16"
+        N = 100 # Assume predicting the results of 100 samples
+        x = np.random.randn(N, 1) # Input data x
+        y = np.random.randn(N, 1) # Input data y
+        z = np.random.randn(N, 1) # Input data z
+
+        input_dict = {
+            "x": x,
+            "y": y,
+            "z": z,
+        }
+
+        output_dict = solver.predict(
+            input_dict,
+            batch_size=32, # batch_size during inference
+            return_numpy=True, # Whether to convert the result to numpy
+        )
+
+        # output_dict prediction results are also saved in output_dict in the form of a dictionary, the specific content is as follows
+        for k, v in output_dict.items():
+            print(f"{k} {v.shape}")
+        # "u": (100, 1)
+        # "v": (100, 1)
+        # "w": (100, 1)
+        ```
+
+=== "Static Graph Inference"
+
+    > Paddle Inference is PaddlePaddle's native static graph inference library. Compared with the "Dynamic Graph Inference" tab, it has faster inference speed and is suitable for rapid deployment on different platforms and different application scenarios. For detailed information, please refer to: [Paddle Inference Documentation](https://paddle-inference.readthedocs.io/en/latest/index.html).
+
+    !!! warning
+
+        A few cases do not support export and inference functions yet, so export and inference commands are not given in the corresponding documents.
+
+    First, refer to the [1.6 Model Export](#16-model-export) chapter to export `*.json` and `*.pdiparams` files from the `*.pdparams` file.
+
+    Taking the [Aneurysm](./examples/aneurysm.md) case as an example, assuming the exported model file is saved in the form of `./inference/aneurysm.*`, the inference code example is as follows.
+
+    ``` sh
+    # linux
+    wget -c https://paddle-org.bj.bcebos.com/paddlescience/datasets/aneurysm/aneurysm_dataset.tar
+    # windows
+    # curl https://paddle-org.bj.bcebos.com/paddlescience/datasets/aneurysm/aneurysm_dataset.tar -o aneurysm_dataset.tar
+    # unzip it
+    tar -xvf aneurysm_dataset.tar
+    python aneurysm.py mode=infer
+    ```
+
+    The output information is as follows:
+
+    ``` log
+    ...
+    ...
+    ppsci INFO: Predicting batch 2880/2894
+    ppsci INFO: Predicting batch 2894/2894
+    ppsci MESSAGE: Visualization result is saved to: ./aneurysm_pred.vtu
+    ```
+
+    ???+ example "Terminal Demo: Model Export and Static Graph Inference"
+
+        <div class="asciinema-cast" data-cast="export_infer.cast" data-poster="npt:0:24"></div>
+
+    ??? note "Use Different Inference Configurations"
+
+        PaddleScience provides a variety of inference configuration combinations, which can be combined via command line. Currently supported inference configurations are as follows:
+
+        |  | Native | ONNX | TensorRT | macaRT | oneDNN |
+        | :--- | :--- | :--- | :--- | :--- | :--- |
+        | Intel(CPU) | ✅ | ✅ | / | / | ✅ |
+        | NVIDIA | ✅ | ✅ | ✅ | / | / |
+        | MetaX | ✅ | ✅ | / | ✅ | / |
+
+        Next, taking the aneurysm case and Linux x86_64 + TensorRT 8.6 GA + CUDA 11.6 software and hardware environment as an example, we introduce how to use different inference configurations.
+
+        === "Use Paddle Native Inference"
+
+            Paddle provides native inference functionality, supporting CPU and GPU.
+
+            Run the following command to perform inference:
+
+            ``` sh
+            # CPU
+            python aneurysm.py mode=infer \
+                INFER.device=cpu \
+                INFER.engine=native
+
+            # GPU
+            python aneurysm.py mode=infer \
+                INFER.device=gpu \
+                INFER.engine=native
+            ```
+
+        === "Use TensorRT Inference"
+
+            TensorRT is a high-performance inference engine launched by NVIDIA, suitable for GPU inference acceleration. PaddleScience supports TensorRT inference function.
+
+            1. Download and unzip the corresponding TensorRT inference library compression package (.tar file) according to your software and hardware environment: <https://developer.nvidia.com/tensorrt#>.
+            **It is recommended to use newer versions such as TensorRT 8.x, 7.x**.
+
+            2. In the unzipped files, find the directory where the `libnvinfer.so` file is located and add it to the `LD_LIBRARY_PATH` environment variable.
+
+                ``` sh
+                TRT_PATH=/PATH/TO/TensorRT-8.6.1.6
+                find $TRT_PATH -name libnvinfer.so
+
+                # /PATH/TO/TensorRT-8.6.1.6/targets/x86_64-linux-gnu/lib/libnvinfer.so   <---- use this path
+                export LD_LIBRARY_PATH=/PATH/TO/TensorRT-8.6.1.6/targets/x86_64-linux-gnu/lib/:$LD_LIBRARY_PATH
+                ```
+
+            3. [Optional] Ensure that PaddlePaddle with TensorRT inference function is installed.
+
+                === "Pip Installation"
+
+                    ``` sh
+                    # cuda 11.8
+                    pip install --pre paddlepaddle-gpu -i https://www.paddlepaddle.org.cn/packages/nightly/cu118/
+                    # cuda 12.3
+                    pip install --pre paddlepaddle-gpu -i https://www.paddlepaddle.org.cn/packages/nightly/cu123/
+                    ```
+
+                === "Source Compilation"
+
+                    ``` sh hl_lines="11 12"
+                    git clone https://github.com/PaddlePaddle/Paddle.git -b develop && cd Paddle/
+                    mkdir build && cd build
+
+                    cmake .. -DPY_VERSION=3.12 \
+                        -DPYTHON_EXECUTABLE=$(which python3) \
+                        -DWITH_GPU=ON \
+                        -DWITH_DISTRIBUTE=ON \
+                        -DWITH_TESTING=OFF \
+                        -DCMAKE_BUILD_TYPE=Release \
+                        -DPYTHON_INCLUDE_DIR=$(python3 -c "import sysconfig; print(sysconfig.get_path('include'))") \
+                        -DPYTHON_LIBRARY=$(python3 -c "import sysconfig; print(sysconfig.get_config_var('LIBDIR'))")/libpython3.so \
+                        -DWITH_TENSORRT=ON \
+                        -DTENSORRT_ROOT=$TRT_PATH
+
+                    pip install python/dist/paddlepaddle_gpu-0.0.0-cp*
+                    ```
+
+            4. Run the inference function of `aneurysm.py` while specifying the inference engine as TensorRT.
+
+                ``` sh
+                # Specify GPU before running, otherwise TensorRT may not start
+                export CUDA_VISIBLE_DEVICES=0
+
+                python aneurysm.py mode=infer \
+                    INFER.device=gpu \
+                    INFER.engine=tensorrt \
+                    INFER.min_subgraph_size=5
+                ```
+
+        === "Use ONNX Inference"
+
+            ONNX is an open source deep learning inference framework by Microsoft. PaddleScience supports ONNX inference function.
+
+            First, convert `*.json` and `*.pdiparams` to `*.onnx` files according to the "ONNX" tab in [1.6 Model Export](#16-model-export),
+            then install the CPU or GPU version of onnxruntime according to the hardware environment:
+
+            ``` sh
+            pip install onnxruntime  # CPU
+            pip install onnxruntime-gpu  # GPU
+            ```
+
+            Finally run the following command to perform inference:
+
+            ``` sh
+            # CPU
+            python aneurysm.py mode=infer \
+                INFER.device=cpu \
+                INFER.engine=onnx
+
+            # GPU
+            python aneurysm.py mode=infer \
+                INFER.device=gpu \
+                INFER.engine=onnx
+            ```
+
+        === "Use oneDNN Inference"
+
+            oneDNN is a high-performance inference engine launched by Intel, suitable for CPU inference acceleration. PaddleScience supports oneDNN inference function.
+
+            Run the following command to perform inference:
+
+            ``` sh
+            python aneurysm.py mode=infer \
+                INFER.device=cpu \
+                INFER.engine=onednn
+            ```
+
+        !!! info "Complete Inference Configuration Parameters"
+
+            | Parameter | Default Value | Description |
+            | :--- | :--- | :--- |
+            | `INFER.device` | `cpu` | Inference device, currently supports `cpu` and `gpu` |
+            | `INFER.engine` | `native` | Inference engine, currently supports `native`, `tensorrt`, `onnx` and `onednn` |
+            | `INFER.precision` | `fp32` | Inference precision, currently supports `fp32`, `fp16` |
+            | `INFER.ir_optim` | `True` | Whether to enable IR optimization |
+            | `INFER.min_subgraph_size` | `30` | Minimum subgraph size in TensorRT. TensorRT calculation is attempted for the subgraph only when its size is greater than this value |
+            | `INFER.gpu_mem` | `2000` | Initial GPU memory size |
+            | `INFER.gpu_id` | `0` | GPU logical device ID |
+            | `INFER.max_batch_size` | `1024` | Maximum batch_size during inference |
+            | `INFER.num_cpu_threads` | `10` | Number of threads for oneDNN and ONNX during CPU inference |
+            | `INFER.batch_size` | `256` | batch_size during inference |
 
 ## 2. Advanced Features
 
@@ -1088,7 +1099,7 @@ PaddleScience provides several training acceleration methods that can be enabled
 
     !!! warning "Experimental feature"
 
-        `cinn` is currently experimental. Most Hydra examples that pass `cfg` to `Solver` can enable it from the command line, but compilability depends on the model, operators, dynamic behavior, and Paddle version. Compare the compiled result with eager execution before relying on it.
+        `cinn` is still experimental. When `cinn` is enabled, graph conversion and operator fusion change the executed operators, which can affect final convergence accuracy. Compare loss and evaluation metrics against eager execution first, and decide whether to enable `cinn` based on the acceptable accuracy difference. Compilability varies across models, operators, and Paddle versions; if a model fails with compilation errors, do not use `cinn`.
 
     PaddleScience can enable Paddle JIT static graph conversion and CINN full-graph compilation through configuration:
 
@@ -1170,7 +1181,7 @@ PaddleScience provides several training acceleration methods that can be enabled
 
     !!! warning "Experimental feature"
 
-        `jet` is experimental and disabled by default. After enabling it, compare the loss and final metrics over a few hundred steps against the default reverse-mode result before training for a long time.
+        `jet` is experimental and disabled by default. Based on forward-mode jet differentiation, enable `jet` only when the highest forward derivative order in the equation is at least 3 (derivatives of model outputs with respect to input coordinates, excluding reverse-mode loss gradients with respect to parameters). When the highest order is below 3, runtime automatically falls back to reverse mode (equivalent to `jet=0`). Compare loss and evaluation metrics over a few hundred steps against reverse mode before running long training jobs.
 
     Higher-order derivatives in PINNs are computed by nested `paddle.grad` calls by default, each order running another backward pass on the graph of the previous one, so the graph grows with the order. PaddleScience experimentally supports Taylor-mode (jet) forward differentiation: every derivative of the model outputs w.r.t. the input coordinates, both pure ones (e.g. `u__x__x__x__x`) and mixed partials (e.g. `u__x__x__y__y`), is computed in a single forward pass, while gradients w.r.t. parameters still use reverse mode.
 
@@ -1239,7 +1250,7 @@ PaddleScience provides several training acceleration methods that can be enabled
 
     !!! warning "Experimental feature"
 
-        `cuda_graph` is experimental, disabled by default, and can only be set through the config dict or the command line, not as an argument of `Solver.__init__`. After enabling it, compare the loss and final metrics against a run without it before training for a long time.
+        `cuda_graph` is experimental and disabled by default. It can only be set through the config dict or the command line, not as an argument to `Solver.__init__`. Among the acceleration methods, `cuda_graph` has the highest stability and usability, and is recommended whenever it runs without errors. Compare loss and evaluation metrics over a short run before starting long training jobs.
 
     A single PINN training step usually consists of many small operators, each launching its own kernel, so the CPU-side dispatch overhead per iteration is often comparable to the actual GPU compute time. CUDA Graph captures one training step (the forward pass of every constraint, loss aggregation, and backward) into a single graph and replays that graph on each iteration, removing this dispatch overhead.
 
@@ -1271,6 +1282,10 @@ PaddleScience provides several training acceleration methods that can be enabled
     | `cinn=1 jet=1 cuda_graph=1` | 0.47 ms | **25.79x** | 25.67 s (incl. compilation) | 10 s | 0.00029 | 0.00339 |
 
     Per-step time is the median `batch_cost` over all training log lines after the first iteration; total training time is the wall-clock time from the first to the last training log line.
+
+    ???+ example "Terminal Demo: Eager and cinn + jet + CUDA Graph"
+
+        <div class="asciinema-cast" data-cast="train_accel_gpinn.cast" data-speed="1.5" data-poster="npt:0:39"></div>
 
     From the table:
 
@@ -1348,7 +1363,7 @@ If you want to enable automatic mixed precision in training, you can choose one 
 
 ### 2.4 Gradient Accumulation
 
-Next, we introduce how to correctly use PaddleScience's gradient accumulation function. The principle of gradient accumulation can be found in: [Paddle - User Guide - Performance Tuning - Automatic Mixed Precision Training (AMP) - Using Gradient Accumulation under Dynamic Graph](https://www.paddlepaddle.org.cn/documentation/docs/en/develop/guides/performance_improving/amp_cn.html#dongtaituxiashiyongtiduleijia).
+Next, we introduce how to correctly use PaddleScience's gradient accumulation function. The principle of gradient accumulation can be found in: [Paddle - User Guide - Performance Tuning - Automatic Mixed Precision Training (AMP) - Using Gradient Accumulation under Dynamic Graph](https://www.paddlepaddle.org.cn/documentation/docs/en/develop/guides/performance_improving/amp_en.html).
 
 When instantiating `Solver`, specify the `update_freq` parameter as a positive integer greater than 1. As shown in the highlighted line in the code, `update_freq` can be set to 2 or a larger integer. It is recommended to use 2, 4, 8. At this time, for the training task, the global `batch size` is equivalent to `update_freq * batch size`. Gradient accumulation method can indirectly expand the number of samples in each batch in most scenarios, thereby making each batch distribution closer to the real data distribution and improving the performance of the training task.
 
@@ -1458,7 +1473,7 @@ for epoch_id in range(1, num_epochs + 1):
     # train one epoch...
     _invoke_callbacks_on_epoch_begin() # Automatically call callback functions registered via register_callback_on_epoch_begin in registration order here
 
-    for iter_id in range(1, num_iters + 1)
+    for iter_id in range(1, num_iters + 1):
         _invoke_callbacks_on_iter_begin() # Automatically call callback functions registered via register_callback_on_iter_begin in registration order here
         # train one iteration...
         _invoke_callbacks_on_iter_end() # Automatically call callback functions registered via register_callback_on_iter_end in registration order here
@@ -1534,6 +1549,10 @@ solver.register_callback_on_iter_begin(show_learnable_params)
             ...
         ```
 
+        ???+ example "Terminal Demo: Nsight Systems Performance Analysis"
+
+            <div class="asciinema-cast" data-cast="nsys_profile.cast" data-poster="npt:0:11"></div>
+
 === "Paddle Profiler"
 
     1. Set `PROFILER=1` and run the program
@@ -1549,3 +1568,7 @@ solver.register_callback_on_iter_begin(show_learnable_params)
     3. View Analysis Results
 
         Open the trace file with Perfetto: go to <https://ui.perfetto.dev/>, click Open trace file and select the exported `.paddle_trace.json` file.
+
+    ???+ example "Terminal Demo: Paddle Profiler Performance Analysis"
+
+        <div class="asciinema-cast" data-cast="paddle_profiler.cast" data-poster="npt:0:12"></div>

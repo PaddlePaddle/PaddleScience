@@ -35,9 +35,9 @@ This chapter briefly introduces the model principle of Climateformer.
 
 This module uses two layers of Transformer to extract spatial features and update node features:
 
-``` py linenums="243" title="ppsci/arch/climateformer.py"
+``` py linenums="245" title="ppsci/arch/climateformer.py"
 --8<--
-ppsci/arch/climateformer.py:243:277
+ppsci/arch/climateformer.py:245:279
 --8<--
 ```
 
@@ -45,9 +45,9 @@ ppsci/arch/climateformer.py:243:277
 
 This module uses two layers of Transformer to learn global temporal dynamic characteristics:
 
-``` py linenums="280" title="ppsci/arch/climateformer.py"
+``` py linenums="282" title="ppsci/arch/climateformer.py"
 --8<--
-ppsci/arch/climateformer.py:280:325
+ppsci/arch/climateformer.py:282:327
 --8<--
 ```
 
@@ -55,9 +55,9 @@ ppsci/arch/climateformer.py:280:325
 
 This module uses two layers of convolution to decode spatiotemporal representations into future multi-meteorological elements:
 
-``` py linenums="329" title="ppsci/arch/climateformer.py"
+``` py linenums="331" title="ppsci/arch/climateformer.py"
 --8<--
-ppsci/arch/climateformer.py:329:344
+ppsci/arch/climateformer.py:331:346
 --8<--
 ```
 
@@ -72,25 +72,25 @@ The overall structure of the model is shown in the figure:
 
 The Climateformer model first uses a feature embedding layer to encode spatial features of input signals (average time frames of multiple meteorological elements over the past few weeks):
 
-``` py linenums="418" title="ppsci/arch/climateformer.py"
+``` py linenums="420" title="ppsci/arch/climateformer.py"
 --8<--
-ppsci/arch/climateformer.py:418:420
+ppsci/arch/climateformer.py:420:422
 --8<--
 ```
 
 Then the model uses the evolver to learn the dynamic characteristics of spatial features and predict the meteorological characteristics of the average time frames of the next few weeks:
 
-``` py linenums="422" title="ppsci/arch/climateformer.py"
+``` py linenums="424" title="ppsci/arch/climateformer.py"
 --8<--
-ppsci/arch/climateformer.py:422:425
+ppsci/arch/climateformer.py:424:427
 --8<--
 ```
 
 Finally, the model combines spatiotemporal dynamic characteristics with initial underlying meteorological features, and uses two layers of convolution to predict the weekly average values of multiple meteorological elements for the next few weeks to months:
 
-``` py linenums="427" title="ppsci/arch/climateformer.py"
+``` py linenums="429" title="ppsci/arch/climateformer.py"
 --8<--
-ppsci/arch/climateformer.py:427:429
+ppsci/arch/climateformer.py:429:431
 --8<--
 ```
 

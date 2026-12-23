@@ -289,7 +289,7 @@ ppsci/data/dataset/drivaernet_dataset.py:37:103
 
 ``` py linenums="106"
 --8<--
-ppsci/data/dataset/drivaernet_dataset.py:106:318
+ppsci/data/dataset/drivaernet_dataset.py:106:323
 --8<--
 ```
 
@@ -329,9 +329,9 @@ MODEL:
 
 由于我们以监督学习方式进行训练，此处采用监督约束 `SupervisedConstraint`：
 
-``` py linenums="34"
+``` py linenums="33"
 --8<--
-examples/drivaernet/drivaernet.py:34:58
+examples/drivaernet/drivaernet.py:33:57
 --8<--
 ```
 
@@ -339,9 +339,9 @@ examples/drivaernet/drivaernet.py:34:58
 
 优化器是模型训练中的关键部分，用于通过梯度下降法（或其他算法）调整模型参数。在本场景中，使用了`Adam`和`SGD`优化器，并通过学习率调度器来动态调整学习率。
 
-``` py linenums="92"
+``` py linenums="91"
 --8<--
-examples/drivaernet/drivaernet.py:92:110
+examples/drivaernet/drivaernet.py:91:109
 --8<--
 ```
 
@@ -349,9 +349,9 @@ examples/drivaernet/drivaernet.py:92:110
 
 在训练过程中通常会按一定轮数间隔，用验证集（测试集）评估当前模型的训练情况，因此使用 `ppsci.validate.SupervisedValidator` 构建评估器。
 
-``` py linenums="60"
+``` py linenums="59"
 --8<--
-examples/drivaernet/drivaernet.py:60:81
+examples/drivaernet/drivaernet.py:59:82
 --8<--
 ```
 
@@ -361,9 +361,9 @@ examples/drivaernet/drivaernet.py:60:81
 
 完成上述设置之后，只需要将上述实例化的对象按顺序传递给 `ppsci.solver.Solver`，然后启动训练、评估。
 
-``` py linenums="113"
+``` py linenums="111"
 --8<--
-examples/drivaernet/drivaernet.py:113:119
+examples/drivaernet/drivaernet.py:111:123
 --8<--
 ```
 
@@ -371,7 +371,7 @@ examples/drivaernet/drivaernet.py:113:119
 
 ``` py linenums="15" title="drivaernet.py"
 --8<--
-examples/drivaernet/drivaernet.py:15:190
+examples/drivaernet/drivaernet.py:15:188
 --8<--
 ```
 

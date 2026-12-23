@@ -110,9 +110,9 @@ To save space, `heat equation` will be used as an example to explain how to impl
 
 This case uses the proposed USCNN model for training. The construction method of this model is shown below.
 
-``` py linenums="23"
+``` py linenums="24"
 --8<--
-examples/phygeonet/heat_equation.py:23:23
+examples/phygeonet/heat_equation.py:24:24
 --8<--
 ```
 
@@ -128,9 +128,9 @@ examples/phygeonet/conf/heat_equation.yaml:35:44
 
 The dataset used in this case is stored in the `.npz` file, and the following code is used to read it.
 
-``` py linenums="15"
+``` py linenums="16"
 --8<--
-examples/phygeonet/heat_equation.py:15:21
+examples/phygeonet/heat_equation.py:16:22
 --8<--
 ```
 
@@ -140,7 +140,7 @@ This article is a forced boundary constraint. During training, the corresponding
 
 ``` py linenums="54"
 --8<--
-examples/phygeonet/heat_equation.py:54:83
+examples/phygeonet/heat_equation.py:54:85
 --8<--
 ```
 
@@ -150,7 +150,7 @@ Construct corresponding constraint conditions. Since the boundary constraint is 
 
 ``` py linenums="28"
 --8<--
-examples/phygeonet/heat_equation.py:28:49
+examples/phygeonet/heat_equation.py:28:52
 --8<--
 ```
 
@@ -158,9 +158,9 @@ examples/phygeonet/heat_equation.py:28:49
 
 Consistent with the description in the paper, we use a constant learning rate of 0.001 to construct the Adam optimizer.
 
-``` py linenums="25"
+``` py linenums="26"
 --8<--
-examples/phygeonet/heat_equation.py:25:25
+examples/phygeonet/heat_equation.py:26:26
 --8<--
 ```
 
@@ -168,17 +168,17 @@ examples/phygeonet/heat_equation.py:25:25
 
 After completing the above settings, you only need to pass the instantiated objects to `ppsci.solver.Solver`.
 
-``` py linenums="83"
+``` py linenums="86"
 --8<--
-examples/phygeonet/heat_equation.py:83:89
+examples/phygeonet/heat_equation.py:86:91
 --8<--
 ```
 
 Finally start training:
 
-``` py linenums="89"
+``` py linenums="92"
 --8<--
-examples/phygeonet/heat_equation.py:89:89
+examples/phygeonet/heat_equation.py:92:92
 --8<--
 ```
 
@@ -186,9 +186,9 @@ examples/phygeonet/heat_equation.py:89:89
 
 After the model training is completed, the evaluate() function can be used to evaluate and visualize the trained model.
 
-``` py linenums="93"
+``` py linenums="96"
 --8<--
-examples/phygeonet/heat_equation.py:93:150
+examples/phygeonet/heat_equation.py:96:153
 --8<--
 ```
 

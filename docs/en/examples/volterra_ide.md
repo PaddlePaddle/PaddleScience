@@ -83,7 +83,7 @@ In order to accurately and quickly access the value of specific variables during
 
 ### 3.2 Computational Domain Construction
 
-The integration domain of the Volterra_IDE problem is $a$ ~ $t$, where `a` is a fixed constant 0, and the range of `t` is 0 ~ 5, so the built-in one-dimensional geometry `TimeDomain` of PaddleScience can be used as the computational domain.
+The integration domain of the Volterra_IDE problem is $a$ ~ $t$, where `a` is a fixed constant 0, and the range of `t` is 0 ~ 5, so the built-in one-dimensional geometry `Interval` of PaddleScience can be used as the computational domain.
 
 ``` py linenums="37"
 --8<--

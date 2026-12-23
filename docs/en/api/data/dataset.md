@@ -38,7 +38,6 @@
         - RadarDataset
         - RosslerDataset
         - SEVIRDataset
-        - ShapeNetCarDataset
         - SphericalSWEDataset
         - STAFNetDataset
       show_root_heading: true

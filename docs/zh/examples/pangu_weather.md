@@ -79,12 +79,12 @@ examples/pangu_weather/conf/pangu_weather.yaml:29:44
 先将数据从 npy 转换为 NetCDF 格式，然后采用 ncvue 进行可视化
 
 1. 安装相关依赖
-```python
+```sh
 pip install cdsapi netCDF4 ncvue
 ```
 
 2. 使用脚本进行数据转换
-```python
+```sh
 python convert_data.py
 ```
 

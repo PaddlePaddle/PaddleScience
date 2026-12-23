@@ -91,7 +91,7 @@ examples/smc_reac/smc_reac.py:73:88
 
 ``` py linenums="7" title="ppsci/arch/smc_reac.py"
 --8<--
-ppsci/arch/smc_reac.py:7:107
+ppsci/arch/smc_reac.py:7:106
 --8<--
 ```
 

@@ -83,7 +83,7 @@ examples/ide/volterra_ide.py:34:35
 
 ### 3.2 计算域构建
 
-Volterra_IDE 问题的积分域是 $a$ ~ $t$，其中 `a` 为固定常数 0，`t` 的范围为 0 ~ 5，因此可以使用PaddleScience 内置的一维几何 `TimeDomain` 作为计算域。
+Volterra_IDE 问题的积分域是 $a$ ~ $t$，其中 `a` 为固定常数 0，`t` 的范围为 0 ~ 5，因此可以使用PaddleScience 内置的一维几何 `Interval` 作为计算域。
 
 ``` py linenums="37"
 --8<--

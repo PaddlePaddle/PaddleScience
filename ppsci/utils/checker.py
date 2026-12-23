@@ -139,7 +139,7 @@ def run_check_mesh() -> None:
     if importlib.util.find_spec("pymesh") is None:
         raise ModuleNotFoundError(
             "Please install pymesh first as "
-            "https://paddlescience-docs.readthedocs.io/zh/latest/zh/install_setup/#__tabbed_4_4"
+            "https://paddlepaddle.github.io/PaddleScience/en/latest/install_setup/#142-install-mesh-geometry-optional"
         )
 
     import numpy as np

@@ -57,7 +57,7 @@ Before starting PaddleScience-related paper reproduction and API development tas
 
     If you have already committed the code, you can manually execute the pre-commit command after installing the above pre-commit to format the code: `pre-commit run --files your/committed/code/file/or/folder`, then manually `git add` the modified files, and then `git commit`.
 
-    For details on pre-commit, please refer to [Paddle Code Style Check Guide](https://www.paddlepaddle.org.cn/documentation/docs/en/develop/dev_guides/git_guides/codestyle_check_guide_cn.html).
+    For details on pre-commit, please refer to [Paddle Code Style Check Guide](https://www.paddlepaddle.org.cn/documentation/docs/zh/develop/dev_guides/git_guides/codestyle_check_guide_cn.html).
 
 8. Run Unit Tests [Recommended]
 
@@ -154,7 +154,7 @@ When the built-in models of PaddleScience cannot meet your needs, you can use yo
 
         ``` py
         --8<--
-        ppsci/arch/mlp.py:139:279
+        ppsci/arch/mlp.py:222:330
         --8<--
         ```
 
@@ -162,7 +162,7 @@ When the built-in models of PaddleScience cannot meet your needs, you can use yo
 
         ``` py
         --8<--
-        ppsci/arch/mlp.py:298:315
+        ppsci/arch/mlp.py:411:428
         --8<--
         ```
 
@@ -349,7 +349,7 @@ Then according to the algebraic representation formula of ellipse: $\dfrac{x^2}{
 
     ``` py title="ppsci/geometry/geometry_2d.py"
     class Ellipse(geometry.Geometry):
-        def __init__(self, x0: float, y0: float, a: float, b: float)
+        def __init__(self, x0: float, y0: float, a: float, b: float):
             self.center = np.array((x0, y0), dtype=paddle.get_default_dtype())
             self.a = a
             self.b = b
@@ -526,8 +526,8 @@ PaddleScience has built-in some common validators, as shown below.
 
 |Validator Name|Function|
 |--|--|
-|`ppsci.validator.GeometryValidator`|Geometry Validator|
-|`ppsci.validator.SupervisedValidator` |Supervised Data Validator|
+|`ppsci.validate.GeometryValidator`|Geometry Validator|
+|`ppsci.validate.SupervisedValidator` |Supervised Data Validator|
 
 If you want to use these built-in validators, you can directly call the API under [`ppsci.validate.*`](./api/validate.md) and fill in the parameters required for validator instantiation to quickly build a validator.
 
@@ -590,7 +590,7 @@ validator = {..., new_validator.name: new_validator}
 
 ### 2.10 Build Visualizer [Optional]
 
-PaddleScience has built-in some common visualizers, such as `VisualizerVtu` visualizer, etc. If you want to use these built-in visualizers, you can directly call the API under [`ppsci.visualizer.*`](./api/visualize.md) and fill in the parameters required for visualizer instantiation to quickly build the model.
+PaddleScience has built-in some common visualizers, such as `VisualizerVtu` visualizer, etc. If you want to use these built-in visualizers, you can directly call the API under [`ppsci.visualize.*`](./api/visualize.md) and fill in the parameters required for visualizer instantiation to quickly build the model.
 
 ``` py title="examples/demo/demo.py"
 # manually collate input data for visualization,

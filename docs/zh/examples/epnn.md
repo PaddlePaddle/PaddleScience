@@ -51,9 +51,9 @@ $$
 
 在 EPNN 问题中，建立网络，用 PaddleScience 代码表示如下
 
-``` py linenums="371"
+``` py linenums="385"
 --8<--
-examples/epnn/functions.py:371:391
+examples/epnn/functions.py:385:407
 --8<--
 ```
 
@@ -69,9 +69,9 @@ examples/epnn/epnn.py:28:33
 --8<--
 ```
 
-``` py linenums="306"
+``` py linenums="321"
 --8<--
-examples/epnn/functions.py:306:321
+examples/epnn/functions.py:321:336
 --8<--
 ```
 
@@ -127,17 +127,17 @@ examples/epnn/conf/epnn.yaml:43:44
 
 由于使用多个模型，需要设置多个优化器，对 EPNN 网络部分，需要设置 `Adam` 优化器。
 
-``` py linenums="395"
+``` py linenums="410"
 --8<--
-examples/epnn/functions.py:395:404
+examples/epnn/functions.py:410:419
 --8<--
 ```
 
 然后对增加的 gkratio 参数，需要再设置优化器。
 
-``` py linenums="410"
+``` py linenums="421"
 --8<--
-examples/epnn/functions.py:410:413
+examples/epnn/functions.py:421:428
 --8<--
 ```
 
@@ -159,7 +159,7 @@ examples/epnn/functions.py:410:429
 
 ``` py linenums="118"
 --8<--
-examples/epnn/functions.py:118:126
+examples/epnn/functions.py:118:135
 --8<--
 ```
 

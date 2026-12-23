@@ -168,7 +168,7 @@
 
 ## 🤝Partner Organizations
 
-![cooperation](./images/overview/cooperation.png){ loading=lazy decoding=async width=1274 height=609 }
+![cooperation](../images/overview/cooperation.png){ loading=lazy decoding=async width=1274 height=609 }
 
 ## 📜License
 

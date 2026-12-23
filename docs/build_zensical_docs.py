@@ -50,7 +50,7 @@ from urllib.parse import urlsplit
 import yaml
 
 SCRIPT_REPO_ROOT = Path(__file__).resolve().parent.parent
-SHARED_ASSET_DIRS = ("images", "stylesheets", "javascripts")
+SHARED_ASSET_DIRS = ("images", "stylesheets", "javascripts", "casts")
 UNSUPPORTED_OR_STAGED_PLUGINS = {
     "i18n",
     "include-markdown",
@@ -59,8 +59,12 @@ UNSUPPORTED_OR_STAGED_PLUGINS = {
 }
 ZENSICAL_ONLY_FEATURES = ("navigation.instant",)
 PYNAME_SENTINEL = "__PYNAME_TAG__:"
-RTD_HREF_RE = re.compile(
-    r'href="https?://paddlescience-docs\.readthedocs\.io/(?:zh-cn|en)/latest/([^"]*)"'
+DOC_HREF_RE = re.compile(
+    r'(<a\b[^>]*?\bhref=")https?://(?:'
+    r"paddlepaddle\.github\.io/PaddleScience/(?:zh|en)"
+    r"|paddlescience-docs\.readthedocs\.io/(?:zh-cn|en)"
+    r')/latest/([^"]*)"',
+    re.I,
 )
 EN_ANCHOR_MAP = {
     ("user_guide", "112"): "__tabbed_1_2",
@@ -186,10 +190,10 @@ def _fetch_contributors() -> list[dict[str, str]] | None:
     return None
 
 
-def _rewrite_rtd_links_in_html(
+def _rewrite_doc_links_in_html(
     site_dir: Path, locale_base_path: str, locale: str
 ) -> int:
-    """Rewrite paddlescience-docs.readthedocs.io hrefs to stay inside this site."""
+    """Rewrite absolute doc links to stay inside this site."""
     if not locale_base_path.endswith("/"):
         locale_base_path += "/"
 
@@ -198,7 +202,8 @@ def _rewrite_rtd_links_in_html(
     def repl(match: re.Match[str]) -> str:
         nonlocal total
         total += 1
-        tail = match.group(1).lstrip("/")
+        prefix = match.group(1)
+        tail = match.group(2).lstrip("/")
         path_part, sep, frag = tail.partition("#")
         path_part = path_part.strip("/")
         if path_part.endswith(".md"):
@@ -211,13 +216,13 @@ def _rewrite_rtd_links_in_html(
             target = locale_base_path
         if sep and frag:
             target = f"{target}#{frag}"
-        return f'href="{target}"'
+        return f'{prefix}{target}"'
 
     for html_file in site_dir.rglob("*.html"):
         text = html_file.read_text(encoding="utf-8", errors="ignore")
-        if "paddlescience-docs.readthedocs.io" not in text:
+        if "/latest/" not in text:
             continue
-        updated = RTD_HREF_RE.sub(repl, text)
+        updated = DOC_HREF_RE.sub(repl, text)
         if updated != text:
             html_file.write_text(updated, encoding="utf-8")
     return total
@@ -330,9 +335,7 @@ def _filter_plugins(plugins: list[Any]) -> list[Any]:
             # Normalize legacy mkdocstrings-python 0.x/1.x keys (setup_commands,
             # selection, ../ppsci) so older branches build cleanly on 2.x.
             py_handler = (
-                (plugin.get("mkdocstrings") or {})
-                .get("handlers", {})
-                .get("python")
+                (plugin.get("mkdocstrings") or {}).get("handlers", {}).get("python")
             )
             if isinstance(py_handler, dict):
                 py_handler.pop("setup_commands", None)
@@ -366,16 +369,16 @@ def _needs_poll_watcher() -> bool:
 def _redirect_html(target: str) -> str:
     return (
         "<!doctype html>\n"
-        "<html lang=\"en\">\n"
+        '<html lang="en">\n'
         "<head>\n"
-        "  <meta charset=\"utf-8\">\n"
+        '  <meta charset="utf-8">\n'
         "  <title>Redirecting...</title>\n"
-        f"  <link rel=\"canonical\" href=\"{target}\">\n"
-        f"  <meta http-equiv=\"refresh\" content=\"0; url={target}\">\n"
-        f"  <script>var h=window.location.hash;window.location.replace(\"{target}\"+h);</script>\n"
+        f'  <link rel="canonical" href="{target}">\n'
+        f'  <meta http-equiv="refresh" content="0; url={target}">\n'
+        f'  <script>var h=window.location.hash;window.location.replace("{target}"+h);</script>\n'
         "</head>\n"
         "<body>\n"
-        f"  <p>Redirecting to <a href=\"{target}\">{target}</a>...</p>\n"
+        f'  <p>Redirecting to <a href="{target}">{target}</a>...</p>\n'
         "</body>\n"
         "</html>\n"
     )
@@ -402,9 +405,7 @@ def _update_versions_json(
     for entry in entries:
         if entry.get("version") == version:
             continue
-        existing_aliases = [
-            a for a in entry.get("aliases", []) if a not in alias_set
-        ]
+        existing_aliases = [a for a in entry.get("aliases", []) if a not in alias_set]
         cleaned.append(
             {
                 "version": entry["version"],
@@ -557,17 +558,19 @@ def build_bilingual(
             temp_configs.append(cfg_file)
 
             label = f"{locale}/{version}" if version else locale
-            print(f"[build_zensical_docs] Building '{label}' from {source_dir} -> {site_dir}")
+            print(
+                f"[build_zensical_docs] Building '{label}' from {source_dir} -> {site_dir}"
+            )
             subprocess.run(
                 [*zensical_cmd, "build", "-c", "-f", str(cfg_file)],
                 cwd=source_dir,
                 env=env,
                 check=True,
             )
-            rewritten = _rewrite_rtd_links_in_html(site_dir, locale_base_path, locale)
+            rewritten = _rewrite_doc_links_in_html(site_dir, locale_base_path, locale)
             if rewritten:
                 print(
-                    f"[build_zensical_docs] Rewrote {rewritten} ReadTheDocs link(s) -> {locale_base_path}"
+                    f"[build_zensical_docs] Rewrote {rewritten} absolute doc link(s) -> {locale_base_path}"
                 )
             locale_base_paths[locale] = locale_base_path
             built_sites.append((lang, site_dir))
@@ -604,6 +607,7 @@ def build_bilingual(
 
             ver_title = title or version
             ver_aliases = aliases or []
+            default_locale_effective_default = version
             for lang, site in built_sites:
                 locale = lang["locale"]
                 locale_dir = output_dir / locale
@@ -632,16 +636,31 @@ def build_bilingual(
                         else:
                             alias_dir.unlink()
                     alias_dir.mkdir(parents=True, exist_ok=True)
-                    (alias_dir / "index.html").write_text(
-                        _redirect_html(f"../{version}/"), encoding="utf-8"
-                    )
+                    for html_file in site.rglob("*.html"):
+                        rel = html_file.relative_to(site)
+                        if rel.name == "404.html":
+                            continue
+                        stub_path = alias_dir / rel
+                        stub_path.parent.mkdir(parents=True, exist_ok=True)
+                        parent_prefix = "../" * len(rel.parts)
+                        if rel.name == "index.html":
+                            sub_dir = rel.parent.as_posix()
+                            page_path = "" if sub_dir == "." else f"{sub_dir}/"
+                        else:
+                            page_path = rel.as_posix()
+                        target_href = f"{parent_prefix}{version}/{page_path}"
+                        stub_path.write_text(
+                            _redirect_html(target_href), encoding="utf-8"
+                        )
 
                 effective_default = default_version or entries[0]["version"]
+                if locale == default_locale:
+                    default_locale_effective_default = effective_default
                 (locale_dir / "index.html").write_text(
                     _redirect_html(f"{effective_default}/"), encoding="utf-8"
                 )
 
-            root_default = default_version or version
+            root_default = default_version or default_locale_effective_default
             (output_dir / "index.html").write_text(
                 _redirect_html(f"{default_locale}/{root_default}/"), encoding="utf-8"
             )
@@ -740,34 +759,48 @@ def _write_serve_locale_switch_js(source_dir: Path, locales: list[str]) -> Path:
     }}
   }}, true);
 
-  var here = location.pathname;
-  var current = (here.match(/^\\/(zh|en)\\//) || [])[1];
+  var current = (location.pathname.match(/^\\/(zh|en)\\//) || [])[1];
   if (!current) return;
-  document.querySelectorAll("a[hreflang]").forEach(function (anchor) {{
-    var lang = anchor.getAttribute("hreflang");
-    if (lang === current || !pages[lang]) return;
-    var target = here.replace(/^\\/(zh|en)\\//, "/" + lang + "/");
-    if (pages[lang].indexOf(target) === -1) return;
-    var url = new URL(anchor.href);
-    url.pathname = target;
-    url.hash = location.hash;
-    anchor.dataset.zensicalLocaleTarget = "same-page";
-    anchor.href = url.toString();
-  }});
 
-  // The deployed build rewrites paddlescience-docs.readthedocs.io links into
-  // same-site links after generating the HTML, but the live preview server
-  // does not run that post-processing. Rewrite them in the browser instead so
-  // README snippets (e.g. the case tables) behave the same as in the build.
-  var rtdPrefix =
-    "https://paddlescience-docs.readthedocs.io/" +
-    (current === "zh" ? "zh-cn" : "en") +
-    "/latest/";
-  function rewriteRtdLinks() {{
+  function rewriteLocaleLinks() {{
+    var here = location.pathname;
+    document.querySelectorAll("a[hreflang]").forEach(function (anchor) {{
+      var lang = anchor.getAttribute("hreflang");
+      if (lang === current || !pages[lang]) return;
+      var target = here.replace(/^\\/(zh|en)\\//, "/" + lang + "/");
+      var url = new URL(anchor.href);
+      if (pages[lang].indexOf(target) === -1) {{
+        url.pathname = "/" + lang + "/";
+        url.hash = "";
+        delete anchor.dataset.zensicalLocaleTarget;
+      }} else {{
+        url.pathname = target;
+        url.hash = location.hash;
+        anchor.dataset.zensicalLocaleTarget = "same-page";
+      }}
+      anchor.href = url.toString();
+    }});
+  }}
+  if (document.readyState === "loading") {{
+    document.addEventListener("DOMContentLoaded", rewriteLocaleLinks);
+  }} else {{
+    rewriteLocaleLinks();
+  }}
+  if (typeof document$ !== "undefined" && typeof document$.subscribe === "function") {{
+    document$.subscribe(rewriteLocaleLinks);
+  }}
+
+  // The deployed build rewrites absolute doc links into same-site links
+  // after generating the HTML, but the live preview server does not run that
+  // post-processing. Rewrite them in the browser instead so README snippets
+  // (e.g. the case tables) behave the same as in the build.
+  var docPrefix =
+    "https://paddlepaddle.github.io/PaddleScience/" + current + "/latest/";
+  function rewriteDocLinks() {{
     document.querySelectorAll("a[href]").forEach(function (anchor) {{
       var href = anchor.href;
-      if (href.indexOf(rtdPrefix) !== 0) return;
-      var rest = href.substring(rtdPrefix.length).replace(/^\\/+/, "");
+      if (href.indexOf(docPrefix) !== 0) return;
+      var rest = href.substring(docPrefix.length).replace(/^\\/+/, "");
       var queryIndex = rest.indexOf("?");
       if (queryIndex !== -1) rest = rest.substring(0, queryIndex);
       var hashIndex = rest.indexOf("#");
@@ -781,12 +814,12 @@ def _write_serve_locale_switch_js(source_dir: Path, locales: list[str]) -> Path:
     }});
   }}
   if (document.readyState === "loading") {{
-    document.addEventListener("DOMContentLoaded", rewriteRtdLinks);
+    document.addEventListener("DOMContentLoaded", rewriteDocLinks);
   }} else {{
-    rewriteRtdLinks();
+    rewriteDocLinks();
   }}
   if (typeof document$ !== "undefined" && typeof document$.subscribe === "function") {{
-    document$.subscribe(rewriteRtdLinks);
+    document$.subscribe(rewriteDocLinks);
   }}
 }})();
 """
@@ -972,7 +1005,7 @@ def main() -> None:
     )
     parser.add_argument(
         "--site-url",
-        default="https://hydrogensulfate.github.io/PaddleScience/",
+        default="https://paddlepaddle.github.io/PaddleScience/",
         help="Root URL where the site is served.",
     )
     parser.add_argument(
@@ -1040,7 +1073,9 @@ def main() -> None:
     if not out_dir.is_absolute():
         out_dir = (SCRIPT_REPO_ROOT / out_dir).resolve()
 
-    override_css = args.override_extra_css.resolve() if args.override_extra_css else None
+    override_css = (
+        args.override_extra_css.resolve() if args.override_extra_css else None
+    )
     zensical_cmd = (
         [args.zensical_bin] if args.zensical_bin else [sys.executable, "-m", "zensical"]
     )

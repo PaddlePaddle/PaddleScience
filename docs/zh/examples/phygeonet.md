@@ -110,9 +110,9 @@
 
 本案例使用提出的 USCNN 模型进行训练，该模型的构建入方式如下所示。
 
-``` py linenums="23"
+``` py linenums="24"
 --8<--
-examples/phygeonet/heat_equation.py:23:23
+examples/phygeonet/heat_equation.py:24:24
 --8<--
 ```
 
@@ -128,9 +128,9 @@ examples/phygeonet/conf/heat_equation.yaml:35:44
 
 本案例使用的数据集存储在 `.npz` 文件中，使用如下的代码进行读取。
 
-``` py linenums="15"
+``` py linenums="16"
 --8<--
-examples/phygeonet/heat_equation.py:15:21
+examples/phygeonet/heat_equation.py:16:22
 --8<--
 ```
 
@@ -140,7 +140,7 @@ examples/phygeonet/heat_equation.py:15:21
 
 ``` py linenums="54"
 --8<--
-examples/phygeonet/heat_equation.py:54:83
+examples/phygeonet/heat_equation.py:54:85
 --8<--
 ```
 
@@ -150,7 +150,7 @@ examples/phygeonet/heat_equation.py:54:83
 
 ``` py linenums="28"
 --8<--
-examples/phygeonet/heat_equation.py:28:49
+examples/phygeonet/heat_equation.py:28:52
 --8<--
 ```
 
@@ -158,9 +158,9 @@ examples/phygeonet/heat_equation.py:28:49
 
 与论文中描述相同，我们使用恒定学习率 0.001 构造 Adam 优化器。
 
-``` py linenums="25"
+``` py linenums="26"
 --8<--
-examples/phygeonet/heat_equation.py:25:25
+examples/phygeonet/heat_equation.py:26:26
 --8<--
 ```
 
@@ -168,17 +168,17 @@ examples/phygeonet/heat_equation.py:25:25
 
 完成上述设置之后，只需要将上述实例化的对象按顺序传递给 `ppsci.solver.Solver`。
 
-``` py linenums="83"
+``` py linenums="86"
 --8<--
-examples/phygeonet/heat_equation.py:83:89
+examples/phygeonet/heat_equation.py:86:91
 --8<--
 ```
 
 最后启动训练即可：
 
-``` py linenums="89"
+``` py linenums="92"
 --8<--
-examples/phygeonet/heat_equation.py:89:89
+examples/phygeonet/heat_equation.py:92:92
 --8<--
 ```
 
@@ -186,9 +186,9 @@ examples/phygeonet/heat_equation.py:89:89
 
 在模型训练完成之后，可以使用 evaluate() 函数对训练好的模型进行评估，并可视化。
 
-``` py linenums="93"
+``` py linenums="96"
 --8<--
-examples/phygeonet/heat_equation.py:93:150
+examples/phygeonet/heat_equation.py:96:153
 --8<--
 ```
 

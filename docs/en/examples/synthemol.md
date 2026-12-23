@@ -4,7 +4,7 @@
 
     1. Before starting training and evaluation, please download the dataset used in the experiment [Data.zip](https://paddle-org.bj.bcebos.com/paddlescience/datasets/synthemol/Data.zip), and modify `data_dir` in the yaml configuration file to the path of the decompressed dataset. For example: "./data/Data/..."; download [resources.zip](https://paddle-org.bj.bcebos.com/paddlescience/datasets/synthemol/resources.zip), and unzip it to examples/synthemol/synthemol/.
     2. If you need to use a pre-trained model for evaluation, please download the pre-trained model [pretrained.zip](https://paddle-org.bj.bcebos.com/paddlescience/models/synthemol/pretrained.zip) and unzip it, for example to the path ./pretrained/pretrained_chemprop.pdparams, and specify the path in PRE_COMPUTE.model_path of the yaml configuration file.
-    3. Before starting training and generation, please install `rdkit` etc. For related dependencies, please execute `pip install requirements.txt` to install.
+    3. Before starting training and generation, please install `rdkit` etc. For related dependencies, please execute `pip install -r requirements.txt` to install.
 
 === "Property Predictor Model Training Command"
 
@@ -200,9 +200,9 @@ examples/synthemol/main.py:258:267
 
 The code for constructing the model is:
 
-``` py linenums="340" title="examples/synthemol/main.py"
+``` py linenums="342" title="examples/synthemol/main.py"
 --8<--
-examples/synthemol/main.py:340:340
+examples/synthemol/main.py:342:342
 --8<--
 ```
 
@@ -210,9 +210,9 @@ examples/synthemol/main.py:340:340
 
 The code for constructing Generator is:
 
-``` py linenums="506" title="examples/synthemol/main.py"
+``` py linenums="505" title="examples/synthemol/main.py"
 --8<--
-examples/synthemol/main.py:506:520
+examples/synthemol/main.py:505:518
 --8<--
 ```
 

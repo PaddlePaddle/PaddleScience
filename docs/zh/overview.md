@@ -91,8 +91,8 @@ Optimizer 模块包含 [`ppsci.optimizer.optimizer`](./api/optimizer.md) 与 [`p
 
 | 子模块名称 | 子模块功能 |
 | :-- | :-- |
-| [ppsci.utils.optimizer](./api/optimizer.md)| 优化器相关 |
-| [ppsci.utils.lr_scheduler](./api/lr_scheduler.md)| 学习率调节器相关 |
+| [ppsci.optimizer.optimizer](./api/optimizer.md)| 优化器相关 |
+| [ppsci.optimizer.lr_scheduler](./api/lr_scheduler.md)| 学习率调节器相关 |
 
 ### 2.9 [Solver](./api/solver.md)
 

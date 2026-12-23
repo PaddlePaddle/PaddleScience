@@ -8,7 +8,7 @@
 
 并安装运行所需依赖：
 
-``` py
+``` sh
 pip install -r requirements.txt
 ```
 
@@ -430,7 +430,7 @@ examples/earthformer/earthformer_sevir_train.py:254:257
 
 实例化 `ppsci.solver.Solver`：
 
-``` py linenums="259" title="examples/earthformer/earthformer_enso_train.py"
+``` py linenums="259" title="examples/earthformer/earthformer_sevir_train.py"
 --8<--
 examples/earthformer/earthformer_sevir_train.py:259:263
 --8<--

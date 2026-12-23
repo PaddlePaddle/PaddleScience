@@ -110,9 +110,9 @@ Swissroll: Three-dimensional nonlinear manifold dataset, presenting a continuous
 Since the Cifar10 dataset consists of 5 data files, due to the dataset organization method, we cannot directly use the built-in dataset API of PaddleScience, so read all data first, and then use ```ppsci.data.dataset.array_dataset.NamedArrayDataset```.
 
 The code for reading Cifar10 dataset is given below:
-``` py linenums="167"
+``` py linenums="164"
 --8<--
-examples/wgangp/functions.py:167:177
+examples/wgangp/functions.py:164:173
 --8<--
 ```
 Where `data_path` passes in the path of CIFAR-10.
@@ -127,9 +127,9 @@ examples/wgangp/wgangp_cifar10.py:115:129
 Since the MNIST dataset cannot directly use the built-in dataset API of PaddleScience, read all data first, and then use ```ppsci.data.dataset.array_dataset.NamedArrayDataset```.
 
 The code for reading MNIST dataset is given below:
-``` py linenums="368"
+``` py linenums="365"
 --8<--
-examples/wgangp/functions.py:368:377
+examples/wgangp/functions.py:365:373
 --8<--
 ```
 
@@ -143,16 +143,16 @@ examples/wgangp/wgangp_mnist.py:108:121
 Since the toy dataset cannot directly use the built-in dataset API of PaddleScience, generate all data first, and then use ```ppsci.data.dataset.array_dataset.NamedArrayDataset```.
 
 The generation code of toy dataset is given below
-``` py linenums="194"
+``` py linenums="191"
 --8<--
-examples/wgangp/functions.py:194:236
+examples/wgangp/functions.py:191:232
 --8<--
 ```
 
 The configuration code of dataloader is given below:
-``` py linenums="94"
+``` py linenums="101"
 --8<--
-examples/wgangp/wgangp_toy.py:94:107
+examples/wgangp/wgangp_toy.py:101:114
 --8<--
 ```
 
@@ -177,9 +177,9 @@ examples/wgangp/wgangp_mnist.py:94:95
 ```
 
 `WganGpToyGenerator` and `WganGpToyDiscriminator`
-``` py linenums="80"
+``` py linenums="87"
 --8<--
-examples/wgangp/wgangp_toy.py:80:81
+examples/wgangp/wgangp_toy.py:87:88
 --8<--
 ```
 
@@ -213,46 +213,46 @@ The loss function of WGAN-GP is relatively complex and needs to be implemented b
 #### 3.4.1 Loss of Generator
 
 The loss of Cifar10_Generator contains adversarial loss and classification loss. Both losses have corresponding weights. If the weight of a certain loss is 0, it means that the loss item is not added during training.
-``` py linenums="16"
+``` py linenums="15"
 --8<--
-examples/wgangp/functions.py:16:44
+examples/wgangp/functions.py:15:42
 --8<--
 ```
 
 The loss of MNIST_Generator only contains adversarial loss.
-``` py linenums="313"
+``` py linenums="310"
 --8<--
-examples/wgangp/functions.py:313:328
+examples/wgangp/functions.py:310:324
 --8<--
 ```
 
 The loss of Toy_Generator only contains adversarial loss.
-``` py linenums="238"
+``` py linenums="235"
 --8<--
-examples/wgangp/functions.py:238:254
+examples/wgangp/functions.py:235:250
 --8<--
 ```
 
 #### 3.4.2 Loss of Discriminator
 
 The loss of Cifar10_Discriminator contains Wasserstein loss, gradient penalty and classification loss. Among them, only the classification loss item has weight parameters.
-``` py linenums="46"
+``` py linenums="45"
 --8<--
-examples/wgangp/functions.py:46:95
+examples/wgangp/functions.py:45:93
 --8<--
 ```
 
 The loss of MNIST_Discriminator contains Wasserstein loss and gradient penalty.
-``` py linenums="330"
+``` py linenums="327"
 --8<--
-examples/wgangp/functions.py:330:366
+examples/wgangp/functions.py:327:362
 --8<--
 ```
 
 The loss of Toy_Discriminator contains Wasserstein loss and gradient penalty.
-``` py linenums="256"
+``` py linenums="253"
 --8<--
-examples/wgangp/functions.py:256:292
+examples/wgangp/functions.py:253:288
 --8<--
 ```
 
@@ -277,9 +277,9 @@ examples/wgangp/wgangp_mnist.py:124:139
 ```
 
 For toy dataset experiment
-``` py linenums="110"
+``` py linenums="117"
 --8<--
-examples/wgangp/wgangp_toy.py:110:125
+examples/wgangp/wgangp_toy.py:117:132
 --8<--
 ```
 
@@ -302,9 +302,9 @@ examples/wgangp/wgangp_mnist.py:142:144
 ```
 
 For toy dataset experiment
-``` py linenums="128"
+``` py linenums="135"
 --8<--
-examples/wgangp/wgangp_toy.py:128:131
+examples/wgangp/wgangp_toy.py:135:138
 --8<--
 ```
 
@@ -327,9 +327,9 @@ examples/wgangp/wgangp_mnist.py:159:182
 ```
 
 For toy dataset experiment
-``` py linenums="146"
+``` py linenums="153"
 --8<--
-examples/wgangp/wgangp_toy.py:146:169
+examples/wgangp/wgangp_toy.py:153:176
 --8<--
 ```
 
@@ -350,9 +350,9 @@ examples/wgangp/wgangp_mnist.py:185:190
 ```
 
 For toy dataset experiment
-``` py linenums="172"
+``` py linenums="179"
 --8<--
-examples/wgangp/wgangp_toy.py:172:177
+examples/wgangp/wgangp_toy.py:179:184
 --8<--
 ```
 
@@ -365,16 +365,16 @@ So we implemented two additional metrics
 PaddleScience provides an API for customizing metric functions - `ppsci.metric.FunctionalMetric`. The method is to define the metric function first, and then pass the function name as a parameter to `FunctionalMetric`. Note that the input and output of the custom metric function need to be in the format of a dictionary.
 
 The implementation code of Inception Score is as follows:
-``` py linenums="97"
+``` py linenums="96"
 --8<--
-examples/wgangp/functions.py:97:154
+examples/wgangp/functions.py:96:150
 --8<--
 ```
 
 The code of invalid_metric is as follows
-``` py linenums="389"
+``` py linenums="386"
 --8<--
-examples/wgangp/functions.py:389:390
+examples/wgangp/functions.py:386:387
 --8<--
 ```
 
@@ -422,9 +422,9 @@ examples/wgangp/wgangp_mnist.py:57:72
 ```
 
 For toy dataset experiment
-``` py linenums="56"
+``` py linenums="63"
 --8<--
-examples/wgangp/wgangp_toy.py:56:63
+examples/wgangp/wgangp_toy.py:63:70
 --8<--
 ```
 
@@ -447,9 +447,9 @@ examples/wgangp/wgangp_mnist.py:74:90
 ```
 
 For toy dataset experiment
-``` py linenums="65"
+``` py linenums="72"
 --8<--
-examples/wgangp/wgangp_toy.py:65:75
+examples/wgangp/wgangp_toy.py:72:82
 --8<--
 ```
 

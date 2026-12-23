@@ -155,7 +155,7 @@ model = ppsci.arch.MLP(("x", "y"), ("u", "v", "p"), 9, 50, "tanh")
 
         ``` py
         --8<--
-        ppsci/arch/mlp.py:139:279
+        ppsci/arch/mlp.py:222:330
         --8<--
         ```
 
@@ -163,7 +163,7 @@ model = ppsci.arch.MLP(("x", "y"), ("u", "v", "p"), 9, 50, "tanh")
 
         ``` py
         --8<--
-        ppsci/arch/mlp.py:298:315
+        ppsci/arch/mlp.py:411:428
         --8<--
         ```
 
@@ -351,7 +351,7 @@ rect = ppsci.geometry.Rectangle([-1, -3], [-1 + LEN_X, -3 + LEN_Y])  # 通过左
 
     ``` py title="ppsci/geometry/geometry_2d.py"
     class Ellipse(geometry.Geometry):
-        def __init__(self, x0: float, y0: float, a: float, b: float)
+        def __init__(self, x0: float, y0: float, a: float, b: float):
             self.center = np.array((x0, y0), dtype=paddle.get_default_dtype())
             self.a = a
             self.b = b
@@ -530,8 +530,8 @@ PaddleScience 内置了一些常见的评估器，如下所示。
 
 |评估器名称|功能|
 |--|--|
-|`ppsci.validator.GeometryValidator`|几何评估器|
-|`ppsci.validator.SupervisedValidator` |监督数据评估器|
+|`ppsci.validate.GeometryValidator`|几何评估器|
+|`ppsci.validate.SupervisedValidator` |监督数据评估器|
 
 如果您想使用这些内置的评估器，可以直接调用 [`ppsci.validate.*`](./api/validate.md) 下的 API，并填入评估器实例化所需的参数，即可快速构建评估器。
 
@@ -596,7 +596,7 @@ validator = {..., new_validator.name: new_validator}
 ### 2.10 构建可视化器[可选]
 
 PaddleScience 内置了一些常见的可视化器，如 `VisualizerVtu` 可视化器等，如果您想使用这些内置的可视
-化器，可以直接调用 [`ppsci.visualizer.*`](./api/visualize.md) 下的 API，并填入可视化器实例化所需的
+化器，可以直接调用 [`ppsci.visualize.*`](./api/visualize.md) 下的 API，并填入可视化器实例化所需的
 参数，即可快速构建模型。
 
 ``` py title="examples/demo/demo.py"

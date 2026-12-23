@@ -157,7 +157,7 @@ Taking the `InteriorConstraint` acting on interior points as an example:
 
 ``` py linenums="99"
 --8<--
-examples/gpinn/poisson_1d.py:99:107
+examples/gpinn/poisson_1d.py:99:112
 --8<--
 ```
 

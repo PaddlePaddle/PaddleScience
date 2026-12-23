@@ -209,14 +209,14 @@ examples/heat_pinn/heat_pinn.py
 
 <figure markdown>
   ![T_comparison](https://paddle-org.bj.bcebos.com/paddlescience/docs/Heat_PINN/pinn_fdm_comparison.png.PNG){ loading=lazy }
-  <figcaption>上：PINN 计算结果，下：FDM 计算结果
+  <figcaption>上：PINN 计算结果，下：FDM 计算结果</figcaption>
 </figure>
 
 上图展示了使用 PINN 和 FDM 方法分别计算出的温度分布图，从中可以看出它们之间的结果非常接近。此外，PINN 和 FDM 两者之间的均方误差（MSE Loss）仅为 0.0013。综合考虑图形和数值结果，可以得出结论，PINN 能够有效地解决本案例的传热问题。
 
 <figure markdown>
   ![profile](https://paddle-org.bj.bcebos.com/paddlescience/docs/Heat_PINN/profiles.PNG){ loading=lazy }
-  <figcaption>上：PINN 与FDM 在 x 方向 T 结果对比，下：PINN 与 FDM 在 y 方向 T 结果对比
+  <figcaption>上：PINN 与FDM 在 x 方向 T 结果对比，下：PINN 与 FDM 在 y 方向 T 结果对比</figcaption>
 </figure>
 
 上图分别为温度 $T$ 的横截线图（ $y=\{-0.75,-0.50,-0.25,0.00,0.25,0.50,0.75\}$ ）和纵截线图（ $x=\{-0.75,-0.50,-0.25,0.00,0.25,0.50,0.75\}$ ），可以看到 PINN 与 FDM 方法的计算结果基本一致。

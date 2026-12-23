@@ -45,9 +45,9 @@ Preformer，一种用于短临降水预测的时空Transformer网络，该模型
 
 该模块使用两层Transformer，提取空间特征更新节点特征：
 
-``` py linenums="243" title="ppsci/arch/preformer.py"
+``` py linenums="245" title="ppsci/arch/preformer.py"
 --8<--
-ppsci/arch/preformer.py:243:277
+ppsci/arch/preformer.py:245:279
 --8<--
 ```
 
@@ -55,9 +55,9 @@ ppsci/arch/preformer.py:243:277
 
 该模块使用两层Transformer，学习全局时间动态特性：
 
-``` py linenums="280" title="ppsci/arch/preformer.py"
+``` py linenums="282" title="ppsci/arch/preformer.py"
 --8<--
-ppsci/arch/preformer.py:280:325
+ppsci/arch/preformer.py:282:327
 --8<--
 ```
 
@@ -65,9 +65,9 @@ ppsci/arch/preformer.py:280:325
 
 该模块使用两层卷积，将时空表征解码为未来降水量：
 
-``` py linenums="329" title="ppsci/arch/preformer.py"
+``` py linenums="331" title="ppsci/arch/preformer.py"
 --8<--
-ppsci/arch/preformer.py:329:344
+ppsci/arch/preformer.py:331:346
 --8<--
 ```
 
@@ -82,25 +82,25 @@ ppsci/arch/preformer.py:329:344
 
 Preformer模型首先使用特征嵌入层对输入信号（过去几小时的气象要素）进行空间特征编码：
 
-``` py linenums="415" title="ppsci/arch/preformer.py"
+``` py linenums="418" title="ppsci/arch/preformer.py"
 --8<--
-ppsci/arch/preformer.py:415:417
+ppsci/arch/preformer.py:418:420
 --8<--
 ```
 
 然后模型利用演变器将学习空间特征的动态特性，预测未来几小时的气象特征：
 
-``` py linenums="419" title="ppsci/arch/preformer.py"
+``` py linenums="422" title="ppsci/arch/preformer.py"
 --8<--
-ppsci/arch/preformer.py:419:422
+ppsci/arch/preformer.py:422:425
 --8<--
 ```
 
 最后模型将时空动态特性与初始气象底层特征结合，使用两层卷积预测未来短时降水强度：
 
-``` py linenums="424" title="ppsci/arch/preformer.py"
+``` py linenums="427" title="ppsci/arch/preformer.py"
 --8<--
-ppsci/arch/preformer.py:424:428
+ppsci/arch/preformer.py:427:431
 --8<--
 ```
 

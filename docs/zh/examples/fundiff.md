@@ -61,9 +61,9 @@ examples/fundiff/conf/fae.yaml:36:63
 --8<--
 ```
 
-``` py linenums="87" title="main.py"
+``` py linenums="95" title="main.py"
 --8<--
-examples/fundiff/main.py:87:95
+examples/fundiff/main.py:95:103
 --8<--
 ```
 
@@ -71,9 +71,9 @@ examples/fundiff/main.py:87:95
 
 FAE 使用 auto encoder decoder 的训练范式，因此标签即是输入 $u$
 
-``` py linenums="97" title="main.py"
+``` py linenums="105" title="main.py"
 --8<--
-examples/fundiff/main.py:97:148
+examples/fundiff/main.py:105:156
 --8<--
 ```
 
@@ -89,9 +89,9 @@ examples/fundiff/conf/diffusion.yaml:66:76
 --8<--
 ```
 
-``` py linenums="186" title="main.py"
+``` py linenums="194" title="main.py"
 --8<--
-examples/fundiff/main.py:186:208
+examples/fundiff/main.py:194:216
 --8<--
 ```
 
@@ -107,15 +107,15 @@ $$
 
 ``` py linenums="44" title="main.py"
 --8<--
-examples/fundiff/main.py:44:85
+examples/fundiff/main.py:44:91
 --8<--
 ```
 
 整体约束构建如下
 
-``` py linenums="210" title="main.py"
+``` py linenums="218" title="main.py"
 --8<--
-examples/fundiff/main.py:210:262
+examples/fundiff/main.py:218:270
 --8<--
 ```
 
@@ -147,9 +147,9 @@ examples/fundiff/conf/fae.yaml:65:80
 --8<--
 ```
 
-``` py linenums="159" title="main.py"
+``` py linenums="167" title="main.py"
 --8<--
-examples/fundiff/main.py:159:172
+examples/fundiff/main.py:167:180
 --8<--
 ```
 
@@ -159,9 +159,9 @@ examples/fundiff/conf/diffusion.yaml:78:104
 --8<--
 ```
 
-``` py linenums="273" title="main.py"
+``` py linenums="281" title="main.py"
 --8<--
-examples/fundiff/main.py:273:286
+examples/fundiff/main.py:281:294
 --8<--
 ```
 
@@ -169,15 +169,15 @@ examples/fundiff/main.py:273:286
 
 完成上述设置之后，只需要将上述实例化的对象按顺序传递给 `ppsci.solver.Solver`，然后启动训练即可。
 
-``` py linenums="174"
+``` py linenums="182"
 --8<--
-examples/fundiff/main.py:174:182
+examples/fundiff/main.py:182:190
 --8<--
 ```
 
-``` py linenums="288"
+``` py linenums="296"
 --8<--
-examples/fundiff/main.py:288:296
+examples/fundiff/main.py:296:304
 --8<--
 ```
 

@@ -74,7 +74,7 @@ The input of the climate-projection task is a `[B, T, Vi, H, W]` tensor, i.e. `T
 
 ```py linenums="139" title="ppsci/arch/climax/climatebench.py"
 --8<--
-ppsci/arch/climax/climatebench.py:139:156
+ppsci/arch/climax/climatebench.py:139:158
 --8<--
 ```
 
@@ -82,9 +82,9 @@ ppsci/arch/climax/climatebench.py:139:156
 
 The per-variable token sequences are pooled into one sequence by a cross-attention layer, where a learned query attends over the tokens of all variables:
 
-```py linenums="222" title="ppsci/arch/climax/arch.py"
+```py linenums="224" title="ppsci/arch/climax/arch.py"
 --8<--
-ppsci/arch/climax/arch.py:222:233
+ppsci/arch/climax/arch.py:224:235
 --8<--
 ```
 
@@ -92,9 +92,9 @@ ppsci/arch/climax/arch.py:222:233
 
 The aggregated sequence is unflattened back to `(B, T)` time steps, a time positional embedding is added, the lead time is embedded by a linear layer and added to every token, and the sequence is encoded by the ViT transformer blocks:
 
-```py linenums="157" title="ppsci/arch/climax/climatebench.py"
+```py linenums="159" title="ppsci/arch/climax/climatebench.py"
 --8<--
-ppsci/arch/climax/climatebench.py:157:167
+ppsci/arch/climax/climatebench.py:159:168
 --8<--
 ```
 
@@ -102,17 +102,17 @@ ppsci/arch/climax/climatebench.py:157:167
 
 The encoded time steps are averaged over the time dimension, and a cross-attention layer with a learned time query pools the result into a single token per sample:
 
-```py linenums="168" title="ppsci/arch/climax/climatebench.py"
+```py linenums="169" title="ppsci/arch/climax/climatebench.py"
 --8<--
-ppsci/arch/climax/climatebench.py:168:171
+ppsci/arch/climax/climatebench.py:169:173
 --8<--
 ```
 
 Finally, a linear head (`Linear(embed_dim, H * W)`) maps the pooled token to the predicted `tas` map:
 
-```py linenums="193" title="ppsci/arch/climax/climatebench.py"
+```py linenums="195" title="ppsci/arch/climax/climatebench.py"
 --8<--
-ppsci/arch/climax/climatebench.py:193:196
+ppsci/arch/climax/climatebench.py:195:198
 --8<--
 ```
 
@@ -134,7 +134,7 @@ This case is implemented based on the `ClimaXClimateBench` model, configured fro
 
 ```py linenums="229" title="examples/climax/main.py"
 --8<--
-examples/climax/main.py:229:237
+examples/climax/main.py:229:236
 --8<--
 ```
 
@@ -144,9 +144,9 @@ The initial weights are loaded before the solver is built: `TRAIN.init_state_pat
 
 This case solves the problem based on data-driven methods, so it is necessary to use `SupervisedConstraint` built in PaddleScience to construct a supervised constraint. Before defining the constraint, you need to first specify the training dataloader configuration, whose `dataset` entry names the dataset class `ClimateBenchDataset` built in PaddleScience together with its constructor arguments taken from the `DATA` section of the config file:
 
-```py linenums="185" title="examples/climax/main.py"
+```py linenums="184" title="examples/climax/main.py"
 --8<--
-examples/climax/main.py:185:195
+examples/climax/main.py:184:194
 --8<--
 ```
 
@@ -154,7 +154,7 @@ The training loss is a plain mean squared error on the normalized fields, wrappe
 
 ```py linenums="197" title="examples/climax/main.py"
 --8<--
-examples/climax/main.py:197:203
+examples/climax/main.py:197:202
 --8<--
 ```
 
@@ -162,9 +162,9 @@ examples/climax/main.py:197:203
 
 In this case, the training process will use the validation set to evaluate the training status of the current model at a certain training epoch interval, and `SupervisedValidator` needs to be used to construct the validator. The validator loss is the latitude-weighted MSE `w_mse`, and the metrics are the latitude-weighted family `w_mse`, `w_rmse` and `w_nrmse` (the latter combining the spread and grid nrmse variants), where `w_rmse` and `w_nrmse` are computed after denormalization. The code for defining the validator is as follows:
 
-```py linenums="69" title="examples/climax/main.py"
+```py linenums="68" title="examples/climax/main.py"
 --8<--
-examples/climax/main.py:69:84
+examples/climax/main.py:68:83
 --8<--
 ```
 
@@ -182,17 +182,17 @@ examples/climax/main.py:208:227
 
 The learning rate follows a step-unit linear-warmup cosine schedule, `LinearWarmupCosineAnnealingLR`: `learning_rate=5e-4`, `warmup_epochs=60`, `eta_min=1e-8`. Both `warmup_epochs` and `max_epochs` count optimizer steps (793 per epoch), and the schedule restarts SGDR-style once `max_epochs=600` steps are exceeded. The optimizer uses `AdamW` (`beta_1=0.9`, `beta_2=0.999`) with two parameter groups: parameters named `var_embed` / `pos_embed` / `time_pos_embed` get no weight decay, the remaining trainable parameters get `weight_decay=1e-5`, and frozen parameters (excluded from gradient updates when `freeze_encoder=true`) are left out. The code for defining the optimizer is as follows:
 
-```py linenums="157" title="examples/climax/main.py"
+```py linenums="156" title="examples/climax/main.py"
 --8<--
-examples/climax/main.py:157:180
+examples/climax/main.py:156:179
 --8<--
 ```
 
 The code for initializing the learning rate scheduler and the optimizer is as follows:
 
-```py linenums="239" title="examples/climax/main.py"
+```py linenums="238" title="examples/climax/main.py"
 --8<--
-examples/climax/main.py:239:243
+examples/climax/main.py:238:243
 --8<--
 ```
 

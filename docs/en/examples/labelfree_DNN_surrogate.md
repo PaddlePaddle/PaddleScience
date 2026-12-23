@@ -528,9 +528,9 @@ examples/aneurysm/aneurysm_flow.py:152:170
 
 After completing the above settings, you only need to pass the instantiated objects to `ppsci.solver.Solver` in order, and then inference.
 
-``` py linenums="207"
+``` py linenums="195"
 --8<--
-examples/aneurysm/aneurysm_flow.py:207:207
+examples/aneurysm/aneurysm_flow.py:195:204
 --8<--
 ```
 

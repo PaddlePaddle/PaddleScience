@@ -12,6 +12,7 @@
     cd PaddleScience/jointContribution
     export PYTHONPATH=$PWD:$PYTHONPATH
     # 运行训练脚本
+    cd gencast/
     python run_gencast.py mode=train
     ```
 

@@ -93,8 +93,8 @@ The Optimizer module includes two submodules: [`ppsci.optimizer.optimizer`](./ap
 
 | Submodule Name | Submodule Function |
 | :-- | :-- |
-| [ppsci.utils.optimizer](./api/optimizer.md)| Optimizer related |
-| [ppsci.utils.lr_scheduler](./api/lr_scheduler.md)| Learning rate scheduler related |
+| [ppsci.optimizer.optimizer](./api/optimizer.md)| Optimizer related |
+| [ppsci.optimizer.lr_scheduler](./api/lr_scheduler.md)| Learning rate scheduler related |
 
 ### 2.9 [Solver](./api/solver.md)
 

@@ -292,7 +292,13 @@ examples/heat_exchanger/heat_exchanger.py:344:359
 
 ``` py linenums="361"
 --8<--
-examples/heat_exchanger/heat_exchanger.py:361:413
+examples/heat_exchanger/heat_exchanger.py:361:365
+--8<--
+```
+
+``` py linenums="576"
+--8<--
+examples/heat_exchanger/heat_exchanger.py:576:634
 --8<--
 ```
 

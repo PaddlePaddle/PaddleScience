@@ -104,9 +104,9 @@ examples/adv/conf/adv_cvit.yaml:34:54
 
 本问题中的数据储存在 `adv_a0.py` 和 `adv_aT.py` 文件中，将数据随机打乱后，取前 20000 个数据为训练数据，后 10000 个为测试数据。
 
-``` py linenums="27"
+``` py linenums="58"
 --8<--
-examples/adv/adv_cvit.py:27:76
+examples/adv/adv_cvit.py:58:81
 --8<--
 ```
 

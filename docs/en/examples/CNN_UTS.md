@@ -111,9 +111,9 @@ This case uses `paddle.vision.models.resnet18` built in PaddlePaddle to construc
 
 Model definition code is as follows:
 
-``` py linenums="112" title="examples/CNN_UTS/main.py"
+``` py linenums="115" title="examples/CNN_UTS/main.py"
 --8<--
-examples/CNN_UTS/main.py:112:115
+examples/CNN_UTS/main.py:115:119
 --8<--
 ```
 
@@ -128,9 +128,9 @@ To improve the generalization ability of the model, we implemented a variety of 
 
 Data augmentation configuration is as follows:
 
-``` py linenums="53" title="examples/CNN_UTS/main.py"
+``` py linenums="57" title="examples/CNN_UTS/main.py"
 --8<--
-examples/CNN_UTS/main.py:53:70
+examples/CNN_UTS/main.py:57:74
 --8<--
 ```
 
@@ -144,9 +144,9 @@ This case adopts a 5-fold cross-validation strategy for model training:
 
 Training process includes:
 
-``` py linenums="85" title="examples/CNN_UTS/main.py"
+``` py linenums="80" title="examples/CNN_UTS/main.py"
 --8<--
-examples/CNN_UTS/main.py:85:98
+examples/CNN_UTS/main.py:80:114
 --8<--
 ```
 
@@ -154,17 +154,17 @@ examples/CNN_UTS/main.py:85:98
 
 Use mean squared error loss function for regression task:
 
-``` py linenums="116" title="examples/CNN_UTS/main.py"
+``` py linenums="120" title="examples/CNN_UTS/main.py"
 --8<--
-examples/CNN_UTS/main.py:116:116
+examples/CNN_UTS/main.py:120:120
 --8<--
 ```
 
 Use Adam optimizer for parameter update:
 
-``` py linenums="117" title="examples/CNN_UTS/main.py"
+``` py linenums="121" title="examples/CNN_UTS/main.py"
 --8<--
-examples/CNN_UTS/main.py:117:119
+examples/CNN_UTS/main.py:121:123
 --8<--
 ```
 
@@ -178,9 +178,9 @@ Evaluation process includes:
 
 Validator construction code is as follows:
 
-``` py linenums="156" title="examples/CNN_UTS/main.py"
+``` py linenums="162" title="examples/CNN_UTS/main.py"
 --8<--
-examples/CNN_UTS/main.py:156:188
+examples/CNN_UTS/main.py:162:198
 --8<--
 ```
 

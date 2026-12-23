@@ -199,14 +199,14 @@ examples/heat_pinn/heat_pinn.py
 
 <figure markdown>
   ![T_comparison](https://paddle-org.bj.bcebos.com/paddlescience/docs/Heat_PINN/pinn_fdm_comparison.png.PNG){ loading=lazy }
-  <figcaption>Top: PINN calculation result, Bottom: FDM calculation result
+  <figcaption>Top: PINN calculation result, Bottom: FDM calculation result</figcaption>
 </figure>
 
 The figure compares the temperature distributions calculated by PINN and FDM. The results are highly consistent, with an MSE loss of only 0.0013, demonstrating PINN's effectiveness in solving this heat transfer problem.
 
 <figure markdown>
   ![profile](https://paddle-org.bj.bcebos.com/paddlescience/docs/Heat_PINN/profiles.PNG){ loading=lazy }
-  <figcaption>Top: Comparison of T results between PINN and FDM in x direction, Bottom: Comparison of T results between PINN and FDM in y direction
+  <figcaption>Top: Comparison of T results between PINN and FDM in x direction, Bottom: Comparison of T results between PINN and FDM in y direction</figcaption>
 </figure>
 
 The plots above show cross-sectional temperature profiles at various $x$ and $y$ locations ($ \pm 0.75, \pm 0.50, \pm 0.25, 0.00 $). The PINN predictions align closely with the FDM results.

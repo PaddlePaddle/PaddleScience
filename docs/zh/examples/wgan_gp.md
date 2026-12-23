@@ -110,9 +110,9 @@ Swissroll：三维非线性流形数据集，呈现连续卷曲的螺旋结构�
 由于Cifar10数据集由5个数据文件组成，由于数据集组织方式，我们无法直接使用PaddleScience内置的dataset API，所以先把所有数据读取出来，再使用```ppsci.data.dataset.array_dataset.NamedArrayDataset```。
 
 下面给出Cifar10数据集读取的代码：
-``` py linenums="167"
+``` py linenums="164"
 --8<--
-examples/wgangp/functions.py:167:177
+examples/wgangp/functions.py:164:173
 --8<--
 ```
 其中`data_path`传入的是CIFAR-10的路径。
@@ -127,9 +127,9 @@ examples/wgangp/wgangp_cifar10.py:115:129
 由于MNIST数据集无法直接使用PaddleScience内置的dataset API，所以先把所有数据读取出来，再使用```ppsci.data.dataset.array_dataset.NamedArrayDataset```。
 
 下面给出MNIST数据集读取的代码：
-``` py linenums="368"
+``` py linenums="365"
 --8<--
-examples/wgangp/functions.py:368:377
+examples/wgangp/functions.py:365:373
 --8<--
 ```
 
@@ -143,16 +143,16 @@ examples/wgangp/wgangp_mnist.py:108:121
 由于玩具数据集无法直接使用PaddleScience内置的dataset API，所以先把所有数据生成出来，再使用```ppsci.data.dataset.array_dataset.NamedArrayDataset```。
 
 下面给出玩具数据集的生成代码
-``` py linenums="194"
+``` py linenums="191"
 --8<--
-examples/wgangp/functions.py:194:236
+examples/wgangp/functions.py:191:232
 --8<--
 ```
 
 下面给出dataloader的配置代码：
-``` py linenums="94"
+``` py linenums="101"
 --8<--
-examples/wgangp/wgangp_toy.py:94:107
+examples/wgangp/wgangp_toy.py:101:114
 --8<--
 ```
 
@@ -177,9 +177,9 @@ examples/wgangp/wgangp_mnist.py:94:95
 ```
 
 `WganGpToyGenerator`和`WganGpToyDiscriminator`
-``` py linenums="80"
+``` py linenums="87"
 --8<--
-examples/wgangp/wgangp_toy.py:80:81
+examples/wgangp/wgangp_toy.py:87:88
 --8<--
 ```
 
@@ -213,46 +213,46 @@ WGAN-GP的损失函数较复杂，需要我们自定义实现。PaddleScience提
 #### 3.4.1 Generator的loss
 
 Cifar10_Generator的loss包含了对抗性损失和分类损失。这两项loss都有对应的权重，如果某一项 loss 的权重为 0，则表示训练中不添加该 loss 项。
-``` py linenums="16"
+``` py linenums="15"
 --8<--
-examples/wgangp/functions.py:16:44
+examples/wgangp/functions.py:15:42
 --8<--
 ```
 
 MNIST_Generator的loss只包含了对抗性损失。
-``` py linenums="313"
+``` py linenums="310"
 --8<--
-examples/wgangp/functions.py:313:328
+examples/wgangp/functions.py:310:324
 --8<--
 ```
 
 Toy_Generator的loss只包含了对抗性损失。
-``` py linenums="238"
+``` py linenums="235"
 --8<--
-examples/wgangp/functions.py:238:254
+examples/wgangp/functions.py:235:250
 --8<--
 ```
 
 #### 3.4.2 Discriminator的loss
 
 Cifar10_Discriminator的loss包含了Wasserstein损失和梯度惩罚以及分类损失。其中，只有分类损失项有权重参数。
-``` py linenums="46"
+``` py linenums="45"
 --8<--
-examples/wgangp/functions.py:46:95
+examples/wgangp/functions.py:45:93
 --8<--
 ```
 
 MNIST_Discriminator的loss包含了Wasserstein损失和梯度惩罚。
-``` py linenums="330"
+``` py linenums="327"
 --8<--
-examples/wgangp/functions.py:330:366
+examples/wgangp/functions.py:327:362
 --8<--
 ```
 
 Toy_Discriminator的loss包含了Wasserstein损失和梯度惩罚。
-``` py linenums="256"
+``` py linenums="253"
 --8<--
-examples/wgangp/functions.py:256:292
+examples/wgangp/functions.py:253:288
 --8<--
 ```
 
@@ -277,9 +277,9 @@ examples/wgangp/wgangp_mnist.py:124:139
 ```
 
 针对玩具数据集的实验
-``` py linenums="110"
+``` py linenums="117"
 --8<--
-examples/wgangp/wgangp_toy.py:110:125
+examples/wgangp/wgangp_toy.py:117:132
 --8<--
 ```
 
@@ -302,9 +302,9 @@ examples/wgangp/wgangp_mnist.py:142:144
 ```
 
 针对玩具数据集的实验
-``` py linenums="128"
+``` py linenums="135"
 --8<--
-examples/wgangp/wgangp_toy.py:128:131
+examples/wgangp/wgangp_toy.py:135:138
 --8<--
 ```
 
@@ -327,9 +327,9 @@ examples/wgangp/wgangp_mnist.py:159:182
 ```
 
 针对玩具数据集的实验
-``` py linenums="146"
+``` py linenums="153"
 --8<--
-examples/wgangp/wgangp_toy.py:146:169
+examples/wgangp/wgangp_toy.py:153:176
 --8<--
 ```
 
@@ -350,9 +350,9 @@ examples/wgangp/wgangp_mnist.py:185:190
 ```
 
 针对玩具数据集的实验
-``` py linenums="172"
+``` py linenums="179"
 --8<--
-examples/wgangp/wgangp_toy.py:172:177
+examples/wgangp/wgangp_toy.py:179:184
 --8<--
 ```
 
@@ -365,16 +365,16 @@ examples/wgangp/wgangp_toy.py:172:177
 PaddleScience提供了用于自定metric函数的API——`ppsci.metric.FunctionalMetric`。方法为先定义metric函数，再将函数名作为参数传给 `FunctionalMetric`。需要注意，自定义metric函数的输入输出需要是字典的格式。
 
 Inception Score的实现代码如下：
-``` py linenums="97"
+``` py linenums="96"
 --8<--
-examples/wgangp/functions.py:97:154
+examples/wgangp/functions.py:96:150
 --8<--
 ```
 
 invalid_metric的代码如下
-``` py linenums="389"
+``` py linenums="386"
 --8<--
-examples/wgangp/functions.py:389:390
+examples/wgangp/functions.py:386:387
 --8<--
 ```
 
@@ -422,9 +422,9 @@ examples/wgangp/wgangp_mnist.py:57:72
 ```
 
 针对玩具数据集的实验
-``` py linenums="56"
+``` py linenums="63"
 --8<--
-examples/wgangp/wgangp_toy.py:56:63
+examples/wgangp/wgangp_toy.py:63:70
 --8<--
 ```
 
@@ -447,9 +447,9 @@ examples/wgangp/wgangp_mnist.py:74:90
 ```
 
 针对玩具数据集的实验
-``` py linenums="65"
+``` py linenums="72"
 --8<--
-examples/wgangp/wgangp_toy.py:65:75
+examples/wgangp/wgangp_toy.py:72:82
 --8<--
 ```
 

@@ -106,7 +106,7 @@ $$x_{0} \sim(-20, 20), y_{0} \sim(-20, 20), z_{0} \sim(10, 40)$$
 
 首先展示代码中定义的各个参数变量，每个参数的具体含义会在下面使用到时进行解释。
 
-``` yaml linenums="29" title="examples/conf/enn.yaml"
+``` yaml linenums="29" title="examples/lorenz/conf/enn.yaml"
 --8<--
 examples/lorenz/conf/enn.yaml:29:38
 --8<--

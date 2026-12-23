@@ -3,7 +3,7 @@
 !!! note
 
     1. Before starting training and evaluation, please download the [ICAR-ENSO dataset](https://tianchi.aliyun.com/dataset/98942) and modify `FILE_PATH` in the yaml configuration file to the path of the decompressed dataset.
-    2. Before starting training and evaluation, please install `xarray` and `h5netcdf`: `pip install requirements.txt`
+    2. Before starting training and evaluation, please install `xarray` and `h5netcdf`: `pip install -r requirements.txt`
     3. If video memory is insufficient during training, you can specify `MODEL.checkpoint_level` as `1` or `2`, then run in recompute mode to trade training time for video memory.
 
 === "Model Training Command"
@@ -158,7 +158,7 @@ examples/extformer_moe/extformer_moe_enso_train.py:88:92
 
 The parameters of the network model are set through the configuration file as follows:
 
-``` yaml linenums="47" title="examples/earthformer/conf/earthformer_enso_pretrain.yaml"
+``` yaml linenums="47" title="examples/extformer_moe/conf/extformer_moe_enso_pretrain.yaml"
 --8<--
 examples/extformer_moe/conf/extformer_moe_enso_pretrain.yaml:47:129
 --8<--

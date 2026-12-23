@@ -187,7 +187,7 @@ examples/euler_beam/euler_beam.py:92:105
 
 ``` py linenums="107"
 --8<--
-examples/euler_beam/euler_beam.py:107:132
+examples/euler_beam/euler_beam.py:107:123
 --8<--
 ```
 

@@ -69,9 +69,9 @@ examples/xrdmatch/main.py:42:89
 --8<--
 ```
 ### 3.3 Custom Dataset Class
-``` py linenums="201" title="examples/xrdmatch/main.py"
+``` py linenums="202" title="examples/xrdmatch/main.py"
 --8<--
-examples/xrdmatch/main.py:201:239
+examples/xrdmatch/main.py:202:240
 --8<--
 ```
 ### 3.4 FlexMatch Semi-supervised Loss Function
@@ -82,9 +82,9 @@ examples/xrdmatch/main.py:201:239
    - Generate pseudo labels based on weak augmented versions
    - Use strong augmented versions for consistency training
 3. **Dynamic Threshold**: Dynamically adjust selection threshold based on category confidence
-``` py linenums="242" title="examples/xrdmatch/main.py"
+``` py linenums="243" title="examples/xrdmatch/main.py"
 --8<--
-examples/xrdmatch/main.py:242:327
+examples/xrdmatch/main.py:243:333
 --8<--
 ```
 
@@ -119,9 +119,9 @@ Where:
 - **Independent evaluation**: Use `--mode eval` parameter to evaluate saved models, results saved to eval_log.txt file
 - **Model saving strategy**: Save model only when F1 score ≥ 0.7
 - **Built-in evaluation implementation**: This function will be automatically called during training, and logs will be saved to saved_models_ppsci/exp_*/log.txt file for each experiment. Code implementation:
-``` py linenums="412" title="examples/xrdmatch/main.py"
+``` py linenums="418" title="examples/xrdmatch/main.py"
 --8<--
-examples/xrdmatch/main.py:412:457
+examples/xrdmatch/main.py:418:463
 --8<--
 ```
 

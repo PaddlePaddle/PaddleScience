@@ -16,7 +16,7 @@
 site_name: PaddleScience Docs
 site_description: An out-of-the-box open source library for scientific computing based on deep learning.
 site_author: PaddlePaddle
-site_url: "https://paddlescience-docs.readthedocs.io/zh-cn/latest/"
+site_url: "https://paddlepaddle.github.io/PaddleScience/"
 edit_uri: edit/develop/docs/
 strict: false
 
@@ -324,6 +324,7 @@ extra_javascript:
   - javascripts/bd_statistics.js
   - javascripts/mathjax.js
   - javascripts/contributors.js
+  - javascripts/asciinema.js
 
 # Extra css
 extra_css:

@@ -121,9 +121,9 @@ ppsci/data/dataset/latent_no_dataset.py:12:82
 
 During the training process, by calling the `__getitem__` method, the input, label and corresponding weight of a piece of data can be returned by index, thereby seamlessly connecting to the training pipeline.
 
-``` py linenums="166" title="ppsci/data/dataset/latent_no_dataset.py"
+``` py linenums="162" title="ppsci/data/dataset/latent_no_dataset.py"
 --8<--
-ppsci/data/dataset/latent_no_dataset.py:166:186
+ppsci/data/dataset/latent_no_dataset.py:162:182
 --8<--
 ```
 
@@ -204,7 +204,7 @@ When dealing with time-dependent data, the overall structure of the model remain
 
 ``` py linenums="392" title="ppsci/arch/latent_no.py"
 --8<--
-ppsci/arch/latent_no.py:392:462
+ppsci/arch/latent_no.py:392:463
 --8<--
 ```
 

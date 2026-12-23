@@ -165,7 +165,7 @@ unzip data.zip
 
     ``` py linenums="76"
     --8<--
-    examples/amgnet/amgnet_airfoil.py:76:84
+    examples/amgnet/amgnet_airfoil.py:76:85
     --8<--
     ```
 
@@ -183,17 +183,17 @@ unzip data.zip
 
 === "airfoil"
 
-    ``` yaml linenums="53"
+    ``` yaml linenums="54"
     --8<--
-    examples/amgnet/conf/amgnet_airfoil.yaml:53:55
+    examples/amgnet/conf/amgnet_airfoil.yaml:54:64
     --8<--
     ```
 
 === "cylinder"
 
-    ``` yaml linenums="53"
+    ``` yaml linenums="54"
     --8<--
-    examples/amgnet/conf/amgnet_cylinder.yaml:53:55
+    examples/amgnet/conf/amgnet_cylinder.yaml:54:64
     --8<--
     ```
 
@@ -203,9 +203,9 @@ unzip data.zip
 
 === "airfoil"
 
-    ``` py linenums="86"
+    ``` py linenums="87"
     --8<--
-    examples/amgnet/amgnet_airfoil.py:86:87
+    examples/amgnet/amgnet_airfoil.py:87:88
     --8<--
     ```
 
@@ -223,9 +223,9 @@ unzip data.zip
 
 === "airfoil"
 
-    ``` py linenums="89"
+    ``` py linenums="90"
     --8<--
-    examples/amgnet/amgnet_airfoil.py:89:112
+    examples/amgnet/amgnet_airfoil.py:90:113
     --8<--
     ```
 === "cylinder"
@@ -259,9 +259,9 @@ unzip data.zip
 
 === "airfoil"
 
-    ``` py linenums="114"
+    ``` py linenums="115"
     --8<--
-    examples/amgnet/amgnet_airfoil.py:114:130
+    examples/amgnet/amgnet_airfoil.py:115:124
     --8<--
     ```
 === "cylinder"
@@ -278,9 +278,9 @@ unzip data.zip
 
 === "airfoil"
 
-    ``` py linenums="132"
+    ``` py linenums="126"
     --8<--
-    examples/amgnet/amgnet_airfoil.py:132:142
+    examples/amgnet/amgnet_airfoil.py:126:139
     --8<--
     ```
 === "cylinder"
@@ -302,7 +302,7 @@ unzip data.zip
     ```
 === "cylinder"
 
-    ``` py linenums="1" title="amgnet_airfoil.py"
+    ``` py linenums="1" title="amgnet_cylinder.py"
     --8<--
     examples/amgnet/amgnet_cylinder.py
     --8<--

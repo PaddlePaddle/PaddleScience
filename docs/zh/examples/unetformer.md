@@ -190,9 +190,9 @@ examples/unetformer/config/vaihingen/unetformer.py:65:76
 
 ### 3.6 模型训练
 
-``` py linenums="236"
+``` py linenums="233"
 --8<--
-examples/unetformer/train_supervision.py:236:300
+examples/unetformer/train_supervision.py:233:307
 --8<--
 ```
 

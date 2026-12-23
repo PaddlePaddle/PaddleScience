@@ -157,7 +157,7 @@ examples/gpinn/conf/poisson_1d.yaml:32:35
 
 ``` py linenums="99"
 --8<--
-examples/gpinn/poisson_1d.py:99:107
+examples/gpinn/poisson_1d.py:99:112
 --8<--
 ```
 

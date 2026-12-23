@@ -4,7 +4,7 @@
 
     1. Before starting training and evaluation, please download the molecules dataset [dataset.zip](https://paddle-org.bj.bcebos.com/paddlescience/datasets/IFM/dataset.zip), or [Google Drive (Original link)](https://drive.google.com/drive/folders/1ZYdYQ0TtmShJC-z6dr4BU1aPfeQSE9gD?usp=sharing), and modify `data_dir` in the yaml configuration file to the path of the decompressed dataset.
     2. If you need to use a pre-trained model for evaluation, please download the pre-trained model [pretrained.zip](https://paddle-org.bj.bcebos.com/paddlescience/models/IFM/pretrained.zip) and unzip it, for example to the `pretrained` path.
-    3. Before starting training and evaluation, please install `rdkit` and `scikit-learn`, etc. Execute `pip install requirements.txt` to install relevant dependencies.
+    3. Before starting training and evaluation, please install `rdkit` and `scikit-learn`, etc. Execute `pip install -r requirements.txt` to install relevant dependencies.
 
 === "Model Training Command"
 

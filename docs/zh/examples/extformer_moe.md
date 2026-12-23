@@ -3,7 +3,7 @@
 !!! note
 
     1. 开始训练、评估前，请先下载 [ICAR-ENSO数据集](https://tianchi.aliyun.com/dataset/98942)，并对应修改 yaml 配置文件中的 `FILE_PATH` 为解压后的数据集路径。
-    2. 开始训练、评估前，请安装 `xarray` 和 `h5netcdf`：`pip install requirements.txt`
+    2. 开始训练、评估前，请安装 `xarray` 和 `h5netcdf`：`pip install -r requirements.txt`
     3. 若训练时显存不足，可指定 `MODEL.checkpoint_level` 为 `1` 或 `2`，此时使用 recompute 模式运行，以训练时间换取显存。
 
 === "模型训练命令"
@@ -159,7 +159,7 @@ examples/extformer_moe/extformer_moe_enso_train.py:88:92
 
 网络模型的参数通过配置文件进行设置如下：
 
-``` yaml linenums="47" title="examples/earthformer/conf/earthformer_enso_pretrain.yaml"
+``` yaml linenums="47" title="examples/extformer_moe/conf/extformer_moe_enso_pretrain.yaml"
 --8<--
 examples/extformer_moe/conf/extformer_moe_enso_pretrain.yaml:47:129
 --8<--

@@ -116,7 +116,7 @@ The official website of the dataset is: <https://zenodo.org/record/5148524#.ZDe7
 
 We first define the key hyperparameters in the configuration file:
 
-``` yaml linenums="29" title="examples/conf/enn.yaml"
+``` yaml linenums="29" title="examples/lorenz/conf/enn.yaml"
 --8<--
 examples/lorenz/conf/enn.yaml:29:38
 --8<--

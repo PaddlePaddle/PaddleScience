@@ -15,7 +15,7 @@
 === "Model Evaluation Command"
 
     ``` sh
-    python velocityGAN.py model=eval EVAL.pretrained_model_path=https://paddle-org.bj.bcebos.com/paddlescience/models/velocitygan/velocitygan_pretrained.pdparams
+    python velocityGAN.py mode=eval EVAL.pretrained_model_path=https://paddle-org.bj.bcebos.com/paddlescience/models/velocitygan/velocitygan_pretrained.pdparams
     ```
 
 | Pretrained Model | Metrics                                        |

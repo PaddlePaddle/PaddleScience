@@ -91,7 +91,7 @@ This case designed five independent sub-networks (fully connected layer + ReLU a
 
 ``` py linenums="7" title="ppsci/arch/smc_reac.py"
 --8<--
-ppsci/arch/smc_reac.py:7:107
+ppsci/arch/smc_reac.py:7:106
 --8<--
 ```
 

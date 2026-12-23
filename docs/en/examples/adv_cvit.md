@@ -104,9 +104,9 @@ examples/adv/conf/adv_cvit.yaml:34:54
 
 The data in this problem is stored in `adv_a0.py` and `adv_aT.py` files. After randomly shuffling the data, the first 20000 data are taken as training data, and the last 10000 are test data.
 
-``` py linenums="27"
+``` py linenums="58"
 --8<--
-examples/adv/adv_cvit.py:27:76
+examples/adv/adv_cvit.py:58:81
 --8<--
 ```
 

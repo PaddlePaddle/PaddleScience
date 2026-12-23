@@ -58,25 +58,25 @@ ClimaX 的骨干是一个 ViT 编码器。与处理单一变量图像的普通 V
 
 各个模块的构建代码如下：
 
-```py linenums="110" title="ppsci/arch/climax/arch.py"
+```py linenums="107" title="ppsci/arch/climax/arch.py"
 --8<--
-ppsci/arch/climax/arch.py:110:128
+ppsci/arch/climax/arch.py:107:130
 --8<--
 ```
 
 变量聚合的代码如下：
 
-```py linenums="222" title="ppsci/arch/climax/arch.py"
+```py linenums="224" title="ppsci/arch/climax/arch.py"
 --8<--
-ppsci/arch/climax/arch.py:222:233
+ppsci/arch/climax/arch.py:224:235
 --8<--
 ```
 
 序列加上二维正弦位置 embedding 之后，还要加一个 lead time embedding：它由线性层把预报时效（lead time）标量映射到 embed_dim 维，让同一个网络处理不同时效的预测。之后就是标准的 Transformer encoder：
 
-```py linenums="235" title="ppsci/arch/climax/arch.py"
+```py linenums="237" title="ppsci/arch/climax/arch.py"
 --8<--
-ppsci/arch/climax/arch.py:235:260
+ppsci/arch/climax/arch.py:237:260
 --8<--
 ```
 
@@ -84,25 +84,25 @@ ppsci/arch/climax/arch.py:235:260
 
 气候投影任务的输入是 `[B, T, Vi, H, W]` 的五维张量：T 个连续历史时间步上 Vi 个变量的全球场。`ClimaXClimateBench` 在 ClimaX 主干之外增加了处理时间维的模块，并把原来的多变量解码头换成单个线性头：
 
-```py linenums="110" title="ppsci/arch/climax/climatebench.py"
+```py linenums="112" title="ppsci/arch/climax/climatebench.py"
 --8<--
-ppsci/arch/climax/climatebench.py:110:127
+ppsci/arch/climax/climatebench.py:112:129
 --8<--
 ```
 
 前向计算的主流程是：每个时间步分别完成 patch embedding、变量聚合与 Transformer 编码，得到各时间步的 token 序列；序列加上时间位置 embedding 后，各时间步的 token 取均值并按时间排开，用 `time_agg` 这一层 cross-attention 把整个时间窗口压缩成一个全局向量；最后由线性头直接回归出整幅 tas 场。
 
-```py linenums="136" title="ppsci/arch/climax/climatebench.py"
+```py linenums="138" title="ppsci/arch/climax/climatebench.py"
 --8<--
-ppsci/arch/climax/climatebench.py:136:171
+ppsci/arch/climax/climatebench.py:138:173
 --8<--
 ```
 
 线性头输出 32×64=2048 个值，reshape 成 `[B, 1, H, W]` 的预测场：
 
-```py linenums="188" title="ppsci/arch/climax/climatebench.py"
+```py linenums="190" title="ppsci/arch/climax/climatebench.py"
 --8<--
-ppsci/arch/climax/climatebench.py:188:196
+ppsci/arch/climax/climatebench.py:190:198
 --8<--
 ```
 
@@ -118,9 +118,9 @@ ppsci/arch/climax/climatebench.py:188:196
 
 数据集构建参数由 `_dataset_kwargs` 统一装配，train/val/test 三个分区共用同一组参数、只有 `partition` 不同：
 
-```py linenums="52" title="examples/climax/main.py"
+```py linenums="51" title="examples/climax/main.py"
 --8<--
-examples/climax/main.py:52:66
+examples/climax/main.py:51:65
 --8<--
 ```
 
@@ -130,15 +130,15 @@ examples/climax/main.py:52:66
 
 本案例基于数据驱动方法求解问题，训练约束用 `SupervisedConstraint` 构建。训练损失是普通 MSE（`utils.mse_loss`），数据加载配置如下：
 
-```py linenums="185" title="examples/climax/main.py"
+```py linenums="184" title="examples/climax/main.py"
 --8<--
-examples/climax/main.py:185:195
+examples/climax/main.py:184:194
 --8<--
 ```
 
-```py linenums="198" title="examples/climax/main.py"
+```py linenums="197" title="examples/climax/main.py"
 --8<--
-examples/climax/main.py:198:203
+examples/climax/main.py:197:202
 --8<--
 ```
 
@@ -148,9 +148,9 @@ examples/climax/main.py:198:203
 
 训练过程中每个 epoch 都要做验证，所以构建了两个 `SupervisedValidator`：`Val` 用验证集，`Test` 用测试集。两者的损失与指标一致：纬度加权 MSE 作为验证损失（`make_w_mse_loss`），指标为纬度加权的 `w_mse`、`w_rmse`、`w_nrmse`（`make_lat_weighted_metrics`），纬度权重按 `cos(lat) / mean(cos(lat))` 计算。`w_mse` 在归一化空间计算，`w_rmse` 与 `w_nrmse` 先做反归一化。这些函数在 `examples/climax/utils.py` 中实现。
 
-```py linenums="69" title="examples/climax/main.py"
+```py linenums="68" title="examples/climax/main.py"
 --8<--
-examples/climax/main.py:69:84
+examples/climax/main.py:68:83
 --8<--
 ```
 
@@ -162,7 +162,7 @@ examples/climax/main.py:69:84
 
 ```py linenums="229" title="examples/climax/main.py"
 --8<--
-examples/climax/main.py:229:237
+examples/climax/main.py:229:236
 --8<--
 ```
 
@@ -174,9 +174,9 @@ examples/climax/main.py:229:237
 
 优化器是 AdamW，参数分成两组：名称含 `var_embed`、`pos_embed`、`time_pos_embed` 的参数不做权重衰减，其余参数按 `weight_decay: 1e-5` 衰减。被 `freeze_encoder` 冻结的参数（`stop_gradient` 为真）不进入优化器：
 
-```py linenums="157" title="examples/climax/main.py"
+```py linenums="156" title="examples/climax/main.py"
 --8<--
-examples/climax/main.py:157:180
+examples/climax/main.py:156:179
 --8<--
 ```
 

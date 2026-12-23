@@ -241,9 +241,9 @@ $$
 
 在数据处理中，首先通过读取化学分子结构，采用化学分子库的处理，将数据集中的化学结构部分进行化学键和分子节点的提取，对原子结构和键值进行处理，用 PaddleScience 代码表示如下
 
-``` py linenums="394" title="data/dataset/moflow_dataset.py"
+``` py linenums="372" title="data/dataset/moflow_dataset.py"
 --8<--
-ppsci/data/dataset/moflow_dataset.py:394:427
+ppsci/data/dataset/moflow_dataset.py:372:430
 --8<--
 ```
 
@@ -343,9 +343,9 @@ examples/moflow/conf/moflow_test.yaml:84:129
 
 构建评估器的代码为：
 
-``` py linenums="368" title="examples/moflow/test_generate.py"
+``` py linenums="366" title="examples/moflow/test_generate.py"
 --8<--
-examples/moflow/test_generate.py:368:529
+examples/moflow/test_generate.py:366:526
 --8<--
 ```
 
@@ -353,9 +353,9 @@ examples/moflow/test_generate.py:368:529
 
 在模型完成训练后，进行分子优化和约束优化，训练一个额外的MLP模型，从潜空间到QED属性或者plogp属性，得到优化后的分子属性，并进行评估，受到与属性相似性的约束。如果首次运行的时候，会对选择的预训练模型进行优化训练，不同的属性存储的优化模型不同，QED属性保存为前缀为qed，plogp属性保存前缀为plogp，相关优优化模型将保存到指定文件夹下，第二次运行时将对优化后的模型进行评估。代码如下：
 
-``` py linenums="470" title="examples/moflow/optimize_moflow.py"
+``` py linenums="471" title="examples/moflow/optimize_moflow.py"
 --8<--
-examples/moflow/optimize_moflow.py:470:586
+examples/moflow/optimize_moflow.py:471:586
 --8<--
 ```
 

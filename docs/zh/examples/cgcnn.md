@@ -115,9 +115,9 @@ examples/cgcnn/CGCNN.py:33:50
 
 其中`root_dir`为训练集路径，`batch_size`为批训练大小。为了能够正常的批次训练，`collate_fn`需要根据模型进行重新设计。`collate_pool`代码如下：
 
-``` py linenums="33" title="ppsci/data/dataset/cgcnn_dataset.py"
+``` py linenums="32" title="ppsci/data/dataset/cgcnn_dataset.py"
 --8<--
-ppsci/data/dataset/cgcnn_dataset.py:33:97
+ppsci/data/dataset/cgcnn_dataset.py:32:96
 --8<--
 ```
 

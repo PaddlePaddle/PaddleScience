@@ -185,7 +185,7 @@ After completing the above settings, you only need to pass the instantiated obje
 
 ``` py linenums="107"
 --8<--
-examples/euler_beam/euler_beam.py:107:132
+examples/euler_beam/euler_beam.py:107:123
 --8<--
 ```
 

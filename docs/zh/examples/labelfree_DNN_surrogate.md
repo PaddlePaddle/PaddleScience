@@ -528,9 +528,9 @@ examples/aneurysm/aneurysm_flow.py:152:170
 
 完成上述设置之后，只需要将上述实例化的对象按顺序传递给 `ppsci.solver.Solver`，然后推理。
 
-``` py linenums="207"
+``` py linenums="195"
 --8<--
-examples/aneurysm/aneurysm_flow.py:207:207
+examples/aneurysm/aneurysm_flow.py:195:204
 --8<--
 ```
 

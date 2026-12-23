@@ -43,9 +43,9 @@ This chapter briefly introduces the model principle of Meteoformer.
 
 This module uses a two-layer Transformer to extract spatial features and update node features:
 
-``` py linenums="243" title="ppsci/arch/meteoformer.py"
+``` py linenums="245" title="ppsci/arch/meteoformer.py"
 --8<--
-ppsci/arch/meteoformer.py:243:277
+ppsci/arch/meteoformer.py:245:279
 --8<--
 ```
 
@@ -53,9 +53,9 @@ ppsci/arch/meteoformer.py:243:277
 
 This module uses a two-layer Transformer to learn global temporal dynamics:
 
-``` py linenums="280" title="ppsci/arch/meteoformer.py"
+``` py linenums="282" title="ppsci/arch/meteoformer.py"
 --8<--
-ppsci/arch/meteoformer.py:280:325
+ppsci/arch/meteoformer.py:282:327
 --8<--
 ```
 
@@ -63,9 +63,9 @@ ppsci/arch/meteoformer.py:280:325
 
 This module uses two layers of convolution to decode spatiotemporal representations into future multi-meteorological elements:
 
-``` py linenums="329" title="ppsci/arch/meteoformer.py"
+``` py linenums="331" title="ppsci/arch/meteoformer.py"
 --8<--
-ppsci/arch/meteoformer.py:329:344
+ppsci/arch/meteoformer.py:331:346
 --8<--
 ```
 
@@ -80,25 +80,25 @@ The overall structure of the model is shown in the figure:
 
 The Meteoformer model first uses a feature embedding layer to encode spatial features of the input signal (multi-meteorological elements from the past few time frames):
 
-``` py linenums="418" title="ppsci/arch/meteoformer.py"
+``` py linenums="420" title="ppsci/arch/meteoformer.py"
 --8<--
-ppsci/arch/meteoformer.py:418:420
+ppsci/arch/meteoformer.py:420:422
 --8<--
 ```
 
 Then the model uses the evolver to learn the dynamic characteristics of spatial features and predict the meteorological features of the next few time frames:
 
-``` py linenums="422" title="ppsci/arch/meteoformer.py"
+``` py linenums="424" title="ppsci/arch/meteoformer.py"
 --8<--
-ppsci/arch/meteoformer.py:422:425
+ppsci/arch/meteoformer.py:424:427
 --8<--
 ```
 
 Finally, the model combines spatiotemporal dynamics with initial meteorological underlying features, and uses two layers of convolution to predict multi-meteorological element values in the future short-to-medium term:
 
-``` py linenums="427" title="ppsci/arch/meteoformer.py"
+``` py linenums="429" title="ppsci/arch/meteoformer.py"
 --8<--
-ppsci/arch/meteoformer.py:427:429
+ppsci/arch/meteoformer.py:429:431
 --8<--
 ```
 

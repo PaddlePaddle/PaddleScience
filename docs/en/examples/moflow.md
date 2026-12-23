@@ -239,9 +239,9 @@ Next, we will explain how to implement the model reproduction of structural reco
 
 In data processing, first by reading the chemical molecular structure and using chemical molecule library processing, extract chemical bonds and molecular nodes from the chemical structure part of the dataset, and process the atomic structure and bond values. Expressed in PaddleScience code as follows
 
-``` py linenums="394" title="data/dataset/moflow_dataset.py"
+``` py linenums="372" title="data/dataset/moflow_dataset.py"
 --8<--
-ppsci/data/dataset/moflow_dataset.py:394:427
+ppsci/data/dataset/moflow_dataset.py:372:430
 --8<--
 ```
 
@@ -341,9 +341,9 @@ Among them, EVAL_mode is the selected evaluation mode, and different modes have 
 
 The code for building the evaluator is:
 
-``` py linenums="368" title="examples/moflow/test_generate.py"
+``` py linenums="366" title="examples/moflow/test_generate.py"
 --8<--
-examples/moflow/test_generate.py:368:529
+examples/moflow/test_generate.py:366:526
 --8<--
 ```
 
@@ -351,9 +351,9 @@ examples/moflow/test_generate.py:368:529
 
 After the model completes training, molecular optimization and constrained optimization are performed. An additional MLP model is trained from latent space to QED property or plogp property to obtain optimized molecular properties and evaluate them, subject to constraints on similarity with properties. If running for the first time, the selected pre-trained model will be optimized and trained. Different properties store different optimization models. QED property saves with prefix qed, and plogp property saves with prefix plogp. Relevant optimization models will be saved to the specified folder. When running for the second time, the optimized model will be evaluated. The code is as follows:
 
-``` py linenums="470" title="examples/moflow/optimize_moflow.py"
+``` py linenums="471" title="examples/moflow/optimize_moflow.py"
 --8<--
-examples/moflow/optimize_moflow.py:470:586
+examples/moflow/optimize_moflow.py:471:586
 --8<--
 ```
 

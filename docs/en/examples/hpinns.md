@@ -275,13 +275,13 @@ Note that the input and output parameters of custom loss and metric functions ne
 
 ``` py linenums="237"
 --8<--
-examples/hpinns/functions.py:237:317
+examples/hpinns/functions.py:237:324
 --8<--
 ```
 
-``` py linenums="320"
+``` py linenums="327"
 --8<--
-examples/hpinns/functions.py:320:336
+examples/hpinns/functions.py:327:343
 --8<--
 ```
 

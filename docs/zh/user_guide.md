@@ -85,6 +85,10 @@ pip install hydra-core
 
     启用该功能后，系统将在日志中记录更详细的代码版本信息，并自动将当前代码的修改差异快照保存至 `output_dir/code_snapshot/*.diff`。在有需要时可使用 `git apply` 命令，将代码恢复至对应快照时的状态。
 
+    ???+ example "终端演示：代码快照（`trace=True`）"
+
+        <div class="asciinema-cast" data-cast="hydra_trace.cast" data-poster="npt:0:17"></div>
+
     !!! warning "注意事项"
 
         - 如果需要跟踪新增文件，需先使用 `git add` 将新增文件添加到暂存区后才能被跟踪。
@@ -222,6 +226,10 @@ pip install hydra-core
         2. 该文件夹是程序运行时根据运行时刻(世界标准时间,UTC)自动创建得到，此处表示04点01分52秒
         3. 该文件夹是 multirun 模式下额外产生一个总配置目录，主要用于保存 multirun.yaml，其内的 `hydra.overrides.task` 字段记录了用于组合出不同运行参数的原始配置。
 
+        ???+ example "终端演示：multirun 串行实验（`-m`）"
+
+            <div class="asciinema-cast" data-cast="hydra_multirun.cast" data-poster="npt:0:14"></div>
+
     === "并行实验"
 
         如果你的设备上有多个计算设备，则可以使用`hydra-joblib-launcher`插件实现并行实验，提高实验效率。
@@ -253,358 +261,7 @@ pip install hydra-core
 
     考虑到用户的阅读和学习成本，本章节只介绍了常用的实验方法，更多进阶用法请参考 [hydra官方教程](https://hydra.cc/docs/tutorials/basic/your_first_app/simple_cli/)。
 
-### 1.2 模型导出
-
-=== "Paddle"
-
-    !!! warning
-
-        少数案例尚未支持导出功能，因此对应文档中未给出导出命令。
-
-    在训练完毕后，我们通常需要将模型导出为 `*.json`, `*.pdiparams`, `*.pdiparams.info` 三个文件，以便后续推理部署使用。以 [Aneurysm](./examples/aneurysm.md) 案例为例，导出模型的通用命令如下。
-
-    ``` sh
-    python aneurysm.py mode=export \
-        INFER.pretrained_model_path="https://paddle-org.bj.bcebos.com/paddlescience/models/aneurysm/aneurysm_pretrained.pdparams"
-    ```
-
-    !!! tip
-
-        由于支持模型导出的案例的 YAML 文件已经将 `INFER.pretrained_model_path` 的默认值设置为官方提供的预训练模型地址，因此导出官方提供的预训练模型时可以在命令行中省略 `INFER.pretrained_model_path=...` 参数。
-
-    根据终端输出信息，导出的模型会被保存在执行导出命令所在目录的相对路径：`./inference/` 文件夹下，如下所示。
-
-    ``` log
-    ...
-    ppsci MESSAGE: Inference model has been exported to: ./inference/aneurysm, including *.json, *.pdiparams files.
-    ```
-
-    ``` sh
-    ./inference/
-    ├── aneurysm.json
-    ├── aneurysm.pdiparams.info
-    ```
-
-    !!! Warning
-
-        在 Paddle 3.0 及之后的版本中，PIR 被设置为默认的静态图执行模式，因此 `*.pdmodel` 格式的文件被移除，改由 `*.json` 文件代替。
-        为此 PaddleScience 进行了适配([deploy/python_infer/base.py](https://github.com/PaddlePaddle/PaddleScience/blob/develop/deploy/python_infer/base.py#L105-L107))，用户无需关心后缀格式，会根据 Paddle 版本是否支持 PIR，在加载上述文件时，自动替换为正确的后缀名。
-
-=== "ONNX"
-
-    在导出 ONNX 推理模型前，需要先完成 Paddle 推理模型导出的步骤，得到`inference/aneurysm.json`和`inference/aneurysm.pdiparams`。
-
-    接着安装 `paddle2onnx>=2.0.0`。
-
-    > 更多详细使用方式请参考 [**paddle2onnx 官方文档**](https://github.com/PaddlePaddle/Paddle2ONNX)。
-
-    ``` sh
-    pip install "paddle2onnx>=2.0.0"
-    ```
-
-    以 aneurysm 案例为例，介绍命令行直接导出和 PaddleScience 导出两种方式。
-
-    === "命令行导出"
-
-        ``` sh
-        paddle2onnx \
-            --model_dir=./inference/ \
-            --model_filename=aneurysm.json \
-            --params_filename=aneurysm.pdiparams \
-            --save_file=./inference/aneurysm.onnx \
-            --opset_version=19 \
-            --enable_onnx_checker=True
-        ```
-
-        若导出成功，输出信息如下所示。
-
-        ``` log
-        [Paddle2ONNX] Start to parse PaddlePaddle model...
-        [Paddle2ONNX] Model file path: ./inference/aneurysm.json
-        [Paddle2ONNX] Parameters file path: ./inference/aneurysm.pdiparams
-        [Paddle2ONNX] Start to parsing Paddle model saved in pir program format...
-        [Paddle2ONNX] Start to parsing Paddle Pir model...
-        [Paddle2ONNX] PIR Program:
-        ...
-
-        [Paddle2ONNX] Load PaddlePaddle pir model successfully
-        [Paddle2ONNX] Start getting paramas value name from pir::program
-        ...
-        [Paddle2ONNX] Construct operation : builtin_split
-        [Paddle2ONNX] PaddlePaddle model is exported as ONNX format now.
-        ```
-
-    === "PaddleScience 导出"
-
-        在 aneurysm.py 中的`export`函数中，将`with_onnx`参数改为`True`，
-
-        ``` py hl_lines="16"
-        --8<--
-        examples/aneurysm/aneurysm.py:336:350
-        --8<--
-            solver.export(input_spec, cfg.INFER.export_path, with_onnx=True)
-        ```
-
-        然后执行模型导出命令。
-
-        ``` sh
-        python aneurysm.py mode=export
-        ```
-
-        若导出成功，输出信息如下所示。
-
-        ``` log
-        ppsci MESSAGE: Found /root/.paddlesci/weights/aneurysm_pretrained.pdparams already in /root/.paddlesci/weights, skip downloading.
-        ppsci MESSAGE: Finish loading pretrained model from: /root/.paddlesci/weights/aneurysm_pretrained.pdparams
-        ppsci INFO: Using paddlepaddle 3.0.0 on device Place(gpu:0)
-        ppsci MESSAGE: Set to_static=False for computational optimization.
-        .venv/lib/python3.10/site-packages/paddle/jit/api.py:662: UserWarning: Found 'dict' in given outputs, the values will be returned in a sequence sorted in lexicographical order by their keys.
-        warnings.warn(
-        ppsci MESSAGE: Inference model has been exported to: ./inference/aneurysm, including *.json, *.pdiparams files.
-        [Paddle2ONNX] Start to parse PaddlePaddle model...
-        [Paddle2ONNX] Model file path: ./inference/aneurysm.json
-        [Paddle2ONNX] Parameters file path: ./inference/aneurysm.pdiparams
-        [Paddle2ONNX] Start to parsing Paddle model saved in pir program format...
-        [Paddle2ONNX] Start to parsing Paddle Pir model...
-        [Paddle2ONNX] PIR Program:
-        ...
-
-        [Paddle2ONNX] Load PaddlePaddle pir model successfully
-        [Paddle2ONNX] Start getting paramas value name from pir::program
-        [Paddle2ONNX] Getting paramas value name from pir::program successfully
-        ...
-        [Paddle2ONNX] PaddlePaddle model is exported as ONNX format now.
-        ppsci MESSAGE: ONNX model has been exported to: ./inference/aneurysm.onnx
-        ```
-
-### 1.3 模型推理
-
-=== "动态图推理"
-
-    若需使用训练完毕保存或下载得到的模型文件 `*.pdparams` 直接进行推理（预测），可以参考以下代码示例。
-
-    1. 加载 `*.pdparams` 文件内的参数到模型中
-
-        ``` py hl_lines="9 10"
-        import ppsci
-        import numpy as np
-
-        # 实例化一个输入为 (x,y,z) 三个维度上的坐标，输出为 (u,v,w) 三个维度上的速度的 model
-        model = ppsci.arch.MLP(("x", "y", "z"), ("u", "v", "w"), 5, 64, "tanh")
-
-        # 用该模型及其对应的预训练模型路径(或下载地址 url)两个参数初始化 solver
-        solver = ppsci.solver.Solver(
-            model=model,
-            pretrained_model_path="/path/to/pretrained.pdparams",
-        )
-        # 在 Solver(...) 中会自动从给定的 pretrained_model_path 加载(下载)参数并赋值给 model 的对应参数
-        ```
-
-    2. 准备好用于预测的输入数据，并以字典 `dict` 的方式传递给 `solver.predict`。
-
-        ``` py hl_lines="12 13 14 15 16"
-        N = 100 # 假设要预测100个样本的结果
-        x = np.random.randn(N, 1) # 输入数据x
-        y = np.random.randn(N, 1) # 输入数据y
-        z = np.random.randn(N, 1) # 输入数据z
-
-        input_dict = {
-            "x": x,
-            "y": y,
-            "z": z,
-        }
-
-        output_dict = solver.predict(
-            input_dict,
-            batch_size=32, # 推理时的 batch_size
-            return_numpy=True, # 返回结果是否转换为 numpy
-        )
-
-        # output_dict 预测结果同样以字典的形式保存在 output_dict 中，其具体内容如下
-        for k, v in output_dict.items():
-            print(f"{k} {v.shape}")
-        # "u": (100, 1)
-        # "v": (100, 1)
-        # "w": (100, 1)
-        ```
-
-=== "静态图推理"
-
-    > Paddle Inference 是飞桨的静态图原生推理库，相比 "动态图推理" 标签页具有更快的推理速度，适合不同平台不同应用场景的快速部署，详细信息可参考: [Paddle Inference 文档](https://paddle-inference.readthedocs.io/en/latest/index.html)。
-
-    !!! warning
-
-        少数案例尚未支持导出、推理功能，因此对应文档中未给出导出、推理命令。
-
-    首先需参考 [1.2 模型导出](#12) 章节，从 `*.pdparams` 文件导出 `*.json`, `*.pdiparams` 两个文件。
-
-    以 [Aneurysm](./examples/aneurysm.md) 案例为例，假设导出后的模型文件以 `./inference/aneurysm.*` 的形式保存，则推理代码示例如下。
-
-    ``` sh
-    # linux
-    wget -c https://paddle-org.bj.bcebos.com/paddlescience/datasets/aneurysm/aneurysm_dataset.tar
-    # windows
-    # curl https://paddle-org.bj.bcebos.com/paddlescience/datasets/aneurysm/aneurysm_dataset.tar -o aneurysm_dataset.tar
-    # unzip it
-    tar -xvf aneurysm_dataset.tar
-    python aneurysm.py mode=infer
-    ```
-
-    输出信息如下：
-
-    ``` log
-    ...
-    ...
-    ppsci INFO: Predicting batch 2880/2894
-    ppsci INFO: Predicting batch 2894/2894
-    ppsci MESSAGE: Visualization result is saved to: ./aneurysm_pred.vtu
-    ```
-
-    ??? note "使用不同的推理配置"
-
-        PaddleScience 提供了多种推理配置组合，可通过命令行进行组合，目前支持的推理配置如下：
-
-        |  | Native | ONNX | TensorRT | macaRT | oneDNN |
-        | :--- | :--- | :--- | :--- | :--- | :--- |
-        | Intel(CPU) | ✅ | ✅ | / | / | ✅ |
-        | NVIDIA | ✅ | ✅ | ✅ | / | / |
-        | MetaX | ✅ | ✅ | / | ✅ | / |
-
-        接下来以 aneurysm 案例和 Linux x86_64 + TensorRT 8.6 GA + CUDA 11.6 软硬件环境为例，介绍如何使用不同的推理配置。
-
-        === "使用 Paddle 原生推理"
-
-            Paddle 提供了原生推理功能，支持 CPU 和 GPU。
-
-            运行以下命令进行推理：
-
-            ``` sh
-            # CPU
-            python aneurysm.py mode=infer \
-                INFER.device=cpu \
-                INFER.engine=native
-
-            # GPU
-            python aneurysm.py mode=infer \
-                INFER.device=gpu \
-                INFER.engine=native
-            ```
-
-        === "使用 TensorRT 推理"
-
-            TensorRT 是英伟达推出的高性能推理引擎，适用于 GPU 推理加速，PaddleScience 支持了 TensorRT 推理功能。
-
-            1. 根据你的软硬件环境，下载并解压对应的 TensorRT 推理库压缩包(.tar 文件)：<https://developer.nvidia.com/tensorrt#>。
-            **推荐使用 TensorRT 8.x、7.x 等较新的版本**。
-
-            2. 在解压完毕的文件中，找到 `libnvinfer.so` 文件所在的目录，将其加入到 `LD_LIBRARY_PATH` 环境变量中。
-
-                ``` sh
-                TRT_PATH=/PATH/TO/TensorRT-8.6.1.6
-                find $TRT_PATH -name libnvinfer.so
-
-                # /PATH/TO/TensorRT-8.6.1.6/targets/x86_64-linux-gnu/lib/libnvinfer.so   <---- use this path
-                export LD_LIBRARY_PATH=/PATH/TO/TensorRT-8.6.1.6/targets/x86_64-linux-gnu/lib/:$LD_LIBRARY_PATH
-                ```
-
-            3. [可选] 确保安装了带有 TensorRT 推理功能的 PaddlePaddle。
-
-                === "pip 安装"
-
-                    ``` sh
-                    # cuda 11.8
-                    pip install --pre paddlepaddle-gpu -i https://www.paddlepaddle.org.cn/packages/nightly/cu118/
-                    # cuda 12.3
-                    pip install --pre paddlepaddle-gpu -i https://www.paddlepaddle.org.cn/packages/nightly/cu123/
-                    ```
-
-                === "源码编译"
-
-                    ``` sh hl_lines="11 12"
-                    git clone https://github.com/PaddlePaddle/Paddle.git -b develop && cd Paddle/
-                    mkdir build && cd build
-
-                    cmake .. -DPY_VERSION=3.10 \
-                        -DPYTHON_EXECUTABLE=$(which python3) \
-                        -DWITH_GPU=ON \
-                        -DWITH_DISTRIBUTE=ON \
-                        -DWITH_TESTING=OFF \
-                        -DCMAKE_BUILD_TYPE=Release \
-                        -DPYTHON_INCLUDE_DIR=$(python3 -c "from distutils.sysconfig import get_python_inc; print(get_python_inc())") \
-                        -DPYTHON_LIBRARY=$(python3 -c "import sysconfig; print(sysconfig.get_config_var('LIBDIR'))")/libpython3.so \
-                        -DWITH_TENSORRT=ON \
-                        -DTENSORRT_ROOT=$TRT_PATH
-
-                    pip install python/dist/paddlepaddle_gpu-0.0.0-cp*
-                    ```
-
-            4. 运行 `aneurysm.py` 的推理功能，同时指定推理引擎为 TensorRT。
-
-                ``` sh
-                # 运行前需设置指定GPU，否则可能无法启动 TensorRT
-                export CUDA_VISIBLE_DEVICES=0
-
-                python aneurysm.py mode=infer \
-                    INFER.device=gpu \
-                    INFER.engine=tensorrt \
-                    INFER.min_subgraph_size=5
-                ```
-
-        === "使用 ONNX 推理"
-
-            ONNX 是微软开源的深度学习推理框架，PaddleScience 支持了 ONNX 推理功能。
-
-            首先按照 [1.2 模型导出](#12) 中的 "ONNX" 标签页将 `*.json` 和 `*.pdiparams` 转换为 `*.onnx` 文件，
-            然后根据硬件环境，安装 CPU 或 GPU 版的 onnxruntime：
-
-            ``` sh
-            pip install onnxruntime  # CPU
-            pip install onnxruntime-gpu  # GPU
-            ```
-
-            最后运行以下命令进行推理：
-
-            ``` sh
-            # CPU
-            python aneurysm.py mode=infer \
-                INFER.device=cpu \
-                INFER.engine=onnx
-
-            # GPU
-            python aneurysm.py mode=infer \
-                INFER.device=gpu \
-                INFER.engine=onnx
-            ```
-
-        === "使用 oneDNN 推理"
-
-            oneDNN 是英特尔推出的高性能推理引擎，适用于 CPU 推理加速，PaddleScience 支持了 oneDNN 推理功能。
-
-            运行以下命令进行推理：
-
-            ``` sh
-            python aneurysm.py mode=infer \
-                INFER.device=cpu \
-                INFER.engine=onednn
-            ```
-
-        !!! info "完整推理配置参数"
-
-            | 参数 | 默认值 | 说明 |
-            | :--- | :--- | :--- |
-            | `INFER.device` | `cpu` | 推理设备，目前支持 `cpu` 和 `gpu` |
-            | `INFER.engine` | `native` | 推理引擎，目前支持 `native`, `tensorrt`, `onnx` 和 `onednn` |
-            | `INFER.precision` | `fp32` | 推理精度，目前支持 `fp32`, `fp16` |
-            | `INFER.ir_optim` | `True` | 是否启用 IR 优化 |
-            | `INFER.min_subgraph_size` | `30` | TensorRT 中最小子图 size，当子图的 size 大于该值时，才会尝试对该子图使用 TensorRT 计算 |
-            | `INFER.gpu_mem` | `2000` | 初始显存大小 |
-            | `INFER.gpu_id` | `0` | GPU 逻辑设备号 |
-            | `INFER.max_batch_size` | `1024` | 推理时的最大 batch_size |
-            | `INFER.num_cpu_threads` | `10` | oneDNN 和 ONNX 在 CPU 推理时的线程数 |
-            | `INFER.batch_size` | `256` | 推理时的 batch_size |
-
-
-### 1.4 断点续训
+### 1.2 断点续训
 
 在模型的日常训练中，可能存在机器故障或者用户手动操作而中断训练的情况，针对这种情况 PaddleScience 提供了断点继续训练的功能，即在训练时默认会保存**最近一个训练完毕的 epoch** 对应的各种参数到以下 6 个文件中：
 
@@ -654,7 +311,7 @@ pip install hydra-core
 
     此处只需将路径填写到 "latest" 为止即可，不需要加上其后缀，程序会根据 "/path/to/latest"，自动补充不同文件对应的后缀名来加载 `latest.pdparams`、`latest.pdopt` 等文件。
 
-### 1.5 迁移学习
+### 1.3 迁移学习
 
 迁移学习是一种广泛使用、低成本提高模型精度的训练方式。在 PaddleScience 中，可以通过在 `model` 实例化完毕之后，手动为其载入预训练模型权重后开始微调训练；也可以调用 `Solver.finetune` 接口并指定 `pretrained_model_path` 参数，自动载入预训练模型权重并开始微调训练。
 
@@ -705,7 +362,7 @@ pip install hydra-core
 
     在迁移学习时，相对于完全随机初始化的参数而言，载入的预训练模型权重参数是一个较好的初始化状态，因此不需要使用太大的学习率，而可以将学习率适当调小 2~10 倍以获得更稳定的训练过程和更好的精度。
 
-### 1.6 模型评估
+### 1.4 模型评估
 
 当模型训练完毕之后，如果想手动对某一个模型权重文件，评估其在数据集上的精度，则可以选择下面的几种方式之一进行评估。
 
@@ -738,7 +395,7 @@ pip install hydra-core
     solver.eval()
     ```
 
-### 1.7 实验可视化
+### 1.5 实验可视化
 
 === "TensorBoardX"
 
@@ -888,6 +545,360 @@ pip install hydra-core
 
             否则默认单位为 wandb 自带的 `Step` (S大写) 字段，会导致显示步数比实际步数多几倍。
             ![wandb_step settings](../images/overview/wandb_step.JPG)
+
+### 1.6 模型导出
+
+=== "Paddle"
+
+    !!! warning
+
+        少数案例尚未支持导出功能，因此对应文档中未给出导出命令。
+
+    在训练完毕后，我们通常需要将模型导出为 `*.json`, `*.pdiparams`, `*.pdiparams.info` 三个文件，以便后续推理部署使用。以 [Aneurysm](./examples/aneurysm.md) 案例为例，导出模型的通用命令如下。
+
+    ``` sh
+    python aneurysm.py mode=export \
+        INFER.pretrained_model_path="https://paddle-org.bj.bcebos.com/paddlescience/models/aneurysm/aneurysm_pretrained.pdparams"
+    ```
+
+    !!! tip
+
+        由于支持模型导出的案例的 YAML 文件已经将 `INFER.pretrained_model_path` 的默认值设置为官方提供的预训练模型地址，因此导出官方提供的预训练模型时可以在命令行中省略 `INFER.pretrained_model_path=...` 参数。
+
+    根据终端输出信息，导出的模型会被保存在执行导出命令所在目录的相对路径：`./inference/` 文件夹下，如下所示。
+
+    ``` log
+    ...
+    ppsci MESSAGE: Inference model has been exported to: ./inference/aneurysm, including *.json, *.pdiparams files.
+    ```
+
+    ``` sh
+    ./inference/
+    ├── aneurysm.json
+    ├── aneurysm.pdiparams.info
+    ```
+
+    !!! Warning
+
+        在 Paddle 3.0 及之后的版本中，PIR 被设置为默认的静态图执行模式，因此 `*.pdmodel` 格式的文件被移除，改由 `*.json` 文件代替。
+        为此 PaddleScience 进行了适配([deploy/python_infer/base.py](https://github.com/PaddlePaddle/PaddleScience/blob/develop/deploy/python_infer/base.py#L105-L107))，用户无需关心后缀格式，会根据 Paddle 版本是否支持 PIR，在加载上述文件时，自动替换为正确的后缀名。
+
+=== "ONNX"
+
+    在导出 ONNX 推理模型前，需要先完成 Paddle 推理模型导出的步骤，得到`inference/aneurysm.json`和`inference/aneurysm.pdiparams`。
+
+    接着安装 `paddle2onnx>=2.0.0`。
+
+    > 更多详细使用方式请参考 [**paddle2onnx 官方文档**](https://github.com/PaddlePaddle/Paddle2ONNX)。
+
+    ``` sh
+    pip install "paddle2onnx>=2.0.0"
+    ```
+
+    以 aneurysm 案例为例，介绍命令行直接导出和 PaddleScience 导出两种方式。
+
+    === "命令行导出"
+
+        ``` sh
+        paddle2onnx \
+            --model_dir=./inference/ \
+            --model_filename=aneurysm.json \
+            --params_filename=aneurysm.pdiparams \
+            --save_file=./inference/aneurysm.onnx \
+            --opset_version=19 \
+            --enable_onnx_checker=True
+        ```
+
+        若导出成功，输出信息如下所示。
+
+        ``` log
+        [Paddle2ONNX] Start to parse PaddlePaddle model...
+        [Paddle2ONNX] Model file path: ./inference/aneurysm.json
+        [Paddle2ONNX] Parameters file path: ./inference/aneurysm.pdiparams
+        [Paddle2ONNX] Start to parsing Paddle model saved in pir program format...
+        [Paddle2ONNX] Start to parsing Paddle Pir model...
+        [Paddle2ONNX] PIR Program:
+        ...
+
+        [Paddle2ONNX] Load PaddlePaddle pir model successfully
+        [Paddle2ONNX] Start getting paramas value name from pir::program
+        ...
+        [Paddle2ONNX] Construct operation : builtin_split
+        [Paddle2ONNX] PaddlePaddle model is exported as ONNX format now.
+        ```
+
+    === "PaddleScience 导出"
+
+        在 aneurysm.py 中的`export`函数中，将`with_onnx`参数改为`True`，
+
+        ``` py hl_lines="16"
+        --8<--
+        examples/aneurysm/aneurysm.py:321:335
+        --8<--
+            solver.export(input_spec, cfg.INFER.export_path, with_onnx=True)
+        ```
+
+        然后执行模型导出命令。
+
+        ``` sh
+        python aneurysm.py mode=export
+        ```
+
+        若导出成功，输出信息如下所示。
+
+        ``` log
+        ppsci MESSAGE: Found /root/.paddlesci/weights/aneurysm_pretrained.pdparams already in /root/.paddlesci/weights, skip downloading.
+        ppsci MESSAGE: Finish loading pretrained model from: /root/.paddlesci/weights/aneurysm_pretrained.pdparams
+        ppsci INFO: Using paddlepaddle 3.0.0 on device Place(gpu:0)
+        ppsci MESSAGE: Set to_static=False for computational optimization.
+        .venv/lib/python3.12/site-packages/paddle/jit/api.py:662: UserWarning: Found 'dict' in given outputs, the values will be returned in a sequence sorted in lexicographical order by their keys.
+        warnings.warn(
+        ppsci MESSAGE: Inference model has been exported to: ./inference/aneurysm, including *.json, *.pdiparams files.
+        [Paddle2ONNX] Start to parse PaddlePaddle model...
+        [Paddle2ONNX] Model file path: ./inference/aneurysm.json
+        [Paddle2ONNX] Parameters file path: ./inference/aneurysm.pdiparams
+        [Paddle2ONNX] Start to parsing Paddle model saved in pir program format...
+        [Paddle2ONNX] Start to parsing Paddle Pir model...
+        [Paddle2ONNX] PIR Program:
+        ...
+
+        [Paddle2ONNX] Load PaddlePaddle pir model successfully
+        [Paddle2ONNX] Start getting paramas value name from pir::program
+        [Paddle2ONNX] Getting paramas value name from pir::program successfully
+        ...
+        [Paddle2ONNX] PaddlePaddle model is exported as ONNX format now.
+        ppsci MESSAGE: ONNX model has been exported to: ./inference/aneurysm.onnx
+        ```
+
+### 1.7 模型推理
+
+=== "动态图推理"
+
+    若需使用训练完毕保存或下载得到的模型文件 `*.pdparams` 直接进行推理（预测），可以参考以下代码示例。
+
+    1. 加载 `*.pdparams` 文件内的参数到模型中
+
+        ``` py hl_lines="9 10"
+        import ppsci
+        import numpy as np
+
+        # 实例化一个输入为 (x,y,z) 三个维度上的坐标，输出为 (u,v,w) 三个维度上的速度的 model
+        model = ppsci.arch.MLP(("x", "y", "z"), ("u", "v", "w"), 5, 64, "tanh")
+
+        # 用该模型及其对应的预训练模型路径(或下载地址 url)两个参数初始化 solver
+        solver = ppsci.solver.Solver(
+            model=model,
+            pretrained_model_path="/path/to/pretrained.pdparams",
+        )
+        # 在 Solver(...) 中会自动从给定的 pretrained_model_path 加载(下载)参数并赋值给 model 的对应参数
+        ```
+
+    2. 准备好用于预测的输入数据，并以字典 `dict` 的方式传递给 `solver.predict`。
+
+        ``` py hl_lines="12 13 14 15 16"
+        N = 100 # 假设要预测100个样本的结果
+        x = np.random.randn(N, 1) # 输入数据x
+        y = np.random.randn(N, 1) # 输入数据y
+        z = np.random.randn(N, 1) # 输入数据z
+
+        input_dict = {
+            "x": x,
+            "y": y,
+            "z": z,
+        }
+
+        output_dict = solver.predict(
+            input_dict,
+            batch_size=32, # 推理时的 batch_size
+            return_numpy=True, # 返回结果是否转换为 numpy
+        )
+
+        # output_dict 预测结果同样以字典的形式保存在 output_dict 中，其具体内容如下
+        for k, v in output_dict.items():
+            print(f"{k} {v.shape}")
+        # "u": (100, 1)
+        # "v": (100, 1)
+        # "w": (100, 1)
+        ```
+
+=== "静态图推理"
+
+    > Paddle Inference 是飞桨的静态图原生推理库，相比 "动态图推理" 标签页具有更快的推理速度，适合不同平台不同应用场景的快速部署，详细信息可参考: [Paddle Inference 文档](https://paddle-inference.readthedocs.io/en/latest/index.html)。
+
+    !!! warning
+
+        少数案例尚未支持导出、推理功能，因此对应文档中未给出导出、推理命令。
+
+    首先需参考 [1.6 模型导出](#16) 章节，从 `*.pdparams` 文件导出 `*.json`, `*.pdiparams` 两个文件。
+
+    以 [Aneurysm](./examples/aneurysm.md) 案例为例，假设导出后的模型文件以 `./inference/aneurysm.*` 的形式保存，则推理代码示例如下。
+
+    ``` sh
+    # linux
+    wget -c https://paddle-org.bj.bcebos.com/paddlescience/datasets/aneurysm/aneurysm_dataset.tar
+    # windows
+    # curl https://paddle-org.bj.bcebos.com/paddlescience/datasets/aneurysm/aneurysm_dataset.tar -o aneurysm_dataset.tar
+    # unzip it
+    tar -xvf aneurysm_dataset.tar
+    python aneurysm.py mode=infer
+    ```
+
+    输出信息如下：
+
+    ``` log
+    ...
+    ...
+    ppsci INFO: Predicting batch 2880/2894
+    ppsci INFO: Predicting batch 2894/2894
+    ppsci MESSAGE: Visualization result is saved to: ./aneurysm_pred.vtu
+    ```
+
+    ???+ example "终端演示：模型导出与静态图推理"
+
+        <div class="asciinema-cast" data-cast="export_infer.cast" data-poster="npt:0:24"></div>
+
+    ??? note "使用不同的推理配置"
+
+        PaddleScience 提供了多种推理配置组合，可通过命令行进行组合，目前支持的推理配置如下：
+
+        |  | Native | ONNX | TensorRT | macaRT | oneDNN |
+        | :--- | :--- | :--- | :--- | :--- | :--- |
+        | Intel(CPU) | ✅ | ✅ | / | / | ✅ |
+        | NVIDIA | ✅ | ✅ | ✅ | / | / |
+        | MetaX | ✅ | ✅ | / | ✅ | / |
+
+        接下来以 aneurysm 案例和 Linux x86_64 + TensorRT 8.6 GA + CUDA 11.6 软硬件环境为例，介绍如何使用不同的推理配置。
+
+        === "使用 Paddle 原生推理"
+
+            Paddle 提供了原生推理功能，支持 CPU 和 GPU。
+
+            运行以下命令进行推理：
+
+            ``` sh
+            # CPU
+            python aneurysm.py mode=infer \
+                INFER.device=cpu \
+                INFER.engine=native
+
+            # GPU
+            python aneurysm.py mode=infer \
+                INFER.device=gpu \
+                INFER.engine=native
+            ```
+
+        === "使用 TensorRT 推理"
+
+            TensorRT 是英伟达推出的高性能推理引擎，适用于 GPU 推理加速，PaddleScience 支持了 TensorRT 推理功能。
+
+            1. 根据你的软硬件环境，下载并解压对应的 TensorRT 推理库压缩包(.tar 文件)：<https://developer.nvidia.com/tensorrt#>。
+            **推荐使用 TensorRT 8.x、7.x 等较新的版本**。
+
+            2. 在解压完毕的文件中，找到 `libnvinfer.so` 文件所在的目录，将其加入到 `LD_LIBRARY_PATH` 环境变量中。
+
+                ``` sh
+                TRT_PATH=/PATH/TO/TensorRT-8.6.1.6
+                find $TRT_PATH -name libnvinfer.so
+
+                # /PATH/TO/TensorRT-8.6.1.6/targets/x86_64-linux-gnu/lib/libnvinfer.so   <---- use this path
+                export LD_LIBRARY_PATH=/PATH/TO/TensorRT-8.6.1.6/targets/x86_64-linux-gnu/lib/:$LD_LIBRARY_PATH
+                ```
+
+            3. [可选] 确保安装了带有 TensorRT 推理功能的 PaddlePaddle。
+
+                === "pip 安装"
+
+                    ``` sh
+                    # cuda 11.8
+                    pip install --pre paddlepaddle-gpu -i https://www.paddlepaddle.org.cn/packages/nightly/cu118/
+                    # cuda 12.3
+                    pip install --pre paddlepaddle-gpu -i https://www.paddlepaddle.org.cn/packages/nightly/cu123/
+                    ```
+
+                === "源码编译"
+
+                    ``` sh hl_lines="11 12"
+                    git clone https://github.com/PaddlePaddle/Paddle.git -b develop && cd Paddle/
+                    mkdir build && cd build
+
+                    cmake .. -DPY_VERSION=3.12 \
+                        -DPYTHON_EXECUTABLE=$(which python3) \
+                        -DWITH_GPU=ON \
+                        -DWITH_DISTRIBUTE=ON \
+                        -DWITH_TESTING=OFF \
+                        -DCMAKE_BUILD_TYPE=Release \
+                        -DPYTHON_INCLUDE_DIR=$(python3 -c "import sysconfig; print(sysconfig.get_path('include'))") \
+                        -DPYTHON_LIBRARY=$(python3 -c "import sysconfig; print(sysconfig.get_config_var('LIBDIR'))")/libpython3.so \
+                        -DWITH_TENSORRT=ON \
+                        -DTENSORRT_ROOT=$TRT_PATH
+
+                    pip install python/dist/paddlepaddle_gpu-0.0.0-cp*
+                    ```
+
+            4. 运行 `aneurysm.py` 的推理功能，同时指定推理引擎为 TensorRT。
+
+                ``` sh
+                # 运行前需设置指定GPU，否则可能无法启动 TensorRT
+                export CUDA_VISIBLE_DEVICES=0
+
+                python aneurysm.py mode=infer \
+                    INFER.device=gpu \
+                    INFER.engine=tensorrt \
+                    INFER.min_subgraph_size=5
+                ```
+
+        === "使用 ONNX 推理"
+
+            ONNX 是微软开源的深度学习推理框架，PaddleScience 支持了 ONNX 推理功能。
+
+            首先按照 [1.6 模型导出](#16) 中的 "ONNX" 标签页将 `*.json` 和 `*.pdiparams` 转换为 `*.onnx` 文件，
+            然后根据硬件环境，安装 CPU 或 GPU 版的 onnxruntime：
+
+            ``` sh
+            pip install onnxruntime  # CPU
+            pip install onnxruntime-gpu  # GPU
+            ```
+
+            最后运行以下命令进行推理：
+
+            ``` sh
+            # CPU
+            python aneurysm.py mode=infer \
+                INFER.device=cpu \
+                INFER.engine=onnx
+
+            # GPU
+            python aneurysm.py mode=infer \
+                INFER.device=gpu \
+                INFER.engine=onnx
+            ```
+
+        === "使用 oneDNN 推理"
+
+            oneDNN 是英特尔推出的高性能推理引擎，适用于 CPU 推理加速，PaddleScience 支持了 oneDNN 推理功能。
+
+            运行以下命令进行推理：
+
+            ``` sh
+            python aneurysm.py mode=infer \
+                INFER.device=cpu \
+                INFER.engine=onednn
+            ```
+
+        !!! info "完整推理配置参数"
+
+            | 参数 | 默认值 | 说明 |
+            | :--- | :--- | :--- |
+            | `INFER.device` | `cpu` | 推理设备，目前支持 `cpu` 和 `gpu` |
+            | `INFER.engine` | `native` | 推理引擎，目前支持 `native`, `tensorrt`, `onnx` 和 `onednn` |
+            | `INFER.precision` | `fp32` | 推理精度，目前支持 `fp32`, `fp16` |
+            | `INFER.ir_optim` | `True` | 是否启用 IR 优化 |
+            | `INFER.min_subgraph_size` | `30` | TensorRT 中最小子图 size，当子图的 size 大于该值时，才会尝试对该子图使用 TensorRT 计算 |
+            | `INFER.gpu_mem` | `2000` | 初始显存大小 |
+            | `INFER.gpu_id` | `0` | GPU 逻辑设备号 |
+            | `INFER.max_batch_size` | `1024` | 推理时的最大 batch_size |
+            | `INFER.num_cpu_threads` | `10` | oneDNN 和 ONNX 在 CPU 推理时的线程数 |
+            | `INFER.batch_size` | `256` | 推理时的 batch_size |
 
 ## 2. 进阶功能
 
@@ -1084,7 +1095,7 @@ PaddleScience 提供多种可单独开启也可叠加使用的训练加速方式
 
     !!! warning "实验性功能"
 
-        `cinn` 仍属于实验性功能。大多数通过 Hydra 接收 `cfg` 的案例已经可以直接在命令行切换，但不同模型、算子和 Paddle 版本的可编译能力并不完全一致。使用前应先与动态图结果比较 loss 和最终指标。
+        `cinn` 仍属于实验性功能。开启 `cinn` 后，实际执行的算子会因图转换和融合而变化，可能影响最终收敛精度。请先与动态图对比 loss 和评估指标，按可接受的精度差异决定是否开启。不同模型、算子和 Paddle 版本的可编译能力并不一致；若模型编译报错导致无法运行，请不要使用 `cinn`。
 
     PaddleScience 的 `Solver` 支持通过配置开启 Paddle JIT 静态图和 CINN 整图编译：
 
@@ -1166,7 +1177,7 @@ PaddleScience 提供多种可单独开启也可叠加使用的训练加速方式
 
     !!! warning "实验性功能"
 
-        `jet` 是实验性功能，默认关闭。开启后请先对比几百步的 loss 和最终指标，确认与默认的反向微分一致后再长时间训练。
+        `jet` 是实验性功能，默认关闭。根据 jet 的前向微分原理，仅建议在方程前向微分最高阶数 >= 3 时开启。该阶数指模型输出对输入坐标求导的阶数，不含 loss 对参数的反向求导。最高阶数小于 3 时，运行时会自动回退为反向微分（等效于 `jet=0`）。开启后请先对比几百步的 loss 和评估指标，确认一致后再长时间训练。
 
     PINN 的高阶导数默认通过多次嵌套 `paddle.grad` 计算，每求一阶都要在上一阶的反向图上再做一次反向，阶数越高，计算图越大。PaddleScience 实验性地支持了基于 jet（Taylor-mode）的前向微分：模型输出对输入坐标的各阶导数，包括纯导数（如 `u__x__x__x__x`）和混合偏导（如 `u__x__x__y__y`），可以在一次前向中全部算出，对参数的梯度仍走反向。
 
@@ -1234,7 +1245,7 @@ PaddleScience 提供多种可单独开启也可叠加使用的训练加速方式
 
     !!! warning "实验性功能"
 
-        `cuda_graph` 是实验性功能，默认关闭，只能通过配置字典或命令行设置，不能作为 `Solver.__init__` 的参数传入。开启后请先对比 loss 和最终指标，确认与未开启时一致后再长时间训练。
+        `cuda_graph` 属于实验性功能，默认关闭，只能通过配置字典或命令行设置，不能传入 `Solver.__init__`。在几种加速方式中，`cuda_graph` 的稳定性与可用性最高；只要运行不报错，就建议开启。开启后可先对比少量步数的 loss 和评估指标，确认一致后再长时间训练。
 
     PINN 的单步训练通常由大量小算子组成，每个算子都要单独启动 kernel，一次迭代的 CPU 侧调度开销常常与 GPU 实际计算时间相当。CUDA Graph 把一次训练步（所有约束的前向、损失聚合、反向）捕获成一张图，之后每次迭代只重放这张图，从而消除这部分调度开销。
 
@@ -1266,6 +1277,10 @@ PaddleScience 提供多种可单独开启也可叠加使用的训练加速方式
     | `cinn=1 jet=1 cuda_graph=1` | 0.47 ms | **25.79x** | 25.67 s（含编译） | 10 s | 0.00029 | 0.00339 |
 
     单步耗时取首个 iter 之后全部训练日志的 `batch_cost` 中位数，训练阶段总耗时为从第一条到最后一条训练日志的墙钟时间。
+
+    ???+ example "终端演示：动态图与 cinn + jet + CUDA Graph 对比"
+
+        <div class="asciinema-cast" data-cast="train_accel_gpinn.cast" data-speed="1.5" data-poster="npt:0:39"></div>
 
     从中可以看到：
 
@@ -1454,7 +1469,7 @@ for epoch_id in range(1, num_epochs + 1):
     # train one epoch...
     _invoke_callbacks_on_epoch_begin() # 此处按注册顺序, 自动调用通过 register_callback_on_epoch_begin 注册的回调函数
 
-    for iter_id in range(1, num_iters + 1)
+    for iter_id in range(1, num_iters + 1):
         _invoke_callbacks_on_iter_begin() # 此处按注册顺序, 自动调用通过 register_callback_on_iter_begin 注册的回调函数
         # train one iteration...
         _invoke_callbacks_on_iter_end() # 此处按注册顺序, 自动调用通过 register_callback_on_iter_end 注册的回调函数
@@ -1529,6 +1544,10 @@ solver.register_callback_on_iter_begin(show_learnable_params)
             ...
         ```
 
+        ???+ example "终端演示：Nsight Systems 性能分析"
+
+            <div class="asciinema-cast" data-cast="nsys_profile.cast" data-poster="npt:0:11"></div>
+
 === "Paddle Profiler"
 
     1. 设置环境变量 `PROFILER=1` 并运行程序
@@ -1544,3 +1563,7 @@ solver.register_callback_on_iter_begin(show_learnable_params)
     3. 查看分析结果
 
         使用 Perfetto 打开 trace 文件：访问 <https://ui.perfetto.dev/>，点击 Open trace file 选择导出的 `.paddle_trace.json` 文件。
+
+    ???+ example "终端演示：Paddle Profiler 性能分析"
+
+        <div class="asciinema-cast" data-cast="paddle_profiler.cast" data-poster="npt:0:12"></div>
