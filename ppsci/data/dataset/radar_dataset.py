@@ -85,7 +85,7 @@ class RadarDataset(io.Dataset):
         self.dataset_path = dataset_path
         self.data_type = data_type
 
-        self.weight_dict = {} if weight_dict is None else weight_dict
+        self.weight_dict = {}
         if weight_dict is not None:
             self.weight_dict = {key: 1.0 for key in self.label_keys}
             self.weight_dict.update(weight_dict)

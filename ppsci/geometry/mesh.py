@@ -1308,7 +1308,7 @@ class SDFMesh(geometry.Geometry):
     ) -> "SDFMesh":
         """Instantiate SDFMesh from a mesh file (STL, OBJ, PLY, OFF, VTK, MSH, etc.).
 
-        Uses `meshio` when installed and falls back to `numpy-stl` for `.stl` files.
+        Uses `meshio` to load the mesh file.
 
         Args:
             mesh_file (str): Path to triangle or quad surface mesh file.
@@ -1320,40 +1320,29 @@ class SDFMesh(geometry.Geometry):
         Returns:
             SDFMesh: Instantiated `ppsci.geometry.SDFMesh` object.
         """
-        if checker.is_installed("meshio"):
-            import meshio
+        import meshio
 
-            loaded = meshio.read(mesh_file)
-            pts = np.asarray(loaded.points, dtype=np.float64)
-            if pts.ndim != 2 or pts.shape[1] != 3:
-                raise ValueError(
-                    f"Mesh file {mesh_file!r} must have 3D vertices, got {pts.shape}"
-                )
-            tri_blocks = []
-            for block in loaded.cells:
-                if block.type == "triangle" and len(block.data) > 0:
-                    tri_blocks.append(np.asarray(block.data, dtype=np.int64))
-                elif block.type == "quad" and len(block.data) > 0:
-                    q = np.asarray(block.data, dtype=np.int64)
-                    tri_blocks.append(q[:, [0, 1, 2]])
-                    tri_blocks.append(q[:, [0, 2, 3]])
-            if not tri_blocks:
-                raise ValueError(
-                    f"No triangle or quad surface cells found in mesh file: {mesh_file}"
-                )
-            faces = np.concatenate(tri_blocks, axis=0)
-            vectors = pts[faces]
-            return cls(vectors, crease_angle=crease_angle, sign_mode=sign_mode)
-
-        if str(mesh_file).lower().endswith(".stl"):
-            return cls.from_stl(
-                mesh_file, crease_angle=crease_angle, sign_mode=sign_mode
+        loaded = meshio.read(mesh_file)
+        pts = np.asarray(loaded.points, dtype=np.float64)
+        if pts.ndim != 2 or pts.shape[1] != 3:
+            raise ValueError(
+                f"Mesh file {mesh_file!r} must have 3D vertices, got {pts.shape}"
             )
-
-        raise ImportError(
-            "Could not import meshio python package to load non-STL mesh files. "
-            "Please install meshio with: pip install meshio"
-        )
+        tri_blocks = []
+        for block in loaded.cells:
+            if block.type == "triangle" and len(block.data) > 0:
+                tri_blocks.append(np.asarray(block.data, dtype=np.int64))
+            elif block.type == "quad" and len(block.data) > 0:
+                q = np.asarray(block.data, dtype=np.int64)
+                tri_blocks.append(q[:, [0, 1, 2]])
+                tri_blocks.append(q[:, [0, 2, 3]])
+        if not tri_blocks:
+            raise ValueError(
+                f"No triangle or quad surface cells found in mesh file: {mesh_file}"
+            )
+        faces = np.concatenate(tri_blocks, axis=0)
+        vectors = pts[faces]
+        return cls(vectors, crease_angle=crease_angle, sign_mode=sign_mode)
 
     def _finite_diff_f64(
         self, pts_f64: np.ndarray, epsilon: Optional[float] = None

@@ -153,8 +153,8 @@ def get_activation(act_name: str) -> Callable:
         raise ValueError(f"act_name({act_name}) not found in act_func_dict")
 
     act_layer = act_func_dict[act_name.lower()]
-    if isinstance(act_layer, type) and act_name.lower() != "stan":
-        # Is a activation class but not a instance of it, instantiate manually(except for 'Stan')
+    if act_name.lower() != "stan":
+        # Instantiate the activation class (except 'Stan', which requires out_features).
         return act_layer()
 
     return act_layer

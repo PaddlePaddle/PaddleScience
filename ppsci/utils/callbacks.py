@@ -13,7 +13,6 @@
 # limitations under the License.
 
 import importlib.util
-import inspect
 import os
 import sys
 import traceback
@@ -23,6 +22,7 @@ from typing import Any
 from hydra.core.hydra_config import HydraConfig
 from hydra.experimental.callback import Callback
 from omegaconf import DictConfig
+from pydantic import ValidationError
 
 from ppsci.utils import config as config_module
 from ppsci.utils import logger
@@ -83,16 +83,6 @@ class InitCallback(Callback):
             config.hydra.overrides.task.append("TRAIN.checkpoint_path=${ckpt}")
 
     def on_job_start(self, config: DictConfig, **kwargs: Any) -> None:
-        if importlib.util.find_spec("pydantic") is not None:
-            from pydantic import ValidationError
-        else:
-            logger.error(
-                f"ModuleNotFoundError at {__file__}:{inspect.currentframe().f_lineno}\n"
-                "Please install pydantic with `pip install pydantic` when set callbacks"
-                " in your config yaml."
-            )
-            sys.exit(RUNTIME_EXIT_CODE)
-
         # check given cfg using pre-defined pydantic schema in 'SolverConfig',
         # error(s) will be printed and exit program if any checking failed at this step
         try:

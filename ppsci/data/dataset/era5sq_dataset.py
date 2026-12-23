@@ -87,7 +87,7 @@ class ERA5SQDataset(io.Dataset):
         with xr.open_dataset(std_file_path) as std_ds:
             self.std = std_ds["std"].values.reshape(-1, 1, 1)
 
-        self.weight_dict = {} if weight_dict is None else weight_dict
+        self.weight_dict = {}
         if weight_dict is not None:
             self.weight_dict = {key: 1.0 for key in self.label_keys}
             self.weight_dict.update(weight_dict)

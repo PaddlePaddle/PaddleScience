@@ -19,11 +19,7 @@ from typing import Dict
 from typing import Optional
 from typing import Tuple
 
-try:
-    import h5py
-except ModuleNotFoundError:
-    pass
-
+import h5py
 import numpy as np
 import paddle
 from paddle import io
@@ -77,7 +73,7 @@ class ERA5Dataset(io.Dataset):
         self.label_keys = label_keys
         self.precip_file_path = precip_file_path
 
-        self.weight_dict = {} if weight_dict is None else weight_dict
+        self.weight_dict = {}
         if weight_dict is not None:
             self.weight_dict = {key: 1.0 for key in self.label_keys}
             self.weight_dict.update(weight_dict)
@@ -197,7 +193,7 @@ class ERA5SampledDataset(io.Dataset):
         self.input_keys = input_keys
         self.label_keys = label_keys
 
-        self.weight_dict = {} if weight_dict is None else weight_dict
+        self.weight_dict = {}
         if weight_dict is not None:
             self.weight_dict = {key: 1.0 for key in self.label_keys}
             self.weight_dict.update(weight_dict)

@@ -452,7 +452,7 @@ def linear_init_(module: nn.Layer) -> None:
     kaiming_uniform_(module.weight, a=math.sqrt(5), reverse=True)
     if module.bias is not None:
         fan_in, _ = _calculate_fan_in_and_fan_out(module.weight, reverse=True)
-        bound = 1 / math.sqrt(fan_in) if fan_in > 0 else 0
+        bound = 1 / math.sqrt(fan_in)
         uniform_(module.bias, -bound, bound)
 
 
@@ -471,9 +471,8 @@ def conv_init_(module: nn.Layer) -> None:
     kaiming_uniform_(module.weight, a=math.sqrt(5))
     if module.bias is not None:
         fan_in, _ = _calculate_fan_in_and_fan_out(module.weight, reverse=False)
-        if fan_in != 0:
-            bound = 1 / math.sqrt(fan_in)
-            uniform_(module.bias, -bound, bound)
+        bound = 1 / math.sqrt(fan_in)
+        uniform_(module.bias, -bound, bound)
 
 
 def glorot_normal_(tensor: paddle.Tensor) -> paddle.Tensor:

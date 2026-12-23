@@ -173,7 +173,6 @@ class CausalMSELoss(base.Loss):
             weight_t = paddle.exp(
                 -self.tol * (self.acc_mat @ loss_t.mean(-1, keepdim=True))
             )  # [nt, nt] x [nt, 1] ==> [nt, 1]
-            assert weight_t.shape[0] == self.n_chunks
             loss = loss_t * weight_t.detach()
 
             if self.reduction == "sum":
@@ -255,10 +254,6 @@ class MSELossWithL2Decay(MSELoss):
         regularization_dict: Optional[Dict[str, float]] = None,
         weight: Optional[Union[float, Dict[str, float]]] = None,
     ):
-        if reduction not in ["mean", "sum"]:
-            raise ValueError(
-                f"reduction should be 'mean' or 'sum', but got {reduction}"
-            )
         super().__init__(reduction, weight)
         self.regularization_dict = regularization_dict
 

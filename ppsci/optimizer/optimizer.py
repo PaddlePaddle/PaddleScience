@@ -181,19 +181,10 @@ class Momentum:
             momentum=self.momentum,
             weight_decay=self.weight_decay,
             grad_clip=self.grad_clip,
-            use_nesterov=self.use_nesterov,
             parameters=parameters,
+            use_nesterov=self.use_nesterov,
+            use_multi_tensor=True,
         )
-        if hasattr(opt, "_use_multi_tensor"):
-            opt = optim.Momentum(
-                learning_rate=self.learning_rate,
-                momentum=self.momentum,
-                weight_decay=self.weight_decay,
-                grad_clip=self.grad_clip,
-                parameters=parameters,
-                use_nesterov=self.use_nesterov,
-                use_multi_tensor=True,
-            )
         return opt
 
 

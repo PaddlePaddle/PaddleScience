@@ -1160,9 +1160,6 @@ def lambdify(
                 create_graph=create_graph,
                 retain_graph=retain_graph,
             )
-            assert isinstance(
-                fused_node_seq, list
-            ), "'fused_node_seq' should be list of 'FusedDerivativeNode'"
             gid0, nid0 = candidate_pos[0]
             logger.debug(
                 f"Fused {len(candidate_pos)} derivatives nodes: "
@@ -1172,7 +1169,6 @@ def lambdify(
 
             # mark merged node
             for i, (gid, nid) in enumerate(candidate_pos):
-                assert isinstance(callable_nodes_group[gid][nid], DerivativeNode)
                 callable_nodes_group[gid][nid].merged = True
 
             # replace first mergeable node with fused node sequence(packed in list)
@@ -1197,14 +1193,8 @@ def lambdify(
                         callable_nodes_group[i][j], (Node, FusedDerivativeNode)
                     ):
                         tmp.append(callable_nodes_group[i][j])
-                    elif isinstance(callable_nodes_group[i][j], list) and isinstance(
-                        callable_nodes_group[i][j][0], FusedDerivativeNode
-                    ):
+                    elif isinstance(callable_nodes_group[i][j], list):
                         tmp.extend(callable_nodes_group[i][j])
-                    else:
-                        assert (
-                            callable_nodes_group[i][j] is None
-                        ), f"Unexpected element: {callable_nodes_group[i][j]}"
                 callable_nodes_group[i] = tmp
         else:
             # exit while loop if no more fused

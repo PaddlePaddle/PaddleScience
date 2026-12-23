@@ -53,10 +53,6 @@ from typing import Tuple
 
 _LOGGER = logging.getLogger(__name__)
 
-# Placeholder for future upstream version/commit check once fixes are merged
-# into upstream Paddle. Kept as None so patches always apply for now.
-_UPSTREAM_FIXED_COMMIT: Optional[str] = None
-
 # Sentinel attribute stored on paddle.framework.core so idempotency and
 # dispatcher registries remain intact even if this module is reloaded.
 _STATE_ATTR = "_ppsci_paddle_patch_state"
@@ -100,13 +96,6 @@ def _get_state() -> Dict[str, Any]:
         }
         setattr(core, _STATE_ATTR, state)
     return state
-
-
-def _should_skip_for_upstream() -> bool:
-    """Return True if upstream Paddle already contains these fixes."""
-    if not _UPSTREAM_FIXED_COMMIT:
-        return False
-    return False
 
 
 def _is_enabled_by_env() -> bool:
@@ -453,7 +442,7 @@ def apply_silu_grad_patch() -> bool:
     """
     paddle, F, _, core = _paddle_mods()
     state = _get_state()
-    if "silu_grad" in state["applied"] or _should_skip_for_upstream():
+    if "silu_grad" in state["applied"]:
         return False
 
     _install_vjp_dispatcher()
@@ -697,7 +686,7 @@ def apply_p_norm_patch() -> bool:
     """
     paddle, _, _, core = _paddle_mods()
     state = _get_state()
-    if "p_norm" in state["applied"] or _should_skip_for_upstream():
+    if "p_norm" in state["applied"]:
         return False
 
     _install_fwd_decomp_dispatcher()
@@ -814,7 +803,7 @@ def apply_sum_grad_patch() -> bool:
     """
     paddle, _, _, core = _paddle_mods()
     state = _get_state()
-    if "sum_grad" in state["applied"] or _should_skip_for_upstream():
+    if "sum_grad" in state["applied"]:
         return False
 
     _install_vjp_dispatcher()
@@ -905,7 +894,7 @@ def apply_reduce_as_grad_patch() -> bool:
       to x.shape.
     """
     state = _get_state()
-    if "reduce_as_grad" in state["applied"] or _should_skip_for_upstream():
+    if "reduce_as_grad" in state["applied"]:
         return False
 
     _install_vjp_dispatcher()
@@ -1024,7 +1013,7 @@ def apply_matmul_grad_patch() -> bool:
     """
     paddle, _, _, _ = _paddle_mods()
     state = _get_state()
-    if "matmul_grad" in state["applied"] or _should_skip_for_upstream():
+    if "matmul_grad" in state["applied"]:
         return False
 
     def _wrap_matmul(orig_matmul: Callable[..., Any]) -> Callable[..., Any]:
@@ -1218,7 +1207,7 @@ def apply_slice_grad_patch() -> bool:
       when slicing a dynamic axis), and skips all-zero padding.
     """
     state = _get_state()
-    if "slice_grad" in state["applied"] or _should_skip_for_upstream():
+    if "slice_grad" in state["applied"]:
         return False
 
     _install_vjp_dispatcher()
@@ -1244,7 +1233,7 @@ def apply_linear_double_grad_patch() -> bool:
     """
     paddle, _, _, _ = _paddle_mods()
     state = _get_state()
-    if "linear_double_grad" in state["applied"] or _should_skip_for_upstream():
+    if "linear_double_grad" in state["applied"]:
         return False
 
     def _wrap_linear_v2(orig_linear_v2: Callable[..., Any]) -> Callable[..., Any]:
@@ -1977,7 +1966,7 @@ def apply_silu_double_grad_patch() -> bool:
     """
     paddle, _, _, _ = _paddle_mods()
     state = _get_state()
-    if "silu_double_grad" in state["applied"] or _should_skip_for_upstream():
+    if "silu_double_grad" in state["applied"]:
         return False
 
     spec = _resolve_silu_double_grad_build_spec(paddle)
@@ -2172,7 +2161,7 @@ def apply_square_pow_patch() -> bool:
       directly without emitting pow(x, 1) or pow(x, -1).
     """
     state = _get_state()
-    if "square_pow" in state["applied"] or _should_skip_for_upstream():
+    if "square_pow" in state["applied"]:
         return False
 
     _install_fwd_decomp_dispatcher()
@@ -2200,7 +2189,7 @@ def apply_mse_loss_patch() -> bool:
     """
     paddle, F, _, _ = _paddle_mods()
     state = _get_state()
-    if "mse_loss" in state["applied"] or _should_skip_for_upstream():
+    if "mse_loss" in state["applied"]:
         return False
 
     from paddle.base.data_feeder import check_variable_and_dtype

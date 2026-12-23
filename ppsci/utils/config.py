@@ -366,19 +366,6 @@ class SolverConfig(BaseModel):
             raise ValueError(f"'seed' should be a non-negative integer, but got {v}")
         return v
 
-    @field_validator("use_wandb")
-    def use_wandb_check(cls, v, info: ValidationInfo):
-        if (
-            v
-            and "wandb_config" in info.data
-            and not isinstance(info.data["wandb_config"], dict)
-        ):
-            raise ValueError(
-                "'wandb_config' should be a dict when 'use_wandb' is True, "
-                f"but got {info.data['wandb_config'].__class__.__name__}"
-            )
-        return v
-
 
 _EXCLUDE_KEYS_DEFAULT = [
     "mode",
@@ -455,8 +442,8 @@ def path_aliases_in_overrides(overrides) -> set:
     for override in overrides:
         override = override.lstrip("+")
         for name in ("pretrain", "ckpt"):
-            if override == name or override.startswith(f"{name}="):
-                value = override.split("=", 1)[1] if "=" in override else ""
+            if override.startswith(f"{name}="):
+                value = override.split("=", 1)[1]
                 if value.lower() not in ("", "null", "none"):
                     aliases.add(name)
     return aliases

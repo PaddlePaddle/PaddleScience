@@ -873,24 +873,8 @@ class ExtFormerMoECuboid(base.Arch):
             self.init_global_vectors = initializer.trunc_normal_(
                 self.init_global_vectors, std=0.02
             )
-        if hasattr(self.initial_encoder, "reset_parameters"):
-            self.initial_encoder.reset_parameters()
-        else:
-            cuboid_utils.apply_initialization(
-                self.initial_encoder,
-                conv_mode=self.conv_init_mode,
-                linear_mode=self.down_up_linear_init_mode,
-                norm_mode=self.norm_init_mode,
-            )
-        if hasattr(self.final_decoder, "reset_parameters"):
-            self.final_decoder.reset_parameters()
-        else:
-            cuboid_utils.apply_initialization(
-                self.final_decoder,
-                conv_mode=self.conv_init_mode,
-                linear_mode=self.down_up_linear_init_mode,
-                norm_mode=self.norm_init_mode,
-            )
+        self.initial_encoder.reset_parameters()
+        self.final_decoder.reset_parameters()
         cuboid_utils.apply_initialization(
             self.dec_final_proj, linear_mode=self.down_up_linear_init_mode
         )
@@ -919,14 +903,12 @@ class ExtFormerMoECuboid(base.Arch):
                 x=final_mem[:, -1:, :, :, :], shape=(B, T_out) + final_mem.shape[2:]
             )
             initial_z = self.z_proj(initial_z)
-        elif self.z_init_method == "mean":
+        else:
             initial_z = paddle.broadcast_to(
                 x=final_mem.mean(axis=1, keepdim=True),
                 shape=(B, T_out) + final_mem.shape[2:],
             )
             initial_z = self.z_proj(initial_z)
-        else:
-            raise NotImplementedError
         return initial_z
 
     def forward(

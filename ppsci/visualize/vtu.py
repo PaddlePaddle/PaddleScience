@@ -196,8 +196,6 @@ def save_vtp_from_dict(
     assert all([c.ndim == 2 for c in coord]), "array of each axis should be [*, 1]"
     coord = np.concatenate(coord, axis=1)
 
-    if not isinstance(coord, np.ndarray):
-        raise ValueError(f"type of coord({type(coord)}) should be ndarray.")
     if len(coord) % num_timestamps != 0:
         raise ValueError(
             f"coord length({len(coord)}) should be an integer multiple of "
@@ -219,9 +217,9 @@ def save_vtp_from_dict(
         point_cloud = pv.PolyData(coord_)
         for k in value_keys:
             value_ = data_dict[k][t * nx : (t + 1) * nx]
-            if value_ is not None and not isinstance(value_, np.ndarray):
+            if not isinstance(value_, np.ndarray):
                 raise ValueError(f"type of value({type(value_)}) should be ndarray.")
-            if value_ is not None and len(coord_) != len(value_):
+            if len(coord_) != len(value_):
                 raise ValueError(
                     f"coord length({len(coord_)}) should be equal to value length({len(value_)})"
                 )

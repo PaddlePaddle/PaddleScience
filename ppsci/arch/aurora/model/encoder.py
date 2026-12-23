@@ -166,70 +166,64 @@ class Perceiver3DEncoder(paddle.nn.Layer):
             B,
             T,
         ), f"Expected shape {B, T}, got {x_surf.shape[:2]}."
-        if static_vars is None:
-            assert x_static is None, "Static variables given, but not configured."
+        x_static = x_static.expand((B, T, -1, -1, -1))
+        if self.dynamic_vars:
+            ones = paddle.ones(
+                (1, T, 1, H, W), device=x_static.device, dtype=x_static.dtype
+            )
+            time = batch.metadata.time
+            x_dynamic = paddle.cat(
+                [
+                    paddle.cat(
+                        (
+                            ones * np.cos(2 * np.pi * time[b].hour / 24),
+                            ones * np.sin(2 * np.pi * time[b].hour / 24),
+                            ones * np.cos(2 * np.pi * time[b].weekday() / 7),
+                            ones * np.sin(2 * np.pi * time[b].weekday() / 7),
+                            ones * np.cos(2 * np.pi * time[b].day / 365.25),
+                            ones * np.sin(2 * np.pi * time[b].day / 365.25),
+                        ),
+                        axis=-3,
+                    )
+                    for b in range(B)
+                ],
+                axis=0,
+            )
+            dynamic_vars = (
+                "tod_cos",
+                "tod_sin",
+                "dow_cos",
+                "dow_sin",
+                "doy_cos",
+                "doy_sin",
+            )
+            x_surf = paddle.cat((x_surf, x_static, x_dynamic), axis=2)
+            surf_vars = surf_vars + static_vars + dynamic_vars
+            if self.atmos_static_vars:
+                atmos_vars += tuple(f"static_{v}" for v in static_vars + dynamic_vars)
+                inds = -1, -1, -1, len(atmos_levels), -1, -1
+                x_atmos = paddle.cat(
+                    (
+                        x_atmos,
+                        x_static[..., None, :, :].expand(*inds),
+                        x_dynamic[..., None, :, :].expand(*inds),
+                    ),
+                    axis=2,
+                )
         else:
-            assert x_static is not None, "Static variables not given."
-            x_static = x_static.expand((B, T, -1, -1, -1))
-            if self.dynamic_vars:
-                ones = paddle.ones(
-                    (1, T, 1, H, W), device=x_static.device, dtype=x_static.dtype
-                )
-                time = batch.metadata.time
-                x_dynamic = paddle.cat(
-                    [
-                        paddle.cat(
-                            (
-                                ones * np.cos(2 * np.pi * time[b].hour / 24),
-                                ones * np.sin(2 * np.pi * time[b].hour / 24),
-                                ones * np.cos(2 * np.pi * time[b].weekday() / 7),
-                                ones * np.sin(2 * np.pi * time[b].weekday() / 7),
-                                ones * np.cos(2 * np.pi * time[b].day / 365.25),
-                                ones * np.sin(2 * np.pi * time[b].day / 365.25),
-                            ),
-                            axis=-3,
-                        )
-                        for b in range(B)
-                    ],
-                    axis=0,
-                )
-                dynamic_vars = (
-                    "tod_cos",
-                    "tod_sin",
-                    "dow_cos",
-                    "dow_sin",
-                    "doy_cos",
-                    "doy_sin",
-                )
-                x_surf = paddle.cat((x_surf, x_static, x_dynamic), axis=2)
-                surf_vars = surf_vars + static_vars + dynamic_vars
-                if self.atmos_static_vars:
-                    atmos_vars += tuple(
-                        f"static_{v}" for v in static_vars + dynamic_vars
-                    )
-                    inds = -1, -1, -1, len(atmos_levels), -1, -1
-                    x_atmos = paddle.cat(
-                        (
-                            x_atmos,
-                            x_static[..., None, :, :].expand(*inds),
-                            x_dynamic[..., None, :, :].expand(*inds),
+            x_surf = paddle.cat((x_surf, x_static), axis=2)
+            surf_vars = surf_vars + static_vars
+            if self.atmos_static_vars:
+                atmos_vars += tuple(f"static_{v}" for v in static_vars)
+                x_atmos = paddle.cat(
+                    (
+                        x_atmos,
+                        x_static[..., None, :, :].expand(
+                            -1, -1, -1, len(atmos_levels), -1, -1
                         ),
-                        axis=2,
-                    )
-            else:
-                x_surf = paddle.cat((x_surf, x_static), axis=2)
-                surf_vars = surf_vars + static_vars
-                if self.atmos_static_vars:
-                    atmos_vars += tuple(f"static_{v}" for v in static_vars)
-                    x_atmos = paddle.cat(
-                        (
-                            x_atmos,
-                            x_static[..., None, :, :].expand(
-                                -1, -1, -1, len(atmos_levels), -1, -1
-                            ),
-                        ),
-                        axis=2,
-                    )
+                    ),
+                    axis=2,
+                )
         lat, lon = batch.metadata.lat, batch.metadata.lon
         check_lat_lon_dtype(lat, lon)
         lat, lon = lat.to(dtype=paddle.float32), lon.to(dtype=paddle.float32)

@@ -67,7 +67,7 @@ def default_collate_fn(batch: List[Any]) -> Any:
     elif isinstance(sample, np.ndarray):
         batch = np.stack(batch, axis=0)
         return batch
-    elif isinstance(sample, (paddle.Tensor, paddle.framework.core.eager.Tensor)):
+    elif isinstance(sample, paddle.Tensor):
         return paddle.stack(batch, axis=0)
     elif isinstance(sample, numbers.Number):
         batch = np.array(batch)

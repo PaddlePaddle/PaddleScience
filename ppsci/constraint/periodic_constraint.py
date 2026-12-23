@@ -76,9 +76,7 @@ class PeriodicConstraint(base.Constraint):
         self.label_dict = label_dict
         self.input_keys = geom.dim_keys
         self.output_keys = tuple(output_expr.keys())
-        self.output_expr = {
-            k: v for k, v in output_expr.items() if k in self.output_keys
-        }
+        self.output_expr = dict(output_expr)
 
         if isinstance(criteria, str):
             criteria = eval(criteria)

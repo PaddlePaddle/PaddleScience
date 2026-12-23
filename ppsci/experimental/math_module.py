@@ -140,14 +140,6 @@ def gaussian_integrate(
         1.9999999999999576
     """
 
-    def _compatible_meshgrid(*args: paddle.Tensor, **kwargs: paddle.Tensor):
-        # TODO(HydrogenSulfate): paddle.meshgrid do not support single Tensor,
-        # which will be fixed in paddle framework.
-        if len(args) == 1:
-            return args
-        else:
-            return paddle.meshgrid(*args, **kwargs)
-
     def _calculate_grid(
         roots: paddle.Tensor,
         integration_domains: paddle.Tensor,
@@ -172,7 +164,7 @@ def gaussian_integrate(
             grid_1d.append(((b - a) / 2) * roots + ((a + b) / 2))
 
         # Get grid points
-        points = _compatible_meshgrid(*grid_1d)
+        points = paddle.meshgrid(*grid_1d)
         points = paddle.stack([mg.reshape([-1]) for mg in points], axis=1)
 
         return points
@@ -227,7 +219,7 @@ def gaussian_integrate(
             paddle.Tensor: Integration weights.
         """
         return paddle.prod(
-            paddle.stack(_compatible_meshgrid(*([weights_1d] * dim)), axis=0),
+            paddle.stack(paddle.meshgrid(*([weights_1d] * dim)), axis=0),
             axis=0,
         ).reshape([-1])
 
@@ -276,10 +268,6 @@ def gaussian_integrate(
         reshaped_function_values = paddle.transpose(function_values, perm)
         reshaped_function_values = reshaped_function_values.reshape(new_shape)
 
-        assert new_shape == list(
-            reshaped_function_values.shape
-        ), f"reshaping produced shape {reshaped_function_values.shape}, expected shape was {new_shape}"
-
         result = _apply_composite_rule(
             reshaped_function_values, dim, integration_domains
         )
@@ -308,11 +296,6 @@ def gaussian_integrate(
         raise ValueError(
             f"The number of integration domain({integration_domains.shape[0]}) "
             f"must be equal to the given 'dim'({dim})."
-        )
-    if integration_domains.shape[1] != 2:
-        raise ValueError(
-            f"integration_domain should be in format of [[a_1, b_1], [a_2, b_2], ..., "
-            f"[a_dim, b_dim]], but got each range of integration is {integration_domains[0]}"
         )
     n_per_dim = int(N ** (1.0 / dim) + 1e-8)
     roots_np, weights_np = np.polynomial.legendre.leggauss(n_per_dim)

@@ -105,16 +105,14 @@ def build_dataloader(_dataset, cfg, *, stage_on_host: bool = False):
             raise ValueError(f"Unsupported sampler: '{batch_sampler_name}'.")
         batch_sampler = batch_sampler_cls(_dataset, **sampler_cfg)
     else:
-        batch_sampler_name = "BatchSampler"
         if world_size > 1:
-            batch_sampler_name = "DistributedBatchSampler"
+            batch_sampler_cls = sampler.DistributedBatchSampler
             logger.warning(
                 f"Automatically use 'DistributedBatchSampler' instead of "
                 f"'BatchSampler' when world_size({world_size}) > 1."
             )
-        batch_sampler_cls = getattr(
-            sampler, batch_sampler_name, getattr(io, batch_sampler_name, None)
-        )
+        else:
+            batch_sampler_cls = sampler.BatchSampler
         batch_sampler = batch_sampler_cls(
             _dataset,
             batch_size=cfg["batch_size"],

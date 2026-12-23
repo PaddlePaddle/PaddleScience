@@ -16,7 +16,6 @@ from warnings import warn
 
 import numpy as np
 import paddle
-from packaging import version
 
 try:
     from rdkit import Chem
@@ -1944,12 +1943,8 @@ class TrainArgs(CommonArgs):
                 self.loss_function = "cross_entropy"
             elif self.dataset_type == "spectra":
                 self.loss_function = "sid"
-            elif self.dataset_type == "regression":
-                self.loss_function = "mse"
             else:
-                raise ValueError(
-                    f"Default loss function not configured for dataset type {self.dataset_type}."
-                )
+                self.loss_function = "mse"
         if self.loss_function != "bounded_mse" and any(
             metric in ["bounded_mse", "bounded_rmse", "bounded_mae"]
             for metric in self.metrics
@@ -2197,12 +2192,6 @@ class PredictArgs(CommonArgs):
                 self.regression_calibrator_metric = "interval"
             else:
                 self.regression_calibrator_metric = "stdev"
-        if self.uncertainty_method == "dropout" and version.parse(
-            paddle.__version__
-        ) < version.parse("1.9.0"):
-            raise ValueError(
-                "Dropout uncertainty is only supported for versions >= 1.9.0"
-            )
         self.smiles_columns = preprocess_smiles_columns(
             path=self.test_path,
             smiles_columns=self.smiles_columns,

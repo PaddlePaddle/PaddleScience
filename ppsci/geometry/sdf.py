@@ -86,8 +86,6 @@ try:
 
 except ModuleNotFoundError:
     wp = None
-except Exception:
-    raise
 
 
 def _require_warp() -> None:

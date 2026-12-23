@@ -145,7 +145,7 @@ class CrystalGraphConvNet(base.Arch):
         crys_fea = self.pooling(atom_fea, crystal_atom_idx)
         crys_fea = self.conv_to_fc(self.conv_to_fc_softplus(crys_fea))
         crys_fea = self.conv_to_fc_softplus(crys_fea)
-        if hasattr(self, "fcs") and hasattr(self, "softpluses"):
+        if hasattr(self, "fcs"):
             for fc, softplus in zip(self.fcs, self.softpluses):
                 crys_fea = softplus(fc(crys_fea))
         out = self.fc_out(crys_fea)

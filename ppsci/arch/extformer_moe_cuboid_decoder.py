@@ -49,13 +49,11 @@ class PosEmbed(nn.Layer):
             self.T_embed = nn.Embedding(num_embeddings=maxT, embedding_dim=embed_dim)
             self.H_embed = nn.Embedding(num_embeddings=maxH, embedding_dim=embed_dim)
             self.W_embed = nn.Embedding(num_embeddings=maxW, embedding_dim=embed_dim)
-        elif self.typ == "t+hw":
+        else:
             self.T_embed = nn.Embedding(num_embeddings=maxT, embedding_dim=embed_dim)
             self.HW_embed = nn.Embedding(
                 num_embeddings=maxH * maxW, embedding_dim=embed_dim
             )
-        else:
-            raise NotImplementedError(f"{self.typ} is invalid.")
         self.reset_parameters()
 
     def reset_parameters(self):
@@ -82,15 +80,13 @@ class PosEmbed(nn.Layer):
                 + self.H_embed(h_idx).reshape([1, H, 1, self.embed_dim])
                 + self.W_embed(w_idx).reshape([1, 1, W, self.embed_dim])
             )
-        elif self.typ == "t+hw":
+        else:
             spatial_idx = h_idx.unsqueeze(axis=-1) * self.maxW + w_idx
             return (
                 x
                 + self.T_embed(t_idx).reshape([T, 1, 1, self.embed_dim])
                 + self.HW_embed(spatial_idx)
             )
-        else:
-            raise NotImplementedError(f"{self.typ} is invalid.")
 
 
 @lru_cache()
@@ -423,11 +419,8 @@ class CuboidCrossAttentionLayer(nn.Layer):
         reordered_x = cuboid_encoder.cuboid_reorder(
             shifted_x, cuboid_size=x_cuboid_size, strategy=self.strategy
         )
-        _, num_cuboids_mem, mem_cuboid_volume, _ = reordered_mem.shape
+        _, _, mem_cuboid_volume, _ = reordered_mem.shape
         _, num_cuboids, x_cuboid_volume, _ = reordered_x.shape
-        assert (
-            num_cuboids_mem == num_cuboids
-        ), f"Number of cuboids do not match. num_cuboids={num_cuboids}, num_cuboids_mem={num_cuboids_mem}"
         attn_mask = compute_cuboid_cross_attention_mask(
             T_x,
             T_mem,
@@ -494,18 +487,9 @@ class CuboidCrossAttentionLayer(nn.Layer):
             perm_5[-2], perm_5[-1] = perm_5[-1], perm_5[-2]
             l2g_attn_score = l2g_q @ l2g_global_k.transpose(perm=perm_5)
             attn_score_l2l_l2g = paddle.concat(x=(attn_score, l2g_attn_score), axis=-1)
-            if attn_mask.ndim == 5:
-                attn_mask_l2l_l2g = F.pad(
-                    attn_mask.astype("float32"),
-                    [0, num_global],
-                    "constant",
-                    1,
-                    data_format="NDHWC",
-                ).astype("bool")
-            else:
-                attn_mask_l2l_l2g = F.pad(
-                    attn_mask.astype("float32"), [0, num_global], "constant", 1
-                ).astype("bool")
+            attn_mask_l2l_l2g = F.pad(
+                attn_mask.astype("float32"), [0, num_global], "constant", 1
+            ).astype("bool")
             v_l_g = paddle.concat(
                 x=(
                     v,
