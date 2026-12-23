@@ -73,3 +73,6 @@ force_single_line = true
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["test"]
+markers = [
+    "gpu: test variant that runs on a CUDA device",
+]

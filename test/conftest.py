@@ -102,3 +102,20 @@ def reset_random_state():
     random.seed(1024)
     np.random.seed(1024)
     paddle.seed(1024)
+
+
+def _has_cuda() -> bool:
+    return (
+        paddle.device.is_compiled_with_cuda()
+        and paddle.device.cuda.device_count() > 0
+    )
+
+
+@pytest.fixture(params=["cpu", pytest.param("gpu", marks=pytest.mark.gpu)])
+def device(request):
+    """Run the test on each available device and restore the previous one."""
+    dev = request.param
+    if dev == "gpu" and not _has_cuda():
+        pytest.skip("CUDA device not available")
+    with paddle.device.device_guard(dev):
+        yield dev

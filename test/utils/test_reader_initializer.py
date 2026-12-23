@@ -24,11 +24,9 @@ from ppsci.utils import reader
 
 @pytest.fixture(autouse=True)
 def _cpu():
-    prev = paddle.device.get_device()
-    paddle.device.set_device("cpu")
-    paddle.seed(0)
-    yield
-    paddle.device.set_device(prev)
+    with paddle.device.device_guard("cpu"):
+        paddle.seed(0)
+        yield
 
 
 # --------------------------------------------------------------------------- #

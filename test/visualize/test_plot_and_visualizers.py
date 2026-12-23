@@ -30,10 +30,8 @@ from ppsci.visualize import visualizer
 
 @pytest.fixture(autouse=True)
 def _cpu():
-    prev = paddle.device.get_device()
-    paddle.device.set_device("cpu")
-    yield
-    paddle.device.set_device(prev)
+    with paddle.device.device_guard("cpu"):
+        yield
 
 
 def test_save_plot_from_1d_dict(tmp_path):

@@ -26,15 +26,6 @@ from ppsci.optimizer import RMSProp
 from ppsci.optimizer import build_optimizer
 
 
-@pytest.fixture(autouse=True)
-def _force_cpu_device():
-    prev_device = paddle.device.get_device()
-    paddle.device.set_device("cpu")
-    paddle.seed(0)
-    yield
-    paddle.device.set_device(prev_device)
-
-
 def _make_model():
     # Linear(2, 4) + Linear(4, 1) -> 4 parameters, 17 elements in total.
     return paddle.nn.Sequential(
@@ -56,28 +47,28 @@ def _assert_param_shape(optimizer):
     assert numel == 17
 
 
-def test_sgd_optimizer():
+def test_sgd_optimizer(device):
     optimizer = SGD(0.01)(_make_model())
     assert isinstance(optimizer, paddle.optimizer.SGD)
     assert optimizer.get_lr() == pytest.approx(0.01)
     _assert_param_shape(optimizer)
 
 
-def test_momentum_optimizer():
+def test_momentum_optimizer(device):
     optimizer = Momentum(0.02, 0.9)(_make_model())
     assert isinstance(optimizer, paddle.optimizer.Momentum)
     assert optimizer.get_lr() == pytest.approx(0.02)
     _assert_param_shape(optimizer)
 
 
-def test_adam_optimizer():
+def test_adam_optimizer(device):
     optimizer = Adam(0.03)(_make_model())
     assert isinstance(optimizer, paddle.optimizer.Adam)
     assert optimizer.get_lr() == pytest.approx(0.03)
     _assert_param_shape(optimizer)
 
 
-def test_adamw_optimizer():
+def test_adamw_optimizer(device):
     model = _make_model()
     wrapper = AdamW(0.04, no_weight_decay_name="bias")
     optimizer = wrapper(model)
@@ -90,7 +81,7 @@ def test_adamw_optimizer():
         assert wrapper._apply_decay_param_fun(param.name) is is_weight
 
 
-def test_optimizer_weight_decay_and_grad_clip_step():
+def test_optimizer_weight_decay_and_grad_clip_step(device):
     model = _make_model()
     optimizer = SGD(
         1e-2,
@@ -116,7 +107,7 @@ def test_optimizer_weight_decay_and_grad_clip_step():
         assert float(param.grad.abs().max()) == pytest.approx(0.0)
 
 
-def test_optimizer_list():
+def test_optimizer_list(device):
     model = _make_model()
     adam = Adam(1e-2)(model)
     sgd = SGD(1e-3)(model)
@@ -137,13 +128,13 @@ def test_optimizer_list():
     optimizer_list.clear_grad()
 
 
-def test_optimizer_list_rejects_lbfgs():
+def test_optimizer_list_rejects_lbfgs(device):
     model = _make_model()
     with pytest.raises(ValueError, match="LBFGS is not supported"):
         OptimizerList((LBFGS()(model),))
 
 
-def test_build_optimizer_with_float_lr():
+def test_build_optimizer_with_float_lr(device):
     model = _make_model()
     optimizer, scheduler = build_optimizer(
         {"name": "Adam", "lr": 1e-2}, (model,), 10, 5
@@ -154,7 +145,7 @@ def test_build_optimizer_with_float_lr():
     assert scheduler is None
 
 
-def test_build_optimizer_with_lr_scheduler():
+def test_build_optimizer_with_lr_scheduler(device):
     model = _make_model()
     optimizer, scheduler = build_optimizer(
         {
@@ -174,7 +165,7 @@ def test_build_optimizer_with_lr_scheduler():
     assert scheduler.by_epoch is False
 
 
-def test_momentum_with_no_weight_decay_name():
+def test_momentum_with_no_weight_decay_name(device):
     """`no_weight_decay_name` splits parameters into two decay groups."""
     model = _make_model()
     optimizer = Momentum(
@@ -185,21 +176,21 @@ def test_momentum_with_no_weight_decay_name():
     _assert_param_shape(optimizer)
 
 
-def test_momentum_accepts_model_tuple():
+def test_momentum_accepts_model_tuple(device):
     model_a = paddle.nn.Linear(2, 4)
     model_b = paddle.nn.Linear(4, 1)
     optimizer = Momentum(0.02, 0.9)((model_a, model_b))
     assert len(optimizer._parameter_list) == 4
 
 
-def test_rmsprop_optimizer():
+def test_rmsprop_optimizer(device):
     optimizer = RMSProp(0.01, rho=0.9, momentum=0.1)(_make_model())
     assert isinstance(optimizer, paddle.optimizer.RMSProp)
     assert optimizer.get_lr() == pytest.approx(0.01)
     _assert_param_shape(optimizer)
 
 
-def test_adam_optimizer_amsgrad_kwarg_is_forwarded_when_supported():
+def test_adam_optimizer_amsgrad_kwarg_is_forwarded_when_supported(device):
     """`amsgrad` is only forwarded for Paddle builds that expose it."""
     import inspect
 
@@ -209,7 +200,7 @@ def test_adam_optimizer_amsgrad_kwarg_is_forwarded_when_supported():
         assert optimizer._amsgrad is True
 
 
-def test_adamw_one_dim_param_no_weight_decay():
+def test_adamw_one_dim_param_no_weight_decay(device):
     """1-D params (biases) are excluded from decay when the flag is set."""
     model = _make_model()
     wrapper = AdamW(0.01, one_dim_param_no_weight_decay=True)
@@ -221,7 +212,7 @@ def test_adamw_one_dim_param_no_weight_decay():
         assert wrapper._apply_decay_param_fun(param.name) is (not is_1d)
 
 
-def test_lbfgs_optimizer():
+def test_lbfgs_optimizer(device):
     model = _make_model()
     optimizer = LBFGS(max_iter=3)(model)
     assert optimizer.__class__.__name__ == "LBFGS"
@@ -229,13 +220,13 @@ def test_lbfgs_optimizer():
     _assert_param_shape(optimizer)
 
 
-def test_soap_optimizer():
+def test_soap_optimizer(device):
     optimizer = SOAP(0.01)(_make_model())
     assert optimizer.__class__.__name__ == "SOAP"
     assert optimizer.get_lr() == pytest.approx(0.01)
 
 
-def test_optimizer_list_setitem_is_read_only():
+def test_optimizer_list_setitem_is_read_only(device):
     model = _make_model()
     optimizer_list = OptimizerList((Adam(1e-2)(model),))
     with pytest.raises(NotImplementedError, match="Can not modify any item"):

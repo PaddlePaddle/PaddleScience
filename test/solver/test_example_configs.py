@@ -50,9 +50,12 @@ def _name(node):
 @pytest.fixture
 def example_cfg(tmp_path):
     previous_hydra = HydraConfig.instance().cfg
-    previous_device = paddle.device.get_device()
-    paddle.device.set_device("cpu")
+    with paddle.device.device_guard("cpu"):
+        yield _make_example_cfg(tmp_path)
+    HydraConfig.instance().cfg = previous_hydra
 
+
+def _make_example_cfg(tmp_path):
     def compose(example, *overrides, config_name=None, temporary_output=True):
         path = EXAMPLES / example
         tree = ast.parse(path.read_text())
@@ -81,9 +84,7 @@ def example_cfg(tmp_path):
             cfg.output_dir = str(tmp_path)
         return cfg
 
-    yield compose
-    HydraConfig.instance().cfg = previous_hydra
-    paddle.device.set_device(previous_device)
+    return compose
 
 
 def _prepare(example, cfg, ordinal=0, *, values=None, targets=(), calls=()):

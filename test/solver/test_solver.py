@@ -28,13 +28,13 @@ from ppsci.utils import save_load
 
 
 @pytest.fixture(autouse=True)
-def _force_cpu_device():
-    """Run every test on CPU and restore the previous device afterwards."""
-    prev_device = paddle.device.get_device()
-    paddle.device.set_device("cpu")
-    paddle.seed(0)
-    yield
-    paddle.device.set_device(prev_device)
+def _pin_cpu(request):
+    """Pin device-independent tests to CPU; tests requesting `device` choose."""
+    if "device" in request.fixturenames:
+        yield
+    else:
+        with paddle.device.device_guard("cpu"):
+            yield
 
 
 def _make_model():
@@ -87,7 +87,7 @@ def _make_supervised_validator(num_samples=20, keep_batch=False):
     )
 
 
-def test_solver_train_with_grad_accumulation_and_epoch_scheduler(tmp_path):
+def test_solver_train_with_grad_accumulation_and_epoch_scheduler(tmp_path, device):
     """`update_freq > 1` divides the loss and steps params on cadence; an
     epoch-based scheduler steps once per epoch."""
     model = _make_model()
@@ -105,7 +105,7 @@ def test_solver_train_with_grad_accumulation_and_epoch_scheduler(tmp_path):
         iters_per_epoch=3,
         update_freq=2,
         log_freq=100,
-        device="cpu",
+        device=device,
     )
 
     before = [p.clone() for p in model.parameters()]
@@ -120,7 +120,7 @@ def test_solver_train_with_grad_accumulation_and_epoch_scheduler(tmp_path):
     assert scheduler.get_lr() == pytest.approx(1e-3 * 0.25, rel=1e-6)
 
 
-def test_solver_train_with_iter_scheduler_and_save_freq(tmp_path):
+def test_solver_train_with_iter_scheduler_and_save_freq(tmp_path, device):
     """An iter-based scheduler steps each iteration; `save_freq` writes files."""
     model = _make_model()
     scheduler = ppsci.optimizer.lr_scheduler.Step(
@@ -137,7 +137,7 @@ def test_solver_train_with_iter_scheduler_and_save_freq(tmp_path):
         iters_per_epoch=2,
         save_freq=1,
         log_freq=100,
-        device="cpu",
+        device=device,
     )
 
     solver.train()
@@ -146,7 +146,7 @@ def test_solver_train_with_iter_scheduler_and_save_freq(tmp_path):
     assert (tmp_path / "checkpoints" / "epoch_1.pdparams").is_file()
 
 
-def test_solver_eval_during_train_updates_best_metric_and_ema(tmp_path):
+def test_solver_eval_during_train_updates_best_metric_and_ema(tmp_path, device):
     """Training with a validator records the best metric; EMA path also runs."""
     model = _make_model()
     validator = _make_supervised_validator()
@@ -161,7 +161,7 @@ def test_solver_eval_during_train_updates_best_metric_and_ema(tmp_path):
         eval_during_train=True,
         eval_freq=1,
         log_freq=100,
-        device="cpu",
+        device=device,
     )
 
     solver.train()
@@ -171,7 +171,7 @@ def test_solver_eval_during_train_updates_best_metric_and_ema(tmp_path):
     assert (tmp_path / "checkpoints" / "best_model.pdparams").is_file()
 
 
-def test_solver_finetune_loads_pretrained_and_trains(tmp_path):
+def test_solver_finetune_loads_pretrained_and_trains(tmp_path, device):
     """`finetune` loads weights from disk then runs `train`."""
     source = _make_model()
     save_load.save_checkpoint(
@@ -190,14 +190,14 @@ def test_solver_finetune_loads_pretrained_and_trains(tmp_path):
         epochs=1,
         iters_per_epoch=1,
         log_freq=100,
-        device="cpu",
+        device=device,
     )
     solver.finetune(str(tmp_path / "checkpoints" / "pretrain"))
 
     assert solver.global_step == 1
 
 
-def test_solver_callbacks_fire_in_order(tmp_path):
+def test_solver_callbacks_fire_in_order(tmp_path, device):
     model = _make_model()
     solver = ppsci.solver.Solver(
         model,
@@ -207,7 +207,7 @@ def test_solver_callbacks_fire_in_order(tmp_path):
         epochs=1,
         iters_per_epoch=2,
         log_freq=100,
-        device="cpu",
+        device=device,
     )
     events = []
     solver.register_callback_on_epoch_begin(lambda s: events.append("epoch_begin"))
@@ -227,7 +227,7 @@ def test_solver_callbacks_fire_in_order(tmp_path):
     ]
 
 
-def test_solver_train_visualizes_and_plots_curve(tmp_path):
+def test_solver_train_visualizes_and_plots_curve(tmp_path, device):
     from ppsci import visualize
 
     model = _make_model()
@@ -252,7 +252,7 @@ def test_solver_train_visualizes_and_plots_curve(tmp_path):
         eval_during_train=True,
         eval_freq=1,
         log_freq=100,
-        device="cpu",
+        device=device,
     )
     assert solver.visualizer is not None
 
@@ -261,10 +261,10 @@ def test_solver_train_visualizes_and_plots_curve(tmp_path):
     solver.plot_loss_history()
 
 
-def test_solver_predict_pads_and_splits_across_ranks(tmp_path, monkeypatch):
+def test_solver_predict_pads_and_splits_across_ranks(tmp_path, monkeypatch, device):
     """`predict` pads to a world-size multiple then strips the padding."""
     model = _make_model()
-    solver = ppsci.solver.Solver(model, output_dir=str(tmp_path), device="cpu")
+    solver = ppsci.solver.Solver(model, output_dir=str(tmp_path), device=device)
 
     rng = np.random.default_rng(0)
     input_np = {"x": rng.random((7, 1), dtype="float32"),
@@ -295,7 +295,7 @@ def test_no_sync_context_manager_raises_for_non_dataparallel(tmp_path):
         solver.no_sync_context_manager(True, model)
 
 
-def test_solver_plot_curve_writes_file(tmp_path):
+def test_solver_plot_curve_writes_file(tmp_path, device):
     model = _make_model()
     solver = ppsci.solver.Solver(
         model,
@@ -305,7 +305,7 @@ def test_solver_plot_curve_writes_file(tmp_path):
         epochs=1,
         iters_per_epoch=2,
         log_freq=100,
-        device="cpu",
+        device=device,
     )
     solver.train()
     solver.plot_loss_history(by_epoch=True)
@@ -482,8 +482,8 @@ def test_solver_ema_and_swa_models_are_built_from_cfg(tmp_path):
     assert isinstance(solver.ema_model, ema_module.ExponentialMovingAverage)
 
 
-def test_solver_best_model_saves_and_restores_ema(tmp_path):
-    cfg = _make_solver_cfg(str(tmp_path), epochs=1)
+def test_solver_best_model_saves_and_restores_ema(tmp_path, device):
+    cfg = _make_solver_cfg(str(tmp_path), epochs=1, device=device)
     cfg.TRAIN.ema.use_ema = True
     cfg.TRAIN.ema.decay = 0.9
     cfg.TRAIN.ema.avg_freq = 1
@@ -507,7 +507,7 @@ def test_solver_best_model_saves_and_restores_ema(tmp_path):
         for name, tensor in solver.ema_model.state_dict().items()
     }
 
-    resume_cfg = _make_solver_cfg(str(tmp_path), epochs=2)
+    resume_cfg = _make_solver_cfg(str(tmp_path), epochs=2, device=device)
     resume_cfg.TRAIN.ema.use_ema = True
     resume_cfg.TRAIN.ema.decay = 0.9
     resume_cfg.TRAIN.ema.avg_freq = 1
@@ -526,9 +526,9 @@ def test_solver_best_model_saves_and_restores_ema(tmp_path):
         )
 
 
-def test_solver_train_with_ema_updates_average_model(tmp_path):
+def test_solver_train_with_ema_updates_average_model(tmp_path, device):
     model = _make_model()
-    cfg = _make_solver_cfg(str(tmp_path))
+    cfg = _make_solver_cfg(str(tmp_path), device=device)
     cfg.TRAIN.ema.use_ema = True
     cfg.TRAIN.ema.decay = 0.9
     cfg.TRAIN.ema.avg_freq = 1
@@ -644,10 +644,10 @@ def test_solver_export_ignore_modules(tmp_path, monkeypatch):
     assert np in ignored
 
 
-def test_solver_predict_distributed_padding(tmp_path, monkeypatch):
+def test_solver_predict_distributed_padding(tmp_path, monkeypatch, device):
     """world_size>1 pads inputs to a multiple of world size and strips padding."""
     model = _make_model()
-    solver = ppsci.solver.Solver(model, output_dir=str(tmp_path), device="cpu")
+    solver = ppsci.solver.Solver(model, output_dir=str(tmp_path), device=device)
     solver.world_size = 2
     solver.rank = 0
 
@@ -728,7 +728,7 @@ def test_solver_rejects_amp_with_unsupported_aggregator_and_cuda_graph(tmp_path)
         )
 
 
-def test_solver_loads_pretrained_model_path(tmp_path):
+def test_solver_loads_pretrained_model_path(tmp_path, device):
     from ppsci.utils import save_load
 
     source = _make_model()
@@ -739,15 +739,15 @@ def test_solver_loads_pretrained_model_path(tmp_path):
         _make_model(),
         output_dir=str(tmp_path),
         pretrained_model_path=str(tmp_path / "checkpoints" / "pre"),
-        device="cpu",
+        device=device,
     )
     assert solver.pretrained_model_path is not None
 
 
-def test_solver_predict_world_size_padding_tensor_and_invalid(tmp_path, monkeypatch):
+def test_solver_predict_world_size_padding_tensor_and_invalid(tmp_path, monkeypatch, device):
     """world_size>1 pads numpy and tensor inputs, and rejects other types."""
     model = _make_model()
-    solver = ppsci.solver.Solver(model, output_dir=str(tmp_path), device="cpu")
+    solver = ppsci.solver.Solver(model, output_dir=str(tmp_path), device=device)
     solver.world_size = 3
     solver.rank = 0
     monkeypatch.setattr(solver, "no_sync_context_manager", lambda *a: nullcontext())
@@ -802,12 +802,12 @@ def test_no_sync_accepts_dataparallel_and_model_list(tmp_path):
             pass
 
 
-def test_solver_nvtx_flag_starts_profiler(tmp_path, monkeypatch):
+def test_solver_nvtx_flag_starts_profiler(tmp_path, monkeypatch, device):
     model = _make_model()
     solver = ppsci.solver.Solver(
         model, {"EQ": _make_interior_constraint()},
         output_dir=str(tmp_path), optimizer=_make_optimizer(model),
-        epochs=1, iters_per_epoch=1, log_freq=100, device="cpu",
+        epochs=1, iters_per_epoch=1, log_freq=100, device=device,
     )
     started = []
     monkeypatch.setattr(solver, "nvtx_flag", True)
@@ -821,7 +821,7 @@ def test_solver_nvtx_flag_starts_profiler(tmp_path, monkeypatch):
     assert started == ["start"]
 
 
-def test_lbfgs_epoch_func_steps_iter_scheduler_and_allreduces(tmp_path, monkeypatch):
+def test_lbfgs_epoch_func_steps_iter_scheduler_and_allreduces(tmp_path, monkeypatch, device):
     """LBFGS path covers the online-scheduler step and DDP all-reduce call."""
     from ppsci.solver import train as train_module
 
@@ -839,7 +839,7 @@ def test_lbfgs_epoch_func_steps_iter_scheduler_and_allreduces(tmp_path, monkeypa
         epochs=1,
         iters_per_epoch=2,
         log_freq=100,
-        device="cpu",
+        device=device,
     )
 
     solver.max_steps = solver.iters_per_epoch
@@ -859,7 +859,7 @@ def test_lbfgs_epoch_func_steps_iter_scheduler_and_allreduces(tmp_path, monkeypa
     assert scheduler.get_lr() < 1.0
 
 
-def test_solver_train_with_plain_paddle_scheduler(tmp_path):
+def test_solver_train_with_plain_paddle_scheduler(tmp_path, device):
     """A raw `paddle.optimizer.lr` scheduler has no `by_epoch` attribute.
 
     Regression test: the training loop used to read `lr_scheduler.by_epoch`
@@ -878,7 +878,7 @@ def test_solver_train_with_plain_paddle_scheduler(tmp_path):
         epochs=2,
         iters_per_epoch=2,
         log_freq=100,
-        device="cpu",
+        device=device,
     )
 
     solver.train()
@@ -943,7 +943,7 @@ def test_solver_train_cpu_and_latest_checkpoint(tmp_path):
     assert math.isinf(states["metric"])
 
 
-def _make_solver_cfg(output_dir, *, save_latest=None, epochs=1):
+def _make_solver_cfg(output_dir, *, save_latest=None, epochs=1, device="cpu"):
     """Build a minimal DictConfig accepted by `Solver._parse_params_from_cfg`."""
     from omegaconf import OmegaConf
 
@@ -964,7 +964,7 @@ def _make_solver_cfg(output_dir, *, save_latest=None, epochs=1):
         mode="train",
         output_dir=output_dir,
         log_freq=100,
-        device="cpu",
+        device=device,
         TRAIN=TrainConfig(**train_kwargs),
         EVAL=EvalConfig(),
         INFER=InferConfig(),
@@ -972,10 +972,10 @@ def _make_solver_cfg(output_dir, *, save_latest=None, epochs=1):
     return OmegaConf.create(full.model_dump())
 
 
-def test_solver_skips_latest_checkpoint_when_disabled(tmp_path):
+def test_solver_skips_latest_checkpoint_when_disabled(tmp_path, device):
     """`TRAIN.save_latest=false` must not touch the disk at the end of an epoch."""
     model = _make_model()
-    cfg = _make_solver_cfg(str(tmp_path), save_latest=False, epochs=2)
+    cfg = _make_solver_cfg(str(tmp_path), save_latest=False, epochs=2, device=device)
     solver = ppsci.solver.Solver(
         model,
         {"EQ": _make_interior_constraint()},
@@ -991,9 +991,9 @@ def test_solver_skips_latest_checkpoint_when_disabled(tmp_path):
     assert not ckpt_dir.exists() or not any(ckpt_dir.iterdir())
 
 
-def test_solver_saves_latest_checkpoint_by_default(tmp_path):
+def test_solver_saves_latest_checkpoint_by_default(tmp_path, device):
     model = _make_model()
-    cfg = _make_solver_cfg(str(tmp_path))
+    cfg = _make_solver_cfg(str(tmp_path), device=device)
     solver = ppsci.solver.Solver(
         model,
         {"EQ": _make_interior_constraint()},
@@ -1226,9 +1226,9 @@ def test_infinite_dataloader_rejects_empty_loader(monkeypatch):
         next(iter(loader))
 
 
-def test_solver_predict_batch_modes_and_eval_mode_restore(tmp_path):
+def test_solver_predict_batch_modes_and_eval_mode_restore(tmp_path, device):
     model = _make_model()
-    solver = ppsci.solver.Solver(model, output_dir=str(tmp_path), device="cpu")
+    solver = ppsci.solver.Solver(model, output_dir=str(tmp_path), device=device)
 
     rng = np.random.default_rng(0)
     input_dict = {
@@ -1260,9 +1260,9 @@ def test_solver_predict_batch_modes_and_eval_mode_restore(tmp_path):
     )
 
 
-def test_solver_predict_with_expr_dict(tmp_path):
+def test_solver_predict_with_expr_dict(tmp_path, device):
     model = _make_model()
-    solver = ppsci.solver.Solver(model, output_dir=str(tmp_path), device="cpu")
+    solver = ppsci.solver.Solver(model, output_dir=str(tmp_path), device=device)
 
     rng = np.random.default_rng(0)
     input_dict = {
@@ -1286,14 +1286,14 @@ def test_solver_predict_with_expr_dict(tmp_path):
     )
 
 
-def test_solver_eval_with_supervised_validator(tmp_path):
+def test_solver_eval_with_supervised_validator(tmp_path, device):
     model = _make_model()
     validator = _make_supervised_validator()
     solver = ppsci.solver.Solver(
         model,
         validator={"sup": validator},
         output_dir=str(tmp_path),
-        device="cpu",
+        device=device,
     )
 
     model.train()
@@ -1322,7 +1322,7 @@ def test_solver_rejects_metric_keep_batch_mismatch(tmp_path):
         )
 
 
-def test_solver_resume_restores_best_metric_and_epoch(tmp_path):
+def test_solver_resume_restores_best_metric_and_epoch(tmp_path, device):
     output_dir = str(tmp_path)
 
     # Create an initial checkpoint at epoch 7 with a finite best metric.
@@ -1351,7 +1351,7 @@ def test_solver_resume_restores_best_metric_and_epoch(tmp_path):
         epochs=8,
         iters_per_epoch=1,
         log_freq=100,
-        device="cpu",
+        device=device,
         checkpoint_path=str(tmp_path / "checkpoints" / "resume"),
     )
 
@@ -1370,7 +1370,7 @@ def test_solver_resume_restores_best_metric_and_epoch(tmp_path):
     assert states["epoch"] == 8
 
 
-def test_solver_resume_restores_data_sequence(tmp_path):
+def test_solver_resume_restores_data_sequence(tmp_path, device):
     """A resumed run reads the same batches as an uninterrupted one.
 
     Each run happens in its own process: Paddle names layers globally per
@@ -1386,7 +1386,7 @@ import numpy as np
 
 import paddle
 
-paddle.device.set_device("cpu")
+paddle.device.set_device(sys.argv[4] if len(sys.argv) > 4 else "cpu")
 
 import ppsci
 
@@ -1422,7 +1422,7 @@ def make_constraint(seen):
     )
 
 
-def main(mode, output_dir, seen_path):
+def main(mode, output_dir, seen_path, device="cpu"):
     seen = []
     model = ppsci.arch.MLP(("x",), ("u",), 2, 8)
     solver = ppsci.solver.Solver(
@@ -1433,7 +1433,7 @@ def main(mode, output_dir, seen_path):
         epochs=1 if mode == "part" else 2,
         iters_per_epoch=-1,
         log_freq=100,
-        device="cpu",
+        device=device,
         checkpoint_path=(
             output_dir + "/checkpoints/latest" if mode == "resume" else None
         ),
@@ -1451,7 +1451,7 @@ if __name__ == "__main__":
 
     def run(mode, output_dir, seen_path):
         proc = subprocess.run(
-            [sys.executable, str(script), mode, output_dir, seen_path],
+            [sys.executable, str(script), mode, output_dir, seen_path, device],
             capture_output=True,
             text=True,
             timeout=300,
@@ -1467,7 +1467,7 @@ if __name__ == "__main__":
     assert resumed == full[per_epoch:]
 
 
-def test_solver_resume_without_data_state_keeps_training(tmp_path):
+def test_solver_resume_without_data_state_keeps_training(tmp_path, device):
     """Older checkpoints have no data state; resume must still work."""
     source_model = _make_model()
     save_load.save_checkpoint(
@@ -1487,7 +1487,7 @@ def test_solver_resume_without_data_state_keeps_training(tmp_path):
         epochs=2,
         iters_per_epoch=1,
         log_freq=100,
-        device="cpu",
+        device=device,
         checkpoint_path=str(tmp_path / "checkpoints" / "old"),
     )
 

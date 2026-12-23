@@ -27,14 +27,6 @@ from ppsci.loss import build_loss
 from ppsci.loss import mtl
 
 
-@pytest.fixture(autouse=True)
-def _cpu_device():
-    old_device = paddle.get_device()
-    paddle.set_device("cpu")
-    yield
-    paddle.set_device(old_device)
-
-
 def _make_data():
     output_dict = {
         "u": paddle.to_tensor([[0.5, 0.9], [1.1, -1.3]]),
@@ -47,7 +39,7 @@ def _make_data():
     return output_dict, label_dict
 
 
-def test_sum_returns_exact_sum():
+def test_sum_returns_exact_sum(device):
     aggregator = mtl.Sum()
     losses = {
         "a": paddle.to_tensor(1.0),
@@ -57,7 +49,7 @@ def test_sum_returns_exact_sum():
     np.testing.assert_allclose(float(aggregator(losses)), 6.0, atol=1e-6)
 
 
-def test_sum_single_loss():
+def test_sum_single_loss(device):
     aggregator = mtl.Sum()
     loss = paddle.to_tensor(2.5)
     result = aggregator({"a": loss}, step=3)
@@ -65,19 +57,19 @@ def test_sum_single_loss():
     assert aggregator.step == 3
 
 
-def test_sum_step_stored():
+def test_sum_step_stored(device):
     aggregator = mtl.Sum()
     aggregator({"a": paddle.to_tensor(1.0)}, step=7)
     assert aggregator.step == 7
 
 
-def test_sum_empty_losses_raises():
+def test_sum_empty_losses_raises(device):
     aggregator = mtl.Sum()
     with pytest.raises(AssertionError, match="can not be empty"):
         aggregator({})
 
 
-def test_sum_gradient_flows():
+def test_sum_gradient_flows(device):
     aggregator = mtl.Sum()
     a = paddle.to_tensor(1.0, stop_gradient=False)
     b = paddle.to_tensor(2.0, stop_gradient=False)
@@ -88,11 +80,11 @@ def test_sum_gradient_flows():
     np.testing.assert_allclose(b.grad.numpy(), 1.0)
 
 
-def test_sum_should_persist():
+def test_sum_should_persist(device):
     assert mtl.Sum.should_persist is False
 
 
-def test_sum_is_proper_nn_layer():
+def test_sum_is_proper_nn_layer(device):
     aggregator = mtl.Sum()
 
     # Sum should still be a valid nn.Layer even though it does not need a model.
@@ -102,7 +94,7 @@ def test_sum_is_proper_nn_layer():
     assert dict(aggregator.state_dict()) == {}
 
 
-def test_build_mtl_aggregator_from_config():
+def test_build_mtl_aggregator_from_config(device):
     aggregator = mtl.build_mtl_aggregator(OmegaConf.create({"name": "Sum"}))
     assert isinstance(aggregator, mtl.Sum)
     result = aggregator({"a": paddle.to_tensor(1.0), "b": paddle.to_tensor(2.0)})
@@ -118,12 +110,12 @@ def test_build_mtl_aggregator_from_config():
         ("L2Loss", L2Loss),
     ],
 )
-def test_build_loss_from_config_names(name, expected_cls):
+def test_build_loss_from_config_names(name, expected_cls, device):
     loss = build_loss(OmegaConf.create({"name": name}))
     assert isinstance(loss, expected_cls)
 
 
-def test_build_loss_with_kwargs():
+def test_build_loss_with_kwargs(device):
     loss = build_loss(
         OmegaConf.create({"name": "MSELoss", "reduction": "sum", "weight": 0.5})
     )
@@ -136,12 +128,12 @@ def test_build_loss_with_kwargs():
     np.testing.assert_allclose(float(result["u"]), 10.715, rtol=1e-5)
 
 
-def test_build_loss_invalid_name_raises():
+def test_build_loss_invalid_name_raises(device):
     with pytest.raises(NameError):
         build_loss(OmegaConf.create({"name": "NoSuchLoss"}))
 
 
-def test_grad_norm_does_not_touch_param_grads():
+def test_grad_norm_does_not_touch_param_grads(device):
     """GradNorm must compute per-loss grad norms without polluting `.grad`."""
     model = paddle.nn.Sequential(
         paddle.nn.Linear(2, 8), paddle.nn.Tanh(), paddle.nn.Linear(8, 2)
@@ -164,7 +156,7 @@ def test_grad_norm_does_not_touch_param_grads():
     assert not np.allclose(weight, np.ones_like(weight))
 
 
-def test_grad_norm_handles_unused_parameters():
+def test_grad_norm_handles_unused_parameters(device):
     """A parameter that never contributes to one loss must not break the norms."""
     model = paddle.nn.Sequential(
         paddle.nn.Linear(2, 8), paddle.nn.Tanh(), paddle.nn.Linear(8, 2)
@@ -206,7 +198,7 @@ def _agg_losses(model):
     }
 
 
-def test_pcgrad_aggregator():
+def test_pcgrad_aggregator(device):
     paddle.seed(0)
     model = _agg_model()
     aggregator = mtl.PCGrad(model)
@@ -218,7 +210,7 @@ def test_pcgrad_aggregator():
     )
 
 
-def test_agda_aggregator():
+def test_agda_aggregator(device):
     paddle.seed(0)
     model = _agg_model()
     aggregator = mtl.AGDA(model, M=2, gamma=0.99)
@@ -228,7 +220,7 @@ def test_agda_aggregator():
         assert float(total) >= 0.0
 
 
-def test_ntk_aggregator():
+def test_ntk_aggregator(device):
     paddle.seed(0)
     model = _agg_model()
     aggregator = mtl.NTK(model, num_losses=2, update_freq=1)
@@ -239,7 +231,7 @@ def test_ntk_aggregator():
     assert float(total) >= 0.0
 
 
-def test_relobralo_aggregator():
+def test_relobralo_aggregator(device):
     paddle.seed(0)
     model = _agg_model()
     aggregator = mtl.Relobralo(num_losses=2)
@@ -248,7 +240,7 @@ def test_relobralo_aggregator():
     assert float(total) >= 0.0
 
 
-def test_mtl_base_abstract_helpers():
+def test_mtl_base_abstract_helpers(device):
     """The MTL base class exposes shared parameter helpers."""
     model = _agg_model()
     agg = mtl.Sum()

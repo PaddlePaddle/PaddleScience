@@ -21,15 +21,6 @@ import pytest
 from ppsci.optimizer.soap import SOAP
 
 
-@pytest.fixture(autouse=True)
-def _force_cpu_device():
-    prev_device = paddle.device.get_device()
-    paddle.device.set_device("cpu")
-    paddle.seed(0)
-    yield
-    paddle.device.set_device(prev_device)
-
-
 def _run_steps(model, opt, steps=3, closure_mode=True, in_dim=4, out_dim=2):
     inputs = paddle.randn([16, in_dim])
     targets = paddle.randn([16, out_dim])
@@ -57,14 +48,14 @@ def _run_steps(model, opt, steps=3, closure_mode=True, in_dim=4, out_dim=2):
     return losses
 
 
-def test_soap_reduces_loss_with_closure():
+def test_soap_reduces_loss_with_closure(device):
     model = paddle.nn.Sequential(paddle.nn.Linear(4, 8), paddle.nn.Tanh(), paddle.nn.Linear(8, 2))
     opt = SOAP(model.parameters(), learning_rate=1e-2, precondition_frequency=1)
     losses = _run_steps(model, opt, steps=5)
     assert losses[-1] < losses[0]
 
 
-def test_soap_step_without_closure():
+def test_soap_step_without_closure(device):
     model = paddle.nn.Linear(4, 2)
     opt = SOAP(model.parameters(), learning_rate=1e-2, precondition_frequency=1)
     before = [p.clone() for p in model.parameters()]
@@ -75,13 +66,13 @@ def test_soap_step_without_closure():
     )
 
 
-def test_soap_rejects_param_groups():
+def test_soap_rejects_param_groups(device):
     with pytest.raises(TypeError, match="parameter groups is not supported"):
         SOAP([{"params": [paddle.nn.Linear(2, 2).weight]}])
 
 
 @pytest.mark.parametrize("data_format", ["channels_first", "channels_last"])
-def test_soap_merge_dims(data_format):
+def test_soap_merge_dims(data_format, device):
     model = paddle.nn.Conv2D(3, 4, 3)
     opt = SOAP(model.parameters(), data_format=data_format)
     grad = paddle.randn([2, 3, 8, 8]) if data_format == "channels_first" else paddle.randn([2, 8, 8, 3])
@@ -90,14 +81,14 @@ def test_soap_merge_dims(data_format):
     assert int(np.prod(merged.shape)) == int(np.prod(grad.shape))
 
 
-def test_soap_merge_dims_rejects_bad_format():
+def test_soap_merge_dims_rejects_bad_format(device):
     model = paddle.nn.Linear(2, 2)
     opt = SOAP(model.parameters(), data_format="channels_middle")
     with pytest.raises(AssertionError):
         opt.merge_dims(paddle.randn([2, 2]), max_precond_dim=10)
 
 
-def test_soap_with_precondition_1d_and_normalize_grads():
+def test_soap_with_precondition_1d_and_normalize_grads(device):
     model = paddle.nn.Linear(6, 3)
     opt = SOAP(
         model.parameters(),
@@ -111,7 +102,7 @@ def test_soap_with_precondition_1d_and_normalize_grads():
     assert losses[-1] < losses[0]
 
 
-def test_soap_state_persists_between_steps():
+def test_soap_state_persists_between_steps(device):
     model = paddle.nn.Linear(4, 2)
     opt = SOAP(model.parameters(), precondition_frequency=1)
     _run_steps(model, opt, steps=2)
@@ -119,7 +110,7 @@ def test_soap_state_persists_between_steps():
     assert len(opt.state) > 0
 
 
-def test_soap_weight_decay_and_betas():
+def test_soap_weight_decay_and_betas(device):
     model = paddle.nn.Linear(4, 2)
     opt = SOAP(
         model.parameters(),

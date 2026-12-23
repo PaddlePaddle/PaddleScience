@@ -22,22 +22,18 @@ from ppsci import loss
 from ppsci import metric
 
 
-@pytest.fixture(autouse=True)
-def _cpu():
-    prev = paddle.device.get_device()
-    paddle.device.set_device("cpu")
-    yield
-    paddle.device.set_device(prev)
+def _data():
+    out = {
+        "u": paddle.to_tensor([[0.5, 0.9], [1.1, -1.3]]),
+        "v": paddle.to_tensor([[0.5, 0.9], [1.1, -1.3]]),
+    }
+    lab = {
+        "u": paddle.to_tensor([[-1.8, 1.0], [-0.2, 2.5]]),
+        "v": paddle.to_tensor([[0.1, 0.1], [0.1, 0.1]]),
+    }
+    return out, lab
 
 
-_OUT = {
-    "u": paddle.to_tensor([[0.5, 0.9], [1.1, -1.3]]),
-    "v": paddle.to_tensor([[0.5, 0.9], [1.1, -1.3]]),
-}
-_LAB = {
-    "u": paddle.to_tensor([[-1.8, 1.0], [-0.2, 2.5]]),
-    "v": paddle.to_tensor([[0.1, 0.1], [0.1, 0.1]]),
-}
 _W = {"u": 0.8, "v": 0.2}
 
 
@@ -48,50 +44,53 @@ _W = {"u": 0.8, "v": 0.2}
         (loss.L2Loss, 3.159195, 6.31839, 2.527356),
     ],
 )
-def test_l1_l2_losses(cls, mean_u, sum_u, weighted_u):
-    assert float(cls()(_OUT, _LAB)["u"]) == pytest.approx(mean_u, rel=1e-4)
-    assert float(cls(reduction="sum")(_OUT, _LAB)["u"]) == pytest.approx(
+def test_l1_l2_losses(cls, mean_u, sum_u, weighted_u, device):
+    out, lab = _data()
+    assert float(cls()(out, lab)["u"]) == pytest.approx(mean_u, rel=1e-4)
+    assert float(cls(reduction="sum")(out, lab)["u"]) == pytest.approx(
         sum_u, rel=1e-4
     )
-    assert float(cls(weight=_W)(_OUT, _LAB)["u"]) == pytest.approx(
+    assert float(cls(weight=_W)(out, lab)["u"]) == pytest.approx(
         weighted_u, rel=1e-4
     )
     # scalar weight branch
-    assert float(cls(weight=2.0)(_OUT, _LAB)["u"]) == pytest.approx(
+    assert float(cls(weight=2.0)(out, lab)["u"]) == pytest.approx(
         mean_u * 2.0, rel=1e-4
     )
     with pytest.raises(ValueError, match="reduction should be"):
         cls(reduction="median")
 
 
-def test_l2_loss_with_area_and_weight_dict():
-    out = {k: v.clone() for k, v in _OUT.items()}
+def test_l2_loss_with_area_and_weight_dict(device):
+    out, lab = _data()
+    out = {k: v.clone() for k, v in out.items()}
     out["area"] = paddle.to_tensor([[2.0, 2.0], [3.0, 3.0]])
     # per-element weight_dict and per-sample `area` both multiply the loss
     weighted = loss.L2Loss()(
         out,
-        _LAB,
+        lab,
         weight_dict={
             "u": paddle.to_tensor([[1.0, 2.0], [1.0, 1.0]]),
             "v": paddle.to_tensor([[1.0, 1.0], [1.0, 1.0]]),
         },
     )
-    plain = loss.L2Loss()(out, _LAB)
+    plain = loss.L2Loss()(out, lab)
     assert float(weighted["u"]) > float(plain["u"])
 
 
-def test_l2_rel_loss_and_weighting():
-    assert float(loss.L2RelLoss()(_OUT, _LAB)["u"]) == pytest.approx(
+def test_l2_rel_loss_and_weighting(device):
+    out, lab = _data()
+    assert float(loss.L2RelLoss()(out, lab)["u"]) == pytest.approx(
         1.3597, rel=1e-3
     )
     assert float(
-        loss.L2RelLoss(reduction="sum")(_OUT, _LAB)["u"]
+        loss.L2RelLoss(reduction="sum")(out, lab)["u"]
     ) > 0
     with pytest.raises(ValueError, match="reduction should be"):
         loss.L2RelLoss(reduction="bad")
 
 
-def test_periodic_losses():
+def test_periodic_losses(device):
     out = {"u": paddle.to_tensor([[0.0], [1.0], [0.0], [1.0]])}
     lab = {"u": paddle.to_tensor([[0.0], [0.0], [0.0], [0.0]])}
     assert float(loss.PeriodicL1Loss()(out, lab)["u"]) == pytest.approx(0.0)
@@ -104,7 +103,7 @@ def test_periodic_losses():
         loss.PeriodicL2Loss()(odd, {"u": paddle.zeros([3, 1])})
 
 
-def test_bce_and_focal_loss():
+def test_bce_and_focal_loss(device):
     logits = {"u": paddle.to_tensor([[0.5, -0.5], [2.0, -2.0]])}
     targets = {"u": paddle.to_tensor([[1.0, 0.0], [1.0, 0.0]])}
 
@@ -119,14 +118,14 @@ def test_bce_and_focal_loss():
         loss.BCELoss(reduction="median")
 
 
-def test_kl_loss():
+def test_kl_loss(device):
     out = {"mu": paddle.zeros([4, 1]), "log_sigma": paddle.zeros([4, 1])}
     value = loss.KLLoss()(out)
     # KL to a standard normal is 0 when mu=0, sigma=1
     assert float(value) == pytest.approx(0.0, abs=1e-6)
 
 
-def test_integral_loss():
+def test_integral_loss(device):
     # IntegralLoss integrates along axis 1 using output_dict["area"]
     out = {
         "u": paddle.to_tensor([[1.0, 2.0], [3.0, 4.0]]),
@@ -143,7 +142,7 @@ def test_integral_loss():
     assert float(scaled["u"]) == pytest.approx(4.0, abs=1e-6)
 
 
-def test_rmse_and_latitude_weighted_rmse():
+def test_rmse_and_latitude_weighted_rmse(device):
     out = {"u": paddle.to_tensor([[1.0, 2.0], [3.0, 4.0]])}
     lab = {"u": paddle.to_tensor([[1.0, 1.0], [1.0, 1.0]])}
     assert float(metric.RMSE()(out, lab)["u"]) > 0

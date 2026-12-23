@@ -21,16 +21,6 @@ import ppsci
 from ppsci.utils import expression
 
 
-@pytest.fixture(autouse=True)
-def _force_cpu_device():
-    """Run every test on CPU and restore the previous device afterwards."""
-    prev_device = paddle.device.get_device()
-    paddle.device.set_device("cpu")
-    paddle.seed(0)
-    yield
-    paddle.device.set_device(prev_device)
-
-
 def _make_model():
     return ppsci.arch.MLP(("x", "y"), ("u",), 2, 8)
 
@@ -46,7 +36,7 @@ def _make_expr_solver():
     return expression.ExpressionSolver()
 
 
-def test_expression_solver_nvtx_flag_defaults_false():
+def test_expression_solver_nvtx_flag_defaults_false(device):
     assert expression.ExpressionSolver().nvtx_flag is False
 
 
@@ -70,13 +60,13 @@ class _FakeValidator:
         self.loss = loss
 
 
-def test_forward_raises_not_implemented():
+def test_forward_raises_not_implemented(device):
     solver = expression.ExpressionSolver()
     with pytest.raises(NotImplementedError, match="train_forward"):
         solver.forward()
 
 
-def test_train_forward_two_constraints_types_and_detached_grouping():
+def test_train_forward_two_constraints_types_and_detached_grouping(device):
     model = _make_model()
     solver = _make_expr_solver()
 
@@ -116,7 +106,7 @@ def test_train_forward_two_constraints_types_and_detached_grouping():
     assert float(losses_all["mse_v"]) == pytest.approx(2.0, abs=1e-6)
 
 
-def test_train_forward_empty_losses_returns_zero_float():
+def test_train_forward_empty_losses_returns_zero_float(device):
     model = _make_model()
     solver = _make_expr_solver()
 
@@ -137,7 +127,7 @@ def test_train_forward_empty_losses_returns_zero_float():
     assert isinstance(losses_constraint["empty"], float)
 
 
-def test_eval_forward_with_expr_and_callable_loss():
+def test_eval_forward_with_expr_and_callable_loss(device):
     model = _make_model()
     solver = _make_expr_solver()
     validator = _FakeValidator(
@@ -170,7 +160,7 @@ def test_eval_forward_with_expr_and_callable_loss():
     # skipped, but jet is only used for derivatives of order >= 3
     [(False, 3, 1), (True, 3, 0), (True, 2, 1)],
 )
-def test_eval_forward_jet_skips_model_forward(jet, order, num_model_calls):
+def test_eval_forward_jet_skips_model_forward(jet, order, num_model_calls, device):
     model = _make_model()
     solver = _make_expr_solver()
     validator = _FakeValidator(loss=None)
@@ -201,7 +191,7 @@ def test_eval_forward_jet_skips_model_forward(jet, order, num_model_calls):
     )
 
 
-def test_eval_forward_non_callable_loss_returns_empty_dict():
+def test_eval_forward_non_callable_loss_returns_empty_dict(device):
     model = _make_model()
     solver = _make_expr_solver()
     validator = _FakeValidator(loss=None)
@@ -220,7 +210,7 @@ def test_eval_forward_non_callable_loss_returns_empty_dict():
     assert validator_losses == {}
 
 
-def test_visu_forward_none_expr_returns_model_outputs():
+def test_visu_forward_none_expr_returns_model_outputs(device):
     model = _make_model()
     solver = _make_expr_solver()
 
@@ -230,7 +220,7 @@ def test_visu_forward_none_expr_returns_model_outputs():
     assert tuple(output_dict["u"].shape) == (4, 1)
 
 
-def test_visu_forward_with_expr_adds_keys():
+def test_visu_forward_with_expr_adds_keys(device):
     model = _make_model()
     solver = _make_expr_solver()
 

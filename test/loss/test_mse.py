@@ -27,14 +27,6 @@ from ppsci.loss import MSELossWithL2Decay
 from ppsci.loss import PeriodicMSELoss
 
 
-@pytest.fixture(autouse=True)
-def _cpu_device():
-    old_device = paddle.get_device()
-    paddle.set_device("cpu")
-    yield
-    paddle.set_device(old_device)
-
-
 def _make_data():
     output_dict = {
         "u": paddle.to_tensor([[0.5, 0.9], [1.1, -1.3]]),
@@ -55,12 +47,12 @@ def _assert_losses(result, expected, rtol=1e-5, atol=1e-5):
         )
 
 
-def test_mse_mean_exact_value():
+def test_mse_mean_exact_value(device):
     output_dict, label_dict = _make_data()
     _assert_losses(MSELoss()(output_dict, label_dict), {"u": 5.3575, "v": 0.94})
 
 
-def test_mse_sum_exact_value():
+def test_mse_sum_exact_value(device):
     output_dict, label_dict = _make_data()
     _assert_losses(
         MSELoss(reduction="sum")(output_dict, label_dict),
@@ -68,7 +60,7 @@ def test_mse_sum_exact_value():
     )
 
 
-def test_mse_weight_dict_scalar_and_per_key():
+def test_mse_weight_dict_scalar_and_per_key(device):
     output_dict, label_dict = _make_data()
     weight = {"u": 0.8, "v": 0.2}
     _assert_losses(
@@ -81,7 +73,7 @@ def test_mse_weight_dict_scalar_and_per_key():
     )
 
 
-def test_mse_weight_dict_argument_elementwise():
+def test_mse_weight_dict_argument_elementwise(device):
     output_dict, label_dict = _make_data()
     # weight_dict scales element-wise before reduction; use reduction='sum'
     # so that the expected value is 2 * sum_u = 42.86.
@@ -89,7 +81,7 @@ def test_mse_weight_dict_argument_elementwise():
     _assert_losses(result, {"u": 42.86, "v": 3.76})
 
 
-def test_mse_area_multiplication():
+def test_mse_area_multiplication(device):
     output_dict, _ = _make_data()
     output_dict = {
         "u": output_dict["u"],
@@ -105,20 +97,20 @@ def test_mse_area_multiplication():
     np.testing.assert_allclose(float(result_mean["u"]), 2.705, rtol=1e-5)
 
 
-def test_mse_label_keys_select_outputs():
+def test_mse_label_keys_select_outputs(device):
     output_dict, label_dict = _make_data()
     result = MSELoss()(output_dict, {"u": label_dict["u"]})
     _assert_losses(result, {"u": 5.3575})
 
 
-def test_mse_invalid_reduction_raises():
+def test_mse_invalid_reduction_raises(device):
     with pytest.raises(ValueError):
         MSELoss(reduction="bad")
     with pytest.raises(ValueError):
         CausalMSELoss(n_chunks=0)
 
 
-def test_mse_with_l2_decay_regularization():
+def test_mse_with_l2_decay_regularization(device):
     output_dict, label_dict = _make_data()
     output_dict = {
         **output_dict,
@@ -134,14 +126,14 @@ def test_mse_with_l2_decay_regularization():
     _assert_losses(result, {"u": 4.286, "v": 0.188, "w": 7.92})
 
 
-def test_mse_with_l2_decay_rejects_overlapping_key():
+def test_mse_with_l2_decay_rejects_overlapping_key(device):
     output_dict, label_dict = _make_data()
 
     with pytest.raises(ValueError, match="must not overlap"):
         MSELossWithL2Decay(regularization_dict={"u": 2.0})(output_dict, label_dict)
 
 
-def test_periodic_mse_loss_smoke():
+def test_periodic_mse_loss_smoke(device):
     output_dict = {
         "u": paddle.to_tensor([[1.0, 2.0], [3.0, 4.0], [1.0, 2.0], [3.0, 4.0]])
     }
@@ -156,7 +148,7 @@ def test_periodic_mse_loss_smoke():
         PeriodicMSELoss()(odd_output, odd_label)
 
 
-def test_mae_loss_exact_values():
+def test_mae_loss_exact_values(device):
     output_dict, label_dict = _make_data()
     _assert_losses(MAELoss()(output_dict, label_dict), {"u": 1.875, "v": 0.9})
     _assert_losses(
@@ -169,7 +161,7 @@ def test_mae_loss_exact_values():
     )
 
 
-def test_l1_loss_exact_values():
+def test_l1_loss_exact_values(device):
     output_dict, label_dict = _make_data()
     _assert_losses(
         L1Loss(weight={"u": 0.8})(output_dict, label_dict),
@@ -181,7 +173,7 @@ def test_l1_loss_exact_values():
     )
 
 
-def test_l2_loss_exact_values():
+def test_l2_loss_exact_values(device):
     output_dict, label_dict = _make_data()
     _assert_losses(
         L2Loss(weight={"u": 0.8})(output_dict, label_dict),
@@ -194,7 +186,7 @@ def test_l2_loss_exact_values():
 
 
 @pytest.mark.parametrize("loss_cls", [MSELoss, MAELoss, L1Loss, L2Loss])
-def test_invalid_reduction_all_simple_losses(loss_cls):
+def test_invalid_reduction_all_simple_losses(loss_cls, device):
     with pytest.raises(ValueError):
         loss_cls(reduction="bad")
 

@@ -23,6 +23,16 @@ from ppsci.data.dataset import ContinuousNamedArrayDataset
 from ppsci.data.dataset import NamedArrayDataset
 
 
+@pytest.fixture(autouse=True)
+def _pin_cpu(request):
+    """Pin device-independent tests to CPU; tests requesting `device` choose."""
+    if "device" in request.fixturenames:
+        yield
+    else:
+        with paddle.device.device_guard("cpu"):
+            yield
+
+
 def _make_loader():
     rng = np.random.default_rng(0)
     dataset = paddle.io.TensorDataset(
@@ -129,7 +139,7 @@ def _roundtrip(state, tmp_path):
     return paddle.load(str(path))
 
 
-def test_state_dict_roundtrip_resumes_unshuffled_pass(tmp_path):
+def test_state_dict_roundtrip_resumes_unshuffled_pass(tmp_path, device):
     np.random.seed(0)
     constraint = _Constraint(_make_index_loader())
     loader = constraint.data_loader
@@ -148,14 +158,15 @@ def test_state_dict_roundtrip_resumes_unshuffled_pass(tmp_path):
     assert _take(resumed.data_loader, 3) == expected
 
 
-def test_state_dict_roundtrip_resumes_shuffled_pass(tmp_path):
+def test_state_dict_roundtrip_resumes_shuffled_pass(tmp_path, device):
     np.random.seed(0)
     constraint = _Constraint(_make_index_loader(shuffle=True))
     loader = constraint.data_loader
 
     it = iter(loader)
-    for _ in range(2):
-        next(it)
+    first = next(it)
+    assert ("gpu" in str(first[0]["x"].place)) == (device == "gpu")
+    next(it)
     state = _roundtrip(dataloader_module.capture_data_state({"c": constraint}), tmp_path)
     expected = [next(it)[0]["x"].numpy().ravel().astype(int).tolist() for _ in range(3)]
 
@@ -166,7 +177,7 @@ def test_state_dict_roundtrip_resumes_shuffled_pass(tmp_path):
     assert _take(resumed.data_loader, 3) == expected
 
 
-def test_state_dict_at_pass_boundary_starts_next_pass(tmp_path):
+def test_state_dict_at_pass_boundary_starts_next_pass(tmp_path, device):
     np.random.seed(0)
     constraint = _Constraint(_make_index_loader())
     loader = constraint.data_loader
@@ -181,7 +192,7 @@ def test_state_dict_at_pass_boundary_starts_next_pass(tmp_path):
     assert _take(resumed.data_loader, 3) == _take(_make_index_loader(), 3)
 
 
-def test_restore_ignores_unsupported_version(tmp_path):
+def test_restore_ignores_unsupported_version(tmp_path, device):
     constraint = _Constraint(_make_index_loader())
     state = _roundtrip(dataloader_module.capture_data_state({"c": constraint}), tmp_path)
     stale = {**state, "version": state["version"] - 1}
@@ -192,7 +203,7 @@ def test_restore_ignores_unsupported_version(tmp_path):
     assert _take(constraint.data_loader, 2) == [[0, 1, 2, 3], [4, 5, 6, 7]]
 
 
-def test_restore_ignores_unknown_constraint(tmp_path):
+def test_restore_ignores_unknown_constraint(tmp_path, device):
     constraint = _Constraint(_make_index_loader())
     state = _roundtrip(dataloader_module.capture_data_state({"c": constraint}), tmp_path)
 
@@ -201,7 +212,7 @@ def test_restore_ignores_unknown_constraint(tmp_path):
     assert _take(constraint.data_loader, 1) == [[0, 1, 2, 3]]
 
 
-def test_load_data_state_missing_file_keeps_position(tmp_path):
+def test_load_data_state_missing_file_keeps_position(tmp_path, device):
     constraint = _Constraint(_make_index_loader())
 
     loaded = dataloader_module.load_data_state(
@@ -212,7 +223,7 @@ def test_load_data_state_missing_file_keeps_position(tmp_path):
     assert _take(constraint.data_loader, 1) == [[0, 1, 2, 3]]
 
 
-def test_shuffled_resume_does_not_depend_on_global_rng(tmp_path):
+def test_shuffled_resume_does_not_depend_on_global_rng(tmp_path, device):
     """The shuffle sampler owns its RNG, so unrelated draws do not change order."""
     np.random.seed(0)
     constraint = _Constraint(_make_index_loader(shuffle=True))
@@ -230,7 +241,7 @@ def test_shuffled_resume_does_not_depend_on_global_rng(tmp_path):
     assert _take(resumed.data_loader, 3) == expected
 
 
-def test_distributed_batch_sampler_records_epoch_without_shuffle(tmp_path):
+def test_distributed_batch_sampler_records_epoch_without_shuffle(tmp_path, device):
     constraint = _Constraint(
         _make_index_loader(shuffle=False, sampler="DistributedBatchSampler")
     )
@@ -243,7 +254,7 @@ def test_distributed_batch_sampler_records_epoch_without_shuffle(tmp_path):
     assert state["loaders"]["c"]["sampler"]["epoch"] == 0
 
 
-def test_shared_global_rng_across_constraints_resumes(tmp_path):
+def test_shared_global_rng_across_constraints_resumes(tmp_path, device):
     """Restoring one loader must not rewind RNG used by another constraint."""
     np.random.seed(0)
 
@@ -288,7 +299,7 @@ def test_shared_global_rng_across_constraints_resumes(tmp_path):
     np.testing.assert_allclose(got_pinn, expected_pinn)
 
 
-def test_stateful_iterable_dataset_resumes_from_its_state(tmp_path):
+def test_stateful_iterable_dataset_resumes_from_its_state(tmp_path, device):
     class StatefulIterable(paddle.io.IterableDataset):
         def __init__(self):
             self.pos = 0

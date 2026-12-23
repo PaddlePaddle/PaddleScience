@@ -22,16 +22,6 @@ import ppsci
 from ppsci.utils import save_load
 
 
-@pytest.fixture(autouse=True)
-def _force_cpu_device():
-    """Run every test on CPU and restore the previous device afterwards."""
-    prev_device = paddle.device.get_device()
-    paddle.device.set_device("cpu")
-    paddle.seed(0)
-    yield
-    paddle.device.set_device(prev_device)
-
-
 def _make_model():
     return ppsci.arch.MLP(("x",), ("u",), 2, 8)
 
@@ -63,7 +53,7 @@ def _assert_state_allclose(model, expected):
         )
 
 
-def test_save_load_checkpoint_roundtrip(tmp_path):
+def test_save_load_checkpoint_roundtrip(tmp_path, device):
     model = _make_model()
     optimizer = _make_optimizer(model)
     _step_once(model, optimizer)
@@ -98,7 +88,7 @@ def test_save_load_checkpoint_roundtrip(tmp_path):
     assert set(loaded_optim_state.keys()) == expected_optim_keys
 
 
-def test_save_checkpoint_model_only(tmp_path):
+def test_save_checkpoint_model_only(tmp_path, device):
     model = _make_model()
 
     # metric=None -> only model params.
@@ -126,20 +116,20 @@ def test_save_checkpoint_model_only(tmp_path):
     assert empty_files == {"model_empty.pdparams"}
 
 
-def test_save_checkpoint_none_output_dir_is_noop(tmp_path):
+def test_save_checkpoint_none_output_dir_is_noop(tmp_path, device):
     model = _make_model()
     save_load.save_checkpoint(model, None, None, output_dir=None)
     assert list(tmp_path.iterdir()) == []
 
 
-def test_load_checkpoint_missing_pdparams_raises(tmp_path):
+def test_load_checkpoint_missing_pdparams_raises(tmp_path, device):
     model = _make_model()
     optimizer = _make_optimizer(model)
     with pytest.raises(FileNotFoundError):
         save_load.load_checkpoint(str(tmp_path / "does_not_exist"), model, optimizer)
 
 
-def test_load_checkpoint_missing_pdopt_raises(tmp_path):
+def test_load_checkpoint_missing_pdopt_raises(tmp_path, device):
     model = _make_model()
     output_dir = str(tmp_path / "out")
     save_load.save_checkpoint(
@@ -156,7 +146,7 @@ def test_load_checkpoint_missing_pdopt_raises(tmp_path):
         save_load.load_checkpoint(str(ckpt_path), new_model, new_optimizer)
 
 
-def test_load_pretrain_roundtrip_and_pdparams_suffix(tmp_path):
+def test_load_pretrain_roundtrip_and_pdparams_suffix(tmp_path, device):
     model = _make_model()
     output_dir = str(tmp_path / "out")
     save_load.save_checkpoint(
@@ -176,13 +166,13 @@ def test_load_pretrain_roundtrip_and_pdparams_suffix(tmp_path):
     _assert_state_allclose(model_with_suffix, expected_state)
 
 
-def test_load_pretrain_missing_path_raises(tmp_path):
+def test_load_pretrain_missing_path_raises(tmp_path, device):
     model = _make_model()
     with pytest.raises(FileNotFoundError):
         save_load.load_pretrain(model, str(tmp_path / "does_not_exist"))
 
 
-def test_save_load_checkpoint_with_equation_learnable_params(tmp_path):
+def test_save_load_checkpoint_with_equation_learnable_params(tmp_path, device):
     pde = ppsci.equation.Vibration(1.0, 4.0, -1.0)
     assert len(pde.learnable_parameters) == 2
 
@@ -229,7 +219,7 @@ def test_save_load_checkpoint_with_equation_learnable_params(tmp_path):
     assert float(loaded_state["1"]) == pytest.approx(-1.0, abs=1e-6)
 
 
-def test_load_pretrain_loads_pdeqn(tmp_path):
+def test_load_pretrain_loads_pdeqn(tmp_path, device):
     pde = ppsci.equation.Vibration(1.0, 4.0, -1.0)
     model = _make_model()
     output_dir = str(tmp_path / "out")
@@ -255,7 +245,7 @@ def test_load_pretrain_loads_pdeqn(tmp_path):
     assert float(loaded_state["1"]) == pytest.approx(-1.0, abs=1e-6)
 
 
-def test_save_checkpoint_skips_pdeqn_without_learnable_params(tmp_path):
+def test_save_checkpoint_skips_pdeqn_without_learnable_params(tmp_path, device):
     # Laplace has no learnable parameters, so no .pdeqn sidecar is written.
     pde = ppsci.equation.Laplace(2)
     assert len(pde.learnable_parameters) == 0
