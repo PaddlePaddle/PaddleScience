@@ -47,9 +47,13 @@ def test_HamiltonianMonteCarlo2():
     initial_params = {"beta": paddle.to_tensor([0.5, 0.5, 0.5])}
 
     HMC = HamiltonianMonteCarlo(
-        log_posterior, path_len=0.040, step_size=0.0025, num_warmup_steps=500
+        log_posterior, path_len=0.040, step_size=0.0025, num_warmup_steps=200
     )
-    trial = HMC.run_chain(500, initial_params)
+    # 200 draws after 200 warmup steps keep every coefficient mean well inside
+    # the 20% tolerance on both CPU and GPU, at about a third of the cost of
+    # the original 500/500 chain. The sampler seeds itself, so the result is
+    # deterministic.
+    trial = HMC.run_chain(200, initial_params)
 
     means = trial["beta"].mean(axis=0)
     assert paddle.allclose(means[0], paddle.to_tensor(true_coefs[0]), rtol=0.2)

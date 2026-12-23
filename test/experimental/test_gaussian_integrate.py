@@ -34,7 +34,15 @@ from ppsci.experimental import gaussian_integrate
         ),
     ],
 )
-@pytest.mark.parametrize("N", [int(1e2 + 1), int(1e3 + 1), int(1e4 + 1)])
+@pytest.mark.parametrize(
+    "N",
+    [
+        int(1e2 + 1),
+        # `leggauss(10001)` alone takes tens of seconds; the result is already
+        # exact to float32 precision at N=1001, so stop there.
+        int(1e3 + 1),
+    ],
+)
 def test_gaussian_integrate(
     fn: Callable,
     dim: int,

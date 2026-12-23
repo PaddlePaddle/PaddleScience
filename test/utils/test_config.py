@@ -190,6 +190,86 @@ def test_cinn_sets_compilation_defaults(overrides, expected):
 
 
 @pytest.mark.parametrize(
+    "config_cls,kwargs,message",
+    [
+        # EMAConfig
+        (config_module.EMAConfig, {"decay": 0.0}, "ema.decay"),
+        (config_module.EMAConfig, {"decay": 1.0}, "ema.decay"),
+        (config_module.EMAConfig, {"avg_freq": 0}, "ema.avg_freq"),
+        # SWAConfig
+        (config_module.SWAConfig, {"avg_range": (5, 2)}, "swa.avg_range"),
+        (config_module.SWAConfig, {"avg_range": (-1, 2)}, "should be a non-negative"),
+        (config_module.SWAConfig, {"avg_freq": 0}, "swa.avg_freq"),
+        # TrainConfig
+        (config_module.TrainConfig, {"epochs": 0}, "TRAIN.epochs"),
+        (config_module.TrainConfig, {"iters_per_epoch": 0}, "TRAIN.iters_per_epoch"),
+        (config_module.TrainConfig, {"update_freq": 0}, "TRAIN.update_freq"),
+        (config_module.TrainConfig, {"save_freq": -1}, "TRAIN.save_freq"),
+        (
+            config_module.TrainConfig,
+            {"save_latest": "not-a-bool"},
+            "save_latest",
+        ),
+        (
+            config_module.TrainConfig,
+            {"eval_during_train": True, "start_eval_epoch": 0},
+            "TRAIN.start_eval_epoch",
+        ),
+        (
+            config_module.TrainConfig,
+            {"eval_during_train": True, "eval_freq": 0},
+            "TRAIN.eval_freq",
+        ),
+        (
+            config_module.TrainConfig,
+            {"epochs": 5, "swa": {"use_swa": True, "avg_range": (1, 10)}},
+            "swa.avg_range",
+        ),
+        (
+            config_module.TrainConfig,
+            {
+                "ema": {"use_ema": True},
+                "swa": {"use_swa": True},
+            },
+            "Cannot enable both EMA and SWA",
+        ),
+        # EvalConfig / InferConfig
+        (config_module.EvalConfig, {"batch_size": 0}, "EVAL.batch_size"),
+        (config_module.InferConfig, {"engine": "mkldnn"}, "mkldnn"),
+        (config_module.InferConfig, {"engine": "tensorrt", "device": "cpu"}, "tensorrt"),
+        (
+            config_module.InferConfig,
+            {"engine": "onednn", "device": "gpu"},
+            "onednn",
+        ),
+        (config_module.InferConfig, {"min_subgraph_size": 0}, "min_subgraph_size"),
+        (config_module.InferConfig, {"gpu_mem": 0}, "gpu_mem"),
+        (config_module.InferConfig, {"gpu_id": -1}, "gpu_id"),
+        (config_module.InferConfig, {"max_batch_size": 0}, "max_batch_size"),
+        (config_module.InferConfig, {"num_cpu_threads": -1}, "num_cpu_threads"),
+        (config_module.InferConfig, {"batch_size": 0}, "INFER.batch_size"),
+        (config_module.SolverConfig, {"seed": -1}, "seed"),
+        (
+            config_module.SolverConfig,
+            {"use_wandb": True, "wandb_config": "not-a-dict"},
+            "wandb_config",
+        ),
+    ],
+)
+def test_config_validators_reject_invalid_values(config_cls, kwargs, message):
+    """Each pydantic validator must reject its documented invalid values."""
+    with pytest.raises(Exception, match=message):
+        config_cls(**kwargs)
+
+
+def test_solver_config_rejects_invalid_log_freq_and_wandb_config():
+    with pytest.raises(Exception, match="log_freq"):
+        config_module.SolverConfig(log_freq=0)
+    with pytest.raises(Exception, match="wandb_config"):
+        config_module.SolverConfig(use_wandb=True, wandb_config=None)
+
+
+@pytest.mark.parametrize(
     "epochs,mode,seed",
     [
         (-1, "train", 1024),

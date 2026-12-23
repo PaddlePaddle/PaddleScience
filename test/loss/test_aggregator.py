@@ -187,3 +187,69 @@ def test_grad_norm_handles_unused_parameters():
 
 if __name__ == "__main__":
     pytest.main()
+
+
+# --------------------------------------------------------------------------- #
+# Other MTL aggregators
+# --------------------------------------------------------------------------- #
+def _agg_model():
+    return paddle.nn.Sequential(
+        paddle.nn.Linear(2, 8), paddle.nn.Tanh(), paddle.nn.Linear(8, 2)
+    )
+
+
+def _agg_losses(model):
+    out = model(paddle.randn([16, 2]))
+    return {
+        "a": paddle.mean(out[:, :1] ** 2),
+        "b": paddle.mean((out[:, 1:] - 1) ** 2),
+    }
+
+
+def test_pcgrad_aggregator():
+    paddle.seed(0)
+    model = _agg_model()
+    aggregator = mtl.PCGrad(model)
+    losses = _agg_losses(model)
+    result = aggregator(losses, step=0)
+    # PCGrad drives its own backward and returns itself for Solver; float() sums
+    assert float(result) == pytest.approx(
+        float(losses["a"]) + float(losses["b"]), rel=1e-5
+    )
+
+
+def test_agda_aggregator():
+    paddle.seed(0)
+    model = _agg_model()
+    aggregator = mtl.AGDA(model, M=2, gamma=0.99)
+    # AGDA expects two named losses; run past the first period to update weights
+    for step in range(3):
+        total = aggregator(_agg_losses(model), step=step)
+        assert float(total) >= 0.0
+
+
+def test_ntk_aggregator():
+    paddle.seed(0)
+    model = _agg_model()
+    aggregator = mtl.NTK(model, num_losses=2, update_freq=1)
+    for step in range(2):
+        total = aggregator(_agg_losses(model), step=step)
+    assert aggregator.weight.shape == [2]
+    assert np.all(np.isfinite(aggregator.weight.numpy()))
+    assert float(total) >= 0.0
+
+
+def test_relobralo_aggregator():
+    paddle.seed(0)
+    model = _agg_model()
+    aggregator = mtl.Relobralo(num_losses=2)
+    for step in range(2):
+        total = aggregator(_agg_losses(model), step=step)
+    assert float(total) >= 0.0
+
+
+def test_mtl_base_abstract_helpers():
+    """The MTL base class exposes shared parameter helpers."""
+    model = _agg_model()
+    agg = mtl.Sum()
+    assert agg.should_persist is False

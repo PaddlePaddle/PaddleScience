@@ -523,9 +523,14 @@ def test_adam_and_lbfgs_configs_are_independent(example_cfg, example):
     assert (_parsed(lbfgs).epochs, _parsed(lbfgs).iters_per_epoch) == (2, 2)
     assert lbfgs.output_dir == cfg.TRAIN.lbfgs.output_dir
     assert adam.output_dir == cfg.output_dir
-    for prepared in (adam, lbfgs):
-        assert prepared.TRAIN.checkpoint_path is None
-        assert prepared.TRAIN.pretrained_model_path is None
+    # The Adam stage trains from `cfg` directly, so a user-supplied resume
+    # checkpoint/pretrained weights are honored (see user_guide.md).
+    assert adam.TRAIN.checkpoint_path == "unused_resume"
+    assert adam.TRAIN.pretrained_model_path == "unused_weights"
+    # The L-BFGS fine-tuning stage must not inherit the Adam stage's resume
+    # state, otherwise it would resume from an Adam checkpoint.
+    assert lbfgs.TRAIN.checkpoint_path is None
+    assert lbfgs.TRAIN.pretrained_model_path is None
     lbfgs.TRAIN.epochs = 1
     assert adam.TRAIN.epochs == cfg.TRAIN.epochs == 20
 

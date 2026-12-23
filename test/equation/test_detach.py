@@ -30,7 +30,17 @@ def test_equation_detach():
     }
     input_data["x"].stop_gradient = False
     input_data["y"].stop_gradient = False
-    for ii, in_state in enumerate(range(0, 1 << len(all_items), 5)):
+    # Cover the empty and full key sets, every single key, and every pair of
+    # keys. Stepping through all 2048 combinations covered the same cases many
+    # times over and made this test take half a minute.
+    masks = [0, (1 << len(all_items)) - 1]
+    masks += [1 << i for i in range(len(all_items))]
+    masks += [
+        (1 << i) | (1 << j)
+        for i in range(len(all_items))
+        for j in range(i + 1, len(all_items))
+    ]
+    for in_state in masks:
         detach_keys = [
             item for i, item in enumerate(all_items) if ((1 << i) & in_state)
         ]

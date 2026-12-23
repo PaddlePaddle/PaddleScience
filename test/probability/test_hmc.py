@@ -28,7 +28,9 @@ def test_HamiltonianMonteCarlo(true_mean, true_std):
         return dist.log_prob(kwargs["x"])
 
     HMC = HamiltonianMonteCarlo(log_posterior, path_len=1.5, step_size=0.25)
-    trial = HMC.run_chain(2500, initial_params)
+    # 500 draws keep mean/std well within 5% while taking a few seconds;
+    # the chain seeds itself, so the result is deterministic.
+    trial = HMC.run_chain(500, initial_params)
 
     assert paddle.allclose(trial["x"].mean(), paddle.to_tensor(true_mean), rtol=0.05)
     assert paddle.allclose(

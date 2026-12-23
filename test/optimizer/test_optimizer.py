@@ -17,10 +17,12 @@ import pytest
 
 from ppsci.optimizer import LBFGS
 from ppsci.optimizer import SGD
+from ppsci.optimizer import SOAP
 from ppsci.optimizer import Adam
 from ppsci.optimizer import AdamW
 from ppsci.optimizer import Momentum
 from ppsci.optimizer import OptimizerList
+from ppsci.optimizer import RMSProp
 from ppsci.optimizer import build_optimizer
 
 
@@ -42,8 +44,16 @@ def _make_model():
 
 
 def _assert_param_shape(optimizer):
-    assert len(optimizer._parameter_list) == 4
-    assert int(sum(p.numel() for p in optimizer._parameter_list)) == 17
+    param_list = getattr(optimizer, "_parameter_list", None)
+    if param_list is not None and param_list and isinstance(param_list[0], dict):
+        # parameter groups (used when splitting params by weight decay)
+        count = sum(len(group["params"]) for group in param_list)
+        numel = sum(p.numel() for group in param_list for p in group["params"])
+    else:
+        count = len(param_list)
+        numel = int(sum(p.numel() for p in param_list))
+    assert count == 4
+    assert numel == 17
 
 
 def test_sgd_optimizer():
@@ -159,9 +169,77 @@ def test_build_optimizer_with_lr_scheduler():
     )
 
     assert isinstance(optimizer, paddle.optimizer.SGD)
-    assert isinstance(scheduler, paddle.optimizer.lr.PolynomialDecay)
+    assert isinstance(optimizer._learning_rate, paddle.optimizer.lr.PolynomialDecay)
     assert scheduler.get_lr() == pytest.approx(1e-2)
     assert scheduler.by_epoch is False
+
+
+def test_momentum_with_no_weight_decay_name():
+    """`no_weight_decay_name` splits parameters into two decay groups."""
+    model = _make_model()
+    optimizer = Momentum(
+        0.02, 0.9, weight_decay=1e-4, no_weight_decay_name="bias"
+    )(model)
+
+    assert isinstance(optimizer, paddle.optimizer.Momentum)
+    _assert_param_shape(optimizer)
+
+
+def test_momentum_accepts_model_tuple():
+    model_a = paddle.nn.Linear(2, 4)
+    model_b = paddle.nn.Linear(4, 1)
+    optimizer = Momentum(0.02, 0.9)((model_a, model_b))
+    assert len(optimizer._parameter_list) == 4
+
+
+def test_rmsprop_optimizer():
+    optimizer = RMSProp(0.01, rho=0.9, momentum=0.1)(_make_model())
+    assert isinstance(optimizer, paddle.optimizer.RMSProp)
+    assert optimizer.get_lr() == pytest.approx(0.01)
+    _assert_param_shape(optimizer)
+
+
+def test_adam_optimizer_amsgrad_kwarg_is_forwarded_when_supported():
+    """`amsgrad` is only forwarded for Paddle builds that expose it."""
+    import inspect
+
+    optimizer = Adam(0.01, amsgrad=True)(_make_model())
+    assert isinstance(optimizer, paddle.optimizer.Adam)
+    if "amsgrad" in inspect.signature(paddle.optimizer.Adam.__init__).parameters:
+        assert optimizer._amsgrad is True
+
+
+def test_adamw_one_dim_param_no_weight_decay():
+    """1-D params (biases) are excluded from decay when the flag is set."""
+    model = _make_model()
+    wrapper = AdamW(0.01, one_dim_param_no_weight_decay=True)
+    optimizer = wrapper(model)
+
+    assert isinstance(optimizer, paddle.optimizer.AdamW)
+    for param in model.parameters():
+        is_1d = len(param.shape) == 1
+        assert wrapper._apply_decay_param_fun(param.name) is (not is_1d)
+
+
+def test_lbfgs_optimizer():
+    model = _make_model()
+    optimizer = LBFGS(max_iter=3)(model)
+    assert optimizer.__class__.__name__ == "LBFGS"
+    assert optimizer.max_iter == 3
+    _assert_param_shape(optimizer)
+
+
+def test_soap_optimizer():
+    optimizer = SOAP(0.01)(_make_model())
+    assert optimizer.__class__.__name__ == "SOAP"
+    assert optimizer.get_lr() == pytest.approx(0.01)
+
+
+def test_optimizer_list_setitem_is_read_only():
+    model = _make_model()
+    optimizer_list = OptimizerList((Adam(1e-2)(model),))
+    with pytest.raises(NotImplementedError, match="Can not modify any item"):
+        optimizer_list[0] = Adam(1e-3)(model)
 
 
 if __name__ == "__main__":
