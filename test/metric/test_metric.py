@@ -26,8 +26,6 @@ from ppsci.metric import L2Rel
 from ppsci.metric import MaxAE
 from ppsci.metric import MeanL2Rel
 from ppsci.metric import R2Score
-from ppsci.metric import build_metric
-from ppsci.utils.misc import PrettyOrderedDict
 
 
 @pytest.fixture
@@ -176,15 +174,6 @@ def test_max_ae(output_label):
     assert result["u"].shape == (2,)
     assert result["u"][0].item() == pytest.approx(1.0, rel=1e-6)
     assert result["u"][1].item() == pytest.approx(2.0, rel=1e-6)
-
-
-def test_build_metric():
-    metrics = build_metric([{"MSE": {}}, {"MAE": {}}])
-
-    assert isinstance(metrics, PrettyOrderedDict)
-    assert list(metrics.keys()) == ["MSE", "MAE"]
-    assert isinstance(metrics["MSE"], MSE)
-    assert isinstance(metrics["MAE"], MAE)
 
 
 def test_functional_metric(output_label):

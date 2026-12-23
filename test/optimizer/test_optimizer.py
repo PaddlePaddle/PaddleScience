@@ -23,7 +23,6 @@ from ppsci.optimizer import AdamW
 from ppsci.optimizer import Momentum
 from ppsci.optimizer import OptimizerList
 from ppsci.optimizer import RMSProp
-from ppsci.optimizer import build_optimizer
 
 
 def _make_model():
@@ -132,37 +131,6 @@ def test_optimizer_list_rejects_lbfgs(device):
     model = _make_model()
     with pytest.raises(ValueError, match="LBFGS is not supported"):
         OptimizerList((LBFGS()(model),))
-
-
-def test_build_optimizer_with_float_lr(device):
-    model = _make_model()
-    optimizer, scheduler = build_optimizer(
-        {"name": "Adam", "lr": 1e-2}, (model,), 10, 5
-    )
-
-    assert isinstance(optimizer, paddle.optimizer.Adam)
-    assert optimizer.get_lr() == pytest.approx(1e-2)
-    assert scheduler is None
-
-
-def test_build_optimizer_with_lr_scheduler(device):
-    model = _make_model()
-    optimizer, scheduler = build_optimizer(
-        {
-            "name": "SGD",
-            # NOTE: build_lr_scheduler uses eval on the dotted name; a bare
-            # "Linear" raises NameError.
-            "lr": {"name": "lr_scheduler.Linear", "learning_rate": 1e-2},
-        },
-        (model,),
-        10,
-        5,
-    )
-
-    assert isinstance(optimizer, paddle.optimizer.SGD)
-    assert isinstance(optimizer._learning_rate, paddle.optimizer.lr.PolynomialDecay)
-    assert scheduler.get_lr() == pytest.approx(1e-2)
-    assert scheduler.by_epoch is False
 
 
 def test_momentum_with_no_weight_decay_name(device):

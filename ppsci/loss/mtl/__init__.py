@@ -12,10 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from __future__ import annotations
-
-import copy
-
 from ppsci.loss.mtl.agda import AGDA
 from ppsci.loss.mtl.base import LossAggregator
 from ppsci.loss.mtl.grad_norm import GradNorm
@@ -33,25 +29,3 @@ __all__ = [
     "Sum",
     "NTK",
 ]
-
-
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:
-    from omegaconf import DictConfig
-
-
-def build_mtl_aggregator(cfg: DictConfig):
-    """Build loss aggregator with multi-task learning method.
-
-    Args:
-        cfg (DictConfig): Aggregator config.
-
-    Returns:
-        Loss: Callable loss aggregator object.
-    """
-    cfg = copy.deepcopy(cfg)
-
-    aggregator_cls = cfg.pop("name")
-    aggregator = eval(aggregator_cls)(**cfg)
-    return aggregator

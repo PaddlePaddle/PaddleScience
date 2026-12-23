@@ -12,11 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from __future__ import annotations
-
-import copy
-from typing import TYPE_CHECKING
-
 from ppsci.loss import mtl
 from ppsci.loss.base import Loss
 from ppsci.loss.bce import BCELoss
@@ -35,10 +30,6 @@ from ppsci.loss.mse import CausalMSELoss
 from ppsci.loss.mse import MSELoss
 from ppsci.loss.mse import MSELossWithL2Decay
 from ppsci.loss.mse import PeriodicMSELoss
-
-if TYPE_CHECKING:
-    from omegaconf import DictConfig
-
 
 __all__ = [
     "Loss",
@@ -60,19 +51,3 @@ __all__ = [
     "FocalLoss",
     "BCELoss",
 ]
-
-
-def build_loss(cfg: DictConfig):
-    """Build loss.
-
-    Args:
-        cfg (DictConfig): Loss config.
-
-    Returns:
-        Loss: Callable loss object.
-    """
-    cfg = copy.deepcopy(cfg)
-
-    loss_cls = cfg.pop("name")
-    loss = eval(loss_cls)(**cfg)
-    return loss

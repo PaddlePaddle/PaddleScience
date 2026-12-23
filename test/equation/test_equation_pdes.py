@@ -12,11 +12,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Tests for `build_equation` and the less-exercised PDE subclasses."""
+"""Tests for the less-exercised PDE subclasses."""
 
 import paddle
 import pytest
-from omegaconf import OmegaConf
 
 import ppsci
 from ppsci import arch
@@ -32,28 +31,6 @@ def _forward(equation_obj, inputs, keys):
         len(inputs), axis=1)))
     data.update(out)
     return equation_obj.equations
-
-
-def test_build_equation_from_cfg():
-    cfg = OmegaConf.create(
-        [
-            {"Laplace": {"name": "laplace", "dim": 2}},
-            {"Poisson": {"name": "poisson", "dim": 2}},
-        ]
-    )
-    eq_dict = equation.build_equation(cfg)
-    assert set(eq_dict) == {"laplace", "poisson"}
-    assert isinstance(eq_dict["laplace"], equation.Laplace)
-
-
-def test_build_equation_none():
-    assert equation.build_equation(None) is None
-
-
-def test_build_equation_invalid_class_raises():
-    cfg = OmegaConf.create([{"NotAnEquation": {}}])
-    with pytest.raises(NameError):
-        equation.build_equation(cfg)
 
 
 def test_allen_cahn_equations():

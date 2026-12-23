@@ -12,11 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from __future__ import annotations
-
-import copy
-from typing import TYPE_CHECKING
-
 from ppsci.equation.fpde import FractionalPoisson
 from ppsci.equation.ide import Volterra
 from ppsci.equation.pde import DETACH_FUNC_NAME
@@ -32,12 +27,6 @@ from ppsci.equation.pde import NavierStokes
 from ppsci.equation.pde import NormalDotVec
 from ppsci.equation.pde import Poisson
 from ppsci.equation.pde import Vibration
-from ppsci.utils import logger
-from ppsci.utils import misc
-
-if TYPE_CHECKING:
-    from omegaconf import DictConfig
-
 
 __all__ = [
     "PDE",
@@ -55,29 +44,4 @@ __all__ = [
     "Volterra",
     "NLSMB",
     "FractionalPoisson",
-    "build_equation",
 ]
-
-
-def build_equation(cfg: DictConfig):
-    """Build equation(s)
-
-    Args:
-        cfg (DictConfig): Equation(s) config list.
-
-    Returns:
-        Dict[str, Equation]: Equation(s) in dict.
-    """
-    if cfg is None:
-        return None
-    cfg = copy.deepcopy(cfg)
-    eq_dict = misc.PrettyOrderedDict()
-    for _item in cfg:
-        eq_cls = next(iter(_item.keys()))
-        eq_cfg = _item[eq_cls]
-        eq_name = eq_cfg.pop("name", eq_cls)
-        eq_dict[eq_name] = eval(eq_cls)(**eq_cfg)
-
-        logger.debug(str(eq_dict[eq_name]))
-
-    return eq_dict

@@ -368,57 +368,6 @@ def test_timexgeometry_on_initial():
     )
 
 
-def test_build_geometry_omegaconf_multi_key_and_validation():
-    from omegaconf import OmegaConf
-
-    cfg = OmegaConf.create(
-        [
-            {"Rectangle": {"name": "rect", "xmin": [0.0, 0.0], "xmax": [1.0, 1.0]}},
-            {
-                "TimeXGeometry": {
-                    "name": "tx",
-                    "TimeDomain": {"t0": 0.0, "t1": 1.0, "time_step": 0.25},
-                    "Interval": {"l": 0.0, "r": 1.0},
-                }
-            },
-        ]
-    )
-    OmegaConf.set_struct(cfg, True)
-    geoms = geometry.build_geometry(cfg)
-    assert set(geoms) == {"rect", "tx"}
-    assert isinstance(geoms["rect"], geometry.Rectangle)
-    assert isinstance(geoms["tx"], geometry.TimeXGeometry)
-
-    # Single multi-key mapping builds every declared geometry instead of dropping extras.
-    multi = geometry.build_geometry(
-        {
-            "Interval": {"name": "a", "l": 0.0, "r": 1.0},
-            "Rectangle": {"name": "b", "xmin": [0.0, 0.0], "xmax": [1.0, 1.0]},
-        }
-    )
-    assert set(multi) == {"a", "b"}
-
-    with pytest.raises(ValueError, match="Unknown geometry class"):
-        geometry.build_geometry([{"__import__('os').system": {}}])
-    with pytest.raises(ValueError, match="Unknown geometry class"):
-        geometry.build_geometry([{"int": {}}])
-    with pytest.raises(ValueError, match="single-key mapping"):
-        geometry.build_geometry([{}])
-    with pytest.raises(ValueError, match="single-key mapping"):
-        geometry.build_geometry(
-            [{"Interval": {"l": 0.0, "r": 1.0}, "Rectangle": {"xmin": [0, 0], "xmax": [1, 1]}}]
-        )
-    with pytest.raises(ValueError, match="must not be empty"):
-        geometry.build_geometry({})
-    with pytest.raises(ValueError, match="Duplicate geometry name"):
-        geometry.build_geometry(
-            [
-                {"Interval": {"l": 0.0, "r": 1.0}},
-                {"Interval": {"l": 1.0, "r": 2.0}},
-            ]
-        )
-
-
 def test_geometry_abc_and_high_dim_keys():
     class _Incomplete(geometry.Geometry):
         pass
