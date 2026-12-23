@@ -24,11 +24,15 @@ from ppsci.utils.config import apply_config as _apply_config
 
 try:
     # import auto-generated version information from '._version' file, using
-    # setuptools_scm via 'pip install'. Details of versioning rule can be referd to:
+    # setuptools-scm during build/install. Details of versioning rules:
     # https://peps.python.org/pep-0440/#public-version-identifiers
-    from ._version import version as __version__
+    from ._version import __version__
 except ImportError:
-    __version__ = "unknown version"
+    # '_version.py' only exists after a build/install, so it is missing when this
+    # source tree is imported directly (e.g. via PYTHONPATH). Do not fall back to
+    # importlib.metadata here: it reports whichever 'paddlesci' is installed in
+    # the environment, which may not be the code being imported.
+    __version__ = "0.0.0+unknown"
 
 if TYPE_CHECKING:
     from ppsci import arch
@@ -51,6 +55,7 @@ if TYPE_CHECKING:
     from ppsci.utils.symbolic import lambdify
 
 __all__ = [
+    "__version__",
     "arch",
     "autodiff",
     "constraint",

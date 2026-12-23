@@ -15,6 +15,8 @@
 from __future__ import annotations
 
 import importlib.util
+import platform
+import sys
 import traceback
 from typing import Dict
 from typing import Sequence
@@ -45,6 +47,13 @@ def run_check() -> None:
     try:
         ppsci.utils.set_random_seed(42)
         ppsci.utils.logger.init_logger()
+        logger.info(
+            f"PaddleScience: {ppsci.__version__} | "
+            f"PaddlePaddle: {paddle.__version__} | "
+            f"Python: {sys.version.split()[0]} | "
+            f"Platform: {platform.platform()} | "
+            f"Device: {paddle.device.get_device()}"
+        )
         model = ppsci.arch.MLP(("x", "y"), ("u", "v", "p"), 3, 16, "tanh")
 
         equation = {"NavierStokes": ppsci.equation.NavierStokes(0.01, 1.0, 2, False)}
@@ -148,6 +157,13 @@ def run_check_mesh() -> None:
     try:
         ppsci.utils.set_random_seed(42)
         ppsci.utils.logger.init_logger()
+        logger.info(
+            f"PaddleScience: {ppsci.__version__} | "
+            f"PaddlePaddle: {paddle.__version__} | "
+            f"Python: {sys.version.split()[0]} | "
+            f"Platform: {platform.platform()} | "
+            f"Device: {paddle.device.get_device()}"
+        )
         model = ppsci.arch.MLP(("x", "y"), ("u", "v", "p"), 3, 16, "tanh")
 
         equation = {"NavierStokes": ppsci.equation.NavierStokes(0.01, 1.0, 2, False)}
