@@ -24,6 +24,9 @@
             img.src = contributor.avatar_url;
             img.alt = contributor.login;
             img.loading = 'lazy';
+            img.decoding = 'async';
+            img.width = 64;
+            img.height = 64;
 
             a.appendChild(img);
             frag.appendChild(a);

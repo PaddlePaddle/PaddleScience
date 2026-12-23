@@ -269,7 +269,7 @@ examples/bracket/bracket.py:180:187
 
 ``` yaml linenums="74"
 --8<--
-examples/bracket/conf/bracket.yaml:74:77
+examples/bracket/conf/bracket.yaml:74:78
 --8<--
 ```
 

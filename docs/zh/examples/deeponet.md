@@ -185,7 +185,7 @@ examples/operator_learning/deeponet.py:42:43
 
 ``` py linenums="45"
 --8<--
-examples/operator_learning/deeponet.py:45:54
+examples/operator_learning/deeponet.py:45:62
 --8<--
 ```
 
@@ -207,9 +207,9 @@ examples/operator_learning/deeponet.py:65:75
 
 在模型训练完毕之后，我们可以手动构造 $u$、$y$ 并在适当范围内进行离散化，得到对应输入数据，继而预测出 $G(u)(y)$，并和 $G(u)$ 的标准解共同绘制图像，进行对比。（此处我们构造了 9 组 $u-G(u)$ 函数对）进行测试
 
-``` py linenums="77"
+``` py linenums="157"
 --8<--
-examples/operator_learning/deeponet.py:77:129
+examples/operator_learning/deeponet.py:157:221
 --8<--
 ```
 

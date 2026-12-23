@@ -174,7 +174,7 @@ To monitor performance, we construct a `SupervisedValidator` for periodic evalua
 
 ``` py linenums="45"
 --8<--
-examples/operator_learning/deeponet.py:45:54
+examples/operator_learning/deeponet.py:45:62
 --8<--
 ```
 
@@ -196,9 +196,9 @@ examples/operator_learning/deeponet.py:65:75
 
 Post-training, we verify the model by constructing 9 synthetic $u-G(u)$ function pairs. We discretize $u$ and $y$, predict $G(u)(y)$, and compare the results with the analytical solutions.
 
-``` py linenums="77"
+``` py linenums="157"
 --8<--
-examples/operator_learning/deeponet.py:77:129
+examples/operator_learning/deeponet.py:157:221
 --8<--
 ```
 

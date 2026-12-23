@@ -268,7 +268,7 @@ Next, you need to specify the number of training epochs in the configuration fil
 
 ``` yaml linenums="74"
 --8<--
-examples/bracket/conf/bracket.yaml:74:77
+examples/bracket/conf/bracket.yaml:74:78
 --8<--
 ```
 

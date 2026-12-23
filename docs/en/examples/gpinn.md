@@ -129,7 +129,7 @@ examples/gpinn/poisson_1d.py:29:62
 --8<--
 ```
 
-`res1` is the residual of the original equation and `res2` is its derivative with respect to $x$. The equation differentiates the whole trial solution rather than the network output, so the network output is differentiated at most to third order and [jet forward-mode differentiation](../user_guide.md#282-jet-forward-mode-differentiation) can be enabled with `jet=True` to speed it up.
+`res1` is the residual of the original equation and `res2` is its derivative with respect to $x$. The equation differentiates the whole trial solution rather than the network output, so the network output is differentiated at most to third order and [jet forward-mode differentiation](../user_guide.md#__tabbed_15_3) can be enabled with `jet=True` to speed it up.
 
 ### 3.4 Computational Domain Construction
 

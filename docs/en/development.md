@@ -634,7 +634,7 @@ If you need to add a new visualizer, the steps are similar to the addition metho
     When a Hydra `DictConfig` is passed via `cfg=cfg`, `Solver` automatically parses the following settings from `cfg`:
 
     - **Global & runtime settings**: `output_dir`, `log_freq`, `device`, `use_amp` / `amp_level`, `cinn` / `jet` / `cuda_graph`, `use_vdl` / `use_tbd` / `use_wandb` / `wandb_config`;
-    - **Training settings (`TRAIN.*`)**: `epochs`, `iters_per_epoch`, `update_freq`, `save_freq`, `save_latest`, `eval_during_train`, `start_eval_epoch`, `eval_freq`, `checkpoint_path`, `ema` / `swa`;
+    - **Training settings (`TRAIN.*`)**: `epochs`, `iters_per_epoch`, `update_freq`, `save_freq`, `save_latest`, `eval_during_train`, `start_eval_epoch`, `eval_freq`, `checkpoint_path`, `find_unused_parameters`, `ema` / `swa`;
     - **Evaluation settings (`EVAL.*`)**: `compute_metric_by_batch`, `eval_with_no_grad`;
     - **Pretrained weights**: automatically selected from `TRAIN.pretrained_model_path`, `EVAL.pretrained_model_path`, or `INFER.pretrained_model_path` according to `cfg.mode`.
 
@@ -958,7 +958,7 @@ In addition to example code, PaddleScience maintains detailed documentation writ
 Local rendering preview is needed while writing docs to verify formatting and links. Install Zensical and its required packages with:
 
 ``` sh
-uv pip install zensical mkdocstrings mkdocstrings-python pyyaml \
+uv pip install -r docs/requirements.txt \
     --default-index https://pypi.tuna.tsinghua.edu.cn/simple
 ```
 
@@ -979,7 +979,7 @@ Assuming your documentation files are at `PaddleScience/docs/en/examples/your_ex
 --8<--
 mkdocs.yml:38:58
 --8<--
-        - EXAMPLE_NAME: examples/your_example.md
+      - EXAMPLE_NAME: examples/your_example.md
 ...
 ```
 

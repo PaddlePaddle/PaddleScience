@@ -335,13 +335,13 @@ examples/bubble/bubble.py
 
 We use paraview to open the saved 126 **vtu format** files, and we can obtain the following dynamic change images of velocity $u,~v$, pressure $p$, and level set function (bubble shape) $\phi$ over time.
 
-![type:video](https://www.youtube.com/embed/Ub88rh-qACI?si=hEzFu0kE4KhsWWTe)
+![type:video](https://www.youtube.com/embed/Ub88rh-qACI?si=hEzFu0kE4KhsWWTe){ loading=lazy }
 <center>Dynamic image of velocity u over time</center>
-![type:video](https://www.youtube.com/embed/KYcXho0DQxc?si=YwexUy4RTIZrUjOG)
+![type:video](https://www.youtube.com/embed/KYcXho0DQxc?si=YwexUy4RTIZrUjOG){ loading=lazy }
 <center>Dynamic image of velocity v over time</center>
-![type:video](https://www.youtube.com/embed/VHMus9CJWfI?si=klzDydp5gbOV3ZdZ)
+![type:video](https://www.youtube.com/embed/VHMus9CJWfI?si=klzDydp5gbOV3ZdZ){ loading=lazy }
 <center>Dynamic image of pressure p over time</center>
-![type:video](https://www.youtube.com/embed/wtCKbsVnBGs?si=wGJlUdEU3xKe4iLr)
+![type:video](https://www.youtube.com/embed/wtCKbsVnBGs?si=wGJlUdEU3xKe4iLr){ loading=lazy }
 <center>Dynamic image of level set function (bubble shape) phi over time</center>
 
 From the dynamic change images, the following conclusions can be drawn:

@@ -335,13 +335,13 @@ examples/bubble/bubble.py
 
 我们使用 paraview 打开保存的 126 个 **vtu格式** 文件，可以得到以下关于速度 $u,~v$，压力 $p$，以及水平集函数（气泡的形状） $\phi$ 随时间的动态变化图像
 
-![type:video](https://www.youtube.com/embed/Ub88rh-qACI?si=hEzFu0kE4KhsWWTe)
+![type:video](https://www.youtube.com/embed/Ub88rh-qACI?si=hEzFu0kE4KhsWWTe){ loading=lazy }
 <center>速度 u 随时间的动态变化图像</center>
-![type:video](https://www.youtube.com/embed/KYcXho0DQxc?si=YwexUy4RTIZrUjOG)
+![type:video](https://www.youtube.com/embed/KYcXho0DQxc?si=YwexUy4RTIZrUjOG){ loading=lazy }
 <center>速度 v 随时间的动态变化图像</center>
-![type:video](https://www.youtube.com/embed/VHMus9CJWfI?si=klzDydp5gbOV3ZdZ)
+![type:video](https://www.youtube.com/embed/VHMus9CJWfI?si=klzDydp5gbOV3ZdZ){ loading=lazy }
 <center>压力 p 随时间的动态变化图像</center>
-![type:video](https://www.youtube.com/embed/wtCKbsVnBGs?si=wGJlUdEU3xKe4iLr)
+![type:video](https://www.youtube.com/embed/wtCKbsVnBGs?si=wGJlUdEU3xKe4iLr){ loading=lazy }
 <center>水平集函数（气泡的形状） phi 随时间的动态变化图像</center>
 
 从动态变化图像可以得出以下结论：

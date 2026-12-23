@@ -641,7 +641,7 @@ visualizer = {
     通过 `cfg=cfg` 传入 Hydra 解析后的 `DictConfig` 后，`Solver` 会自动从中读取以下配置项：
 
     - **全局与运行设置**：`output_dir`、`log_freq`、`device`、`use_amp` / `amp_level`、`cinn` / `jet` / `cuda_graph`、`use_vdl` / `use_tbd` / `use_wandb` / `wandb_config`；
-    - **训练设置（`TRAIN.*`）**：`epochs`、`iters_per_epoch`、`update_freq`、`save_freq`、`save_latest`、`eval_during_train`、`start_eval_epoch`、`eval_freq`、`checkpoint_path`、`ema` / `swa`；
+    - **训练设置（`TRAIN.*`）**：`epochs`、`iters_per_epoch`、`update_freq`、`save_freq`、`save_latest`、`eval_during_train`、`start_eval_epoch`、`eval_freq`、`checkpoint_path`、`find_unused_parameters`、`ema` / `swa`；
     - **评估设置（`EVAL.*`）**：`compute_metric_by_batch`、`eval_with_no_grad`；
     - **预训练权重**：根据 `cfg.mode` 自动读取 `TRAIN.pretrained_model_path`、`EVAL.pretrained_model_path` 或 `INFER.pretrained_model_path`。
 
@@ -966,7 +966,7 @@ solver.visualize()
 文档撰写过程中需进行本地渲染预览以检查格式与链接是否有误，请执行以下命令安装 Zensical 及相关依赖包：
 
 ``` sh
-uv pip install zensical mkdocstrings mkdocstrings-python pyyaml \
+uv pip install -r docs/requirements.txt \
     --default-index https://pypi.tuna.tsinghua.edu.cn/simple
 ```
 
@@ -987,7 +987,7 @@ PaddleScience 文档基于 [Zensical](https://zensical.org/) 与 [PyMdown](https
 --8<--
 mkdocs.yml:38:58
 --8<--
-        - EXAMPLE_NAME: examples/your_example.md
+      - EXAMPLE_NAME: examples/your_example.md
 ...
 ```
 

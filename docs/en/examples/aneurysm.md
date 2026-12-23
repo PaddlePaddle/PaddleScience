@@ -238,11 +238,11 @@ examples/aneurysm/aneurysm.py:149:153
 
 ### 3.7 Validator Construction
 
-Usually during the training process, the training status of the current model is evaluated using the validation set (test set) at a certain epoch interval, so `ppsci.validate.GeometryValidator` is used to construct the validator.
+Usually during the training process, the training status of the current model is evaluated using the validation set (test set) at a certain epoch interval, so `ppsci.validate.SupervisedValidator` is used to construct the validator.
 
 ``` py linenums="155"
 --8<--
-examples/aneurysm/aneurysm.py:155:219
+examples/aneurysm/aneurysm.py:155:204
 --8<--
 ```
 

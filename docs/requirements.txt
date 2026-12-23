@@ -20,3 +20,5 @@ pymdown-extensions==12.1
 pyyaml==6.0.3
 scipy
 sympy
+# zensical 0.1.x requires Python >= 3.11; skipped on the Python 3.10 build.
+zensical; python_version >= "3.11"

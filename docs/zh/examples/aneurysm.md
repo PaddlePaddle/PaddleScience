@@ -238,11 +238,11 @@ examples/aneurysm/aneurysm.py:149:153
 
 ### 3.7 评估器构建
 
-在训练过程中通常会按一定轮数间隔，用验证集（测试集）评估当前模型的训练情况，因此使用 `ppsci.validate.GeometryValidator` 构建评估器。
+在训练过程中通常会按一定轮数间隔，用验证集（测试集）评估当前模型的训练情况，因此使用 `ppsci.validate.SupervisedValidator` 构建评估器。
 
 ``` py linenums="155"
 --8<--
-examples/aneurysm/aneurysm.py:155:219
+examples/aneurysm/aneurysm.py:155:204
 --8<--
 ```
 

@@ -37,107 +37,106 @@ nav:
       - 多硬件支持: multi_device.md
       - 学习资料: tutorials.md
   - 经典案例:
-    - " ":
-      - 数学(AI for Math):
-        - AllenCahn: examples/allen_cahn.md
-        - DeepHPMs: examples/deephpms.md
-        - DeepONet: examples/deeponet.md
-        - Euler_Beam: examples/euler_beam.md
-        - Laplace2D: examples/laplace2d.md
-        - Lorenz_transform_physx: examples/lorenz.md
-        - PIRBN: examples/pirbn.md
-        - Rossler_transform_physx: examples/rossler.md
-        - Volterra_IDE: examples/volterra_ide.md
-        - NLSMB: examples/nlsmb.md
-        - SPINN: examples/spinn.md
-        - gPINN: examples/gpinn.md
-        - XPINN: examples/xpinns.md
-        - NeuralOperator: examples/neuraloperator.md
-        - Brusselator3D: examples/brusselator3d.md
-        - Transformer4SR: examples/transformer4sr.md
-        - LatentNO: examples/latent_no.md
-      - 技术科学(AI for Technology):
-        - 流体:
-          - Fundiff: examples/fundiff.md
-          - Transolver: examples/transolver.md
-          - Catheter: examples/catheter.md
-          - AMGNet: examples/amgnet.md
-          - Aneurysm: examples/aneurysm.md
-          - BubbleNet: examples/bubble.md
-          - CFDGCN: examples/cfdgcn.md
-          - CVit(Advection): examples/adv_cvit.md
-          - CVit(NS): examples/ns_cvit.md
-          - Cylinder2D_unsteady: examples/cylinder2d_unsteady.md
-          - Cylinder2D_unsteady_transform_physx: examples/cylinder2d_unsteady_transformer_physx.md
-          - Darcy2D: examples/darcy2d.md
-          - DeepCFD: examples/deepcfd.md
-          - DrivAerNet: examples/drivaernet.md
-          - DrivAerNetPlusPlus: examples/drivaernetplusplus.md
-          - LDC2D_steady: examples/ldc2d_steady.md
-          - LDC2D_unsteady: examples/ldc2d_unsteady.md
-          - Labelfree_DNN_surrogate: examples/labelfree_DNN_surrogate.md
-          - NSFNets: examples/nsfnet.md
-          - PhyCRNet: examples/phycrnet.md
-          - ShockWave: examples/shock_wave.md
-          - tempoGAN: examples/tempoGAN.md
-          - NSFNet4: examples/nsfnet4.md
-          - ViV: examples/viv.md
-        - 结构:
-          - Biharmonic2D: examples/biharmonic2d.md
-          - Bracket: examples/bracket.md
-          - Control_arm: examples/control_arm.md
-          - EPNN: examples/epnn.md
-          - Phy-LSTM: examples/phylstm.md
-          - TopOpt: examples/topopt.md
-          - NTopo: examples/ntopo.md
-          - Heart: examples/heart.md
-        - 传热:
-          - Heat_Exchanger: examples/heat_exchanger.md
-          - Heat_PINN: examples/heat_pinn.md
-          - PhyGeoNet: examples/phygeonet.md
-          - Chip_heat: examples/chip_heat.md
-      - 材料科学(AI for Material):
-        - hPINNs: examples/hpinns.md
-        - CGCNN: examples/cgcnn.md
-        - psc_NN: examples/perovskite_solar_cells_nn.md
-        - Battery_LI: examples/MLP_LI.md
-        - ML2DDB: examples/ml2ddb.md
-        - xrdmatch: examples/xrdmatch.md
-        - CNN_UTS: examples/CNN_UTS.md
-      - 地球科学(AI for Earth Science):
-        - Weather RF: examples/weather_rf.md
-        - Aurora: examples/aurora.md
-        - KMCast: examples/kmcast.md
-        - Extformer-MoE: examples/extformer_moe.md
-        - FourCastNet: examples/fourcastnet.md
-        - NowcastNet: examples/nowcastnet.md
-        - STLDM: examples/stldm.md
-        - DGMR: examples/dgmr.md
-        - STAFNet: examples/stafnet.md
-        - EarthFormer: examples/earthformer.md
-        - MeteoFormer: examples/meteoformer.md
-        - Preformer: examples/preformer.md
-        - ClimateFormer: examples/climateformer.md
-        - ClimaX: examples/climax.md
-        - GraphCast: examples/graphcast.md
-        - Mosaic: examples/mosaic.md
-        - GenCast: examples/gencast.md
-        - U-Cast: examples/ucast.md
-        - VelocityGAN: examples/velocity_gan.md
-        - TGCN: examples/tgcn.md
-        - IOPS: examples/iops.md
-        - Pang-Weather: examples/pangu_weather.md
-        - FengWu: examples/fengwu.md
-        - FuXi: examples/fuxi.md
-        - UNetFormer: examples/unetformer.md
-        - WGAN_GP: examples/wgan_gp.md
-        - UTAE: examples/UTAE.md
-      - 化学科学(AI for Chemistry):
-        - SMC Reac: examples/smc_reac.md
-        - Moflow: examples/moflow.md
-        - IFM: examples/ifm.md
-        - Synthemol: examples/synthemol.md
-        - TADF: examples/tadf.md
+    - 数学(AI for Math):
+      - AllenCahn: examples/allen_cahn.md
+      - DeepHPMs: examples/deephpms.md
+      - DeepONet: examples/deeponet.md
+      - Euler_Beam: examples/euler_beam.md
+      - Laplace2D: examples/laplace2d.md
+      - Lorenz_transform_physx: examples/lorenz.md
+      - PIRBN: examples/pirbn.md
+      - Rossler_transform_physx: examples/rossler.md
+      - Volterra_IDE: examples/volterra_ide.md
+      - NLSMB: examples/nlsmb.md
+      - SPINN: examples/spinn.md
+      - gPINN: examples/gpinn.md
+      - XPINN: examples/xpinns.md
+      - NeuralOperator: examples/neuraloperator.md
+      - Brusselator3D: examples/brusselator3d.md
+      - Transformer4SR: examples/transformer4sr.md
+      - LatentNO: examples/latent_no.md
+    - 技术科学(AI for Technology):
+      - 流体:
+        - Fundiff: examples/fundiff.md
+        - Transolver: examples/transolver.md
+        - Catheter: examples/catheter.md
+        - AMGNet: examples/amgnet.md
+        - Aneurysm: examples/aneurysm.md
+        - BubbleNet: examples/bubble.md
+        - CFDGCN: examples/cfdgcn.md
+        - CVit(Advection): examples/adv_cvit.md
+        - CVit(NS): examples/ns_cvit.md
+        - Cylinder2D_unsteady: examples/cylinder2d_unsteady.md
+        - Cylinder2D_unsteady_transform_physx: examples/cylinder2d_unsteady_transformer_physx.md
+        - Darcy2D: examples/darcy2d.md
+        - DeepCFD: examples/deepcfd.md
+        - DrivAerNet: examples/drivaernet.md
+        - DrivAerNetPlusPlus: examples/drivaernetplusplus.md
+        - LDC2D_steady: examples/ldc2d_steady.md
+        - LDC2D_unsteady: examples/ldc2d_unsteady.md
+        - Labelfree_DNN_surrogate: examples/labelfree_DNN_surrogate.md
+        - NSFNets: examples/nsfnet.md
+        - PhyCRNet: examples/phycrnet.md
+        - ShockWave: examples/shock_wave.md
+        - tempoGAN: examples/tempoGAN.md
+        - NSFNet4: examples/nsfnet4.md
+        - ViV: examples/viv.md
+      - 结构:
+        - Biharmonic2D: examples/biharmonic2d.md
+        - Bracket: examples/bracket.md
+        - Control_arm: examples/control_arm.md
+        - EPNN: examples/epnn.md
+        - Phy-LSTM: examples/phylstm.md
+        - TopOpt: examples/topopt.md
+        - NTopo: examples/ntopo.md
+        - Heart: examples/heart.md
+      - 传热:
+        - Heat_Exchanger: examples/heat_exchanger.md
+        - Heat_PINN: examples/heat_pinn.md
+        - PhyGeoNet: examples/phygeonet.md
+        - Chip_heat: examples/chip_heat.md
+    - 材料科学(AI for Material):
+      - hPINNs: examples/hpinns.md
+      - CGCNN: examples/cgcnn.md
+      - psc_NN: examples/perovskite_solar_cells_nn.md
+      - Battery_LI: examples/MLP_LI.md
+      - ML2DDB: examples/ml2ddb.md
+      - xrdmatch: examples/xrdmatch.md
+      - CNN_UTS: examples/CNN_UTS.md
+    - 地球科学(AI for Earth Science):
+      - Weather RF: examples/weather_rf.md
+      - Aurora: examples/aurora.md
+      - KMCast: examples/kmcast.md
+      - Extformer-MoE: examples/extformer_moe.md
+      - FourCastNet: examples/fourcastnet.md
+      - NowcastNet: examples/nowcastnet.md
+      - STLDM: examples/stldm.md
+      - DGMR: examples/dgmr.md
+      - STAFNet: examples/stafnet.md
+      - EarthFormer: examples/earthformer.md
+      - MeteoFormer: examples/meteoformer.md
+      - Preformer: examples/preformer.md
+      - ClimateFormer: examples/climateformer.md
+      - ClimaX: examples/climax.md
+      - GraphCast: examples/graphcast.md
+      - Mosaic: examples/mosaic.md
+      - GenCast: examples/gencast.md
+      - U-Cast: examples/ucast.md
+      - VelocityGAN: examples/velocity_gan.md
+      - TGCN: examples/tgcn.md
+      - IOPS: examples/iops.md
+      - Pang-Weather: examples/pangu_weather.md
+      - FengWu: examples/fengwu.md
+      - FuXi: examples/fuxi.md
+      - UNetFormer: examples/unetformer.md
+      - WGAN_GP: examples/wgan_gp.md
+      - UTAE: examples/UTAE.md
+    - 化学科学(AI for Chemistry):
+      - SMC Reac: examples/smc_reac.md
+      - Moflow: examples/moflow.md
+      - IFM: examples/ifm.md
+      - Synthemol: examples/synthemol.md
+      - TADF: examples/tadf.md
 
   - API 文档:
     - ppsci:
@@ -181,7 +180,6 @@ nav:
     - 复现指南: reproduction.md
   - 学术成果: academic.md
   - 技术稿件: technical_doc.md
-  - 实训社区: https://aistudio.baidu.com/aistudio/projectoverview/public?topic=15
 
 # Configuration
 theme:
@@ -196,7 +194,6 @@ theme:
     - navigation.tabs
     - navigation.tabs.sticky
     - navigation.tracking
-    - navigation.sections
     # - navigation.prune # disabled temporarily for rendering speed
     - navigation.top
     - navigation.path
@@ -214,6 +211,7 @@ theme:
     - content.tooltips
     - content.footnote.tooltips
   icon:
+    repo: fontawesome/brands/github
     edit: material/pencil
     view: material/eye
     annotation: fontawesome/solid/circle-question
@@ -274,7 +272,6 @@ plugins:
             复现指南: Reproducibility Guide
             学术成果: Publications
             技术稿件: Technical Reports
-            实训社区: Practice Community
   - glightbox
   - autorefs:
       resolve_closest: true
@@ -282,6 +279,11 @@ plugins:
       handlers:
         python:
           paths: [.]
+          options:
+            show_source: false
+            # Show classes and functions only; hide class members unless a
+            # page lists them explicitly with its own ``::: ppsci.X.Y`` block.
+            filters: ["!.*"]
   - mkdocs-video
   - git-revision-date-localized:
       enable_creation_date: true
@@ -322,7 +324,6 @@ extra_javascript:
   - javascripts/bd_statistics.js
   - javascripts/mathjax.js
   - javascripts/contributors.js
-  - https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js
 
 # Extra css
 extra_css:

@@ -57,15 +57,25 @@ UNSUPPORTED_OR_STAGED_PLUGINS = {
     "mike",
     "git-revision-date-localized",
 }
+ZENSICAL_ONLY_FEATURES = ("navigation.instant",)
 PYNAME_SENTINEL = "__PYNAME_TAG__:"
 RTD_HREF_RE = re.compile(
     r'href="https?://paddlescience-docs\.readthedocs\.io/(?:zh-cn|en)/latest/([^"]*)"'
 )
 EN_ANCHOR_MAP = {
-    ("user_guide", "112"): "112-save-experiment-code-snapshot",
-    ("user_guide", "114"): "114-automate-experiments",
+    ("user_guide", "112"): "__tabbed_1_2",
+    ("user_guide", "112-save-experiment-code-snapshot"): "__tabbed_1_2",
+    ("user_guide", "114"): "__tabbed_2_2",
+    ("user_guide", "114-automate-experiments"): "__tabbed_2_2",
+    ("user_guide", "231"): "__tabbed_15_2",
+    ("user_guide", "232-jet"): "__tabbed_15_3",
+    ("user_guide", "233-cuda-graph"): "__tabbed_15_4",
     ("user_guide", "25"): "25-multi-task-learning",
-    ("user_guide", "28"): "28-graph-compilation",
+    ("user_guide", "28"): "22-training-acceleration",
+    ("user_guide", "28-training-acceleration"): "22-training-acceleration",
+    ("user_guide", "281-graph-compilation"): "__tabbed_15_2",
+    ("user_guide", "282-jet-forward-mode-differentiation"): "__tabbed_15_3",
+    ("user_guide", "283-cuda-graph"): "__tabbed_15_4",
     ("development", "211-solver"): "211-build-solver",
     ("install_setup", "142-mesh"): "142-install-mesh-geometry-optional",
 }
@@ -333,6 +343,14 @@ def _filter_plugins(plugins: list[Any]) -> list[Any]:
     return filtered
 
 
+def _apply_zensical_features(cfg: dict[str, Any]) -> None:
+    """Enable features that conflict with the MkDocs i18n language switcher."""
+    features = cfg["theme"].setdefault("features", [])
+    for feature in ZENSICAL_ONLY_FEATURES:
+        if feature not in features:
+            features.append(feature)
+
+
 def _needs_poll_watcher() -> bool:
     if "ZENSICAL_POLL_WATCHER" in os.environ:
         return os.environ["ZENSICAL_POLL_WATCHER"] == "1"
@@ -511,6 +529,7 @@ def build_bilingual(
                 cfg["repo_url"] = repo_url.rstrip("/")
             cfg["edit_uri"] = f"edit/{branch_ref}/docs/{locale}/"
             cfg["theme"]["language"] = locale
+            _apply_zensical_features(cfg)
 
             translations = lang.get("nav_translations") or {}
             if translations:
@@ -712,7 +731,13 @@ def _write_serve_locale_switch_js(source_dir: Path, locales: list[str]) -> Path:
     var anchor = event.target && event.target.closest
       ? event.target.closest("a[hreflang]")
       : null;
-    if (anchor) event.stopImmediatePropagation();
+    if (anchor) {{
+      event.stopImmediatePropagation();
+      // navigation.tracking may have changed the hash after the initial rewrite.
+      if (anchor.dataset.zensicalLocaleTarget === "same-page") {{
+        anchor.hash = location.hash;
+      }}
+    }}
   }}, true);
 
   var here = location.pathname;
@@ -726,8 +751,43 @@ def _write_serve_locale_switch_js(source_dir: Path, locales: list[str]) -> Path:
     var url = new URL(anchor.href);
     url.pathname = target;
     url.hash = location.hash;
+    anchor.dataset.zensicalLocaleTarget = "same-page";
     anchor.href = url.toString();
   }});
+
+  // The deployed build rewrites paddlescience-docs.readthedocs.io links into
+  // same-site links after generating the HTML, but the live preview server
+  // does not run that post-processing. Rewrite them in the browser instead so
+  // README snippets (e.g. the case tables) behave the same as in the build.
+  var rtdPrefix =
+    "https://paddlescience-docs.readthedocs.io/" +
+    (current === "zh" ? "zh-cn" : "en") +
+    "/latest/";
+  function rewriteRtdLinks() {{
+    document.querySelectorAll("a[href]").forEach(function (anchor) {{
+      var href = anchor.href;
+      if (href.indexOf(rtdPrefix) !== 0) return;
+      var rest = href.substring(rtdPrefix.length).replace(/^\\/+/, "");
+      var queryIndex = rest.indexOf("?");
+      if (queryIndex !== -1) rest = rest.substring(0, queryIndex);
+      var hashIndex = rest.indexOf("#");
+      var hash = "";
+      if (hashIndex !== -1) {{
+        hash = rest.substring(hashIndex);
+        rest = rest.substring(0, hashIndex);
+      }}
+      if (rest.endsWith(".md")) rest = rest.slice(0, -3);
+      anchor.href = "/" + current + "/" + rest + hash;
+    }});
+  }}
+  if (document.readyState === "loading") {{
+    document.addEventListener("DOMContentLoaded", rewriteRtdLinks);
+  }} else {{
+    rewriteRtdLinks();
+  }}
+  if (typeof document$ !== "undefined" && typeof document$.subscribe === "function") {{
+    document$.subscribe(rewriteRtdLinks);
+  }}
 }})();
 """
     js_path = source_dir / "docs" / "javascripts" / SERVE_SWITCH_JS
@@ -780,9 +840,7 @@ def serve_locales(
     if _needs_poll_watcher():
         env["ZENSICAL_POLL_WATCHER"] = "1"
 
-    switch_js = (
-        _write_serve_locale_switch_js(source_dir, locales) if len(locales) > 1 else None
-    )
+    switch_js = _write_serve_locale_switch_js(source_dir, locales)
 
     cfg_files: list[Path] = []
     procs: list[Any] = []
@@ -794,6 +852,7 @@ def serve_locales(
             cfg["nav"] = _translate_nav(cfg["nav"], translations, path_prefix=locale)
             cfg["site_url"] = f"http://{addr}/"
             cfg["theme"]["language"] = locale
+            _apply_zensical_features(cfg)
             # Concurrent servers must not share the default `site/` output.
             cfg["site_dir"] = f".zensical_serve_site_{locale}"
 

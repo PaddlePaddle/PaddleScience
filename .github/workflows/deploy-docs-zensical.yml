@@ -3,7 +3,7 @@ name: Deploy Zensical Docs
 on:
   push:
     branches:
-      - exp/zensical-pages
+      - fix_legacy_bugs
       - develop
       - "release/*"
   workflow_dispatch:
@@ -50,7 +50,7 @@ jobs:
       - name: Install Zensical and doc dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install zensical mkdocstrings mkdocstrings-python pyyaml
+          pip install -r docs/requirements.txt
 
       - name: Prepare gh-pages worktree
         run: |
@@ -85,7 +85,7 @@ jobs:
 
           if [ -z "${VERSION}" ]; then
             case "${BRANCH}" in
-              exp/zensical-pages)
+              fix_legacy_bugs)
                 VERSION="fix_legacy_bugs"
                 ALIAS="${ALIAS:-latest}"
                 DEFAULT_VER="fix_legacy_bugs"
@@ -107,9 +107,9 @@ jobs:
             DEFAULT_VER="${VERSION}"
           fi
 
-          # On first multi-version deployment from exp/zensical-pages, also
+          # On first multi-version deployment from fix_legacy_bugs, also
           # publish origin/develop as a second version so version switching works immediately.
-          if [ "${BRANCH}" = "exp/zensical-pages" ] && [ ! -f "/tmp/gh-pages/zh/develop/javascripts/contributors.json" ]; then
+          if [ "${BRANCH}" = "fix_legacy_bugs" ] && [ ! -f "/tmp/gh-pages/zh/develop/javascripts/contributors.json" ]; then
             if git rev-parse --verify origin/develop >/dev/null 2>&1; then
               git worktree add --detach /tmp/wt-develop origin/develop
               python docs/build_zensical_docs.py \
