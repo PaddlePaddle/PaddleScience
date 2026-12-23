@@ -20,7 +20,6 @@ from __future__ import annotations
 
 import numpy as np
 import paddle
-import skopt
 from scipy.spatial import cKDTree
 from scipy.spatial.distance import cdist
 from scipy.spatial.distance import pdist
@@ -176,10 +175,6 @@ def quasirandom(
             f"but got {ndim}."
         )
     # 1st point: [0, 0, ...], 2nd point: [0.5, 0.5, ...] for all dimensions >= 1.
-    total_skip = 2 + skip
-    sobol = skopt.sampler.Sobol(randomize=False)
-    space = [(0.0, 1.0)] * ndim
-    return np.asarray(
-        sobol.generate(space, n_samples + total_skip)[total_skip:],
-        dtype=out_dtype,
-    )
+    sobol = qmc.Sobol(d=ndim, scramble=False)
+    sobol.fast_forward(2 + int(skip))
+    return sobol.random(n_samples).astype(out_dtype)

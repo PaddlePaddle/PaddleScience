@@ -320,14 +320,16 @@ class PointCloud(geometry.Geometry):
             >>> print(geom.random_boundary_points(1))
             [[2.]]
         """
-        assert self.boundary is not None, (
-            "boundary points can't be empty when call "
-            "'random_boundary_points' method"
-        )
-        assert n <= len(self.boundary), (
-            f"number of sample points({n}) "
-            f"can't be more than that in boundary({len(self.boundary)})"
-        )
+        if self.boundary is None:
+            raise ValueError(
+                "boundary points can't be empty when calling "
+                "'random_boundary_points' method."
+            )
+        if n > len(self.boundary):
+            raise ValueError(
+                f"number of sample points({n}) "
+                f"can't be more than that in boundary({len(self.boundary)})."
+            )
         return self.boundary[
             np.random.choice(len(self.boundary), size=n, replace=False)
         ]
@@ -352,10 +354,11 @@ class PointCloud(geometry.Geometry):
             [[1.]
              [0.]]
         """
-        assert n <= len(self.interior), (
-            f"number of sample points({n}) "
-            f"can't be more than that in points({len(self.interior)})"
-        )
+        if n > len(self.interior):
+            raise ValueError(
+                f"number of sample points({n}) "
+                f"can't be more than that in points({len(self.interior)})."
+            )
         return self.interior[
             np.random.choice(len(self.interior), size=n, replace=False)
         ]
@@ -381,10 +384,11 @@ class PointCloud(geometry.Geometry):
         """
         if n < 0:
             raise ValueError(f"n must be non-negative, but got {n}.")
-        assert n <= len(self.interior), (
-            f"number of sample points({n}) "
-            f"can't be more than that in points({len(self.interior)})"
-        )
+        if n > len(self.interior):
+            raise ValueError(
+                f"number of sample points({n}) "
+                f"can't be more than that in points({len(self.interior)})."
+            )
         return self.interior[:n].copy()
 
     def union(self, other):

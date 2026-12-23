@@ -14,8 +14,17 @@
 
 """Tests for 1-D/3-D/N-D primitives, samplers and the time domain."""
 
+import gc
+import math
+import pickle
+import tracemalloc
+import warnings
+import weakref
+
 import numpy as np
+import paddle
 import pytest
+from scipy.stats import qmc
 
 from ppsci import geometry
 from ppsci.geometry import sampler
@@ -197,7 +206,7 @@ def test_timedomain_construction_variants():
     td_plain = geometry.TimeDomain(0.0, 1.0)
     assert td_plain.timestamps is None
 
-    with pytest.raises(AssertionError, match="cannot be both set"):
+    with pytest.raises(ValueError, match="cannot be both set"):
         geometry.TimeDomain(0.0, 1.0, time_step=0.1, timestamps=(0.0, 0.5))
 
 
@@ -266,10 +275,6 @@ def test_timedomain_sdf_module_requires_warp():
         sdf_module.signed_distance_field(
             [(0.0, 0.0, 0.0)], np.array([0]), [(0.0, 0.0, 0.0)]
         )
-
-
-if __name__ == "__main__":
-    pytest.main()
 
 
 # --------------------------------------------------------------------------- #
@@ -591,3 +596,255 @@ def test_timex_qmc_criteria_extreme_aspect_and_sdfmesh():
     assert tx_unit.sample_initial_interior(16)["sdf"].shape == (16, 1)
     b_top = tx_unit.sample_boundary(400, criteria=lambda t, x, y, z: np.isclose(z, 1.0))
     assert float(b_top["area"].sum()) == pytest.approx(1.0, rel=0.15)
+
+
+def test_timex_uniform_points_and_evenly_interior_with_mesh():
+    pymesh = pytest.importorskip("pymesh")
+    _seed(0)
+    box_mesh = geometry.Mesh(pymesh.generate_box_mesh([0.0, 0.0, 0.0], [1.0, 1.0, 1.0]))
+
+    for td in (
+        geometry.TimeDomain(0.0, 1.0),
+        geometry.TimeDomain(0.0, 1.0, time_step=0.25),
+    ):
+        tx = geometry.TimeXGeometry(td, box_mesh)
+        pts = tx.uniform_points(16)
+        assert pts.shape == (16, 4)
+        assert tx.is_inside(pts).all()
+
+        pts_nobnd = tx.uniform_points(16, boundary=False)
+        assert pts_nobnd.shape == (16, 4)
+        assert tx.is_inside(pts_nobnd).all()
+
+        sampled = tx.sample_interior(16, evenly=True)
+        assert set(sampled) >= {"t", "x", "y", "z", "sdf"}
+        for key in ("t", "x", "y", "z", "sdf"):
+            assert sampled[key].shape == (16, 1)
+
+
+def test_timex_boundary_normal_and_csg_union_seam():
+    td = geometry.TimeDomain(0.0, 1.0, time_step=0.25)
+    rect1 = geometry.Rectangle((0.0, 0.0), (1.0, 1.0))
+    rect2 = geometry.Rectangle((1.0, 0.0), (2.0, 1.0))
+    tx1 = geometry.TimeXGeometry(td, rect1)
+    tx2 = geometry.TimeXGeometry(td, rect2)
+
+    # Non-zero t inside [t0, t1] returns 0.0 in column 0 and unit spatial normal,
+    # preserving spatial normal.dtype even when query coordinates have a different dtype.
+    pts_in = np.array(
+        [[0.5, 0.0, 0.5], [0.5, 1.0, 0.5], [1.0, 0.5, 0.0]], dtype="float64"
+    )
+    expected_in = np.array(
+        [[0.0, -1.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, -1.0]], dtype="float32"
+    )
+    prev_dtype = paddle.get_default_dtype()
+    try:
+        paddle.set_default_dtype("float32")
+        normals32 = tx1.boundary_normal(pts_in)
+        assert normals32.dtype == rect1.boundary_normal(pts_in[:, 1:]).dtype
+        assert normals32.dtype == np.float32
+        np.testing.assert_allclose(normals32, expected_in, rtol=0.0, atol=0.0)
+        np.testing.assert_allclose(
+            np.linalg.norm(normals32, axis=1),
+            np.ones(3, dtype="float32"),
+            rtol=0.0,
+            atol=0.0,
+        )
+
+        paddle.set_default_dtype("float64")
+        pts_in32 = pts_in.astype("float32")
+        normals64 = tx1.boundary_normal(pts_in32)
+        assert normals64.dtype == rect1.boundary_normal(pts_in32[:, 1:]).dtype
+        assert normals64.dtype == np.float64
+        np.testing.assert_allclose(
+            normals64, expected_in.astype("float64"), rtol=0.0, atol=0.0
+        )
+    finally:
+        paddle.set_default_dtype(prev_dtype)
+
+    # Points with t outside [t0, t1] return all zeros.
+    pts_out = np.array([[-0.25, 0.0, 0.5], [1.5, 1.0, 0.5]], dtype="float32")
+    normals_out = tx1.boundary_normal(pts_out)
+    np.testing.assert_allclose(
+        normals_out, np.zeros((2, 3), dtype="float32"), rtol=0.0, atol=0.0
+    )
+
+    # Empty input returns shape (0, self.ndim).
+    empty_normals = tx1.boundary_normal(np.empty((0, 3), dtype="float32"))
+    assert empty_normals.shape == (0, tx1.ndim)
+    assert empty_normals.dtype == np.dtype(paddle.get_default_dtype())
+
+    # CSG union of adjacent TimeXGeometry instances excludes shared internal seam at t != 0.
+    union = tx1 | tx2
+    seam_pts = np.array([[0.25, 1.0, 0.5], [0.75, 1.0, 0.25]], dtype="float32")
+    np.testing.assert_array_equal(union.on_boundary(seam_pts), [False, False])
+    np.testing.assert_array_equal(union.is_inside(seam_pts), [True, True])
+
+    outer_pts = np.array([[0.5, 0.0, 0.5], [0.5, 2.0, 0.5]], dtype="float32")
+    np.testing.assert_array_equal(union.on_boundary(outer_pts), [True, True])
+    np.testing.assert_allclose(
+        union.boundary_normal(outer_pts),
+        np.array([[0.0, -1.0, 0.0], [0.0, 1.0, 0.0]], dtype="float32"),
+        rtol=0.0,
+        atol=0.0,
+    )
+
+
+def test_timex_sdf_pickle_no_cycle_and_pointcloud_hasattr():
+    td = geometry.TimeDomain(0.0, 1.0, time_step=0.25)
+    rect = geometry.Rectangle((0.0, 0.0), (1.0, 1.0))
+    pts = np.array([[0.25, 0.5, 0.5], [0.5, 2.0, 0.5]], dtype="float32")
+
+    tx = geometry.TimeXGeometry(td, rect)
+    expected = tx.sdf_func(pts)
+    loaded = pickle.loads(pickle.dumps(tx))
+    np.testing.assert_allclose(loaded.sdf_func(pts), expected, rtol=0.0, atol=0.0)
+
+    pc = geometry.PointCloud(
+        {"x": np.array([[0.0], [1.0]], dtype="float32")},
+        ("x",),
+    )
+    assert hasattr(geometry.TimeXGeometry(td, pc), "sdf_func") is False
+
+    was_enabled = gc.isenabled()
+    gc.disable()
+    try:
+        tx_cycle = geometry.TimeXGeometry(td, rect)
+        _ = tx_cycle.sdf_func(pts)
+        ref = weakref.ref(tx_cycle)
+        del tx_cycle
+        assert ref() is None
+    finally:
+        if was_enabled:
+            gc.enable()
+
+
+def test_sampler_sobol_exact_skip_discrepancy_and_no_warnings():
+    # Standard unscrambled Sobol points (skipping [0, ...] and [0.5, ...]) for d=1 and d=2.
+    expected_d1 = np.array([[0.75], [0.25], [0.375], [0.875]], dtype="float32")
+    expected_d2 = np.array(
+        [[0.75, 0.25], [0.25, 0.75], [0.375, 0.375], [0.875, 0.875]], dtype="float32"
+    )
+    np.testing.assert_allclose(
+        sampler.sample(4, 1, "Sobol"), expected_d1, rtol=0.0, atol=0.0
+    )
+    np.testing.assert_allclose(
+        sampler.sample(4, 2, "Sobol"), expected_d2, rtol=0.0, atol=0.0
+    )
+
+    # skip > 0 (including NumPy integer skip) matches generating (n + skip) and slicing [skip:] bit-exact.
+    for d in (1, 2, 3, 5):
+        full = sampler.sample(17, d, "Sobol")
+        for skip_val in (7, np.int64(7)):
+            skipped = sampler.sample(10, d, "Sobol", skip=skip_val)
+            np.testing.assert_allclose(skipped, full[7:], rtol=0.0, atol=0.0)
+
+    # Low discrepancy, strictly in (0, 1), never [0.5, ...], and zero UserWarnings.
+    # Centered L2 discrepancy for 256 unscrambled Sobol points is ~5.5e-5 (d=3) and
+    # ~2.9e-4 (d=5), compared to >4e-3 for pseudorandom draws.
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", UserWarning)
+        for d, max_disc in ((3, 1e-4), (5, 5e-4)):
+            # Also exercise a non-power-of-2 sample count to ensure no balance warning.
+            _ = sampler.sample(10, d, "Sobol")
+            pts = sampler.sample(256, d, "Sobol")
+            assert np.all((pts > 0.0) & (pts < 1.0))
+            assert not np.any(np.all(pts == 0.5, axis=1))
+            assert qmc.discrepancy(pts) < max_disc
+
+
+def test_hypercube_uniform_points_and_high_aspect_ratio_no_oom():
+    def _ref_uniform_points(hc, n, boundary):
+        out_dtype = paddle.get_default_dtype()
+        dx = float(np.exp(np.mean(np.log(hc._side64)) - np.log(float(n)) / hc.ndim))
+        xi = [
+            (
+                np.linspace(hc._xmin64[i], hc._xmax64[i], num=ni, dtype=out_dtype)
+                if boundary
+                else np.linspace(
+                    hc._xmin64[i],
+                    hc._xmax64[i],
+                    num=ni + 1,
+                    endpoint=False,
+                    dtype=out_dtype,
+                )[1:]
+            )
+            for i in range(hc.ndim)
+            for ni in (max(1, int(np.ceil(hc._side64[i] / dx))),)
+        ]
+        shape = tuple(len(ax) for ax in xi)
+        total = math.prod(shape)
+        if total <= n:
+            return (
+                np.stack(np.meshgrid(*xi, indexing="ij"), axis=-1)
+                .reshape(-1, hc.ndim)
+                .astype(out_dtype, copy=False)
+            )
+        out = np.empty((n, hc.ndim), dtype=out_dtype)
+        if total < (1 << 53):
+            flat_idx = np.linspace(0, total - 1, n, dtype=np.int64)
+            coords = np.unravel_index(flat_idx, shape)
+            for axis_i, (ax, c_idx) in enumerate(zip(xi, coords)):
+                out[:, axis_i] = ax[c_idx]
+        else:
+            denom = max(n - 1, 1)
+            for row_i in range(n):
+                rem = (row_i * (total - 1)) // denom
+                for axis_i in range(hc.ndim - 1, -1, -1):
+                    rem, c_i = divmod(rem, shape[axis_i])
+                    out[row_i, axis_i] = xi[axis_i][c_i]
+        return out
+
+    cases = [
+        ((-0.3, -1.7), (2.7, 0.4), 1),
+        ((-0.3, -1.7), (2.7, 0.4), 17),
+        ((0.0, 0.0), (100.0, 0.01), 15),
+        ((-3.1, 0.2, 5.5), (4.9, 1.3, 19.7), 50),
+        ((0.0,) * 60, (1.0,) * 60, 12),
+        ((-0.7,) * 60, (1.3,) * 60, 12),
+    ]
+    prev_dtype = paddle.get_default_dtype()
+    try:
+        for dt in ("float32", "float64"):
+            paddle.set_default_dtype(dt)
+            for lo, hi, n in cases:
+                hc = geometry.Hypercube(lo, hi)
+                for bnd in (True, False):
+                    ref = _ref_uniform_points(hc, n, bnd)
+                    got = hc.uniform_points(n, boundary=bnd)
+                    assert got.dtype == ref.dtype
+                    if dt == "float32":
+                        np.testing.assert_allclose(got, ref, rtol=0.0, atol=0.0)
+                    else:
+                        # (y / div) * delta + start vs np.linspace's y * (delta / div) + start
+                        # can differ by a few ULPs in float64 due to operation order.
+                        np.testing.assert_allclose(got, ref, rtol=1e-15, atol=1e-15)
+
+        # Extreme aspect ratios (1e10:1e-6 and 1e20:1e-20) stay O(n * D) memory with no OOM.
+        paddle.set_default_dtype("float64")
+        rect_huge = geometry.Rectangle((0.0, 0.0), (1e10, 1e-6))
+        for bnd in (True, False):
+            tracemalloc.start()
+            try:
+                pts = rect_huge.uniform_points(100, boundary=bnd)
+                _, peak = tracemalloc.get_traced_memory()
+            finally:
+                tracemalloc.stop()
+            assert pts.shape == (100, 2)
+            assert np.all(np.isfinite(pts))
+            assert peak < 5 * 1024 * 1024
+            if bnd:
+                np.testing.assert_allclose(pts[0], [0.0, 0.0], rtol=0.0, atol=0.0)
+                np.testing.assert_allclose(pts[-1], [1e10, 0.0], rtol=0.0, atol=0.0)
+            else:
+                np.testing.assert_allclose(pts[:, 1], 5e-7, rtol=0.0, atol=0.0)
+
+        rect_ultra = geometry.Rectangle((0.0, 0.0), (1e20, 1e-20))
+        pts_u = rect_ultra.uniform_points(100, boundary=True)
+        assert pts_u.shape == (100, 2)
+        assert np.all(np.isfinite(pts_u))
+        assert np.all(np.diff(pts_u[:, 0]) > 0.0)
+        np.testing.assert_allclose(pts_u[0], [0.0, 0.0], rtol=0.0, atol=0.0)
+        np.testing.assert_allclose(pts_u[-1], [1e20, 0.0], rtol=0.0, atol=0.0)
+    finally:
+        paddle.set_default_dtype(prev_dtype)

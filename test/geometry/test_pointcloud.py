@@ -70,10 +70,16 @@ def test_pointcloud_sampling():
 
     assert cloud.uniform_points(3).shape == (3, 2)
 
-    with pytest.raises(AssertionError, match="can't be more than"):
+    with pytest.raises(ValueError, match="can't be more than"):
         cloud.random_points(99)
-    with pytest.raises(AssertionError, match="can't be more than"):
+    with pytest.raises(ValueError, match="can't be more than"):
         cloud.random_boundary_points(99)
+    with pytest.raises(ValueError, match="can't be more than"):
+        cloud.uniform_points(99)
+
+    cloud_no_bnd = _cloud(with_boundary=False)
+    with pytest.raises(ValueError, match="boundary points can't be empty"):
+        cloud_no_bnd.random_boundary_points(1)
 
 
 def test_pointcloud_on_boundary_requires_boundary():

@@ -550,7 +550,9 @@ class Geometry(abc.ABC):
                    [0.18182497, 0.1834045 , 1.        ]], dtype=float32)
         """
 
-    def periodic_point(self, x: np.ndarray, component: int):
+    def periodic_point(
+        self, x: Dict[str, np.ndarray], component: int
+    ) -> Dict[str, np.ndarray]:
         """Compute the periodic image of x(not implemented)."""
         raise NotImplementedError(f"{self}.periodic_point to be implemented")
 

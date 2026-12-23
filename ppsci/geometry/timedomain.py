@@ -19,7 +19,6 @@ Code below is heavily based on [https://github.com/lululxvi/deepxde](https://git
 from __future__ import annotations
 
 import itertools
-import types
 from typing import Callable
 from typing import Dict
 from typing import Optional
@@ -33,9 +32,7 @@ from ppsci.geometry import geometry_1d
 from ppsci.utils import misc
 
 
-def _tile_time_space(
-    t_1d: np.ndarray, spatial: np.ndarray, out_dtype
-) -> np.ndarray:
+def _tile_time_space(t_1d: np.ndarray, spatial: np.ndarray, out_dtype) -> np.ndarray:
     """Broadcast each timestamp in t_1d across all spatial rows."""
     nt = len(t_1d)
     nx, d = spatial.shape
@@ -114,9 +111,8 @@ class TimeDomain(geometry_1d.Interval):
         super().__init__(t0, t1)
         self.t0 = float(t0)
         self.t1 = float(t1)
-        assert (
-            time_step is None or timestamps is None
-        ), "time_step and timestamps cannot be both set."
+        if time_step is not None and timestamps is not None:
+            raise ValueError("time_step and timestamps cannot be both set.")
         self.time_step = time_step
         out_dtype = paddle.get_default_dtype()
         if timestamps is not None:
@@ -208,25 +204,29 @@ class TimeXGeometry(geometry.Geometry):
             float(np.hypot(float(timedomain.diam), float(geometry.diam))),
         )
 
-        if hasattr(self.geometry, "sdf_func"):
+    def _sdf_func(self, points: np.ndarray) -> np.ndarray:
+        """Compute signed distance field ignoring the temporal coordinate.
 
-            def sdf_func(self, points: np.ndarray) -> np.ndarray:
-                """Compute signed distance field ignoring the temporal coordinate.
+        Args:
+            points (np.ndarray): Temporal-spatial coordinate points with shape [N, 1+D].
 
-                Args:
-                    points (np.ndarray): Temporal-spatial coordinate points with shape [N, 1+D].
+        Returns:
+            np.ndarray: SDF values with shape [N, 1].
+        """
+        pts_arr = np.asarray(points)
+        if pts_arr.ndim != 2 or pts_arr.shape[1] != self.ndim:
+            raise ValueError(
+                f"Shape of given points should be [*, {self.ndim}], but got {pts_arr.shape}"
+            )
+        return self.geometry.sdf_func(pts_arr[:, 1:])
 
-                Returns:
-                    np.ndarray: SDF values with shape [N, 1].
-                """
-                pts_arr = np.asarray(points)
-                if pts_arr.ndim != 2 or pts_arr.shape[1] != self.ndim:
-                    raise ValueError(
-                        f"Shape of given points should be [*, {self.ndim}], but got {pts_arr.shape}"
-                    )
-                return self.geometry.sdf_func(pts_arr[:, 1:])
-
-            self.sdf_func = types.MethodType(sdf_func, self)
+    @property
+    def sdf_func(self):
+        if not hasattr(self.geometry, "sdf_func"):
+            raise AttributeError(
+                f"'{type(self).__name__}' object has no attribute 'sdf_func'"
+            )
+        return self._sdf_func
 
     @property
     def dim_keys(self):
@@ -276,8 +276,13 @@ class TimeXGeometry(geometry.Geometry):
     def boundary_normal(self, x):
         # x: [N, ndim(txyz)]
         x_arr = np.atleast_2d(np.asarray(x))
+        if x_arr.shape[0] == 0:
+            return np.empty((0, self.ndim), dtype=paddle.get_default_dtype())
         normal = self.geometry.boundary_normal(x_arr[:, 1:])
-        return np.hstack((x_arr[:, :1], normal))
+        out = np.zeros((x_arr.shape[0], self.ndim), dtype=normal.dtype)
+        in_time = self.timedomain.is_inside(x_arr[:, :1])
+        out[in_time, 1:] = normal[in_time]
+        return out
 
     def sdf_derivatives(self, x: np.ndarray, epsilon: float = 1e-4) -> np.ndarray:
         """Compute SDF derivatives directly delegating spatial axes and zeroing d(sdf)/dt.
@@ -311,7 +316,11 @@ class TimeXGeometry(geometry.Geometry):
         return res[0] if isinstance(res, tuple) else res
 
     def _draw_spatial_batch(
-        self, draw_fn: Callable[[int, str], np.ndarray], drawn: int, batch: int, random: str
+        self,
+        draw_fn: Callable[[int, str], np.ndarray],
+        drawn: int,
+        batch: int,
+        random: str,
     ) -> Tuple[np.ndarray, int, bool]:
         """Advance spatial QMC draws cleanly across rejection iterations."""
         if random == "Hammersley":
@@ -347,23 +356,28 @@ class TimeXGeometry(geometry.Geometry):
             return np.empty((0, self.ndim), dtype=out_dtype)
 
         if self.timedomain.timestamps is not None:
-            t = self._active_timestamps(exclude_initial=not boundary)
+            t = self._active_timestamps(exclude_initial=True)
             nt = len(t)
             nx = max(1, int(np.ceil(n / nt)))
             x = self.geometry.uniform_points(nx, boundary=boundary)
+            if isinstance(x, tuple):
+                x = x[0]
             return _select_evenly_across_time(t, (x,), n, out_dtype)[0]
 
         # Free TimeDomain(t0, t1): match spatial vs temporal resolution in d+1 dimensions.
         d = self.geometry.ndim
-        sides = np.asarray(self.geometry.bbox[1], dtype=np.float64).ravel() - np.asarray(
-            self.geometry.bbox[0], dtype=np.float64
-        ).ravel()
+        sides = (
+            np.asarray(self.geometry.bbox[1], dtype=np.float64).ravel()
+            - np.asarray(self.geometry.bbox[0], dtype=np.float64).ravel()
+        )
         log_vx = float(np.sum(np.log(np.maximum(sides, 1e-30))))
         log_lt = float(np.log(max(float(self.timedomain.diam), 1e-30)))
         log_nx = (d * np.log(float(n)) + log_vx - d * log_lt) / float(d + 1)
         nx = n if log_nx >= np.log(float(n)) else max(1, int(np.ceil(np.exp(log_nx))))
         nt = max(1, int(np.ceil(n / nx)))
         x = self.geometry.uniform_points(nx, boundary=boundary)
+        if isinstance(x, tuple):
+            x = x[0]
         t = self.timedomain.uniform_points(nt, boundary=boundary).ravel()
         return _select_evenly_across_time(t, (x,), n, out_dtype)[0]
 
@@ -497,7 +511,9 @@ class TimeXGeometry(geometry.Geometry):
                     s = 2.0 * float(
                         sum(a * b for a, b in itertools.combinations(sides, 2))
                     )
-                ratio = float(n) * max(s, 1e-30) / max(float(self.timedomain.diam), 1e-30)
+                ratio = (
+                    float(n) * max(s, 1e-30) / max(float(self.timedomain.diam), 1e-30)
+                )
                 nx = min(n, max(1, int(np.sqrt(ratio))))
             nt = max(1, int(np.ceil(n / nx)))
             t = np.linspace(

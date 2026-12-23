@@ -14,10 +14,17 @@
 
 """Tests for the basic geometry classes (Interval/Rectangle/Cuboid/TimeDomain)."""
 
+import typing
+
 import numpy as np
+import paddle
 import pytest
 
 from ppsci import geometry
+from ppsci.geometry import csg as csg_module
+from ppsci.geometry import geometry as geometry_base
+from ppsci.geometry import geometry_1d
+from ppsci.geometry import geometry_nd
 
 
 def _seed(seed: int = 0) -> None:
@@ -270,7 +277,7 @@ def test_timedomain_construction_and_initial():
     assert timedomain.num_timestamps == 3
     np.testing.assert_allclose(timedomain.timestamps, [0.0, 0.5, 1.0])
 
-    with pytest.raises(AssertionError):
+    with pytest.raises(ValueError, match="cannot be both set"):
         geometry.TimeDomain(0.0, 1.0, time_step=0.25, timestamps=(0.0, 0.5, 1.0))
 
 
@@ -447,6 +454,127 @@ def test_interval_periodic_scale_and_sdf_derivatives():
         atol=1e-5,
     )
     assert np.isnan(iv.sdf_derivatives(np.array([[np.nan]], dtype="float32"))).all()
+
+
+def test_periodic_point_annotations_and_integer_dtype_safety():
+    expected_dict = typing.Dict[str, np.ndarray]
+    for cls, mod in (
+        (geometry.Geometry, geometry_base),
+        (geometry.Interval, geometry_1d),
+        (geometry.Hypercube, geometry_nd),
+    ):
+        hints = typing.get_type_hints(cls.periodic_point, globalns=vars(mod))
+        assert hints["x"] == expected_dict
+        assert hints["component"] is int
+        assert hints["return"] == expected_dict
+
+    csg_hints = typing.get_type_hints(
+        csg_module._CSGBase.periodic_point, globalns=vars(csg_module)
+    )
+    assert csg_hints["x"] == typing.Union[expected_dict, np.ndarray]
+    assert csg_hints["component"] is int
+    assert csg_hints["return"] == typing.Union[expected_dict, np.ndarray]
+
+    prev_dtype = paddle.get_default_dtype()
+    try:
+        for default_dt in ("float32", "float64"):
+            paddle.set_default_dtype(default_dt)
+            np_dt = np.dtype(default_dt)
+
+            iv = geometry.Interval(0.0, 1.5)
+            out_iv_int = iv.periodic_point({"x": np.array([[0], [1]], dtype=np.int64)})
+            assert out_iv_int["x"].dtype == np_dt
+            np.testing.assert_allclose(
+                out_iv_int["x"],
+                np.array([[1.5], [1.0]], dtype=np_dt),
+                rtol=0.0,
+                atol=0.0,
+            )
+
+            hc = geometry.Hypercube((0.0, 0.0), (1.5, 2.5))
+            out_hc_int = hc.periodic_point(
+                {
+                    "x": np.array([[0], [1]], dtype=np.int64),
+                    "y": np.array([[1], [1]], dtype=np.int64),
+                },
+                component=0,
+            )
+            assert out_hc_int["x"].dtype == np_dt
+            np.testing.assert_allclose(
+                out_hc_int["x"],
+                np.array([[1.5], [1.0]], dtype=np_dt),
+                rtol=0.0,
+                atol=0.0,
+            )
+
+            u = geometry.Rectangle((0.0, 0.0), (1.5, 2.5)) | geometry.Rectangle(
+                (0.5, 0.0), (2.5, 2.5)
+            )
+            out_csg_dict = u.periodic_point(
+                {
+                    "x": np.array([[0], [1]], dtype=np.int64),
+                    "y": np.array([[1], [1]], dtype=np.int64),
+                },
+                component=0,
+            )
+            assert out_csg_dict["x"].dtype == np_dt
+            np.testing.assert_allclose(
+                out_csg_dict["x"],
+                np.array([[1.5], [1.0]], dtype=np_dt),
+                rtol=0.0,
+                atol=0.0,
+            )
+
+            out_csg_arr = u.periodic_point(
+                np.array([[0, 1], [1, 1]], dtype=np.int64), component=0
+            )
+            assert out_csg_arr.dtype == np_dt
+            np.testing.assert_allclose(
+                out_csg_arr,
+                np.array([[1.5, 1.0], [1.0, 1.0]], dtype=np_dt),
+                rtol=0.0,
+                atol=0.0,
+            )
+
+            # Floating inputs preserve exact dtype and bit-exact values.
+            for in_dt in (np.float32, np.float64):
+                x_iv = np.array([[0.0], [1.5], [0.5]], dtype=in_dt)
+                res_iv = iv.periodic_point({"x": x_iv})
+                assert res_iv["x"].dtype == in_dt
+                np.testing.assert_allclose(
+                    res_iv["x"],
+                    np.array([[1.5], [0.0], [0.5]], dtype=in_dt),
+                    rtol=0.0,
+                    atol=0.0,
+                )
+
+                res_hc = hc.periodic_point(
+                    {
+                        "x": np.array([[0.0], [1.5], [0.5]], dtype=in_dt),
+                        "y": np.array([[1.0], [1.0], [1.0]], dtype=in_dt),
+                    },
+                    component=0,
+                )
+                assert res_hc["x"].dtype == in_dt
+                np.testing.assert_allclose(
+                    res_hc["x"],
+                    np.array([[1.5], [0.0], [0.5]], dtype=in_dt),
+                    rtol=0.0,
+                    atol=0.0,
+                )
+
+                res_csg = u.periodic_point(
+                    np.array([[0.0, 1.0], [1.0, 1.0]], dtype=in_dt), component=0
+                )
+                assert res_csg.dtype == in_dt
+                np.testing.assert_allclose(
+                    res_csg,
+                    np.array([[1.5, 1.0], [1.0, 1.0]], dtype=in_dt),
+                    rtol=0.0,
+                    atol=0.0,
+                )
+    finally:
+        paddle.set_default_dtype(prev_dtype)
 
 
 if __name__ == "__main__":

@@ -18,6 +18,8 @@ Code below is heavily based on [https://github.com/lululxvi/deepxde](https://git
 
 from __future__ import annotations
 
+from typing import Dict
+
 import numpy as np
 import paddle
 
@@ -126,7 +128,9 @@ class Interval(geometry.Geometry):
         u = sample(n, 1, random)
         return np.where(u >= 0.5, self.r, self.l).astype(out_dtype)
 
-    def periodic_point(self, x: np.ndarray, component: int = 0):
+    def periodic_point(
+        self, x: Dict[str, np.ndarray], component: int = 0
+    ) -> Dict[str, np.ndarray]:
         if component != 0:
             raise ValueError(
                 f"component must be 0 for 1D Interval, but got {component}."
@@ -136,7 +140,11 @@ class Interval(geometry.Geometry):
         tol = self._tol(x_array)
         on_l = np.abs(x64 - self.l) <= tol
         on_r = np.abs(x64 - self.r) <= tol
-        periodic_x = x_array.copy()
+        periodic_x = (
+            x_array.copy()
+            if np.issubdtype(x_array.dtype, np.floating)
+            else x_array.astype(paddle.get_default_dtype())
+        )
         periodic_x[on_l] = self.r
         periodic_x[on_r] = self.l
         periodic_x_normal = self.boundary_normal(periodic_x)

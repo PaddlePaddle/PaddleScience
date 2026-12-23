@@ -14,6 +14,8 @@
 
 """Full-surface tests for `SDFMesh` built from an in-memory cube."""
 
+import sys
+
 import numpy as np
 import pytest
 
@@ -683,6 +685,35 @@ def test_sdfmesh_multiscale_csg_cavity_and_mixed_cuboid_sampling(cube):
     assert np.isfinite(mb["normal_x"]).all()
     mi = mixed.sample_interior(32)
     assert mi["sdf"].shape == (32, 1)
+
+
+def test_sdfmesh_csg_area_deterministic_and_preserves_global_rng():
+    cube = mesh_module.SDFMesh(_box_vectors_f64((0, 0, 0), (1, 1, 1)))
+    diff = cube - cube.translate((0.5, 0.0, 0.0))
+
+    np.random.seed(123)
+    expected_rand = np.random.random()
+
+    np.random.seed(123)
+    area_1 = diff.area
+    area_2 = diff.area
+    got_rand = np.random.random()
+
+    # Exact area of [0, 0.5] x [0, 1] x [0, 1] is 4.0; rel=0.02 covers n_appr=10000
+    # stratified Monte Carlo sampling error (~0.39% for seed 0, ~0.6% std across seeds).
+    assert area_1 == pytest.approx(4.0, rel=0.02)
+    np.testing.assert_allclose(area_1, area_2, rtol=0.0, atol=0.0)
+    np.testing.assert_allclose(got_rand, expected_rand, rtol=0.0, atol=0.0)
+
+
+def test_sdfmesh_from_stl_local_import_and_missing_dependency(monkeypatch):
+    assert not hasattr(mesh_module, "np_mesh_module")
+
+    monkeypatch.setitem(sys.modules, "stl", None)
+    monkeypatch.setitem(sys.modules, "stl.mesh", None)
+    with pytest.raises(ImportError, match="numpy-stl") as exc_info:
+        mesh_module.SDFMesh.from_stl("nonexistent.stl")
+    assert isinstance(exc_info.value.__cause__, ImportError)
 
 
 if __name__ == "__main__":

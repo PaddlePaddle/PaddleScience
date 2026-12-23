@@ -27,14 +27,6 @@ import numpy as np
 import paddle
 from scipy import sparse
 from scipy.sparse.csgraph import connected_components
-
-try:
-    from stl import mesh as np_mesh_module
-except ModuleNotFoundError:
-    pass
-except ImportError:
-    pass
-
 from typing_extensions import Literal
 
 from ppsci.geometry import geometry
@@ -1208,7 +1200,7 @@ class SDFMesh(geometry.Geometry):
     def area(self) -> float:
         if self._csg_spec is None:
             return float(self._triangle_areas.sum())
-        return self._approximate_area()
+        return self._approximate_area(rng=np.random.default_rng(0))
 
     @property
     def boundary_measure(self) -> float:
@@ -1289,11 +1281,13 @@ class SDFMesh(geometry.Geometry):
             >>> print(mesh.vectors.shape)  # doctest: +SKIP
             (12, 3, 3)
         """
-        if not checker.is_installed("stl"):
+        try:
+            from stl import mesh as np_mesh_module
+        except ImportError as e:
             raise ImportError(
                 "Could not import stl python package. "
-                "Please install numpy-stl with: pip install numpy-stl"
-            )
+                "Please install numpy-stl with `pip install numpy-stl` first."
+            ) from e
 
         solids = [
             np.asarray(part.vectors, dtype=np.float64)
@@ -1734,6 +1728,7 @@ class SDFMesh(geometry.Geometry):
         random: Literal["pseudo"] = "pseudo",
         criteria: Optional[Callable] = None,
         n_appr: int = 10000,
+        rng: Optional[np.random.Generator] = None,
     ) -> float:
         """Approximate area with given `criteria` and `n_appr` points by Monte Carlo
         algorithm.
@@ -1747,6 +1742,7 @@ class SDFMesh(geometry.Geometry):
             random (str, optional): Random method. Defaults to "pseudo".
             criteria (Optional[Callable]): Criteria function. Defaults to None.
             n_appr (int): Approximate number of points for estimating area. Defaults to 10000.
+            rng (Optional[np.random.Generator]): Optional local random generator for pseudo sampling. Defaults to None.
 
         Returns:
             float: Approximation area with given criteria.
@@ -1762,7 +1758,7 @@ class SDFMesh(geometry.Geometry):
         # Keep float64 precision during CSG boundary classification so tiny features
         # next to a large operand's face are not erased by float32 tolerance inflation.
         points_f64, triangle_index = _sample_in_triangles(
-            self.v0, self.v1, self.v2, counts, random, return_float64=True
+            self.v0, self.v1, self.v2, counts, random, return_float64=True, rng=rng
         )
 
         passed = np.ones(points_f64.shape[0], dtype=bool)
@@ -2970,6 +2966,7 @@ def _sample_in_triangles(
     random="pseudo",
     return_barycentric: bool = False,
     return_float64: bool = False,
+    rng: Optional[np.random.Generator] = None,
 ):
     """Uniformly sample points inside many triangles in one vectorized pass."""
     triangle_index = np.repeat(np.arange(counts.shape[0]), counts)
@@ -2981,7 +2978,10 @@ def _sample_in_triangles(
             return empty_pts, triangle_index, np.empty((0, 3), dtype=np.float64)
         return empty_pts, triangle_index
 
-    uv = sampler.sample(n_points, 2, random).astype(np.float64)
+    if rng is not None and random == "pseudo":
+        uv = rng.random((n_points, 2))
+    else:
+        uv = sampler.sample(n_points, 2, random).astype(np.float64)
     s1 = np.sqrt(uv[:, 0])
     r2 = uv[:, 1]
     w2 = s1 * r2
@@ -3057,7 +3057,7 @@ def sample_in_triangle(v0, v1, v2, n, random="pseudo", criteria=None):
 
         if criteria is not None:
             criteria_mask = (
-                criteria(pts[:, 0], pts[:, 1], pts[:, 2]).ravel().astype(bool)
+                np.asarray(criteria(*np.split(pts, 3, axis=1))).ravel().astype(bool)
             )
             pts = pts[criteria_mask]
 

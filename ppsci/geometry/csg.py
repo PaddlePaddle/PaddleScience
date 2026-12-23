@@ -18,9 +18,10 @@ Code below is heavily based on [https://github.com/lululxvi/deepxde](https://git
 
 from __future__ import annotations
 
-import types
+from typing import Dict
 from typing import List
 from typing import Tuple
+from typing import Union
 
 import numpy as np
 import paddle
@@ -77,22 +78,27 @@ class _CSGBase(geometry.Geometry):
         self.geom1 = geom1
         self.geom2 = geom2
         super().__init__(geom1.ndim, bbox, diam)
-        if hasattr(geom1, "sdf_func") and hasattr(geom2, "sdf_func"):
 
-            def sdf_func(self, points: np.ndarray) -> np.ndarray:
-                """Compute signed distance field of the CSG combination.
+    def _sdf_func(self, points: np.ndarray) -> np.ndarray:
+        """Compute signed distance field of the CSG combination.
 
-                Args:
-                    points (np.ndarray): Coordinate points with shape [N, D].
+        Args:
+            points (np.ndarray): Coordinate points with shape [N, D].
 
-                Returns:
-                    np.ndarray: SDF values with shape [N, 1] (negative inside, positive outside).
-                """
-                sdf1 = self.geom1.sdf_func(points)
-                sdf2 = self.geom2.sdf_func(points)
-                return self._combine_sdf(sdf1, sdf2)
+        Returns:
+            np.ndarray: SDF values with shape [N, 1] (negative inside, positive outside).
+        """
+        sdf1 = self.geom1.sdf_func(points)
+        sdf2 = self.geom2.sdf_func(points)
+        return self._combine_sdf(sdf1, sdf2)
 
-            self.sdf_func = types.MethodType(sdf_func, self)
+    @property
+    def sdf_func(self):
+        if not (hasattr(self.geom1, "sdf_func") and hasattr(self.geom2, "sdf_func")):
+            raise AttributeError(
+                f"'{type(self).__name__}' object has no attribute 'sdf_func'"
+            )
+        return self._sdf_func
 
     def _combine_sdf(self, sdf1: np.ndarray, sdf2: np.ndarray) -> np.ndarray:
         raise NotImplementedError
@@ -268,15 +274,23 @@ class _CSGBase(geometry.Geometry):
             )
         return x
 
-    def periodic_point(self, x, component: int):
+    def periodic_point(
+        self,
+        x: Union[Dict[str, np.ndarray], np.ndarray],
+        component: int,
+    ) -> Union[Dict[str, np.ndarray], np.ndarray]:
         is_dict = isinstance(x, dict)
         if is_dict:
             x_arr = misc.convert_to_array(x, self.dim_keys)
         else:
-            x_arr = np.atleast_2d(np.asarray(x)).copy()
+            x_arr = np.atleast_2d(np.asarray(x))
 
         m1, m2 = self._boundary_masks(x_arr)
-        out_arr = x_arr.copy()
+        out_arr = (
+            x_arr.copy()
+            if np.issubdtype(x_arr.dtype, np.floating)
+            else x_arr.astype(paddle.get_default_dtype())
+        )
 
         if np.any(m1):
             sub1 = misc.convert_to_dict(x_arr[m1], self.dim_keys)

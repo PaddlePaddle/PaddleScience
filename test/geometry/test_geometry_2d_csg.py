@@ -14,11 +14,18 @@
 
 """Tests for 2-D primitives (Disk / Triangle / Polygon) and CSG combinations."""
 
+import gc
+import pickle
+import tracemalloc
+import weakref
+
 import numpy as np
+import paddle
 import pytest
 
 from ppsci import geometry
 from ppsci.geometry import csg as csg_module
+from ppsci.geometry import geometry_2d
 
 
 def _seed(seed=0):
@@ -406,6 +413,216 @@ def test_csg_area_weighted_boundary_hammersley_and_large_scale_derivatives():
         atol=1e-5,
     )
     assert np.isnan(csg_big.sdf_derivatives(np.array([[np.nan, 0.0]]))).all()
+
+
+def test_csg_sdf_pickle_no_cycle_and_pointcloud_hasattr():
+    a = geometry.Rectangle((0.0, 0.0), (1.0, 1.0))
+    b = geometry.Disk((0.5, 0.5), 0.5)
+    pts = np.array([[0.25, 0.25], [0.9, 0.9], [2.0, 2.0]], dtype="float32")
+    pc = geometry.PointCloud(
+        {
+            "x": np.array([[0.0], [1.0]], dtype="float32"),
+            "y": np.array([[0.0], [1.0]], dtype="float32"),
+        },
+        ("x", "y"),
+    )
+
+    for cls in (
+        csg_module.CSGUnion,
+        csg_module.CSGDifference,
+        csg_module.CSGIntersection,
+    ):
+        csg = cls(a, b)
+        expected = csg.sdf_func(pts)
+        loaded = pickle.loads(pickle.dumps(csg))
+        np.testing.assert_allclose(loaded.sdf_func(pts), expected, rtol=0.0, atol=0.0)
+
+        assert hasattr(cls(a, pc), "sdf_func") is False
+        assert hasattr(cls(pc, a), "sdf_func") is False
+
+    was_enabled = gc.isenabled()
+    gc.disable()
+    try:
+        for cls in (
+            csg_module.CSGUnion,
+            csg_module.CSGDifference,
+            csg_module.CSGIntersection,
+        ):
+            csg = cls(a, b)
+            _ = csg.sdf_func(pts)
+            ref = weakref.ref(csg)
+            del csg
+            assert ref() is None
+    finally:
+        if was_enabled:
+            gc.enable()
+
+
+def test_polygon_and_triangle_streaming_normals_and_sdf_derivatives_exact_and_bounded_memory():
+    def _ref_point_to_segments(points64, starts64, unit_dirs64, lengths64):
+        n_pts = points64.shape[0]
+        n_edges = starts64.shape[0]
+        dists = np.empty((n_pts, n_edges), dtype=np.float64)
+        deltas = np.empty((n_pts, n_edges, 2), dtype=np.float64)
+        for i in range(n_edges):
+            vp = points64 - starts64[i]
+            proj = np.clip(
+                vp[:, 0] * unit_dirs64[i, 0] + vp[:, 1] * unit_dirs64[i, 1],
+                0.0,
+                lengths64[i],
+            )
+            dx = vp[:, 0] - proj * unit_dirs64[i, 0]
+            dy = vp[:, 1] - proj * unit_dirs64[i, 1]
+            deltas[:, i, 0] = dx
+            deltas[:, i, 1] = dy
+            dists[:, i] = np.hypot(dx, dy)
+        return dists, deltas
+
+    def _ref_normals(dists, tol, normals64):
+        on_edge = dists <= tol[:, None]
+        normals = on_edge.astype(np.float64) @ normals64
+        norms = np.hypot(normals[:, 0], normals[:, 1])[:, None]
+        return np.divide(normals, norms, out=np.zeros_like(normals), where=norms > 0.0)
+
+    def _ref_sdf_derivatives(
+        pts64,
+        strictly_inside,
+        starts64,
+        unit_dirs64,
+        lengths64,
+        normals64,
+        verts64,
+        diam,
+        out_dtype,
+    ):
+        dists, deltas = _ref_point_to_segments(pts64, starts64, unit_dirs64, lengths64)
+        idx = np.argmin(dists, axis=1)
+        rows = np.arange(len(pts64))
+        min_d = dists[rows, idx]
+        delta = deltas[rows, idx]
+        sign = np.where(strictly_inside, -1.0, 1.0)
+        tol = geometry_2d._edge_tol_2d(pts64, verts64, lengths64, diam)
+        near = min_d <= tol
+        safe_d = np.where(near, 1.0, min_d)
+        grad = (sign[:, None] * delta) / safe_d[:, None]
+        if np.any(near):
+            grad[near] = _ref_normals(dists[near], tol[near], normals64)
+        nan_rows = np.any(np.isnan(pts64), axis=1)
+        if np.any(nan_rows):
+            grad[nan_rows] = np.nan
+        return grad.astype(out_dtype)
+
+    rng = np.random.default_rng(7)
+    l_poly = _polygon()
+    tri = geometry.Triangle((0.0, 0.0), (2.0, 0.0), (0.5, 1.5))
+    theta = np.linspace(0.0, 2.0 * np.pi, 200, endpoint=False)
+    poly200 = geometry.Polygon(np.column_stack([np.cos(theta), np.sin(theta)]))
+
+    prev_dtype = paddle.get_default_dtype()
+    try:
+        for dt in ("float32", "float64"):
+            paddle.set_default_dtype(dt)
+            for geom in (l_poly, tri, poly200):
+                starts = (
+                    geom._verts64
+                    if isinstance(geom, geometry.Triangle)
+                    else geom._starts64
+                )
+                mids = starts + 0.5 * geom._lengths64[:, None] * geom._unit_dirs64
+                probes = np.vstack(
+                    [
+                        geom._verts64,
+                        mids,
+                        rng.uniform(-1.5, 2.5, size=(100, 2)),
+                        np.array([[0.5, 0.5], [1.0, 1.0], [np.nan, 0.0]]),
+                    ]
+                ).astype(dt)
+                pts64 = np.atleast_2d(probes.astype(np.float64))
+                tol = geometry_2d._edge_tol_2d(
+                    probes, geom._verts64, geom._lengths64, geom.diam
+                )
+                dists, _ = _ref_point_to_segments(
+                    pts64, starts, geom._unit_dirs64, geom._lengths64
+                )
+                ref_n = _ref_normals(dists, tol, geom._normals64).astype(dt)
+                np.testing.assert_allclose(
+                    geom.boundary_normal(probes), ref_n, rtol=0.0, atol=0.0
+                )
+
+                inside = (
+                    geom._strictly_inside(pts64)
+                    if isinstance(geom, geometry.Triangle)
+                    else geom._winding_nonzero(pts64)
+                )
+                ref_g = _ref_sdf_derivatives(
+                    pts64,
+                    inside,
+                    starts,
+                    geom._unit_dirs64,
+                    geom._lengths64,
+                    geom._normals64,
+                    geom._verts64,
+                    geom.diam,
+                    np.dtype(dt),
+                )
+                np.testing.assert_allclose(
+                    geom.sdf_derivatives(probes),
+                    ref_g,
+                    rtol=0.0,
+                    atol=0.0,
+                    equal_nan=True,
+                )
+
+        # Peak memory on 1000-edge polygon with N=2000 stays O(N) (< 5 MB vs >= 48 MB for O(N*E)).
+        paddle.set_default_dtype("float64")
+        theta1000 = np.linspace(0.0, 2.0 * np.pi, 1000, endpoint=False)
+        poly1000 = geometry.Polygon(
+            np.column_stack([np.cos(theta1000), np.sin(theta1000)])
+        )
+        pts2000 = rng.uniform(-1.5, 1.5, size=(2000, 2))
+        for fn in (poly1000.boundary_normal, poly1000.sdf_derivatives):
+            tracemalloc.start()
+            try:
+                out = fn(pts2000)
+                _, peak = tracemalloc.get_traced_memory()
+            finally:
+                tracemalloc.stop()
+            assert out.shape == (2000, 2)
+            assert peak < 5 * 1024 * 1024
+    finally:
+        paddle.set_default_dtype(prev_dtype)
+
+
+@pytest.mark.parametrize("random", ["Halton", "Sobol"])
+def test_polygon_random_points_qmc_respects_max_qmc_cap(monkeypatch, random):
+    thin_poly = geometry.Polygon(
+        (
+            (0.0, 0.0),
+            (1.0, 0.0),
+            (1.0, 1e-7),
+            (1e-7, 1e-7),
+            (1e-7, 1.0),
+            (0.0, 1.0),
+        )
+    )
+    n = 256
+    max_qmc = max(n * 1024, 200_000)
+    calls = []
+    orig_sample = geometry_2d.sampler.sample
+
+    def _spy_sample(n_samples, ndim, method="pseudo", *, skip=0):
+        calls.append((n_samples, skip))
+        return orig_sample(n_samples, ndim, method, skip=skip)
+
+    monkeypatch.setattr(geometry_2d.sampler, "sample", _spy_sample)
+
+    with pytest.raises(ValueError, match="Sample interior points failed for Polygon"):
+        thin_poly.random_points(n, random=random)
+
+    assert len(calls) == max_qmc // n
+    assert len(calls) < 10_000
+    assert sum(batch for batch, _ in calls) == max_qmc
+    assert all(skip < max_qmc for _, skip in calls)
 
 
 if __name__ == "__main__":

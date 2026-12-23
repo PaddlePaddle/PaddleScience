@@ -14,8 +14,12 @@
 
 """Tests for `ppsci.geometry.sdf` and `SDFMesh` (requires warp)."""
 
+import typing
+
 import numpy as np
 import pytest
+from typing_extensions import Literal
+from typing_extensions import get_overloads
 
 wp = pytest.importorskip("warp")
 wp.init()
@@ -200,6 +204,48 @@ def test_warp_mesh_sdf_winding_and_parallel_cpu():
     vals, _, _ = thin_sdf.query(probe)
     assert vals[0] < 0.0
     assert np.all(vals[1:] > 0.0)
+
+
+def test_signed_distance_field_overloads_distinguish_literal_flags():
+    overloads = get_overloads(sdf_module.signed_distance_field)
+    assert len(overloads) == 5
+
+    ns = vars(sdf_module)
+    expected_specs = [
+        (Literal[False], Literal[False], wp.array),
+        (Literal[True], Literal[False], typing.Tuple[wp.array, wp.array]),
+        (Literal[False], Literal[True], typing.Tuple[wp.array, wp.array]),
+        (Literal[True], Literal[True], typing.Tuple[wp.array, wp.array, wp.array]),
+        (
+            bool,
+            bool,
+            typing.Union[
+                wp.array,
+                typing.Tuple[wp.array, wp.array],
+                typing.Tuple[wp.array, wp.array, wp.array],
+            ],
+        ),
+    ]
+    actual_specs = [
+        (
+            hints["include_hit_points"],
+            hints["include_hit_points_id"],
+            hints["return"],
+        )
+        for fn in overloads
+        for hints in (typing.get_type_hints(fn, globalns=ns),)
+    ]
+    assert set(actual_specs) == set(expected_specs)
+
+    sdf_only = sdf_module.signed_distance_field(
+        _CUBE_VERTICES,
+        _CUBE_INDICES,
+        [(0.5, 0.5, 0.5)],
+        include_hit_points=False,
+        include_hit_points_id=False,
+    )
+    assert isinstance(sdf_only, wp.array)
+    assert sdf_only.numpy().shape == (1,)
 
 
 if __name__ == "__main__":

@@ -20,18 +20,19 @@
 
 from __future__ import annotations
 
-from concurrent.futures import ThreadPoolExecutor
 import importlib.util
 import os
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from typing import Optional
 from typing import Sequence
 from typing import Tuple
 from typing import Union
-from typing import overload
 
 import numpy as np
 from numpy import ndarray
+from typing_extensions import Literal
+from typing_extensions import overload
 
 _CPU_PARALLEL_MIN_POINTS = 4096
 _CPU_CHUNK_MIN_POINTS = 2048
@@ -299,8 +300,8 @@ def signed_distance_field(
     mesh_indices: ndarray,
     input_points: Union[ndarray, Sequence[Tuple[float, float, float]]],
     max_dist: float = 1e8,
-    include_hit_points: bool = False,
-    include_hit_points_id: bool = False,
+    include_hit_points: Literal[False] = False,
+    include_hit_points_id: Literal[False] = False,
     use_sign_winding_number: bool = False,
     device: Optional[str] = None,
 ) -> "wp.array":
@@ -313,11 +314,42 @@ def signed_distance_field(
     mesh_indices: ndarray,
     input_points: Union[ndarray, Sequence[Tuple[float, float, float]]],
     max_dist: float = 1e8,
-    include_hit_points: bool = True,
-    include_hit_points_id: bool = False,
+    *,
+    include_hit_points: Literal[True],
+    include_hit_points_id: Literal[False] = False,
     use_sign_winding_number: bool = False,
     device: Optional[str] = None,
 ) -> Tuple["wp.array", "wp.array"]:
+    ...
+
+
+@overload
+def signed_distance_field(
+    mesh_vertices: Union[ndarray, Sequence[Tuple[float, float, float]]],
+    mesh_indices: ndarray,
+    input_points: Union[ndarray, Sequence[Tuple[float, float, float]]],
+    max_dist: float = 1e8,
+    include_hit_points: Literal[False] = False,
+    *,
+    include_hit_points_id: Literal[True],
+    use_sign_winding_number: bool = False,
+    device: Optional[str] = None,
+) -> Tuple["wp.array", "wp.array"]:
+    ...
+
+
+@overload
+def signed_distance_field(
+    mesh_vertices: Union[ndarray, Sequence[Tuple[float, float, float]]],
+    mesh_indices: ndarray,
+    input_points: Union[ndarray, Sequence[Tuple[float, float, float]]],
+    max_dist: float = 1e8,
+    *,
+    include_hit_points: Literal[True],
+    include_hit_points_id: Literal[True],
+    use_sign_winding_number: bool = False,
+    device: Optional[str] = None,
+) -> Tuple["wp.array", "wp.array", "wp.array"]:
     ...
 
 
@@ -328,24 +360,14 @@ def signed_distance_field(
     input_points: Union[ndarray, Sequence[Tuple[float, float, float]]],
     max_dist: float = 1e8,
     include_hit_points: bool = False,
-    include_hit_points_id: bool = True,
+    include_hit_points_id: bool = False,
     use_sign_winding_number: bool = False,
     device: Optional[str] = None,
-) -> Tuple["wp.array", "wp.array"]:
-    ...
-
-
-@overload
-def signed_distance_field(
-    mesh_vertices: Union[ndarray, Sequence[Tuple[float, float, float]]],
-    mesh_indices: ndarray,
-    input_points: Union[ndarray, Sequence[Tuple[float, float, float]]],
-    max_dist: float = 1e8,
-    include_hit_points: bool = True,
-    include_hit_points_id: bool = True,
-    use_sign_winding_number: bool = False,
-    device: Optional[str] = None,
-) -> Tuple["wp.array", "wp.array", "wp.array"]:
+) -> Union[
+    "wp.array",
+    Tuple["wp.array", "wp.array"],
+    Tuple["wp.array", "wp.array", "wp.array"],
+]:
     ...
 
 

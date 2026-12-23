@@ -91,32 +91,6 @@ def _edge_tol_2d(
     return np.minimum(0.25 * float(np.min(lengths64)), 16.0 * eps * scale)
 
 
-def _point_to_segments_2d_f64(
-    points64: np.ndarray,
-    starts64: np.ndarray,
-    unit_dirs64: np.ndarray,
-    lengths64: np.ndarray,
-) -> Tuple[np.ndarray, np.ndarray]:
-    """Return per-edge Euclidean distances [N, E] and closest-point deltas [N, E, 2]."""
-    n_pts = points64.shape[0]
-    n_edges = starts64.shape[0]
-    dists = np.empty((n_pts, n_edges), dtype=np.float64)
-    deltas = np.empty((n_pts, n_edges, 2), dtype=np.float64)
-    for i in range(n_edges):
-        vp = points64 - starts64[i]
-        proj = np.clip(
-            vp[:, 0] * unit_dirs64[i, 0] + vp[:, 1] * unit_dirs64[i, 1],
-            0.0,
-            lengths64[i],
-        )
-        dx = vp[:, 0] - proj * unit_dirs64[i, 0]
-        dy = vp[:, 1] - proj * unit_dirs64[i, 1]
-        deltas[:, i, 0] = dx
-        deltas[:, i, 1] = dy
-        dists[:, i] = np.hypot(dx, dy)
-    return dists, deltas
-
-
 def _min_dist_to_segments_2d_f64(
     points64: np.ndarray,
     starts64: np.ndarray,
@@ -138,14 +112,32 @@ def _min_dist_to_segments_2d_f64(
     return min_d
 
 
-def _normals_from_edge_dists(
-    dists: np.ndarray, tol: np.ndarray, normals64: np.ndarray
+def _boundary_normals_2d_f64(
+    points64: np.ndarray,
+    starts64: np.ndarray,
+    unit_dirs64: np.ndarray,
+    lengths64: np.ndarray,
+    tol: np.ndarray,
+    normals64: np.ndarray,
 ) -> np.ndarray:
-    """Compute averaged outward unit edge normals from precomputed edge distances."""
-    on_edge = dists <= tol[:, None]
-    normals = on_edge.astype(np.float64) @ normals64
-    norms = np.hypot(normals[:, 0], normals[:, 1])[:, None]
-    return np.divide(normals, norms, out=np.zeros_like(normals), where=norms > 0.0)
+    """Compute averaged outward unit edge normals in a single O(N)-memory pass."""
+    normal_sum = np.zeros((points64.shape[0], 2), dtype=np.float64)
+    for i in range(starts64.shape[0]):
+        vp = points64 - starts64[i]
+        proj = np.clip(
+            vp[:, 0] * unit_dirs64[i, 0] + vp[:, 1] * unit_dirs64[i, 1],
+            0.0,
+            lengths64[i],
+        )
+        dx = vp[:, 0] - proj * unit_dirs64[i, 0]
+        dy = vp[:, 1] - proj * unit_dirs64[i, 1]
+        on_edge = np.hypot(dx, dy) <= tol
+        if np.any(on_edge):
+            normal_sum[on_edge] += normals64[i]
+    norms = np.hypot(normal_sum[:, 0], normal_sum[:, 1])[:, None]
+    return np.divide(
+        normal_sum, norms, out=np.zeros_like(normal_sum), where=norms > 0.0
+    )
 
 
 def _edge_sdf_derivatives_2d(
@@ -159,19 +151,45 @@ def _edge_sdf_derivatives_2d(
     diam: float,
     out_dtype: np.dtype,
 ) -> np.ndarray:
-    """Compute exact analytical 2D polygonal SDF gradients with a single edge-distance pass."""
-    dists, deltas = _point_to_segments_2d_f64(pts64, starts64, unit_dirs64, lengths64)
-    idx = np.argmin(dists, axis=1)
-    rows = np.arange(len(pts64))
-    min_d = dists[rows, idx]
-    delta = deltas[rows, idx]
-    sign = np.where(strictly_inside, -1.0, 1.0)
+    """Compute exact analytical 2D polygonal SDF gradients in a single O(N)-memory pass."""
+    n_pts = pts64.shape[0]
     tol = _edge_tol_2d(pts64, verts64, lengths64, diam)
+    min_d = np.full(n_pts, np.inf, dtype=np.float64)
+    min_dx = np.zeros(n_pts, dtype=np.float64)
+    min_dy = np.zeros(n_pts, dtype=np.float64)
+    normal_sum = np.zeros((n_pts, 2), dtype=np.float64)
+
+    for i in range(starts64.shape[0]):
+        vp = pts64 - starts64[i]
+        proj = np.clip(
+            vp[:, 0] * unit_dirs64[i, 0] + vp[:, 1] * unit_dirs64[i, 1],
+            0.0,
+            lengths64[i],
+        )
+        dx = vp[:, 0] - proj * unit_dirs64[i, 0]
+        dy = vp[:, 1] - proj * unit_dirs64[i, 1]
+        d = np.hypot(dx, dy)
+        better = d < min_d
+        if np.any(better):
+            min_d[better] = d[better]
+            min_dx[better] = dx[better]
+            min_dy[better] = dy[better]
+        on_edge = d <= tol
+        if np.any(on_edge):
+            normal_sum[on_edge] += normals64[i]
+
+    sign = np.where(strictly_inside, -1.0, 1.0)
     near = min_d <= tol
     safe_d = np.where(near, 1.0, min_d)
-    grad = (sign[:, None] * delta) / safe_d[:, None]
+    grad = np.empty((n_pts, 2), dtype=np.float64)
+    grad[:, 0] = (sign * min_dx) / safe_d
+    grad[:, 1] = (sign * min_dy) / safe_d
     if np.any(near):
-        grad[near] = _normals_from_edge_dists(dists[near], tol[near], normals64)
+        near_normals = normal_sum[near]
+        norms = np.hypot(near_normals[:, 0], near_normals[:, 1])[:, None]
+        grad[near] = np.divide(
+            near_normals, norms, out=np.zeros_like(near_normals), where=norms > 0.0
+        )
     nan_rows = np.any(np.isnan(pts64), axis=1)
     if np.any(nan_rows):
         grad[nan_rows] = np.nan
@@ -517,11 +535,15 @@ class Triangle(geometry.Geometry):
         if x_arr.size == 0:
             return np.empty((0, 2), dtype=out_dtype)
         pts64 = np.atleast_2d(x_arr.astype(np.float64))
-        dists, _ = _point_to_segments_2d_f64(
-            pts64, self._verts64, self._unit_dirs64, self._lengths64
-        )
         tol = _edge_tol_2d(x_arr, self._verts64, self._lengths64, self.diam)
-        return _normals_from_edge_dists(dists, tol, self._normals64).astype(out_dtype)
+        return _boundary_normals_2d_f64(
+            pts64,
+            self._verts64,
+            self._unit_dirs64,
+            self._lengths64,
+            tol,
+            self._normals64,
+        ).astype(out_dtype)
 
     def random_points(self, n, random="pseudo"):
         out_dtype = paddle.get_default_dtype()
@@ -741,11 +763,15 @@ class Polygon(geometry.Geometry):
         if x_arr.size == 0:
             return np.empty((0, 2), dtype=out_dtype)
         pts64 = np.atleast_2d(x_arr.astype(np.float64))
-        dists, _ = _point_to_segments_2d_f64(
-            pts64, self._starts64, self._unit_dirs64, self._lengths64
-        )
         tol = _edge_tol_2d(x_arr, self._verts64, self._lengths64, self.diam)
-        return _normals_from_edge_dists(dists, tol, self._normals64).astype(out_dtype)
+        return _boundary_normals_2d_f64(
+            pts64,
+            self._starts64,
+            self._unit_dirs64,
+            self._lengths64,
+            tol,
+            self._normals64,
+        ).astype(out_dtype)
 
     def random_points(self, n, random="pseudo"):
         out_dtype = paddle.get_default_dtype()
@@ -769,6 +795,8 @@ class Polygon(geometry.Geometry):
                 collected = []
                 size = 0
             else:
+                if random in ("Halton", "Sobol") and skip >= max_qmc:
+                    break
                 batch = n
                 u = sampler.sample(batch, 2, random, skip=skip).astype(np.float64)
                 skip += batch

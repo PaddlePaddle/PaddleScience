@@ -18,6 +18,8 @@ Code below is heavily based on [https://github.com/lululxvi/deepxde](https://git
 from __future__ import annotations
 
 import math
+from typing import Dict
+from typing import Optional
 from typing import Tuple
 
 import numpy as np
@@ -143,21 +145,19 @@ class Hypercube(geometry.Geometry):
         if n == 0:
             return np.empty((0, self.ndim), dtype=out_dtype)
         # Log-space spacing prevents volume underflow/overflow in high dimensions.
-        dx = float(
-            np.exp(np.mean(np.log(self._side64)) - np.log(float(n)) / self.ndim)
+        dx = float(np.exp(np.mean(np.log(self._side64)) - np.log(float(n)) / self.ndim))
+        shape = tuple(
+            max(1, int(np.ceil(self._side64[i] / dx))) for i in range(self.ndim)
         )
-        xi = []
-        for i in range(self.ndim):
-            ni = max(1, int(np.ceil(self._side64[i] / dx)))
-            if boundary:
-                xi.append(
+        total = math.prod(shape)
+        if total <= n:
+            xi = [
+                (
                     np.linspace(
                         self._xmin64[i], self._xmax64[i], num=ni, dtype=out_dtype
                     )
-                )
-            else:
-                xi.append(
-                    np.linspace(
+                    if boundary
+                    else np.linspace(
                         self._xmin64[i],
                         self._xmax64[i],
                         num=ni + 1,
@@ -165,28 +165,52 @@ class Hypercube(geometry.Geometry):
                         dtype=out_dtype,
                     )[1:]
                 )
-        shape = tuple(len(ax) for ax in xi)
-        total = math.prod(shape)
-        if total <= n:
+                for i, ni in enumerate(shape)
+            ]
             return (
                 np.stack(np.meshgrid(*xi, indexing="ij"), axis=-1)
                 .reshape(-1, self.ndim)
                 .astype(out_dtype, copy=False)
             )
-        # Decode strided multi-indices directly in O(n * D) to avoid O(prod(shape)) memory.
+        # Decode strided multi-indices and evaluate coordinates directly in O(n * D)
+        # without materializing per-axis linspace arrays (prevents OOM on high aspect ratios).
         out = np.empty((n, self.ndim), dtype=out_dtype)
         if total < (1 << 53):
             flat_idx = np.linspace(0, total - 1, n, dtype=np.int64)
             coords = np.unravel_index(flat_idx, shape)
-            for axis_i, (ax, c_idx) in enumerate(zip(xi, coords)):
-                out[:, axis_i] = ax[c_idx]
+            for axis_i, c_idx in enumerate(coords):
+                ni = shape[axis_i]
+                start = self._xmin64[axis_i]
+                stop = self._xmax64[axis_i]
+                delta = self._side64[axis_i]
+                if boundary and ni == 1:
+                    vals = np.full(n, start, dtype=np.float64)
+                else:
+                    div = ni - 1 if boundary else ni + 1
+                    y = (c_idx if boundary else c_idx + 1).astype(np.float64)
+                    vals = (y / div) * delta + start
+                    if boundary:
+                        vals[c_idx == ni - 1] = stop
+                out[:, axis_i] = vals.astype(out_dtype, copy=False)
         else:
             denom = max(n - 1, 1)
             for row_i in range(n):
                 rem = (row_i * (total - 1)) // denom
                 for axis_i in range(self.ndim - 1, -1, -1):
                     rem, c_i = divmod(rem, shape[axis_i])
-                    out[row_i, axis_i] = xi[axis_i][c_i]
+                    ni = shape[axis_i]
+                    start = float(self._xmin64[axis_i])
+                    stop = float(self._xmax64[axis_i])
+                    delta = float(self._side64[axis_i])
+                    if boundary and ni == 1:
+                        val = start
+                    elif boundary and c_i == ni - 1:
+                        val = stop
+                    else:
+                        div = ni - 1 if boundary else ni + 1
+                        k = c_i if boundary else c_i + 1
+                        val = (k / div) * delta + start
+                    out[row_i, axis_i] = val
         return out
 
     def random_points(self, n, random="pseudo"):
@@ -207,7 +231,9 @@ class Hypercube(geometry.Geometry):
         x[rows, rand_dim] = (x[rows, rand_dim] >= 0.5).astype(np.float64)
         return (self._side64 * x + self._xmin64).astype(out_dtype)
 
-    def periodic_point(self, x, component):
+    def periodic_point(
+        self, x: Dict[str, np.ndarray], component: int
+    ) -> Dict[str, np.ndarray]:
         if component < 0 or component >= self.ndim:
             raise ValueError(
                 f"component must be in [0, {self.ndim}), but got {component}."
@@ -217,7 +243,11 @@ class Hypercube(geometry.Geometry):
         tol_c = self._axis_tol(y)[:, component]
         _on_xmin = np.abs(y64[:, component] - self._xmin64[component]) <= tol_c
         _on_xmax = np.abs(y64[:, component] - self._xmax64[component]) <= tol_c
-        y = y.copy()
+        y = (
+            y.copy()
+            if np.issubdtype(y.dtype, np.floating)
+            else y.astype(paddle.get_default_dtype())
+        )
         y[_on_xmin, component] = self.xmax[component]
         y[_on_xmax, component] = self.xmin[component]
         y_normal = self.boundary_normal(y)
@@ -387,12 +417,14 @@ class Hypersphere(geometry.Geometry):
         return normal.astype(out_dtype)
 
     def _unit_directions_f64(
-        self, n: int, random: str, u_raw: np.ndarray = None
+        self, n: int, random: str, u_raw: Optional[np.ndarray] = None
     ) -> np.ndarray:
         """Draw n unit direction vectors on S^(d-1) without zero-norm or inf failures."""
         eps64 = float(np.finfo(np.float64).eps)
 
-        def _draw_gaussian(m: int, skip: int, u_override: np.ndarray = None) -> np.ndarray:
+        def _draw_gaussian(
+            m: int, skip: int, u_override: Optional[np.ndarray] = None
+        ) -> np.ndarray:
             if random == "pseudo":
                 return np.random.normal(size=(m, self.ndim))
             u = (

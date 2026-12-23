@@ -960,5 +960,42 @@ def test_sdf_fallback_warns_once_and_latches_on_fast_path_error(monkeypatch):
     assert normal_attempts == 1
 
 
+def test_sample_in_triangle_criteria_receives_column_vectors():
+    v0 = np.array([0.0, 0.0, 0.0])
+    v1 = np.array([1.0, 0.0, 0.0])
+    v2 = np.array([0.0, 1.0, 0.0])
+    observed_shapes = []
+
+    def _criteria(x, y, z):
+        observed_shapes.append((x.shape, y.shape, z.shape))
+        pts_3d = np.hstack([x, y, z])
+        assert pts_3d.shape == (len(x), 3)
+        return (x > 0.5) & (y < 0.25)
+
+    pts = mesh_module.sample_in_triangle(
+        v0, v1, v2, 64, random="Halton", criteria=_criteria
+    )
+    assert observed_shapes
+    for sx, sy, sz in observed_shapes:
+        assert sx == sy == sz
+        assert len(sx) == 2 and sx[1] == 1
+    assert pts.shape == (64, 3)
+    assert (pts[:, 0] > 0.5).all()
+    assert (pts[:, 1] < 0.25).all()
+    np.testing.assert_allclose(pts[:, 2], 0.0, rtol=0.0, atol=0.0)
+
+    # Sequence return from criteria is also coerced cleanly via np.asarray.
+    pts_list = mesh_module.sample_in_triangle(
+        v0,
+        v1,
+        v2,
+        16,
+        random="Halton",
+        criteria=lambda x, y, z: [bool(v) for v in (x[:, 0] > 0.5)],
+    )
+    assert pts_list.shape == (16, 3)
+    assert (pts_list[:, 0] > 0.5).all()
+
+
 if __name__ == "__main__":
     pytest.main()
