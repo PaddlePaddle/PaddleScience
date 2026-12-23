@@ -76,14 +76,13 @@ def train(cfg, model):
     optimizer = ppsci.optimizer.Adam(
         cfg.TRAIN.learning_rate, grad_clip=paddle.nn.ClipGradByGlobalNorm(1.0)
     )(model)
-    steps = cfg.TRAIN.iters_per_epoch or len(constraint.data_loader)
     solver = ppsci.solver.Solver(
         model,
         {constraint.name: constraint},
         cfg.output_dir,
         optimizer,
         epochs=cfg.TRAIN.epochs,
-        iters_per_epoch=steps,
+        iters_per_epoch=cfg.TRAIN.iters_per_epoch,
         save_freq=cfg.TRAIN.save_freq,
         log_freq=cfg.log_freq,
         seed=cfg.seed,
@@ -106,10 +105,11 @@ def inference(cfg, model):
     prediction = solver.predict(
         data, batch_size=cfg.INFER.batch_size, return_numpy=True
     )
-    output = Path(cfg.output_dir) / "prediction.npz"
-    output.parent.mkdir(parents=True, exist_ok=True)
-    np.savez(output, **prediction)
-    ppsci.utils.logger.info(f"Forecast saved to {output}")
+    if solver.rank == 0:
+        output = Path(cfg.output_dir) / "prediction.npz"
+        output.parent.mkdir(parents=True, exist_ok=True)
+        np.savez(output, **prediction)
+        ppsci.utils.logger.info(f"Forecast saved to {output}")
 
 
 @hydra.main(version_base=None, config_path="conf", config_name="stldm_hko.yaml")

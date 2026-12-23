@@ -70,27 +70,32 @@ def main(args):
     paddle.set_device(args.device)
     config = json.loads((args.fixture / "config.json").read_text())
     model = Mosaic(config, num_noise_samples=2)
-    data = np.load(args.fixture / "inputs.npz")
-    model.initialize_static_vars(
-        *[paddle.to_tensor(data[key]) for key in ("static", "longitude", "latitude")]
-    )
-    model.initialize_interpolation(
-        *[paddle.to_tensor(data[key]) for key in ("longitude", "latitude")]
-    )
+    with np.load(args.fixture / "inputs.npz") as data:
+        model.initialize_static_vars(
+            *[
+                paddle.to_tensor(data[key])
+                for key in ("static", "longitude", "latitude")
+            ]
+        )
+        model.initialize_interpolation(
+            *[paddle.to_tensor(data[key]) for key in ("longitude", "latitude")]
+        )
+        inputs = {
+            key: paddle.to_tensor(data[key]) for key in ("state", "time", "noise")
+        }
     linear = {
         name + ".weight"
         for name, layer in model.named_sublayers()
         if isinstance(layer, paddle.nn.Linear)
     }
-    state = np.load(args.fixture / "initial.npz")
-    model.set_state_dict(
-        {
-            key: paddle.to_tensor(value.T.copy() if key in linear else value)
-            for key, value in state.items()
-        }
-    )
+    with np.load(args.fixture / "initial.npz") as state:
+        model.set_state_dict(
+            {
+                key: paddle.to_tensor(value.T.copy() if key in linear else value)
+                for key, value in state.items()
+            }
+        )
     model.eval()
-    inputs = {key: paddle.to_tensor(data[key]) for key in ("state", "time", "noise")}
     report = dict(
         scope="small configuration, synthetic data, inference only",
         device=args.device,
@@ -147,12 +152,26 @@ def full_model(args):
     del state
     model.eval().to(device=args.device)
     paddle.set_device(args.device)
-    data, stats, static = np.load(args.data), np.load(args.stats), np.load(args.static)
-    if not 1 <= args.samples <= len(data["state"]):
-        raise ValueError("Requested sample count outside data")
-    for name in ("longitude", "latitude"):
-        np.testing.assert_allclose(data[name], static[name], atol=1e-5, rtol=0)
-    mean, std = [stats[name].astype("float32") for name in ("state_mean", "state_std")]
+    with (
+        np.load(args.data) as data_file,
+        np.load(args.stats) as stats,
+        np.load(args.static) as static,
+    ):
+        states = data_file["state"]
+        if not 1 <= args.samples <= len(states):
+            raise ValueError("Requested sample count outside data")
+        for name in ("longitude", "latitude"):
+            np.testing.assert_allclose(data_file[name], static[name], atol=1e-5, rtol=0)
+        mean, std = [
+            stats[name].astype("float32") for name in ("state_mean", "state_std")
+        ]
+        data = {
+            "state": states[: args.samples].copy(),
+            "time": data_file["time"][: args.samples].copy(),
+            "target": data_file["target"][: args.samples].copy(),
+            "latitude": data_file["latitude"],
+        }
+        del states
     inputs = dict(
         state=paddle.to_tensor(((data["state"][:1] - mean) / std)[:, None]),
         time=paddle.to_tensor(data["time"][:1, None]),

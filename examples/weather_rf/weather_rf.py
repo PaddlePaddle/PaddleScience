@@ -3,6 +3,8 @@
 Model license and attribution: ../../ppsci/arch/weather_rf.py.
 """
 
+import os
+import tempfile
 from pathlib import Path
 
 import hydra
@@ -46,16 +48,8 @@ def train(cfg, model):
     solver = ppsci.solver.Solver(
         model,
         {constraint.name: constraint},
-        cfg.output_dir,
-        optimizer,
-        epochs=cfg.TRAIN.epochs,
-        iters_per_epoch=cfg.TRAIN.iters_per_epoch or len(constraint.data_loader),
-        save_freq=cfg.TRAIN.save_freq,
-        log_freq=cfg.log_freq,
-        seed=cfg.seed,
-        device=cfg.device,
-        pretrained_model_path=cfg.TRAIN.pretrained_model_path,
-        checkpoint_path=cfg.TRAIN.checkpoint_path,
+        optimizer=optimizer,
+        cfg=cfg,
     )
     solver.train()
 
@@ -82,12 +76,8 @@ def evaluate(cfg, model):
     )
     solver = ppsci.solver.Solver(
         model,
-        output_dir=cfg.output_dir,
         validator={validator.name: validator},
-        pretrained_model_path=cfg.EVAL.pretrained_model_path,
-        seed=cfg.seed,
-        device=cfg.device,
-        eval_with_no_grad=True,
+        cfg=cfg,
     )
     solver.eval()
 
@@ -98,10 +88,7 @@ def inference(cfg, model):
     )
     solver = ppsci.solver.Solver(
         model,
-        output_dir=cfg.output_dir,
-        pretrained_model_path=cfg.INFER.pretrained_model_path,
-        device=cfg.device,
-        seed=cfg.seed,
+        cfg=cfg,
     )
     if cfg.INFER.ensemble_size < 1:
         raise ValueError("INFER.ensemble_size must be positive")
@@ -117,10 +104,25 @@ def inference(cfg, model):
             for key in members[0]
         }
     )
-    output = Path(cfg.output_dir) / "prediction.npz"
-    output.parent.mkdir(parents=True, exist_ok=True)
-    np.savez(output, **prediction)
-    ppsci.utils.logger.info(f"Saved prediction to {output}")
+    if solver.rank == 0:
+        output = Path(cfg.output_dir) / "prediction.npz"
+        output.parent.mkdir(parents=True, exist_ok=True)
+        tmp_path = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                dir=output.parent,
+                prefix=".prediction_",
+                suffix=".npz",
+                delete=False,
+            ) as tmp_file:
+                tmp_path = Path(tmp_file.name)
+                np.savez(tmp_file, **prediction)
+            os.replace(tmp_path, output)
+        except BaseException:
+            if tmp_path is not None:
+                tmp_path.unlink(missing_ok=True)
+            raise
+        ppsci.utils.logger.info(f"Saved prediction to {output}")
 
 
 @hydra.main(version_base=None, config_path="conf", config_name="weather_rf_sevir.yaml")

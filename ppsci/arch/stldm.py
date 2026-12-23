@@ -676,6 +676,11 @@ class LatentDenoiser(nn.Layer):
                 for i in range(depth)
             ]
         )
+        if self.conditions:
+            # Keep the deepest condition conv registered for published checkpoint
+            # compatibility, but freeze it because forward never consumes its output.
+            for param in self.conditions[-1].parameters():
+                param.stop_gradient = True
         self.mid = MidBlock(channels[-1], 4 * base_channels, groups, heads, dim_head)
 
     def forward(self, x, time, conds=None, condition_mask=None):
@@ -689,7 +694,7 @@ class LatentDenoiser(nn.Layer):
                 condition = condition * condition_mask
             x, spatial, temporal = down(x, time, condition)
             skips.append((spatial, temporal))
-            if conds is not None:
+            if conds is not None and i < len(self.downs) - 1:
                 conds = self.conditions[i](conds)
         x = self.mid(x, time)
         for up in self.ups:

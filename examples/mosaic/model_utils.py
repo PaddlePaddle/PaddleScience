@@ -22,10 +22,10 @@ from ppsci.arch.mosaic import Mosaic
 
 def initialize_model(config, static_path):
     model = Mosaic(config)
-    static = np.load(static_path)
-    longitude = paddle.to_tensor(static["longitude"].astype("float32"))
-    latitude = paddle.to_tensor(static["latitude"].astype("float32"))
-    values = paddle.to_tensor(static["data"].astype("float32"))
+    with np.load(static_path) as static:
+        longitude = paddle.to_tensor(static["longitude"].astype("float32"))
+        latitude = paddle.to_tensor(static["latitude"].astype("float32"))
+        values = paddle.to_tensor(static["data"].astype("float32"))
     model.initialize_static_vars(values, longitude, latitude)
     model.initialize_interpolation(longitude, latitude)
     return model

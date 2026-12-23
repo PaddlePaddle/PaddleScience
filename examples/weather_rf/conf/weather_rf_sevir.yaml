@@ -51,6 +51,7 @@ TRAIN:
 
 EVAL:
   batch_size: 1
+  eval_with_no_grad: true
   pretrained_model_path: null
 
 INFER:

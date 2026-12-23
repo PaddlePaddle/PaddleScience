@@ -19,6 +19,7 @@ ML-based Weather Forecasting Models, ICML 2026, arXiv:2604.16429.
 """
 
 import math
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 import numpy as np
@@ -240,7 +241,11 @@ class UNetStage(nn.Layer):
 
                 # Frozen input projection in LoRA mode still needs an input
                 # requiring gradients for reentrant parameter recomputation.
-                x.stop_gradient = False
+                if x.stop_gradient and any(
+                    not p.stop_gradient for p in block.parameters()
+                ):
+                    x = x.detach()
+                    x.stop_gradient = False
                 # Reentrant outer blocks can contain non-reentrant chunk
                 # recomputation; nested saved_tensors_hooks are unsupported.
                 x = recompute(block, x, z, use_reentrant=True)
@@ -271,15 +276,19 @@ class Mosaic(base.Arch):
         num_noise_samples=1,
     ):
         super().__init__()
-        if isinstance(config, dict):
+        if isinstance(config, Mapping):
             config = dict(config)
             config["cg_stage_cfgs"] = [
-                StageConfig(**s) for s in config["cg_stage_cfgs"]
+                StageConfig(**s) if isinstance(s, Mapping) else s
+                for s in config["cg_stage_cfgs"]
             ]
-            config["bottleneck_cfg"] = BottleneckConfig(**config["bottleneck_cfg"])
+            bottleneck_cfg = config["bottleneck_cfg"]
+            if isinstance(bottleneck_cfg, Mapping):
+                config["bottleneck_cfg"] = BottleneckConfig(**bottleneck_cfg)
             config = ModelConfig(**config)
         self.config = config
-        self.input_keys, self.output_keys = input_keys, output_keys
+        self.input_keys = tuple(input_keys)
+        self.output_keys = tuple(output_keys)
         self.num_noise_samples = num_noise_samples
         self.noise_dim = config.noise_dim
         self.enable_recompute = False
@@ -334,6 +343,14 @@ class Mosaic(base.Arch):
 
     def _validate_config(self):
         cfg = self.config
+        if len(self.input_keys) != 2:
+            raise ValueError(
+                f"Mosaic expects 2 input_keys (state, time), got {len(self.input_keys)}"
+            )
+        if len(self.output_keys) != 1:
+            raise ValueError(
+                f"Mosaic expects 1 key in output_keys (forecast), got {len(self.output_keys)}"
+            )
         if not cfg.cg_stage_cfgs or cfg.dim != cfg.cg_stage_cfgs[0].dim:
             raise ValueError("The first HEALPix stage must have config.dim channels")
         if self.num_noise_samples < 1:
@@ -416,6 +433,9 @@ class Mosaic(base.Arch):
         if self.enable_recompute and self.training and paddle.is_grad_enabled():
             from paddle.distributed.fleet.utils import recompute
 
+            if x.stop_gradient and any(not p.stop_gradient for p in layer.parameters()):
+                x = x.detach()
+                x.stop_gradient = False
             return recompute(layer, x, use_reentrant=True)
         return layer(x)
 

@@ -147,7 +147,7 @@ class AxialRoPE2D(nn.Layer):
         )
 
     @staticmethod
-    def apply(x, theta):
+    def apply_rotary(x, theta):
         dtype = x.dtype
         count = theta.shape[-1]
         left, right = x[..., :count].astype("float32"), x[
@@ -200,7 +200,7 @@ class EncoderAttention(nn.Layer):
             )
         ).astype(k.dtype)
         theta = self.pos_emb(pos.astype(q.dtype))
-        q, k = self.pos_emb.apply(q, theta), self.pos_emb.apply(k, theta)
+        q, k = self.pos_emb.apply_rotary(q, theta), self.pos_emb.apply_rotary(k, theta)
         if self.neighborhood:
             # Original Torch CUDA code supplies BLHD to a BHLD operator.
             # Verified against the pinned Torch 2.5.1 GPU probe and encoder.
@@ -354,7 +354,7 @@ class AdaRMSNorm(nn.Layer):
 
 
 class AxialRoPE3D(nn.Layer):
-    apply = staticmethod(AxialRoPE2D.apply)
+    apply_rotary = staticmethod(AxialRoPE2D.apply_rotary)
 
     def __init__(self, dim, heads):
         super().__init__()
@@ -404,6 +404,13 @@ class FactorizedAttention(nn.Layer):
         self.temporal_qkv_proj = nn.Linear(width, width * 3, bias_attr=False)
         self.temporal_norm = AdaRMSNorm(width, condition_width)
         self.temporal_out_proj = zero_linear(width, width)
+        if neighborhood:
+            # Local branch skips attention; freeze unused projections so DDP
+            # does not see trainable parameters without gradients while keeping
+            # published checkpoint keys intact.
+            self.qkv_proj.weight.stop_gradient = True
+            self.temporal_qkv_proj.weight.stop_gradient = True
+            self.scale.stop_gradient = True
 
     def attend(self, x, pos, projection):
         batch, length, width = x.shape
@@ -426,7 +433,7 @@ class FactorizedAttention(nn.Layer):
         ).astype(k.dtype)
         # In the original factorized block positions retain FP32 even under AMP.
         theta = self.pos_emb(pos)
-        q, k = self.pos_emb.apply(q, theta), self.pos_emb.apply(k, theta)
+        q, k = self.pos_emb.apply_rotary(q, theta), self.pos_emb.apply_rotary(k, theta)
         return F.scaled_dot_product_attention(
             q, k, v, scale=1.0, training=self.training
         ).reshape([batch, length, width])
@@ -757,10 +764,11 @@ class Freud(base.Arch):
                     inputs.get("encoder_noise"),
                 )
             }
-        latent = self.encode(video, inputs.get("encoder_noise"))
-        noise = inputs.get("decoder_noise")
-        noise = paddle.randn_like(video) if noise is None else noise
-        return {self.output_keys[0]: self.decode(latent, noise, self.sample_steps)}
+        with paddle.no_grad():
+            latent = self.encode(video, inputs.get("encoder_noise"))
+            noise = inputs.get("decoder_noise")
+            noise = paddle.randn_like(video) if noise is None else noise
+            return {self.output_keys[0]: self.decode(latent, noise, self.sample_steps)}
 
     def forward(self, inputs):
         if self._input_transform is not None:
@@ -854,13 +862,14 @@ class WeatherRF(base.Arch):
         sample_steps=25,
         decoder_steps=10,
     ):
-        mask = condition_mask[:, None, :, None, None].astype(video.dtype)
-        encoded = self.encode(video, encoder_noise)
-        initial = paddle.where(mask.astype("bool"), encoded, latent_noise)
-        latent = self.sample_latent(initial, condition_mask, sample_steps)
-        return self.first_stage.decode(
-            latent * self.std_norm + self.m_norm, decoder_noise, decoder_steps
-        ).clip(-1, 1)
+        with paddle.no_grad():
+            mask = condition_mask[:, None, :, None, None].astype(video.dtype)
+            encoded = self.encode(video, encoder_noise)
+            initial = paddle.where(mask.astype("bool"), encoded, latent_noise)
+            latent = self.sample_latent(initial, condition_mask, sample_steps)
+            return self.first_stage.decode(
+                latent * self.std_norm + self.m_norm, decoder_noise, decoder_steps
+            ).clip(-1, 1)
 
     def training_loss(
         self,
