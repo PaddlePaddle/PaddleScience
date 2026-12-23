@@ -264,5 +264,62 @@ def test_lambdify_jet_with_mixed_derivative(monkeypatch):
             assert float((b - a).abs().max()) <= 1e-4 * (float(a.abs().max()) + 1e-6)
 
 
+def test_lambdify_unwraps_dataparallel_for_jet_and_to_static(monkeypatch):
+    paddle.seed(2023)
+    x = sp.Symbol("x")
+    u_expr = sp.Function("u")(x).diff(x, 3)
+    data = {"x": paddle.rand([16, 1])}
+    data["x"].stop_gradient = False
+
+    m1 = ppsci.arch.MLP(("x",), ("u",), 2, 16)
+    dp1 = paddle.DataParallel(m1)
+    func = ppsci.lambdify(u_expr, dp1, jet=True)
+    assert any(isinstance(n, JetNode) for n in func.callable_nodes)
+
+    num_grads = []
+    orig_grad = paddle.grad
+    monkeypatch.setattr(
+        paddle,
+        "grad",
+        lambda *args, **kwargs: num_grads.append(1) or orig_grad(*args, **kwargs),
+    )
+    out = func({**data})
+    monkeypatch.undo()
+    ppsci.autodiff.clear()
+    assert len(num_grads) == 0
+
+    ref = ppsci.lambdify(u_expr, m1, jet=False)({**data})
+    ppsci.autodiff.clear()
+    assert float((out - ref).abs().max()) <= 1e-4 * (float(ref.abs().max()) + 1e-6)
+
+    # Verify both ModelList<DataParallel> and DataParallel<ModelList> trace cleanly
+    # under full_graph to_static without hitting DataParallel.forward.
+    m2 = ppsci.arch.MLP(("x",), ("v",), 2, 16)
+    dp1.input_keys, dp1.output_keys = m1.input_keys, m1.output_keys
+    dp2 = paddle.DataParallel(m2)
+    dp2.input_keys, dp2.output_keys = m2.input_keys, m2.output_keys
+    coupled_expr = sp.Function("u")(x).diff(x, 3) + sp.Function("v")(x)
+    ref_coupled = ppsci.lambdify(
+        coupled_expr, ppsci.arch.ModelList((m1, m2)), jet=False
+    )({**data})
+    ppsci.autodiff.clear()
+
+    for wrapped in (
+        ppsci.arch.ModelList((dp1, dp2)),
+        paddle.DataParallel(ppsci.arch.ModelList((m1, m2))),
+    ):
+        coupled_func = ppsci.lambdify(coupled_expr, wrapped, jet=True)
+        assert any(isinstance(n, JetNode) for n in coupled_func.callable_nodes)
+
+        @paddle.jit.to_static(full_graph=True)
+        def static_coupled(x_in):
+            return coupled_func({"x": x_in})
+
+        static_out = static_coupled(data["x"])
+        assert float((static_out - ref_coupled).abs().max()) <= 1e-4 * (
+            float(ref_coupled.abs().max()) + 1e-6
+        )
+
+
 if __name__ == "__main__":
     pytest.main()

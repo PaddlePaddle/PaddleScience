@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from typing import Tuple
 
+import paddle
 from paddle import nn
 
 from ppsci.arch import base
@@ -75,7 +76,13 @@ class ModelList(base.Arch):
     def forward(self, x):
         y_all = {}
         for model in self.model_list:
-            y = model(x)
+            # DataParallel.forward reads framework._dygraph_tracer()._has_grad,
+            # which is None during paddle.jit.to_static tracing; keep model(x)
+            # in dynamic mode for standalone DDP calls.
+            if not paddle.in_dynamic_mode() and isinstance(model, paddle.DataParallel):
+                y = model._layers(x)
+            else:
+                y = model(x)
             y_all.update(y)
 
         return y_all

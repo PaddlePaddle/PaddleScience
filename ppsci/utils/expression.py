@@ -45,10 +45,11 @@ def _find_jet_node(
     """Find the JetNode of `model` in expressions converted by `lambdify`."""
     if not expr_dict:
         return None
+    target = model._layers if isinstance(model, paddle.DataParallel) else model
     for expr in expr_dict.values():
         if isinstance(expr, symbolic.ComposedNode):
             for node in expr.callable_nodes:
-                if isinstance(node, symbolic.JetNode) and node.model is model:
+                if isinstance(node, symbolic.JetNode) and node.model is target:
                     return node
     return None
 
@@ -73,7 +74,7 @@ def _model_forward(
         data_dict = jet_node(data_dict)
         # NOTE: avoid comprehensions here, see FusedDerivativeNode.forward
         output_dict = {}
-        for key in model.output_keys:
+        for key in jet_node.model.output_keys:
             output_dict[key] = data_dict[key]
     return output_dict, data_dict
 

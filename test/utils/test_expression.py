@@ -155,13 +155,21 @@ def test_eval_forward_with_expr_and_callable_loss(device):
 
 
 @pytest.mark.parametrize(
-    "jet, order, num_model_calls",
+    "jet, order, num_model_calls, wrap_dp",
     # jet gives "u" together with its derivatives, so the plain model forward is
     # skipped, but jet is only used for derivatives of order >= 3
-    [(False, 3, 1), (True, 3, 0), (True, 2, 1)],
+    [
+        (False, 3, 1, False),
+        (True, 3, 0, False),
+        (True, 2, 1, False),
+        (True, 3, 0, True),
+    ],
 )
-def test_eval_forward_jet_skips_model_forward(jet, order, num_model_calls, device):
+def test_eval_forward_jet_skips_model_forward(
+    jet, order, num_model_calls, wrap_dp, device
+):
     model = _make_model()
+    eval_model = paddle.DataParallel(model) if wrap_dp else model
     solver = _make_expr_solver()
     validator = _FakeValidator(loss=None)
     input_dict = _make_input()
@@ -170,12 +178,12 @@ def test_eval_forward_jet_skips_model_forward(jet, order, num_model_calls, devic
     x = sp.Symbol("x")
     expr = sp.Function("u")(x, sp.Symbol("y")).diff(x, order)
     key = "u" + "__x" * order
-    expr_dict = {key: ppsci.lambdify(expr, model, jet=jet)}
+    expr_dict = {key: ppsci.lambdify(expr, eval_model, jet=jet)}
 
     num_calls = []
     handle = model.register_forward_pre_hook(lambda *args: num_calls.append(1))
     output_dict, _ = solver.eval_forward(
-        expr_dict, input_dict, model, validator, {}, {}
+        expr_dict, input_dict, eval_model, validator, {}, {}
     )
     handle.remove()
 

@@ -191,5 +191,123 @@ def test_invalid_reduction_all_simple_losses(loss_cls, device):
         loss_cls(reduction="bad")
 
 
+def test_mse_scalar_label(device):
+    """MSELoss accepts Python scalar labels and produces exact gradients."""
+    x = paddle.to_tensor([[1.0, -2.0], [3.0, -4.0]], dtype="float32")
+    x.stop_gradient = False
+    out = MSELoss()({"u": x}, {"u": 0.0})["u"]
+    out.backward()
+    np.testing.assert_allclose(float(out), 7.5, rtol=1e-6)
+    np.testing.assert_allclose(x.grad.numpy(), [[0.5, -1.0], [1.5, -2.0]], rtol=1e-6)
+
+
+@pytest.mark.gpu
+@pytest.mark.skipif(
+    not (
+        paddle.device.is_compiled_with_cuda() and paddle.device.cuda.device_count() > 0
+    ),
+    reason="Requires CUDA GPU",
+)
+def test_mse_amp_o1_fp16():
+    """MSELoss stays finite under AMP O1 when both FP16 inputs exceed sqrt(65504)."""
+    with paddle.device.device_guard("gpu"):
+        x_fp16 = paddle.full([16, 1], 300.0, dtype="float16")
+        y_fp16 = paddle.zeros([16, 1], dtype="float16")
+        x_fp16.stop_gradient = False
+        with paddle.amp.auto_cast(level="O1", dtype="float16"):
+            out_amp = MSELoss()({"u": x_fp16}, {"u": y_fp16})["u"]
+        out_amp.backward()
+        assert out_amp.dtype == paddle.float32
+        np.testing.assert_allclose(float(out_amp), 90000.0, rtol=1e-3)
+        np.testing.assert_allclose(float(x_fp16.grad[0]), 37.5, rtol=1e-2)
+
+
+@pytest.mark.gpu
+@pytest.mark.skipif(
+    not (
+        paddle.device.is_compiled_with_cuda()
+        and paddle.device.cuda.device_count() > 0
+        and paddle.is_compiled_with_cinn()
+    ),
+    reason="Requires CUDA GPU with CINN backend",
+)
+def test_mse_family_cinn_fp64_grad_matches_eager():
+    """MSELoss family matches Eager in FP64 under CINN."""
+    prev_dtype = paddle.get_default_dtype()
+    paddle.set_default_dtype("float64")
+    try:
+        with paddle.device.device_guard("gpu"):
+            rng = np.random.default_rng(123)
+            u_np = rng.standard_normal((128, 2)).astype(np.float64)
+            y_np = rng.standard_normal((128, 2)).astype(np.float64)
+            w_np = rng.uniform(0.5, 1.5, size=(128, 2)).astype(np.float64)
+            reg_np = rng.standard_normal((128, 2)).astype(np.float64)
+
+            mse = MSELoss()
+            causal = CausalMSELoss(n_chunks=4)
+            l2_decay = MSELossWithL2Decay(regularization_dict={"r": 0.5})
+            periodic = PeriodicMSELoss()
+
+            def run_mse(u, y, w, r):
+                return mse({"u": u}, {"u": y}, {"u": w})["u"]
+
+            def run_causal(u, y, w, r):
+                return causal({"u": u}, {"u": y}, {"u": w})["u"]
+
+            def run_l2_decay(u, y, w, r):
+                res = l2_decay({"u": u, "r": r}, {"u": y})
+                return res["u"] + res["r"]
+
+            def run_periodic(u, y, w, r):
+                return periodic({"u": u}, {"u": y})["u"]
+
+            cases = [
+                ("MSELoss", run_mse),
+                ("CausalMSELoss", run_causal),
+                ("MSELossWithL2Decay", run_l2_decay),
+                ("PeriodicMSELoss", run_periodic),
+            ]
+
+            for name, fn in cases:
+                u_e, y_e, w_e, r_e = (
+                    paddle.to_tensor(u_np),
+                    paddle.to_tensor(y_np),
+                    paddle.to_tensor(w_np),
+                    paddle.to_tensor(reg_np),
+                )
+                u_e.stop_gradient = False
+                r_e.stop_gradient = False
+                out_e = fn(u_e, y_e, w_e, r_e)
+                out_e.backward()
+
+                u_c, y_c, w_c, r_c = (
+                    paddle.to_tensor(u_np),
+                    paddle.to_tensor(y_np),
+                    paddle.to_tensor(w_np),
+                    paddle.to_tensor(reg_np),
+                )
+                u_c.stop_gradient = False
+                r_c.stop_gradient = False
+                out_c = paddle.jit.to_static(fn, backend="CINN", full_graph=True)(
+                    u_c, y_c, w_c, r_c
+                )
+                out_c.backward()
+
+                np.testing.assert_allclose(
+                    float(out_c), float(out_e), rtol=1e-13, atol=1e-13, err_msg=name
+                )
+                np.testing.assert_allclose(
+                    u_c.grad.numpy(),
+                    u_e.grad.numpy(),
+                    rtol=1e-13,
+                    atol=1e-13,
+                    err_msg=name,
+                )
+                if name == "MSELossWithL2Decay":
+                    np.testing.assert_array_equal(r_c.grad.numpy(), r_e.grad.numpy())
+    finally:
+        paddle.set_default_dtype(prev_dtype)
+
+
 if __name__ == "__main__":
     pytest.main()

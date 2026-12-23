@@ -21,7 +21,8 @@ from typing import Dict
 from typing import List
 
 from ppsci.utils.config import apply_config as _apply_config
-from ppsci.utils.sigterm_guard import install_sigterm_fork_guard as _install_guard
+from ppsci.utils.paddle_patch import install_paddle_patch_hook
+from ppsci.utils.sigterm_guard import install_sigterm_fork_guard
 
 try:
     # import auto-generated version information from '._version' file, using
@@ -128,4 +129,8 @@ _apply_config()
 
 # Reset SIGTERM in forked DataLoader workers; see ppsci/utils/sigterm_guard.py
 # for the deadlock this prevents. Installed before any DataLoader can fork.
-_install_guard()
+install_sigterm_fork_guard()
+
+# Apply upstream Paddle PIR/Eager prim runtime patches lazily on first
+# import paddle (or immediately if paddle was imported before ppsci).
+install_paddle_patch_hook()

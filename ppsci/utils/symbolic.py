@@ -969,10 +969,19 @@ def lambdify(
     if not extra_parameters:
         extra_parameters = ()
 
+    # Unwrap DataParallel so JetNode and LayerNode inspect and call the underlying
+    # arch directly: DataParallel hides `jet_supported`/`forward_jet` and its
+    # dygraph-only `forward` fails during `paddle.jit.to_static` tracing.
+    if isinstance(models, paddle.DataParallel):
+        models = models._layers
     if isinstance(models, arch.ModelList):
         models = tuple(models.model_list[i] for i in range(len(models.model_list)))
     if not isinstance(models, (tuple, list)):
         models = (models,)
+    models = tuple(
+        model._layers if isinstance(model, paddle.DataParallel) else model
+        for model in models
+    )
 
     def _expr_to_callable_nodes(
         single_expr: sp.Basic, graph_filename_: Optional[str] = None

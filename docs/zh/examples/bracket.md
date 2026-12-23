@@ -46,7 +46,7 @@
 
 | 预训练模型  | 指标 |
 |:--| :--|
-| [bracket_pretrained.pdparams](https://paddle-org.bj.bcebos.com/paddlescience/models/bracket/bracket_pretrained.pdparams) | loss(commercial_ref_u_v_w_sigmas): 32.28704<br>MSE.u(commercial_ref_u_v_w_sigmas): 0.00005<br>MSE.v(commercial_ref_u_v_w_sigmas): 0.00000<br>MSE.w(commercial_ref_u_v_w_sigmas): 0.00734<br>MSE.sigma_xx(commercial_ref_u_v_w_sigmas): 27.64751<br>MSE.sigma_yy(commercial_ref_u_v_w_sigmas): 1.23101<br>MSE.sigma_zz(commercial_ref_u_v_w_sigmas): 0.89106<br>MSE.sigma_xy(commercial_ref_u_v_w_sigmas): 0.84370<br>MSE.sigma_xz(commercial_ref_u_v_w_sigmas): 1.42126<br>MSE.sigma_yz(commercial_ref_u_v_w_sigmas): 0.24510 |
+| [bracket_pretrained.pdparams](https://paddle-org.bj.bcebos.com/paddlescience/models/bracket/bracket_pretrained.pdparams) | loss(commercial_ref_u_v_w_sigmas): 20.58277<br>MSE.u(commercial_ref_u_v_w_sigmas): 0.00008<br>MSE.v(commercial_ref_u_v_w_sigmas): 0.00000<br>MSE.w(commercial_ref_u_v_w_sigmas): 0.01144<br>MSE.sigma_xx(commercial_ref_u_v_w_sigmas): 16.29790<br>MSE.sigma_yy(commercial_ref_u_v_w_sigmas): 1.15730<br>MSE.sigma_zz(commercial_ref_u_v_w_sigmas): 0.82499<br>MSE.sigma_xy(commercial_ref_u_v_w_sigmas): 0.60679<br>MSE.sigma_xz(commercial_ref_u_v_w_sigmas): 1.42628<br>MSE.sigma_yz(commercial_ref_u_v_w_sigmas): 0.25798 |
 
 ## 1. 背景简介
 

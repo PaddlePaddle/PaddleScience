@@ -267,18 +267,27 @@ def _forward_backward(
         Constraint name, and the scaled total loss used by AMP. The last item is
         None when AMP is disabled.
     """
+    # Unwrap `DataParallel` for `train_forward` because `DataParallel.forward`
+    # accesses `framework._dygraph_tracer()._has_grad`, which is None during
+    # `paddle.jit.to_static` tracing; DDP sync still runs via `solver.model`.
+    forward_model = (
+        solver.model._layers
+        if isinstance(solver.model, paddle.DataParallel)
+        else solver.model
+    )
+    total_loss_scaled: Optional[paddle.Tensor] = None
+    use_ddp_reducer = False
+
     # Keep `no_sync` active across both forward and backward so neither
     # multi-constraint forward passes nor mid-backward recomputation re-enters
     # `DataParallel.forward` and arms `EagerReducer` prematurely.
-    total_loss_scaled: Optional[paddle.Tensor] = None
-    use_ddp_reducer = False
     with solver.no_sync_context_manager(solver.world_size > 1, solver.model):
         with solver.autocast_context_manager(solver.use_amp, solver.amp_level):
             with timer.range("Loss computation"):
                 losses_all, losses_constraint = solver.forward_helper.train_forward(
                     expr_dicts,
                     input_dicts,
-                    solver.model,
+                    forward_model,
                     solver.constraint,
                     label_dicts,
                     weight_dicts,

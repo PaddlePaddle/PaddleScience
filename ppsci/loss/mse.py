@@ -19,7 +19,6 @@ from typing import Optional
 from typing import Union
 
 import paddle
-import paddle.nn.functional as F
 from typing_extensions import Literal
 
 from ppsci.loss import base
@@ -85,7 +84,7 @@ class MSELoss(base.Loss):
         losses = {}
 
         for key in label_dict:
-            loss = F.mse_loss(output_dict[key], label_dict[key], "none")
+            loss = paddle.square(output_dict[key] - label_dict[key])
             if weight_dict and key in weight_dict:
                 loss *= weight_dict[key]
 
@@ -160,7 +159,7 @@ class CausalMSELoss(base.Loss):
         losses = {}
 
         for key in label_dict:
-            loss = F.mse_loss(output_dict[key], label_dict[key], "none")
+            loss = paddle.square(output_dict[key] - label_dict[key])
             if weight_dict and key in weight_dict:
                 loss *= weight_dict[key]
 
@@ -275,7 +274,7 @@ class MSELossWithL2Decay(MSELoss):
                         "Keys in regularization_dict must not overlap with "
                         f"label_dict, but got overlap: {reg_key}"
                     )
-                loss = output_dict[reg_key].pow(2).sum()
+                loss = paddle.square(output_dict[reg_key]).sum()
                 losses[reg_key] = loss * reg_weight
 
         return losses
@@ -347,13 +346,19 @@ class PeriodicMSELoss(base.Loss):
                 )
 
             n_output //= 2
-            loss = F.mse_loss(
-                output_dict[key][:n_output], output_dict[key][n_output:], "none"
+            loss = paddle.square(
+                output_dict[key][:n_output] - output_dict[key][n_output:]
             )
-            if weight_dict:
-                loss *= weight_dict[key]
+            if weight_dict and key in weight_dict:
+                w = weight_dict[key]
+                if getattr(w, "ndim", 0) > 0 and len(w) == 2 * n_output:
+                    w = w[:n_output]
+                loss *= w
             if "area" in output_dict:
-                loss *= output_dict["area"]
+                area = output_dict["area"]
+                if getattr(area, "ndim", 0) > 0 and len(area) == 2 * n_output:
+                    area = area[:n_output]
+                loss *= area
 
             if self.reduction == "sum":
                 loss = loss.sum()

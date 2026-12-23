@@ -50,7 +50,14 @@ class WeightNormLinear(nn.Layer):
             initializer.constant_(self.bias, 0.0)
 
     def forward(self, input):
-        norm = self.weight_v.norm(p=2, axis=0, keepdim=True)
+        # Reduce along the contiguous axis so the L2 reduction matches PyTorch's
+        # WeightNormLinear (weight stored as [out_features, in_features], norm
+        # over dim=1) instead of reducing the strided axis 0 of [in, out].
+        norm = (
+            self.weight_v.transpose([1, 0])
+            .norm(p=2, axis=1, keepdim=True)
+            .transpose([1, 0])
+        )
         weight = self.weight_g * self.weight_v / norm
         return nn.functional.linear(input, weight, self.bias)
 

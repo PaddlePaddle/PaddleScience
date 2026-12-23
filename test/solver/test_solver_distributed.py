@@ -12,13 +12,14 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Real 2-GPU DDP tests for `Solver` initialization and deferred gradient sync.
+"""Real 2-GPU DDP tests for `Solver` initialization, deferred sync, `jet`, and `cinn`.
 
 Scripts in `_dist/` execute inside `paddle.distributed.launch` so `fleet.init()`
 and `DataParallel` wrapping run for real rather than being mocked:
 
 - `_dist/dist_solver_init.py`: `Solver.__init__` and basic DDP training.
 - `_dist/dist_ddp_deferred_sync.py`: deferred `EagerReducer` sync and fallbacks.
+- `_dist/dist_ddp_jet_cinn.py`: `jet` and `cinn` integration under DDP.
 """
 
 import os
@@ -31,6 +32,7 @@ import pytest
 
 _INIT_SCRIPT = Path(__file__).parent / "_dist" / "dist_solver_init.py"
 _DEFERRED_SYNC_SCRIPT = Path(__file__).parent / "_dist" / "dist_ddp_deferred_sync.py"
+_JET_CINN_SCRIPT = Path(__file__).parent / "_dist" / "dist_ddp_jet_cinn.py"
 
 
 def _launch_devices():
@@ -96,6 +98,15 @@ def test_solver_ddp_deferred_sync(tmp_path):
         tmp_path / "logs_deferred_sync",
         "DEFERRED_SYNC_OK",
         extra_args=(str(tmp_path / "outputs"),),
+    )
+
+
+def test_solver_ddp_jet_and_cinn(tmp_path):
+    _run_dist_script(
+        _JET_CINN_SCRIPT,
+        tmp_path / "logs_ddp_jet_cinn",
+        "DDP_JET_CINN_OK",
+        extra_args=(str(tmp_path / "outputs_jet_cinn"),),
     )
 
 
