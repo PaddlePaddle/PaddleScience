@@ -374,10 +374,10 @@ def export(cfg: DictConfig):
 
 
 def inference(cfg: DictConfig):
-    from deploy.python_infer import pinn_predictor
+    from deploy.python_infer import GeneralPredictor
 
     # set model predictor
-    predictor = pinn_predictor.PINNPredictor(cfg)
+    predictor = GeneralPredictor(cfg)
 
     # generate samples
     num_x = 201

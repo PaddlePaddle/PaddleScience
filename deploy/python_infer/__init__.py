@@ -13,18 +13,9 @@
 # limitations under the License.
 
 from deploy.python_infer.base import Predictor
-from deploy.python_infer.pinn_predictor import PINNPredictor
-
-
-# alias as PINNPredictor can be used in most cases
-class GeneralPredictor(PINNPredictor):
-    """Use PINNPredictor as GeneralPredictor."""
-
-    pass
-
+from deploy.python_infer.general_predictor import GeneralPredictor
 
 __all__ = [
     "Predictor",
-    "PINNPredictor",
     "GeneralPredictor",
 ]

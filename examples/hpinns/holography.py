@@ -436,9 +436,9 @@ def export(cfg: DictConfig):
 
 
 def inference(cfg: DictConfig):
-    from deploy.python_infer import pinn_predictor
+    from deploy.python_infer import GeneralPredictor
 
-    predictor = pinn_predictor.PINNPredictor(cfg)
+    predictor = GeneralPredictor(cfg)
 
     valid_dict = ppsci.utils.reader.load_mat_file(
         cfg.DATASET_PATH_VALID, ("x_val", "y_val", "bound")

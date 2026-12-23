@@ -255,9 +255,9 @@ def export(cfg: DictConfig):
 
 
 def inference(cfg: DictConfig):
-    from deploy import python_infer
+    from deploy.python_infer import GeneralPredictor
 
-    predictor = python_infer.GeneralPredictor(cfg)
+    predictor = GeneralPredictor(cfg)
 
     # evaluate
     input = getdata(**cfg.TEST_DATA, is_train=False, is_inference=True)

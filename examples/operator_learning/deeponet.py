@@ -144,9 +144,9 @@ def export(cfg: DictConfig):
 
 
 def inference(cfg: DictConfig):
-    from deploy import python_infer
+    from deploy.python_infer import GeneralPredictor
 
-    predictor = python_infer.GeneralPredictor(cfg)
+    predictor = GeneralPredictor(cfg)
 
     def predict_func(input_dict):
         return next(iter(predictor.predict(input_dict).values()))

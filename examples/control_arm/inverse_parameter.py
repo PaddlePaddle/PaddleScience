@@ -270,11 +270,11 @@ def export(cfg: DictConfig):
 
 
 def inference(cfg: DictConfig):
-    from deploy.python_infer import pinn_predictor
+    from deploy.python_infer import GeneralPredictor
     from ppsci.visualize import vtu
 
     # set model predictor
-    predictor = pinn_predictor.PINNPredictor(cfg)
+    predictor = GeneralPredictor(cfg)
 
     # set geometry
     control_arm = ppsci.geometry.Mesh(cfg.GEOM_PATH)

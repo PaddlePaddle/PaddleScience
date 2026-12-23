@@ -215,10 +215,10 @@ def export(cfg: DictConfig):
 
 
 def inference(cfg: DictConfig):
-    from deploy.python_infer import pinn_predictor
+    from deploy.python_infer import GeneralPredictor
 
     # set model predictor
-    predictor = pinn_predictor.PINNPredictor(cfg)
+    predictor = GeneralPredictor(cfg)
 
     infer_mat = ppsci.utils.reader.load_mat_file(
         cfg.VIV_DATA_PATH,

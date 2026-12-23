@@ -278,9 +278,9 @@ def export(cfg: DictConfig):
 
 
 def inference(cfg: DictConfig):
-    from deploy import python_infer
+    from deploy.python_infer import GeneralPredictor
 
-    predictor = python_infer.GeneralPredictor(cfg)
+    predictor = GeneralPredictor(cfg)
 
     dataset_cfg = {
         "name": "CylinderDataset",

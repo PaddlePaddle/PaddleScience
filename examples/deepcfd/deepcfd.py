@@ -610,7 +610,7 @@ def predict_and_save_plot_infer(
 
 
 def inference(cfg: DictConfig):
-    from deploy.python_infer import pinn_predictor
+    from deploy.python_infer import GeneralPredictor
 
     # Load test dataset from serialized files
     with open(cfg.DATAX_PATH, "rb") as file:
@@ -625,7 +625,7 @@ def inference(cfg: DictConfig):
     input_dict = {cfg.MODEL.input_key: test_x}
 
     # Initialize the PINN predictor model
-    predictor = pinn_predictor.PINNPredictor(cfg)
+    predictor = GeneralPredictor(cfg)
 
     # Run inference and get predictions
     output_dict = predictor.predict(input_dict, batch_size=cfg.INFER.batch_size)

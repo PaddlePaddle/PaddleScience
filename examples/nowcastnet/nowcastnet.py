@@ -113,10 +113,10 @@ def export(cfg: DictConfig):
 def inference(cfg: DictConfig):
     import os.path as osp
 
-    from deploy.python_infer import pinn_predictor
+    from deploy.python_infer import GeneralPredictor
 
     # set model predictor
-    predictor = pinn_predictor.PINNPredictor(cfg)
+    predictor = GeneralPredictor(cfg)
 
     if cfg.CASE_TYPE == "large":
         dataset_path = cfg.LARGE_DATASET_PATH

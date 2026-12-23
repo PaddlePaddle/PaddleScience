@@ -512,9 +512,9 @@ def inference(cfg: DictConfig):
     )
 
     # Initialize your custom predictor
-    from deploy.python_infer import pinn_predictor
+    from deploy.python_infer import GeneralPredictor
 
-    predictor = pinn_predictor.PINNPredictor(cfg)
+    predictor = GeneralPredictor(cfg)
 
     # Prepare input data
     input_dict = {

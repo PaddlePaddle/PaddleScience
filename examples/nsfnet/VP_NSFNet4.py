@@ -460,10 +460,10 @@ def export(cfg: DictConfig):
 
 
 def inference(cfg: DictConfig):
-    from deploy.python_infer import pinn_predictor
+    from deploy.python_infer import GeneralPredictor
 
     # set model predictor
-    predictor = pinn_predictor.PINNPredictor(cfg)
+    predictor = GeneralPredictor(cfg)
 
     # infer Data
     test_x = np.load(osp.join(cfg.data_dir, "test43_l.npy")).astype(np.float32)

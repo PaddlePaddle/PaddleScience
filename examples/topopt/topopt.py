@@ -359,9 +359,9 @@ def inference(cfg: DictConfig):
     sampler = func_module.generate_sampler(cfg.INFER.sampler_key, cfg.INFER.sampler_num)
     data_iters = channel_sampling(sampler, data_iters)
 
-    from deploy.python_infer import pinn_predictor
+    from deploy.python_infer import GeneralPredictor
 
-    predictor = pinn_predictor.PINNPredictor(cfg)
+    predictor = GeneralPredictor(cfg)
 
     input_dict = {"input": data_iters}
     output_dict = predictor.predict(input_dict, cfg.INFER.batch_size)

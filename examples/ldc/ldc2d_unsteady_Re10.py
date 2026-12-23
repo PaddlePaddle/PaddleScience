@@ -309,9 +309,9 @@ def export(cfg: DictConfig):
 
 
 def inference(cfg: DictConfig):
-    from deploy.python_infer import pinn_predictor
+    from deploy.python_infer import GeneralPredictor
 
-    predictor = pinn_predictor.PINNPredictor(cfg)
+    predictor = GeneralPredictor(cfg)
 
     # set timestamps(including initial t0)
     timestamps = np.linspace(0.0, 1.5, cfg.NTIME_ALL, endpoint=True)

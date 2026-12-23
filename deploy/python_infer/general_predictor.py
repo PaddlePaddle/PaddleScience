@@ -26,8 +26,8 @@ from ppsci.utils import logger
 from ppsci.utils import misc
 
 
-class PINNPredictor(base.Predictor):
-    """General predictor for PINN-based models.
+class GeneralPredictor(base.Predictor):
+    """General predictor for exported Paddle and ONNX models.
 
     Args:
         cfg (DictConfig): Running configuration.
@@ -38,7 +38,7 @@ class PINNPredictor(base.Predictor):
         >>> from omegaconf import DictConfig
         >>> from paddle.static import InputSpec
         >>> import ppsci
-        >>> from deploy.python_infer import pinn_predictor
+        >>> from deploy.python_infer import GeneralPredictor
         >>> model = ppsci.arch.MLP(("x", "y"), ("u", "v", "p"), 3, 16)
         >>> static_model = paddle.jit.to_static(
         ...     model,
@@ -69,7 +69,7 @@ class PINNPredictor(base.Predictor):
         ...         }
         ...     }
         ... )
-        >>> predictor = pinn_predictor.PINNPredictor(cfg) # doctest: +SKIP
+        >>> predictor = GeneralPredictor(cfg) # doctest: +SKIP
         >>> pred = predictor.predict(
         ...     {
         ...         "x": np.random.randn(4, 1).astype("float32"),

@@ -434,9 +434,9 @@ def inference(cfg: DictConfig):
     v_max = data["v"].max(axis=0)
     v_min = data["v"].min(axis=0)
 
-    from deploy.python_infer import pinn_predictor
+    from deploy.python_infer import GeneralPredictor
 
-    predictor = pinn_predictor.PINNPredictor(cfg)
+    predictor = GeneralPredictor(cfg)
     # set time-geometry
     timestamps = np.linspace(0, 126, 127, endpoint=True)
     geom = {

@@ -523,9 +523,9 @@ def export(cfg: DictConfig):
 
 
 def inference(cfg: DictConfig):
-    from deploy.python_infer import pinn_predictor
+    from deploy.python_infer import GeneralPredictor
 
-    predictor = pinn_predictor.PINNPredictor(cfg)
+    predictor = GeneralPredictor(cfg)
     ref_xyzu = ppsci.utils.reader.load_csv_file(
         cfg.DEFORMATION_X_PATH,
         ("x", "y", "z", "u"),

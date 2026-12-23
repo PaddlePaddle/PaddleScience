@@ -337,9 +337,9 @@ def export(cfg: DictConfig):
 
 
 def inference(cfg: DictConfig):
-    from deploy.python_infer import pinn_predictor
+    from deploy.python_infer import GeneralPredictor
 
-    predictor = pinn_predictor.PINNPredictor(cfg)
+    predictor = GeneralPredictor(cfg)
     eval_data_dict = reader.load_csv_file(
         cfg.EVAL_CSV_PATH,
         ("x", "y", "z", "u", "v", "w", "p"),

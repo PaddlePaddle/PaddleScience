@@ -264,9 +264,9 @@ def export(cfg: DictConfig):
 
 
 def inference(cfg: DictConfig):
-    from deploy.python_infer import pinn_predictor
+    from deploy.python_infer import GeneralPredictor
 
-    predictor = pinn_predictor.PINNPredictor(cfg)
+    predictor = GeneralPredictor(cfg)
     data = sio.loadmat(cfg.EVAL_DATA_PATH)
     t_star = data["t"].flatten().astype(dtype)  # [nt, ]
     x_star = data["x"].flatten().astype(dtype)  # [nx, ]

@@ -271,9 +271,9 @@ def export(cfg: DictConfig):
 def inference(cfg: DictConfig):
     import sympy
 
-    from deploy.python_infer import pinn_predictor
+    from deploy.python_infer import GeneralPredictor
 
-    predictor = pinn_predictor.PINNPredictor(cfg)
+    predictor = GeneralPredictor(cfg)
 
     C, y, x1, x2, x3, x4, x5, x6 = sympy.symbols(
         "C, y, x1, x2, x3, x4, x5, x6", real=True, positive=True

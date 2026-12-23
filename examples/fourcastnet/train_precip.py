@@ -351,9 +351,9 @@ def inference(cfg: DictConfig):
         }
     )
 
-    from deploy.python_infer import pinn_predictor
+    from deploy.python_infer import GeneralPredictor
 
-    predictor = pinn_predictor.PINNPredictor(cfg)
+    predictor = GeneralPredictor(cfg)
 
     data_mean, data_std = fourcast_utils.get_mean_std(
         cfg.WIND_MEAN_PATH, cfg.WIND_STD_PATH, cfg.VARS_CHANNEL

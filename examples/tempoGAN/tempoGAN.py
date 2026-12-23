@@ -444,10 +444,10 @@ def export(cfg: DictConfig):
 def inference(cfg: DictConfig):
     from matplotlib import image as Img
 
-    from deploy.python_infer import pinn_predictor
+    from deploy.python_infer import GeneralPredictor
 
     # set model predictor
-    predictor = pinn_predictor.PINNPredictor(cfg)
+    predictor = GeneralPredictor(cfg)
 
     # load dataset
     dataset_infer = {
