@@ -258,5 +258,27 @@ def test_ema_state_dict():
         np.testing.assert_array_equal(p1, p2)
 
 
+
+def test_ema_buffer_tracks_online_buffer():
+    model = paddle.nn.Linear(2, 2)
+    model.register_buffer("running_mean", paddle.zeros([2]))
+    avg_model = ema.ExponentialMovingAverage(model, decay=0.5)
+
+    # Simulate a buffer changing during training, e.g. BatchNorm statistics.
+    with paddle.no_grad():
+        paddle.assign(paddle.to_tensor([1.0, 2.0]), model.running_mean)
+    avg_model.update()
+
+    avg_model.apply_shadow()
+    np.testing.assert_array_equal(
+        model.running_mean.numpy(), np.array([1.0, 2.0], dtype="float32")
+    )
+
+    avg_model.restore()
+    np.testing.assert_array_equal(
+        model.running_mean.numpy(), np.array([1.0, 2.0], dtype="float32")
+    )
+
+
 if __name__ == "__main__":
     pytest.main()
