@@ -248,16 +248,19 @@ class CFDGCN(nn.Layer):
         nodes, edges, self.elems, self.marker_dict = airfoil_dataset._get_mesh_graph(
             coarse_mesh
         )
-        if not freeze_mesh:
-            self.nodes = paddle.to_tensor(nodes, stop_gradient=False)
-        else:
-            self.nodes = paddle.to_tensor(nodes, stop_gradient=True)
+        nodes_tensor = paddle.to_tensor(nodes)
+        self.nodes = self.create_parameter(
+            shape=nodes_tensor.shape,
+            dtype=nodes_tensor.dtype,
+            default_initializer=nn.initializer.Assign(nodes_tensor),
+        )
+        self.nodes.stop_gradient = freeze_mesh
 
         self.elems, new_edges = quad2tri(sum(self.elems, []))
         self.elems = [self.elems]
 
         if is_cw(self.nodes, paddle.to_tensor(self.elems[0])).nonzero().shape[0] != 0:
-            raise ("Mesh has flipped elems.")
+            raise ValueError("Mesh has flipped elems.")
 
         self.edges = paddle.to_tensor(edges)
         self.edges = paddle.concat([self.edges, new_edges], axis=1)

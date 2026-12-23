@@ -91,7 +91,7 @@ class PatchMerging3D(nn.Layer):
         pad_t = (self.downsample[0] - T % self.downsample[0]) % self.downsample[0]
         pad_h = (self.downsample[1] - H % self.downsample[1]) % self.downsample[1]
         pad_w = (self.downsample[2] - W % self.downsample[2]) % self.downsample[2]
-        if pad_h or pad_h or pad_w:
+        if pad_t or pad_h or pad_w:
             T += pad_t
             H += pad_h
             W += pad_w
@@ -190,7 +190,7 @@ class PositionwiseFFN(nn.Layer):
         self.dropout_layer = nn.Dropout(p=dropout)
         self.activation_dropout_layer = nn.Dropout(p=activation_dropout)
 
-        if moe_config["use_linear_moe"]:
+        if moe_config is not None and moe_config.get("use_linear_moe", False):
             self.ffn_1 = MixtureLinear(
                 in_dim=units,
                 out_dim=hidden_size,
@@ -211,7 +211,7 @@ class PositionwiseFFN(nn.Layer):
         else:
             self.activation = act_mod.get_activation(activation)
 
-        if moe_config["use_linear_moe"]:
+        if moe_config is not None and moe_config.get("use_linear_moe", False):
             self.ffn_2 = MixtureLinear(
                 in_dim=hidden_size,
                 out_dim=units,
@@ -356,10 +356,10 @@ def compute_cuboid_self_attention_mask(
     data_mask = None
     if pad_t > 0 or pad_h > 0 or pad_w > 0:
         if padding_type == "ignore":
-            data_mask = paddle.ones(shape=(1, T, H, W, 1), dtype="bool")
+            data_mask = paddle.ones(shape=(1, T, H, W, 1), dtype="float32")
             data_mask = F.pad(
                 data_mask, [0, 0, 0, pad_w, 0, pad_h, 0, pad_t], data_format="NDHWC"
-            )
+            ).astype("bool")
     else:
         data_mask = paddle.ones(
             shape=(1, T + pad_t, H + pad_h, W + pad_w, 1), dtype="bool"
@@ -842,8 +842,12 @@ class CuboidSelfAttentionLayer(nn.Layer):
 
             if attn_mask.ndim == 5:
                 attn_mask_l2l_l2g = F.pad(
-                    attn_mask, [0, num_global], "constant", 1, data_format="NDHWC"
-                )
+                    attn_mask.astype("float32"),
+                    [0, num_global],
+                    "constant",
+                    1,
+                    data_format="NDHWC",
+                ).astype("bool")
             elif attn_mask.ndim == 3:
                 attn_mask = attn_mask.astype("float32")
                 attn_mask_l2l_l2g = F.pad(
@@ -851,7 +855,9 @@ class CuboidSelfAttentionLayer(nn.Layer):
                 )
                 attn_mask_l2l_l2g = attn_mask_l2l_l2g.astype("bool")
             else:
-                attn_mask_l2l_l2g = F.pad(attn_mask, [0, num_global], "constant", 1)
+                attn_mask_l2l_l2g = F.pad(
+                    attn_mask.astype("float32"), [0, num_global], "constant", 1
+                ).astype("bool")
 
             v_l_g = paddle.concat(
                 x=(
@@ -885,6 +891,9 @@ class CuboidSelfAttentionLayer(nn.Layer):
                         shifts=(-shift_size[0], -shift_size[1], -shift_size[2]),
                         axis=(1, 2, 3),
                     )
+                g2l_attn_mask = cuboid_reorder(
+                    g2l_attn_mask, cuboid_size=cuboid_size, strategy=self.strategy
+                )
                 g2l_attn_mask = g2l_attn_mask.reshape((-1,))
             else:
                 g2l_attn_mask = None
@@ -1035,7 +1044,7 @@ class StackCuboidSelfAttentionBlock(nn.Layer):
         attn_drop: float = 0.0,
         proj_drop: float = 0.0,
         ffn_drop: float = 0.0,
-        activation: str = "leaky",
+        activation: str = "leaky_relu",
         gated_ffn: bool = False,
         norm_layer: str = "layer_norm",
         use_inter_ffn: bool = False,
@@ -1065,9 +1074,7 @@ class StackCuboidSelfAttentionBlock(nn.Layer):
             raise ValueError(
                 "Format of the block cuboid size is not correct. block_cuboid_size={block_cuboid_size}"
             )
-        if len(block_cuboid_size) != len(block_shift_size) and len(
-            block_cuboid_size
-        ) != len(block_strategy):
+        if not (len(block_cuboid_size) == len(block_shift_size) == len(block_strategy)):
             raise ValueError(
                 "The lengths of block_cuboid_size, block_shift_size, and block_strategy must be equal."
             )
@@ -1080,7 +1087,7 @@ class StackCuboidSelfAttentionBlock(nn.Layer):
         self.use_global_self_attn = use_global_self_attn
         self.global_dim_ratio = global_dim_ratio
         if self.use_inter_ffn:
-            if moe_config["use_ffn_moe"]:
+            if moe_config is not None and moe_config.get("use_ffn_moe", False):
                 self.ffn_l = nn.LayerList(
                     sublayers=[
                         MixtureFFN(
@@ -1121,7 +1128,7 @@ class StackCuboidSelfAttentionBlock(nn.Layer):
                     ]
                 )
             if self.use_global_vector_ffn and self.use_global_vector:
-                if moe_config["use_ffn_moe"]:
+                if moe_config is not None and moe_config.get("use_ffn_moe", False):
                     self.global_ffn_l = nn.LayerList(
                         sublayers=[
                             MixtureFFN(
@@ -1162,7 +1169,7 @@ class StackCuboidSelfAttentionBlock(nn.Layer):
                         ]
                     )
         else:
-            if moe_config["use_ffn_moe"]:
+            if moe_config is not None and moe_config.get("use_ffn_moe", False):
                 self.ffn_l = nn.LayerList(
                     sublayers=[
                         MixtureFFN(
@@ -1201,7 +1208,7 @@ class StackCuboidSelfAttentionBlock(nn.Layer):
                     ]
                 )
             if self.use_global_vector_ffn and self.use_global_vector:
-                if moe_config["use_ffn_moe"]:
+                if moe_config is not None and moe_config.get("use_ffn_moe", False):
                     self.global_ffn_l = nn.LayerList(
                         sublayers=[
                             MixtureFFN(
@@ -1240,7 +1247,7 @@ class StackCuboidSelfAttentionBlock(nn.Layer):
                         ]
                     )
 
-        if moe_config["use_attn_moe"]:
+        if moe_config is not None and moe_config.get("use_attn_moe", False):
             self.attn_l = nn.LayerList(
                 sublayers=[
                     MixtureSelfAttention(
@@ -1405,7 +1412,7 @@ class CuboidTransformerEncoder(nn.Layer):
         attn_drop (float, optional): The ratio of attention dropout. Defaults to 0.0.
         proj_drop (float, optional): The ratio of projection dropout. Defaults to 0.0.
         ffn_drop (float, optional): The ratio of FFN dropout. Defaults to 0.0.
-        ffn_activation (str, optional): The FFN activation. Defaults to "leaky".
+        ffn_activation (str, optional): The FFN activation. Defaults to "leaky_relu".
         gated_ffn (bool, optional): Whether to use gate FFN. Defaults to False.
         norm_layer (str, optional): The normalization layer. Defaults to "layer_norm".
         use_inter_ffn (bool, optional): Whether to use inter FFN. Defaults to True.
@@ -1447,7 +1454,7 @@ class CuboidTransformerEncoder(nn.Layer):
         attn_drop: float = 0.0,
         proj_drop: float = 0.0,
         ffn_drop: float = 0.0,
-        ffn_activation: str = "leaky",
+        ffn_activation: str = "leaky_relu",
         gated_ffn: bool = False,
         norm_layer: str = "layer_norm",
         use_inter_ffn: bool = True,

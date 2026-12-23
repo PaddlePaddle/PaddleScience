@@ -1,15 +1,11 @@
 from typing import List
 from typing import Tuple
 
+import einops
 import paddle
 import paddle.nn as nn
 
 from ppsci.arch import base
-
-try:
-    import einops
-except ModuleNotFoundError:
-    pass
 
 
 class DGMR(base.Arch):
@@ -674,10 +670,10 @@ class DBlock(nn.Layer):
     def forward(self, x: paddle.Tensor) -> paddle.Tensor:
         if self.input_channels != self.output_channels:
             x1 = self.conv_1x1(x)
-            if not self.keep_same_output:
-                x1 = self.pooling(x1)
         else:
             x1 = x
+        if not self.keep_same_output:
+            x1 = self.pooling(x1)
         if self.first_relu:
             x = self.relu(x)
         x = self.first_conv_3x3(x)
@@ -921,7 +917,8 @@ class LatentConditioningStack(nn.Layer):
         z = self.l_block1(z)
         z = self.l_block2(z)
         z = self.l_block3(z)
-        z = self.att_block(z)
+        if self.use_attention:
+            z = self.att_block(z)
         z = self.l_block4(z)
         return z
 
@@ -968,7 +965,7 @@ class AttentionLayer(nn.Layer):
             bias_attr=False,
         )
         self.last_conv = nn.Conv2D(
-            in_channels=self.output_channels // 8,
+            in_channels=self.output_channels // self.ratio_v,
             out_channels=self.output_channels,
             kernel_size=(1, 1),
             padding="valid",
@@ -1043,13 +1040,13 @@ class AddCoords(nn.Layer):
 
 
 class CoordConv(nn.Layer):
-    def __init__(self, in_channels, out_channels, with_r=False):
+    def __init__(self, in_channels, out_channels, kernel_size, with_r=False, **kwargs):
         super().__init__()
         self.addcoords = AddCoords(with_r=with_r)
         in_size = in_channels + 2
         if with_r:
             in_size += 1
-        self.conv = nn.Conv2D(in_size, out_channels)
+        self.conv = nn.Conv2D(in_size, out_channels, kernel_size, **kwargs)
 
     def forward(self, x):
         ret = self.addcoords(x)

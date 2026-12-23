@@ -36,11 +36,11 @@ class SPINN(base.Arch):
         output_keys (Tuple[str, ...]): Keys of output variables.
         r (int): Number of features for each output dimension.
         num_layers (int): Number of layers.
-        hidden_size (Union[int, Tuple[int, ...]]): Size of hidden layer.
+        hidden_size (int): Size of hidden layer.
         activation (str, optional): Name of activation function.
         skip_connection (bool, optional): Whether to use skip connection.
         weight_norm (bool, optional): Whether to use weight normalization.
-        periods (Optional[Dict[int, Tuple[float, bool]]], optional): Periodicity of input variables.
+        periods (Optional[Dict[str, Tuple[float, bool]]], optional): Periodicity of input variables.
         fourier (Optional[Dict[str, Union[float, int]]], optional): Frequency of input variables.
         random_weight (Optional[Dict[str, float]], optional): Random weight of linear layer.
 
@@ -69,11 +69,11 @@ class SPINN(base.Arch):
         output_keys: Tuple[str, ...],
         r: int,
         num_layers: int,
-        hidden_size: Union[int, Tuple[int, ...]],
+        hidden_size: int,
         activation: str = "tanh",
         skip_connection: bool = False,
         weight_norm: bool = False,
-        periods: Optional[Dict[int, Tuple[float, bool]]] = None,
+        periods: Optional[Dict[str, Tuple[float, bool]]] = None,
         fourier: Optional[Dict[str, Union[float, int]]] = None,
         random_weight: Optional[Dict[str, float]] = None,
     ):
@@ -82,13 +82,20 @@ class SPINN(base.Arch):
         self.input_keys = input_keys
         self.output_keys = output_keys
         self.r = r
-        input_dim = len(self.input_keys)
+
+        if periods:
+            unknown_keys = [k for k in periods if k not in self.input_keys]
+            if unknown_keys:
+                raise ValueError(
+                    f"Keys in periods {unknown_keys} must be in input_keys {self.input_keys}."
+                )
 
         self.branch_nets = nn.LayerList()
-        for i in range(input_dim):
+        for key in self.input_keys:
+            branch_periods = {key: periods[key]} if periods and key in periods else None
             self.branch_nets.append(
                 ModifiedMLP(
-                    input_keys=(input_keys[i],),
+                    input_keys=(key,),
                     output_keys=("f",),
                     num_layers=num_layers,
                     hidden_size=hidden_size,
@@ -96,7 +103,7 @@ class SPINN(base.Arch):
                     skip_connection=skip_connection,
                     weight_norm=weight_norm,
                     output_dim=r * len(output_keys),
-                    periods=periods,
+                    periods=branch_periods,
                     fourier=fourier,
                     random_weight=random_weight,
                 )
@@ -149,13 +156,13 @@ class SPINN(base.Arch):
         for i, key in enumerate(self.output_keys):
             st, ed = i * self.r, (i + 1) * self.r
             # do tensor contraction and sum over all branch outputs
-            if ed - st == self.r:
+            if len(self.output_keys) == 1:
                 output_i = feature_f[0]
             else:
                 output_i = feature_f[0][:, st:ed]
 
             for j in range(1, len(self.input_keys)):
-                if ed - st == self.r:
+                if len(self.output_keys) == 1:
                     output_ii = feature_f[j]
                 else:
                     output_ii = feature_f[j][:, st:ed]

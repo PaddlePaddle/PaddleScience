@@ -1,3 +1,5 @@
+from typing import Optional
+
 import paddle
 import paddle.nn as nn
 
@@ -60,13 +62,30 @@ class VGG(base.Arch):
         config="vgg16",
         input_keys=None,
         output_keys=None,
+        input_length: Optional[int] = None,
     ):
         super().__init__()
         self.input_keys = input_keys or ["x"]
         self.output_keys = output_keys or ["logits"]
-        self.features = self._make_layers(VGG_CONFIGS[config], in_channel)
+        cfg = VGG_CONFIGS[config]
+        self.features = self._make_layers(cfg, in_channel)
+        self._init_weights(self.features)
         self.num_classes = num_classes
         self.classifier = None
+        if input_length is not None:
+            length = input_length
+            last_c = in_channel
+            for v in cfg:
+                if v == "M":
+                    length //= 2
+                else:
+                    last_c = v
+            if length <= 0:
+                raise ValueError(
+                    f"input_length ({input_length}) is too small for config '{config}', "
+                    f"resulting in non-positive feature length ({length})."
+                )
+            self.classifier = self._build_classifier(last_c * length)
 
     def _make_layers(self, cfg, in_channel):
         layers = []
@@ -82,6 +101,26 @@ class VGG(base.Arch):
                 in_channel = v
         return nn.Sequential(*layers)
 
+    def _build_classifier(self, in_features: int) -> nn.Sequential:
+        classifier = nn.Sequential(
+            nn.Linear(in_features, 1024),
+            nn.ReLU(),
+            nn.Dropout(0.5),
+            nn.Linear(1024, 256),
+            nn.ReLU(),
+            nn.Dropout(0.5),
+            nn.Linear(256, self.num_classes),
+        )
+        self._init_weights(classifier)
+        return classifier
+
+    def _init_weights(self, module: nn.Layer) -> None:
+        for m in module.sublayers(include_self=True):
+            if isinstance(m, (nn.Conv1D, nn.Linear)):
+                nn.initializer.XavierUniform()(m.weight)
+                if m.bias is not None:
+                    nn.initializer.Constant(0.0)(m.bias)
+
     def forward(self, x, only_fc=False, only_feat=False, **kwargs):
         if isinstance(x, dict):
             x = x[self.input_keys[0]]
@@ -90,24 +129,7 @@ class VGG(base.Arch):
         x = self.features(x)
         x = paddle.flatten(x, 1)
         if self.classifier is None:
-            in_features = x.shape[1]
-            self.classifier = nn.Sequential(
-                nn.Linear(in_features, 1024),
-                nn.ReLU(),
-                nn.Dropout(0.5),
-                nn.Linear(1024, 256),
-                nn.ReLU(),
-                nn.Dropout(0.5),
-                nn.Linear(256, self.num_classes),
-            )
-            for m in self.sublayers():
-                if isinstance(m, nn.Conv1D):
-                    nn.initializer.XavierUniform()(m.weight)
-                    if m.bias is not None:
-                        nn.initializer.Constant(0.0)(m.bias)
-                elif isinstance(m, nn.Linear):
-                    nn.initializer.XavierUniform()(m.weight)
-                    nn.initializer.Constant(0.0)(m.bias)
+            self.classifier = self._build_classifier(x.shape[1])
         if only_feat:
             return x
         out = self.classifier(x)
@@ -115,8 +137,11 @@ class VGG(base.Arch):
         return result_dict
 
     def no_weight_decay(self):
-        nwd = []
-        for n, _ in self.named_parameters():
-            if "bn" in n or "bias" in n:
-                nwd.append(n)
-        return nwd
+        bn_param_names = set()
+        for layer_name, layer in self.named_sublayers():
+            if isinstance(layer, nn.BatchNorm1D):
+                for param_name, _ in layer.named_parameters():
+                    bn_param_names.add(f"{layer_name}.{param_name}")
+        return [
+            n for n, _ in self.named_parameters() if n in bn_param_names or "bias" in n
+        ]

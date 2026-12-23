@@ -1,6 +1,8 @@
+from typing import Callable
 from typing import Dict
 from typing import Optional
 from typing import Tuple
+from typing import Type
 from typing import Union
 
 import paddle.nn.functional as F
@@ -29,12 +31,12 @@ class FNONet(base.Arch):
         use_mlp (bool, optional): Whether to use an MLP layer after each FNO block. Defaults to False.
         mlp (Dict[str, float], optional): Parameters of the MLP. {'expansion': float, 'dropout': float}.
             Defaults to None.
-        non_linearity (nn.functional, optional): Non-Linearity module to use. Defaults to F.gelu.
-        norm (str, optional): Normalization layer to use. Defaults to None.
+        non_linearity (Callable, optional): Non-Linearity module to use. Defaults to F.gelu.
+        norm (Optional[str], optional): Normalization layer to use. Defaults to None.
         ada_in_features (int,optional): The input channels of the adaptive normalization.Defaults to None.s
         preactivation (bool, optional): Whether to use resnet-style preactivation. Defaults to False.
         skip (str, optional): Type of skip connection to use,{'linear', 'identity', 'soft-gating'}.
-            Defaults to "soft-gating".
+            Defaults to "linear".
         separable (bool, optional): Whether to use a depthwise separable spectral convolution.
             Defaults to  False.
         factorization (str, optional): Tensor factorization of the parameters weight to use.
@@ -53,7 +55,7 @@ class FNONet(base.Arch):
             How to perform domain padding, by default 'one-sided'. Defaults to "one-sided".
         fft_norm (str, optional): The normalization mode for the FFT. Defaults to "forward".
         patching_levels (int, optional): Number of patching levels to use. Defaults to 0.
-        SpectralConv (nn.layer, optional): Spectral convolution layer to use.
+        SpectralConv (Type[nn.Layer], optional): Spectral convolution layer to use.
             Defaults to fno_block.FactorizedSpectralConv.
     """
 
@@ -70,16 +72,16 @@ class FNONet(base.Arch):
         n_layers: int = 4,
         use_mlp: bool = False,
         mlp: Optional[Dict[str, float]] = None,
-        max_n_modes: int = None,
-        non_linearity: nn.functional = F.gelu,
-        stabilizer: str = None,
-        norm: str = None,
+        max_n_modes: Optional[Union[int, Tuple[int, ...]]] = None,
+        non_linearity: Callable = F.gelu,
+        stabilizer: Optional[str] = None,
+        norm: Optional[str] = None,
         ada_in_features: Optional[int] = None,
         preactivation: bool = False,
         fno_skip: str = "linear",
         mlp_skip: str = "soft-gating",
         separable: bool = False,
-        factorization: str = None,
+        factorization: Optional[str] = None,
         rank: float = 1.0,
         joint_factorization: bool = False,
         implementation: str = "factorized",
@@ -87,7 +89,7 @@ class FNONet(base.Arch):
         domain_padding_mode: str = "one-sided",
         fft_norm: str = "forward",
         patching_levels: int = 0,
-        SpectralConv: nn.Layer = fno_block.FactorizedSpectralConv,
+        SpectralConv: Type[nn.Layer] = fno_block.FactorizedSpectralConv,
         **kwargs,
     ):
         super().__init__()
@@ -152,7 +154,7 @@ class FNONet(base.Arch):
         # with a hidden layer of size lifting_channels
         if self.lifting_channels:
             self.lifting = fno_block.MLP(
-                in_channels=in_channels,
+                in_channels=self.in_channels,
                 out_channels=self.hidden_channels,
                 hidden_channels=self.lifting_channels,
                 n_layers=2,
@@ -161,7 +163,7 @@ class FNONet(base.Arch):
         # otherwise, make it a linear layer
         else:
             self.lifting = fno_block.MLP(
-                in_channels=in_channels,
+                in_channels=self.in_channels,
                 out_channels=self.hidden_channels,
                 hidden_channels=self.hidden_channels,
                 n_layers=1,
@@ -199,8 +201,7 @@ class TFNO1dNet(FNONet):
     Args:
         input_keys (Tuple[str, ...]): Name of input keys, such as ("input",).
         output_keys (Tuple[str, ...]): Name of output keys, such as ("output",).
-        n_modes_height (Tuple[int, ...]): Number of Fourier modes to keep along the height, along each
-            dimension.
+        n_modes_height (int): Number of Fourier modes to keep along the height.
         hidden_channels (int): Width of the FNO (i.e. number of channels).
         in_channels (int, optional): Number of input channels. Defaults to 3.
         out_channels (int, optional): Number of output channels. Defaults to 1.
@@ -212,11 +213,11 @@ class TFNO1dNet(FNONet):
         use_mlp (bool, optional): Whether to use an MLP layer after each FNO block. Defaults to False.
         mlp (dict[str, float], optional): Parameters of the MLP. {'expansion': float, 'dropout': float}.
             Defaults to None.
-        non_linearity (nn.functional, optional): Non-Linearity module to use. Defaults to F.gelu.
-        norm (F.module, optional): Normalization layer to use. Defaults to None.
+        non_linearity (Callable, optional): Non-Linearity module to use. Defaults to F.gelu.
+        norm (Optional[str], optional): Normalization layer to use. Defaults to None.
         preactivation (bool, optional): Whether to use resnet-style preactivation. Defaults to False.
         skip (str, optional): Type of skip connection to use,{'linear', 'identity', 'soft-gating'}.
-            Defaults to "soft-gating".
+            Defaults to "linear".
         separable (bool, optional): Whether to use a depthwise separable spectral convolution.
             Defaults to  False.
         factorization (str, optional): Tensor factorization of the parameters weight to use.
@@ -235,7 +236,7 @@ class TFNO1dNet(FNONet):
             How to perform domain padding, by default 'one-sided'. Defaults to "one-sided".
         fft_norm (str, optional): The normalization mode for the FFT. Defaults to "forward".
         patching_levels (int, optional): Number of patching levels to use. Defaults to 0.
-        SpectralConv (nn.layer, optional): Spectral convolution layer to use.
+        SpectralConv (Type[nn.Layer], optional): Spectral convolution layer to use.
             Defaults to fno_block.FactorizedSpectralConv.
     """
 
@@ -243,21 +244,21 @@ class TFNO1dNet(FNONet):
         self,
         input_keys: Tuple[str, ...],
         output_keys: Tuple[str, ...],
-        n_modes_height: Tuple[int, ...],
+        n_modes_height: int,
         hidden_channels: int,
         in_channels: int = 3,
         out_channels: int = 1,
         lifting_channels: int = 256,
         projection_channels: int = 256,
         n_layers: int = 4,
-        non_linearity: nn.functional = F.gelu,
+        non_linearity: Callable = F.gelu,
         use_mlp: bool = False,
         mlp: Optional[Dict[str, float]] = None,
-        norm: str = None,
-        skip: str = "soft-gating",
+        norm: Optional[str] = None,
+        skip: str = "linear",
         separable: bool = False,
         preactivation: bool = False,
-        factorization: str = "Tucker",
+        factorization: Optional[str] = "Tucker",
         rank: float = 1.0,
         joint_factorization: bool = False,
         implementation: str = "factorized",
@@ -265,9 +266,10 @@ class TFNO1dNet(FNONet):
         domain_padding_mode: str = "one-sided",
         fft_norm: str = "forward",
         patching_levels: int = 0,
-        SpectralConv: nn.Layer = fno_block.FactorizedSpectralConv,
+        SpectralConv: Type[nn.Layer] = fno_block.FactorizedSpectralConv,
         **kwargs,
     ):
+        fno_skip = kwargs.pop("fno_skip", skip)
         super().__init__(
             input_keys=input_keys,
             output_keys=output_keys,
@@ -282,7 +284,7 @@ class TFNO1dNet(FNONet):
             use_mlp=use_mlp,
             mlp=mlp,
             norm=norm,
-            skip=skip,
+            fno_skip=fno_skip,
             separable=separable,
             preactivation=preactivation,
             factorization=factorization,
@@ -294,6 +296,7 @@ class TFNO1dNet(FNONet):
             fft_norm=fft_norm,
             patching_levels=patching_levels,
             SpectralConv=SpectralConv,
+            **kwargs,
         )
         self.n_modes_height = n_modes_height
 
@@ -317,11 +320,11 @@ class TFNO2dNet(FNONet):
        use_mlp (bool, optional): Whether to use an MLP layer after each FNO block. Defaults to False.
        mlp (Dict[str, float], optional): Parameters of the MLP. {'expansion': float, 'dropout': float}.
            Defaults to None.
-       non_linearity (nn.Layer, optional): Non-Linearity module to use. Defaults to F.gelu.
-       norm (F.module, optional): Normalization layer to use. Defaults to None.
+       non_linearity (Callable, optional): Non-Linearity module to use. Defaults to F.gelu.
+       norm (Optional[str], optional): Normalization layer to use. Defaults to None.
        preactivation (bool, optional): Whether to use resnet-style preactivation. Defaults to False.
        skip (str, optional): Type of skip connection to use,{'linear', 'identity', 'soft-gating'}.
-           Defaults to "soft-gating".
+           Defaults to "linear".
        separable (bool, optional): Whether to use a depthwise separable spectral convolution.
            Defaults to  False.
        factorization (str, optional): Tensor factorization of the parameters weight to use.
@@ -340,7 +343,7 @@ class TFNO2dNet(FNONet):
            How to perform domain padding, by default 'one-sided'. Defaults to "one-sided".
        fft_norm (str, optional): The normalization mode for the FFT. Defaults to "forward".
        patching_levels (int, optional): Number of patching levels to use. Defaults to 0.
-       SpectralConv (nn.layer, optional): Spectral convolution layer to use.
+       SpectralConv (Type[nn.Layer], optional): Spectral convolution layer to use.
             Defaults to fno_block.FactorizedSpectralConv.
     """
 
@@ -356,14 +359,14 @@ class TFNO2dNet(FNONet):
         lifting_channels: int = 256,
         projection_channels: int = 256,
         n_layers: int = 4,
-        non_linearity: nn.functional = F.gelu,
+        non_linearity: Callable = F.gelu,
         use_mlp: bool = False,
         mlp: Optional[Dict[str, float]] = None,
-        norm: str = None,
-        skip: str = "soft-gating",
+        norm: Optional[str] = None,
+        skip: str = "linear",
         separable: bool = False,
         preactivation: bool = False,
-        factorization: str = "Tucker",
+        factorization: Optional[str] = "Tucker",
         rank: float = 1.0,
         joint_factorization: bool = False,
         implementation: str = "factorized",
@@ -371,9 +374,10 @@ class TFNO2dNet(FNONet):
         domain_padding_mode: str = "one-sided",
         fft_norm: str = "forward",
         patching_levels: int = 0,
-        SpectralConv: nn.layer = fno_block.FactorizedSpectralConv,
+        SpectralConv: Type[nn.Layer] = fno_block.FactorizedSpectralConv,
         **kwargs,
     ):
+        fno_skip = kwargs.pop("fno_skip", skip)
         super().__init__(
             input_keys=input_keys,
             output_keys=output_keys,
@@ -388,7 +392,7 @@ class TFNO2dNet(FNONet):
             use_mlp=use_mlp,
             mlp=mlp,
             norm=norm,
-            skip=skip,
+            fno_skip=fno_skip,
             separable=separable,
             preactivation=preactivation,
             factorization=factorization,
@@ -400,6 +404,7 @@ class TFNO2dNet(FNONet):
             fft_norm=fft_norm,
             patching_levels=patching_levels,
             SpectralConv=SpectralConv,
+            **kwargs,
         )
         self.n_modes_height = n_modes_height
         self.n_modes_width = n_modes_width
@@ -425,11 +430,11 @@ class TFNO3dNet(FNONet):
         use_mlp (bool, optional): Whether to use an MLP layer after each FNO block. Defaults to False.
         mlp (Dict[str, float], optional): Parameters of the MLP. {'expansion': float, 'dropout': float}.
             Defaults to None.
-        non_linearity (nn.Layer, optional): Non-Linearity module to use. Defaults to F.gelu.
-        norm (F.module, optional): Normalization layer to use. Defaults to None.
+        non_linearity (Callable, optional): Non-Linearity module to use. Defaults to F.gelu.
+        norm (Optional[str], optional): Normalization layer to use. Defaults to None.
         preactivation (bool, optional): Whether to use resnet-style preactivation. Defaults to False.
         skip (str, optional): Type of skip connection to use,{'linear', 'identity', 'soft-gating'}.
-            Defaults to "soft-gating".
+            Defaults to "linear".
         separable (bool, optional): Whether to use a depthwise separable spectral convolution.
             Defaults to  False.
         factorization (str, optional): Tensor factorization of the parameters weight to use.
@@ -442,12 +447,13 @@ class TFNO3dNet(FNONet):
             If factorization is not None, forward mode to use::
             * `reconstructed` : the full weight tensor is reconstructed from the factorization and used for the forward pass.
             * `factorized` : the input is directly contracted with the factors of the decomposition.
-        domain_padding (str, optional): Whether to use percentage of padding. Defaults to None.
+        domain_padding (Optional[Union[list, float, int]], optional): Whether to use percentage of padding.
+            Defaults to None.
         domain_padding_mode (str, optional): {'symmetric', 'one-sided'}, optional
             How to perform domain padding, by default 'one-sided'. Defaults to "one-sided".
         fft_norm (str, optional): The normalization mode for the FFT. Defaults to "forward".
         patching_levels (int, optional): Number of patching levels to use. Defaults to 0.
-        SpectralConv (nn.layer, optional): Spectral convolution layer to use. Defaults to fno_block.
+        SpectralConv (Type[nn.Layer], optional): Spectral convolution layer to use. Defaults to fno_block.
             FactorizedSpectralConv.
     """
 
@@ -464,14 +470,14 @@ class TFNO3dNet(FNONet):
         lifting_channels: int = 256,
         projection_channels: int = 256,
         n_layers: int = 4,
-        non_linearity: nn.functional = F.gelu,
+        non_linearity: Callable = F.gelu,
         use_mlp: bool = False,
         mlp: Optional[Dict[str, float]] = None,
-        norm: str = None,
-        skip: str = "soft-gating",
+        norm: Optional[str] = None,
+        skip: str = "linear",
         separable: bool = False,
         preactivation: bool = False,
-        factorization: str = "Tucker",
+        factorization: Optional[str] = "Tucker",
         rank: float = 1.0,
         joint_factorization: bool = False,
         implementation: str = "factorized",
@@ -479,9 +485,10 @@ class TFNO3dNet(FNONet):
         domain_padding_mode: str = "one-sided",
         fft_norm: str = "forward",
         patching_levels: int = 0,
-        SpectralConv: nn.layer = fno_block.FactorizedSpectralConv,
+        SpectralConv: Type[nn.Layer] = fno_block.FactorizedSpectralConv,
         **kwargs,
     ):
+        fno_skip = kwargs.pop("fno_skip", skip)
         super().__init__(
             input_keys=input_keys,
             output_keys=output_keys,
@@ -496,7 +503,7 @@ class TFNO3dNet(FNONet):
             use_mlp=use_mlp,
             mlp=mlp,
             norm=norm,
-            skip=skip,
+            fno_skip=fno_skip,
             separable=separable,
             preactivation=preactivation,
             factorization=factorization,
@@ -508,6 +515,7 @@ class TFNO3dNet(FNONet):
             fft_norm=fft_norm,
             patching_levels=patching_levels,
             SpectralConv=SpectralConv,
+            **kwargs,
         )
         self.n_modes_height = n_modes_height
         self.n_modes_width = n_modes_width

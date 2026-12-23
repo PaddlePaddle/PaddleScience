@@ -121,8 +121,8 @@ class ProbAttention(paddle.nn.Layer):
         perm_5[-1] = -2
         Q_K_sample = paddle.matmul(
             x=Q.unsqueeze(axis=-2), y=x.transpose(perm=perm_5)
-        ).squeeze()
-        M = Q_K_sample.max(-1)[0] - paddle.divide(
+        ).squeeze(-2)
+        M = Q_K_sample.max(-1) - paddle.divide(
             x=Q_K_sample.sum(axis=-1), y=paddle.to_tensor(L_K, dtype="float32")
         )
         M_top = M.topk(k=n_top, sorted=False)[1]
@@ -211,7 +211,7 @@ class ProbAttention(paddle.nn.Layer):
         context, attn = self._update_context(
             context, values, scores_top, index, L_Q, attn_mask
         )
-        return context, attn
+        return context.transpose([0, 2, 1, 3]), attn
 
 
 def FFT_for_Period(x, k=2):

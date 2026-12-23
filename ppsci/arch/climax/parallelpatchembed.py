@@ -58,8 +58,8 @@ class ParallelVarPatchEmbed(paddle.nn.Layer):
         self.img_size = to_2tuple(img_size)
         self.patch_size = to_2tuple(patch_size)
         self.grid_size = (
-            img_size[0] // self.patch_size[0],
-            img_size[1] // self.patch_size[1],
+            self.img_size[0] // self.patch_size[0],
+            self.img_size[1] // self.patch_size[1],
         )
         self.num_patches = self.grid_size[0] * self.grid_size[1]
         self.flatten = flatten
@@ -79,14 +79,21 @@ class ParallelVarPatchEmbed(paddle.nn.Layer):
         self.reset_parameters()
 
     def reset_parameters(self):
-        for idx in range(self.max_vars):
-            paddle.nn.init.kaiming_uniform_(self.proj_weights[idx], a=math.sqrt(5))
-            fan_in, _ = paddle.nn.init._calculate_fan_in_and_fan_out(
-                self.proj_weights[idx]
-            )
-            if fan_in != 0:
-                bound = 1 / math.sqrt(fan_in)
-                paddle.nn.init.uniform_(self.proj_biases[idx], -bound, bound)
+        with paddle.no_grad():
+            weights_list = []
+            biases_list = []
+            for idx in range(self.max_vars):
+                w = paddle.empty_like(self.proj_weights[idx])
+                b = paddle.zeros_like(self.proj_biases[idx])
+                paddle.nn.init.kaiming_uniform_(w, a=math.sqrt(5))
+                fan_in, _ = paddle.nn.init._calculate_fan_in_and_fan_out(w)
+                if fan_in != 0:
+                    bound = 1 / math.sqrt(fan_in)
+                    paddle.nn.init.uniform_(b, -bound, bound)
+                weights_list.append(w)
+                biases_list.append(b)
+            paddle.assign(paddle.stack(weights_list, axis=0), self.proj_weights)
+            paddle.assign(paddle.stack(biases_list, axis=0), self.proj_biases)
 
     def forward(self, x, vars=None):
         B, C, H, W = x.shape

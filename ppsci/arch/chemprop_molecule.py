@@ -2,7 +2,11 @@ from __future__ import annotations
 
 import math
 from functools import reduce
+from typing import Any
+from typing import Dict
 from typing import List
+from typing import Optional
+from typing import Sequence
 from typing import Tuple
 from typing import Union
 
@@ -43,9 +47,9 @@ class MPNEncoder(paddle.nn.Layer):
         args: TrainArgs,
         atom_fdim: int,
         bond_fdim: int,
-        hidden_size: int = None,
-        bias: bool = None,
-        depth: int = None,
+        hidden_size: Optional[int] = None,
+        bias: Optional[bool] = None,
+        depth: Optional[int] = None,
     ):
         super(MPNEncoder, self).__init__()
         self.atom_fdim = atom_fdim
@@ -97,8 +101,8 @@ class MPNEncoder(paddle.nn.Layer):
             )
 
     def forward(
-        self, mol_graph, atom_descriptors_batch: List[np.ndarray] = None
-    ) -> paddle.float32:
+        self, mol_graph, atom_descriptors_batch: Optional[List[np.ndarray]] = None
+    ) -> paddle.Tensor:
         """Encode a batch of molecular graphs.
 
         Args:
@@ -121,10 +125,29 @@ class MPNEncoder(paddle.nn.Layer):
                 .to(self.device)
             )
 
-        f_atoms, f_bonds, a2b, b2a, b2revb, a_scope, b_scope = mol_graph
-
-        if self.atom_messages:
-            a2a = mol_graph.get_a2a().to(self.device)
+        if hasattr(mol_graph, "get_components"):
+            (
+                f_atoms,
+                f_bonds,
+                a2b,
+                b2a,
+                b2revb,
+                a_scope,
+                b_scope,
+            ) = mol_graph.get_components(atom_messages=self.atom_messages)
+            f_atoms, f_bonds, a2b, b2a, b2revb = (
+                f_atoms.to(self.device),
+                f_bonds.to(self.device),
+                a2b.to(self.device),
+                b2a.to(self.device),
+                b2revb.to(self.device),
+            )
+            if self.atom_messages:
+                a2a = mol_graph.get_a2a().to(self.device)
+        else:
+            f_atoms, f_bonds, a2b, b2a, b2revb, a_scope, b_scope = mol_graph
+            if self.atom_messages:
+                a2a = b2a[a2b].to(self.device)
         if self.atom_messages:
             input = self.W_i(f_atoms)
         else:
@@ -193,7 +216,12 @@ class MPN(paddle.nn.Layer):
         bond_fdim: Bond feature vector dimension.
     """
 
-    def __init__(self, args: TrainArgs, atom_fdim: int = None, bond_fdim: int = None):
+    def __init__(
+        self,
+        args: TrainArgs,
+        atom_fdim: Optional[int] = None,
+        bond_fdim: Optional[int] = None,
+    ):
         super(MPN, self).__init__()
         self.reaction = args.reaction
         self.reaction_solvent = args.reaction_solvent
@@ -257,11 +285,11 @@ class MPN(paddle.nn.Layer):
             List[List[Tuple[Chem.Mol, Chem.Mol]]],
             List[BatchMolGraph],
         ],
-        features_batch: List[np.ndarray] = None,
-        atom_descriptors_batch: List[np.ndarray] = None,
-        atom_features_batch: List[np.ndarray] = None,
-        bond_features_batch: List[np.ndarray] = None,
-    ) -> paddle.float32:
+        features_batch: Optional[List[np.ndarray]] = None,
+        atom_descriptors_batch: Optional[List[np.ndarray]] = None,
+        atom_features_batch: Optional[List[np.ndarray]] = None,
+        bond_features_batch: Optional[List[np.ndarray]] = None,
+    ) -> paddle.Tensor:
         """Encode a batch of molecules.
 
         Args:
@@ -416,92 +444,119 @@ def initialize_weights(model: paddle.nn.Layer) -> None:
             init_XavierNormal(param)
 
 
+def _unwrap_scalar(value: Union[float, Sequence[float]], name: str) -> float:
+    """Unwrap a scalar or single-element sequence to a float."""
+    if isinstance(value, (list, tuple)):
+        if len(value) > 1:
+            raise NotImplementedError(
+                "NoamLR only supports a single scalar learning rate schedule, "
+                f"got {len(value)} values for {name}."
+            )
+        value = value[0]
+    return float(value)
+
+
 class NoamLR(paddle.optimizer.lr.LRScheduler):
-    """Noam learning rate scheduler with warmup and exponential decay.
+    """Noam learning rate scheduler with linear warmup and exponential decay.
 
     Learning rate increases linearly from `init_lr` to `max_lr` over
-    `warmup_epochs * steps_per_epoch`, then decays exponentially to `final_lr`
-    over the remaining steps, following Section 5.3 of "Attention is All You Need".
+    `warmup_steps = int(warmup_epochs * steps_per_epoch)`, then decays
+    exponentially to `final_lr` over the remaining steps, following Section 5.3
+    of "Attention is All You Need".
 
     Args:
-        optimizer: Paddle optimizer.
-        warmup_epochs: Number of epochs to linearly increase LR.
-        total_epochs: Total number of epochs.
-        steps_per_epoch: Number of steps (batches) per epoch.
-        init_lr: Initial learning rate per param group.
-        max_lr: Maximum learning rate per param group.
-        final_lr: Final learning rate per param group.
+        warmup_epochs: Number of epochs to linearly increase LR (scalar or
+            single-element sequence).
+        total_epochs: Total number of epochs (scalar or single-element sequence).
+        steps_per_epoch: Number of steps (batches) per epoch. Must be > 0.
+        init_lr: Initial learning rate (scalar or single-element sequence).
+        max_lr: Maximum learning rate reached at `warmup_steps` (scalar or
+            single-element sequence).
+        final_lr: Final learning rate reached at `total_steps` (scalar or
+            single-element sequence). Must be > 0.
+        last_epoch: Index of last step. Defaults to -1 so initialization sets
+            step 0 to `init_lr`.
+        verbose: Whether to print LR updates. Defaults to False.
+        optimizer: Optional Paddle optimizer to update via `optimizer.set_lr(...)`
+            on each `step()`.
     """
 
     def __init__(
         self,
-        optimizer: paddle.optimizer.Optimizer,
-        warmup_epochs: List[Union[float, int]],
-        total_epochs: List[int],
+        warmup_epochs: Union[float, int, Sequence[Union[float, int]]],
+        total_epochs: Union[float, int, Sequence[Union[float, int]]],
         steps_per_epoch: int,
-        init_lr: List[float],
-        max_lr: List[float],
-        final_lr: List[float],
+        init_lr: Union[float, Sequence[float]],
+        max_lr: Union[float, Sequence[float]],
+        final_lr: Union[float, Sequence[float]],
+        last_epoch: int = -1,
+        verbose: bool = False,
+        optimizer: Optional[paddle.optimizer.Optimizer] = None,
     ):
-        if (
-            not len(optimizer._param_groups)
-            == len(warmup_epochs)
-            == len(total_epochs)
-            == len(init_lr)
-            == len(max_lr)
-            == len(final_lr)
-        ):
-            raise ValueError(
-                f"Number of param groups must match the number of epochs and learning rates! got: len(optimizer.param_groups)= {len(optimizer._param_groups)}, len(warmup_epochs)= {len(warmup_epochs)}, len(total_epochs)= {len(total_epochs)}, len(init_lr)= {len(init_lr)}, len(max_lr)= {len(max_lr)}, len(final_lr)= {len(final_lr)}"
-            )
-        self.num_lrs = len(optimizer._param_groups)
+        if steps_per_epoch <= 0:
+            raise ValueError(f"steps_per_epoch must be > 0, got {steps_per_epoch}.")
         self.optimizer = optimizer
-        self.warmup_epochs = np.array(warmup_epochs)
-        self.total_epochs = np.array(total_epochs)
-        self.steps_per_epoch = steps_per_epoch
-        self.init_lr = np.array(init_lr)
-        self.max_lr = np.array(max_lr)
-        self.final_lr = np.array(final_lr)
-        self.current_step = 0
-        self.lr = init_lr
-        self.warmup_steps = (self.warmup_epochs * self.steps_per_epoch).astype(int)
-        self.total_steps = self.total_epochs * self.steps_per_epoch
+        self.warmup_epochs = _unwrap_scalar(warmup_epochs, "warmup_epochs")
+        self.total_epochs = _unwrap_scalar(total_epochs, "total_epochs")
+        self.init_lr = _unwrap_scalar(init_lr, "init_lr")
+        self.max_lr = _unwrap_scalar(max_lr, "max_lr")
+        self.final_lr = _unwrap_scalar(final_lr, "final_lr")
+        self.steps_per_epoch = int(steps_per_epoch)
+        self.warmup_steps = int(self.warmup_epochs * self.steps_per_epoch)
+        self.total_steps = int(self.total_epochs * self.steps_per_epoch)
+
+        if self.warmup_steps <= 0:
+            raise ValueError(
+                f"warmup_steps must be > 0, got {self.warmup_steps} "
+                f"(warmup_epochs={self.warmup_epochs}, steps_per_epoch={self.steps_per_epoch})."
+            )
+        if self.total_steps <= self.warmup_steps:
+            raise ValueError(
+                f"total_steps must be > warmup_steps, got total_steps={self.total_steps}, "
+                f"warmup_steps={self.warmup_steps}."
+            )
+        if self.init_lr < 0 or self.max_lr <= 0 or self.final_lr <= 0:
+            raise ValueError(
+                "Learning rates must satisfy init_lr >= 0, max_lr > 0, and final_lr > 0, "
+                f"got init_lr={self.init_lr}, max_lr={self.max_lr}, final_lr={self.final_lr}."
+            )
+
         self.linear_increment = (self.max_lr - self.init_lr) / self.warmup_steps
         self.exponential_gamma = (self.final_lr / self.max_lr) ** (
-            1 / (self.total_steps - self.warmup_steps)
+            1.0 / (self.total_steps - self.warmup_steps)
         )
-        super(NoamLR, self).__init__(optimizer.get_lr())
+        super().__init__(
+            learning_rate=self.init_lr,
+            last_epoch=last_epoch,
+            verbose=verbose,
+        )
 
-    def get_lr(self) -> List[float]:
-        """Return current learning rates per parameter group.
+    def get_lr(self) -> float:
+        """Compute the scalar learning rate for the current step.
 
         Returns:
-            list[float]: Current learning rates.
+            float: Current learning rate.
         """
-        return list(self.lr)
+        step = self.last_epoch
+        if step <= 0:
+            return self.init_lr
+        if step < self.warmup_steps:
+            return self.init_lr + step * self.linear_increment
+        if step == self.warmup_steps:
+            return self.max_lr
+        if step < self.total_steps:
+            return self.max_lr * (self.exponential_gamma ** (step - self.warmup_steps))
+        return self.final_lr
 
-    def step(self, current_step: int = None):
-        """Advance scheduler and update optimizer learning rates.
+    def step(self, epoch: Optional[int] = None) -> None:
+        """Advance scheduler by one step or jump to an explicit step.
 
         Args:
-            current_step: Optional explicit step index. If None, increments by 1.
+            epoch: Optional explicit step index.
         """
-        if current_step is not None:
-            self.current_step = current_step
-        else:
-            self.current_step += 1
-        for i in range(self.num_lrs):
-            if self.current_step <= self.warmup_steps[i]:
-                self.lr[i] = (
-                    self.init_lr[i] + self.current_step * self.linear_increment[i]
-                )
-            elif self.current_step <= self.total_steps[i]:
-                self.lr[i] = self.max_lr[i] * self.exponential_gamma[i] ** (
-                    self.current_step - self.warmup_steps[i]
-                )
-            else:
-                self.lr[i] = self.final_lr[i]
-            self.optimizer._param_groups[i]["learning_rate"] = self.lr[i]
+        super().step(epoch=epoch)
+        if self.optimizer is not None:
+            self.optimizer.set_lr(self.last_lr)
 
 
 def activate_dropout(module: paddle.nn.Layer, dropout_prob: float):
@@ -601,7 +656,7 @@ class MoleculeModel(paddle.nn.Layer):
         if train_smiles is not None:
             args.train_data_size = len(train_smiles)
 
-        if fingerprint_type is not None:
+        if fingerprint_type is not None and train_fingerprints is not None:
             args.features_size = train_fingerprints.shape[1]
         return args
 
@@ -716,10 +771,10 @@ class MoleculeModel(paddle.nn.Layer):
             List[List[Tuple[Chem.Mol, Chem.Mol]]],
             List[BatchMolGraph],
         ],
-        features_batch: List[np.ndarray] = None,
-        atom_descriptors_batch: List[np.ndarray] = None,
-        atom_features_batch: List[np.ndarray] = None,
-        bond_features_batch: List[np.ndarray] = None,
+        features_batch: Optional[List[np.ndarray]] = None,
+        atom_descriptors_batch: Optional[List[np.ndarray]] = None,
+        atom_features_batch: Optional[List[np.ndarray]] = None,
+        bond_features_batch: Optional[List[np.ndarray]] = None,
         fingerprint_type: str = "MPN",
     ) -> paddle.Tensor:
         """Return latent representations (fingerprints) from intermediate stages.
@@ -762,17 +817,12 @@ class MoleculeModel(paddle.nn.Layer):
 
     def forward(
         self,
-        batch: Union[
-            List[List[str]],
-            List[List[Chem.Mol]],
-            List[List[Tuple[Chem.Mol, Chem.Mol]]],
-            List[BatchMolGraph],
-        ],
-        features_batch: List[np.ndarray] = None,
-        atom_descriptors_batch: List[np.ndarray] = None,
-        atom_features_batch: List[np.ndarray] = None,
-        bond_features_batch: List[np.ndarray] = None,
-    ) -> paddle.float32:
+        batch: Dict[str, Any],
+        features_batch: Optional[List[np.ndarray]] = None,
+        atom_descriptors_batch: Optional[List[np.ndarray]] = None,
+        atom_features_batch: Optional[List[np.ndarray]] = None,
+        bond_features_batch: Optional[List[np.ndarray]] = None,
+    ) -> Dict[str, paddle.Tensor]:
         """Run the model forward pass on input.
 
         Args:

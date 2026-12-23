@@ -89,5 +89,40 @@ def test_activation_identity_and_relu_values():
     assert bool(paddle.allclose(relu(x), paddle.clip(x, min=0)))
 
 
+def test_get_activation_returns_fresh_instances():
+    for name in act_mod.act_func_dict:
+        first = act_mod.get_activation(name)
+        second = act_mod.get_activation(name)
+        if name == "stan":
+            assert first is act_mod.Stan
+            assert second is act_mod.Stan
+        else:
+            assert isinstance(first, paddle.nn.Layer)
+            assert isinstance(second, paddle.nn.Layer)
+            assert first is not second
+
+    relu1 = act_mod.get_activation("relu")
+    relu2 = act_mod.get_activation("relu")
+    relu1.eval()
+    assert not relu1.training
+    assert relu2.training
+    relu1.train()
+
+    hook_calls = []
+    relu1.register_forward_post_hook(lambda layer, inp, out: hook_calls.append(layer))
+    x = paddle.to_tensor([[1.0, -1.0]])
+    relu2(x)
+    assert hook_calls == []
+    relu1(x)
+    assert hook_calls == [relu1]
+
+    siren1 = act_mod.get_activation("siren")
+    siren2 = act_mod.get_activation("siren")
+    siren1.w0 = 1.0
+    assert siren1.w0 == 1.0
+    assert siren2.w0 == 30
+    assert not bool(paddle.allclose(siren1(x), siren2(x)))
+
+
 if __name__ == "__main__":
     pytest.main()

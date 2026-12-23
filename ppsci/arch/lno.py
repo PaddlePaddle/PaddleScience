@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import operator
 from functools import reduce
+from typing import List
 from typing import Optional
 from typing import Tuple
 
@@ -100,46 +101,43 @@ class Laplace(nn.Layer):
             terms_eq.append(term_eq)
             term_x2_eq = "io" + self.char2[i] + self.char1[i]
             terms_x2_eq.append(term_x2_eq)
+        char1 = self.char1[: self.dims]
+        char2 = self.char2[: self.dims]
         self.eq1 = (
             "bi"
-            + "".join(self.char1)
+            + char1
             + ","
             + "io"
-            + "".join(self.char2)
+            + char2
             + ","
             + ",".join(terms_eq)
             + "->"
             + "bo"
-            + "".join(self.char1)
+            + char1
         )
         self.eq2 = (
             "bi"
-            + "".join(self.char1)
+            + char1
             + ","
             + "io"
-            + "".join(self.char2)
+            + char2
             + ","
             + ",".join(terms_eq)
             + "->"
             + "bo"
-            + "".join(self.char2)
+            + char2
         )
-        self.eq_x2 = (
-            "bi"
-            + "".join(self.char2)
-            + ","
-            + ",".join(terms_x2_eq)
-            + "->bo"
-            + "".join(self.char1)
-        )
+        self.eq_x2 = "bi" + char2 + "," + ",".join(terms_x2_eq) + "->bo" + char1
 
-    def output_PR(self, alpha) -> Tuple[paddle.Tensor, paddle.Tensor]:
+    def output_PR(
+        self, alpha
+    ) -> Tuple[paddle.Tensor, paddle.Tensor, List[paddle.Tensor]]:
         weights_residue = paddle.as_complex(
             paddle.concat(
                 [self.weights_residue_real, self.weights_residue_imag], axis=-1
             )
         )
-        self.weights_pole = []
+        weights_pole_list = []
         terms = []
         for i in range(self.dims):
             weights_pole = paddle.as_complex(
@@ -147,7 +145,7 @@ class Laplace(nn.Layer):
                     [self.weights_pole_real[i], self.weights_pole_imag[i]], axis=-1
                 )
             )
-            self.weights_pole.append(weights_pole)
+            weights_pole_list.append(weights_pole)
             sub = paddle.subtract(self.lambdas[i], weights_pole)
             terms.append(paddle.divide(paddle.to_tensor(1, dtype=sub.dtype), sub))
 
@@ -155,14 +153,15 @@ class Laplace(nn.Layer):
         output_residue2 = (-1) ** self.dims * paddle.einsum(
             self.eq2, alpha, weights_residue, *terms
         )
-        return output_residue1, output_residue2
+        return output_residue1, output_residue2, weights_pole_list
 
     def forward(self, x):
-        alpha = paddle.fft.fftn(x=x, axes=[-3, -2, -1])
-        output_residue1, output_residue2 = self.output_PR(alpha)
+        fft_axes = list(range(-self.dims, 0))
+        alpha = paddle.fft.fftn(x=x, axes=fft_axes)
+        output_residue1, output_residue2, weights_pole = self.output_PR(alpha)
 
         x1 = paddle.fft.ifftn(
-            x=output_residue1, s=(x.shape[-3], x.shape[-2], x.shape[-1])
+            x=output_residue1, s=tuple(x.shape[-self.dims :]), axes=fft_axes
         )
         x1 = paddle.real(x=x1)
 
@@ -176,14 +175,14 @@ class Laplace(nn.Layer):
                 + "->io"
                 + self.char2[i]
                 + self.char1[i],
-                self.weights_pole[i],
-                self.t_lst[i].astype(paddle.complex64).reshape([1, -1]),
+                weights_pole[i],
+                self.t_lst[i].astype(weights_pole[i].dtype).reshape([1, -1]),
             )
             exp_terms.append(paddle.exp(term))
 
         x2 = paddle.einsum(self.eq_x2, output_residue2, *exp_terms)
         x2 = paddle.real(x2)
-        x2 = x2 / reduce(operator.mul, x.shape[-3:], 1)
+        x2 = x2 / reduce(operator.mul, x.shape[-self.dims :], 1)
         return x1 + x2
 
 
@@ -234,11 +233,12 @@ class LNO(base.Arch):
 
         self.fc0 = nn.Linear(in_features=in_features, out_features=self.width)
         self.laplace = Laplace(self.width, self.width, self.modes, T, data)
+        data_format_map = {1: "NCL", 2: "NCHW", 3: "NCDHW"}
         self.conv = getattr(nn, f"Conv{self.dims}D")(
             in_channels=self.width,
             out_channels=self.width,
             kernel_size=1,
-            data_format="NCDHW",
+            data_format=data_format_map[self.dims],
         )
         if use_norm:
             self.norm = getattr(nn, f"InstanceNorm{self.dims}D")(
@@ -254,20 +254,18 @@ class LNO(base.Arch):
         self.use_grid = use_grid
 
     def get_grid(self, shape):
-        batchsize, size_t, size_x, size_y = shape[0], shape[1], shape[2], shape[3]
-        gridt = paddle.linspace(0, 1, size_t)
-        gridt = gridt.reshape([1, size_t, 1, 1, 1]).tile(
-            [batchsize, 1, size_x, size_y, 1]
-        )
-        gridx = paddle.linspace(0, 1, size_x)
-        gridx = gridx.reshape([1, 1, size_x, 1, 1]).tile(
-            [batchsize, size_t, 1, size_y, 1]
-        )
-        gridy = paddle.linspace(0, 1, size_y)
-        gridy = gridy.reshape([1, 1, 1, size_y, 1]).tile(
-            [batchsize, size_t, size_x, 1, 1]
-        )
-        return paddle.concat([gridt, gridx, gridy], axis=-1)
+        batchsize = shape[0]
+        grid_sizes = shape[1 : 1 + self.dims]
+        grids = []
+        for axis, size in enumerate(grid_sizes):
+            reshape_shape = [1] * (self.dims + 2)
+            reshape_shape[axis + 1] = size
+            tile_reps = [batchsize, *grid_sizes, 1]
+            tile_reps[axis + 1] = 1
+            grids.append(
+                paddle.linspace(0, 1, size).reshape(reshape_shape).tile(tile_reps)
+            )
+        return paddle.concat(grids, axis=-1)
 
     def transpoe_to_NCDHW(self, x):
         perm = [0, self.dims + 1] + list(range(1, self.dims + 1))

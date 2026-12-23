@@ -63,52 +63,21 @@ class MultiHeadAttention(nn.Layer):
     def forward(self, Q, K, V, mask=None):
         Q_temp = paddle.reshape(
             x=self.W_Q(Q),
-            shape=[i for i in tuple(Q.shape)[:-1]] + [self.heads] + [self.d_k],
-        ).transpose(
-            perm=transpose_aux_func(
-                paddle.reshape(
-                    x=self.W_Q(Q),
-                    shape=[i for i in tuple(Q.shape)[:-1]] + [self.heads] + [self.d_k],
-                ).ndim,
-                1,
-                2,
-            )
+            shape=[i for i in tuple(Q.shape)[:-1]] + [self.heads, self.d_k],
         )
+        Q_temp = Q_temp.transpose(perm=transpose_aux_func(Q_temp.ndim, 1, 2))
         K_temp = paddle.reshape(
             x=self.W_K(K),
-            shape=[i for i in tuple(K.shape)[:-1]] + [self.heads] + [self.d_k],
-        ).transpose(
-            perm=transpose_aux_func(
-                paddle.reshape(
-                    x=self.W_K(K),
-                    shape=[i for i in tuple(K.shape)[:-1]] + [self.heads] + [self.d_k],
-                ).ndim,
-                1,
-                2,
-            )
+            shape=[i for i in tuple(K.shape)[:-1]] + [self.heads, self.d_k],
         )
+        K_temp = K_temp.transpose(perm=transpose_aux_func(K_temp.ndim, 1, 2))
         V_temp = paddle.reshape(
             x=self.W_V(V),
-            shape=[i for i in tuple(V.shape)[:-1]] + [self.heads] + [self.d_k],
-        ).transpose(
-            perm=transpose_aux_func(
-                paddle.reshape(
-                    x=self.W_V(V),
-                    shape=[i for i in tuple(V.shape)[:-1]] + [self.heads] + [self.d_k],
-                ).ndim,
-                1,
-                2,
-            )
+            shape=[i for i in tuple(V.shape)[:-1]] + [self.heads, self.d_k],
         )
-        sdpa = self.scaled_dot_product_attention(
-            Q_temp, K_temp, V_temp, mask
-        ).transpose(
-            perm=transpose_aux_func(
-                self.scaled_dot_product_attention(Q_temp, K_temp, V_temp, mask).ndim,
-                1,
-                2,
-            )
-        )
+        V_temp = V_temp.transpose(perm=transpose_aux_func(V_temp.ndim, 1, 2))
+        sdpa = self.scaled_dot_product_attention(Q_temp, K_temp, V_temp, mask)
+        sdpa = sdpa.transpose(perm=transpose_aux_func(sdpa.ndim, 1, 2))
         sdpa = paddle.reshape(
             x=sdpa, shape=[i for i in tuple(sdpa.shape)[:-2]] + [self.d_model]
         )
@@ -124,7 +93,8 @@ class MLP(nn.Layer):
             self.layers.append(
                 nn.Linear(in_features=list_dims[i], out_features=list_dims[i + 1])
             )
-            self.layers.append(act_mod.get_activation(act) if act else None)
+            if act:
+                self.layers.append(act_mod.get_activation(act))
             self.layers.append(nn.Dropout(p=dropout))
 
     def forward(self, x):
@@ -137,7 +107,7 @@ class MLP(nn.Layer):
 class EncoderLayerMix(nn.Layer):
     def __init__(self, in_features, d_model, heads, act="relu", dropout=0.0):
         super().__init__()
-        self.mlp = MLP([in_features, d_model, d_model], act="relu", dropout=dropout)
+        self.mlp = MLP([in_features, d_model, d_model], act=act, dropout=dropout)
         self.multihead_attention = MultiHeadAttention(heads, d_model)
         self.dropout = nn.Dropout(p=dropout)
         self.norm = nn.LayerNorm(normalized_shape=d_model)
@@ -159,16 +129,16 @@ class Encoder(nn.Layer):
         self, num_layers, num_var_max, d_model, heads, act="relu", dropout=0.0
     ):
         super().__init__()
-        self.first_mlp = MLP([1, d_model, d_model], act="relu", dropout=dropout)
+        self.first_mlp = MLP([1, d_model, d_model], act=act, dropout=dropout)
         self.layers = nn.LayerList(
             sublayers=[
                 EncoderLayerMix(
-                    d_model * num_var_max, d_model, heads, act="relu", dropout=dropout
+                    d_model * num_var_max, d_model, heads, act=act, dropout=dropout
                 )
                 for _ in range(num_layers)
             ]
         )
-        self.last_mlp = MLP([d_model, d_model], act="relu", dropout=dropout)
+        self.last_mlp = MLP([d_model, d_model], act=act, dropout=dropout)
 
     def forward(self, x):
         y = x
@@ -222,7 +192,7 @@ class DecoderLayer(nn.Layer):
         self.dropout_2 = nn.Dropout(p=dropout)
         self.norm_2 = nn.LayerNorm(d_model)
 
-        self.mlp = MLP([d_model, 2 * d_model, d_model], act="relu", dropout=dropout)
+        self.mlp = MLP([d_model, 2 * d_model, d_model], act=act, dropout=dropout)
         self.norm_3 = nn.LayerNorm(d_model)
 
     def forward(self, x_emb, x_enc, mask):
@@ -258,7 +228,7 @@ class Decoder(nn.Layer):
         self.dropout = nn.Dropout(p=dropout)
         self.layers = nn.LayerList(
             sublayers=[
-                DecoderLayer(heads, d_model, act="relu", dropout=dropout)
+                DecoderLayer(heads, d_model, act=act, dropout=dropout)
                 for _ in range(num_layers)
             ]
         )
@@ -332,7 +302,7 @@ class Transformer(base.Arch):
         self.dropout = dropout
 
         self.encoder = Encoder(
-            num_layers_enc, num_var_max, d_model, heads, act="relu", dropout=dropout
+            num_layers_enc, num_var_max, d_model, heads, act=act, dropout=dropout
         )
         self.decoder = Decoder(
             num_layers_dec,
@@ -340,7 +310,7 @@ class Transformer(base.Arch):
             seq_length,
             d_model,
             heads,
-            act="relu",
+            act=act,
             dropout=dropout,
         )
         self.last_layer = paddle.nn.Linear(in_features=d_model, out_features=vocab_size)

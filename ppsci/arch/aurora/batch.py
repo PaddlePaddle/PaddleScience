@@ -157,7 +157,11 @@ class Batch:
                 atmos_vars={k: v[..., :-1, :] for k, v in self.atmos_vars.items()},
                 metadata=Metadata(
                     lat=self.metadata.lat[:-1],
-                    lon=self.metadata.lon,
+                    lon=(
+                        self.metadata.lon[:-1]
+                        if self.metadata.lon.dim() == 2
+                        else self.metadata.lon
+                    ),
                     atmos_levels=self.metadata.atmos_levels,
                     time=self.metadata.time,
                     rollout_step=self.metadata.rollout_step,

@@ -197,7 +197,7 @@ class ClimaX(base.Arch):
             idx += 1
         return var_embed, var_map
 
-    @lru_cache(maxsize=None)
+    @lru_cache(maxsize=None)  # noqa: B019
     def get_var_ids(self, vars, device):
         ids = np.array([self.var_map[var] for var in vars])
         return paddle.from_numpy(ids).to(device)
@@ -230,7 +230,7 @@ class ClimaX(base.Arch):
         x = x.flatten(0, 1)
         var_query = self.var_query.repeat_interleave(x.shape[0], dim=0)
         x, _ = self.var_agg(var_query, x, x)
-        x = x.squeeze()
+        x = x.squeeze(1)
         x = x.unflatten(dim=0, sizes=(b, l))
         return x
 
@@ -238,15 +238,13 @@ class ClimaX(base.Arch):
         if isinstance(variables, list):
             variables = tuple(variables)
         embeds = []
-        var_ids = self.get_var_ids(variables, x.device)
         if self.parallel_patch_embed:
+            var_ids = self.get_var_ids(variables, x.device)
             x = self.token_embeds(x, var_ids)
         else:
-            for i in range(len(var_ids)):
-                id = var_ids[i]
-                # paddle LayerList indexing requires a Python int
-                # (var_ids[i] is a 0-dim tensor)
-                embeds.append(self.token_embeds[int(id)](x[:, i : i + 1]))
+            id_list = [int(self.var_map[var]) for var in variables]
+            for i, var_id in enumerate(id_list):
+                embeds.append(self.token_embeds[var_id](x[:, i : i + 1]))
             x = paddle.stack(embeds, dim=1)
         var_embed = self.get_var_emb(self.var_embed, variables)
         x = x + var_embed.unsqueeze(2)

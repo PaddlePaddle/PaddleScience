@@ -50,10 +50,8 @@ class TADF(MLP):
             y = linear(y)
             if self.skip_connection and i % 2 == 0:
                 if skip is not None:
-                    skip = y
                     y = y + skip
-                else:
-                    skip = y
+                skip = y
             y = self.acts[i](y)
             y = self.dropout(y)
         y = self.last_fc(y)

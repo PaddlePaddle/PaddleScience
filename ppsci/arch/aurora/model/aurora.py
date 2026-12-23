@@ -382,22 +382,22 @@ class Aurora(paddle.nn.Layer):
         else:
             lead_hours = self.timestep.total_seconds() / 3600
             lead_times = paddle.full((B,), lead_hours, device=p.device, dtype=p.dtype)
-        autocast = paddle.amp.auto_cast(
-            enable=self.autocast and p.place.is_gpu_place(),
-            dtype="bfloat16" if self.autocast_dtype == paddle.bfloat16 else "float16",
+        autocast_dtype = (
+            "bfloat16" if self.autocast_dtype == paddle.bfloat16 else "float16"
         )
-        context_encoder = (
-            autocast if self.autocast_encoder else contextlib.nullcontext()
-        )
-        context_backbone = (
-            autocast if self.autocast_backbone else contextlib.nullcontext()
-        )
-        context_decoder = (
-            autocast if self.autocast_decoder else contextlib.nullcontext()
-        )
-        with context_encoder:
+        autocast_enabled = self.autocast and p.place.is_gpu_place()
+
+        def _autocast(stage_enabled: bool):
+            if not stage_enabled:
+                return contextlib.nullcontext()
+            return paddle.amp.auto_cast(
+                enable=autocast_enabled,
+                dtype=autocast_dtype,
+            )
+
+        with _autocast(self.autocast_encoder):
             x = self.encoder(transformed_batch, lead_times=lead_times)
-        with context_backbone:
+        with _autocast(self.autocast_backbone):
             x = self.backbone(
                 x,
                 lead_times=lead_times,
@@ -405,7 +405,7 @@ class Aurora(paddle.nn.Layer):
                 rollout_step=batch.metadata.rollout_step,
                 generator=generator,
             )
-        with context_decoder:
+        with _autocast(self.autocast_decoder):
             pred = self.decoder(x, batch, lead_times=lead_times, patch_res=patch_res)
         pred = dataclasses.replace(
             pred, static_vars={k: v[0, 0] for k, v in batch.static_vars.items()}

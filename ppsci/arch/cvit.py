@@ -12,17 +12,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import importlib
-
-try:
-    import einops
-except ModuleNotFoundError:
-    pass
 from typing import Callable
 from typing import Optional
 from typing import Sequence
 from typing import Tuple
 
+import einops
 import paddle
 from paddle import nn
 from paddle.nn import functional as F
@@ -643,10 +638,8 @@ class MultiHeadDotProductAttention(nn.Layer):
             self.qkv_features,
             bias_attr=use_bias,
         )
-        self.query_ln = (
-            nn.LayerNorm(self.qkv_features) if normalize_qk else nn.Identity()
-        )
-        self.key_ln = nn.LayerNorm(self.qkv_features) if normalize_qk else nn.Identity()
+        self.query_ln = nn.LayerNorm(self.head_dim) if normalize_qk else nn.Identity()
+        self.key_ln = nn.LayerNorm(self.head_dim) if normalize_qk else nn.Identity()
         self.linear_out = nn.Linear(
             self.qkv_features,
             self.out_features,
@@ -772,10 +765,6 @@ class CVit1D(base.Arch):
         layer_norm_eps: float = 1e-5,
         embedding_type: str = "grid",
     ):
-        if not importlib.util.find_spec("einops"):
-            raise ModuleNotFoundError(
-                "Please install `einops` by running 'pip install einops'."
-            )
         super().__init__()
         self.input_keys = input_keys
         self.output_keys = output_keys
@@ -850,7 +839,7 @@ class CVit1D(base.Arch):
         # process query coordinates
         if self.embedding_type == "grid":
             d2 = (coords - self.grid.unsqueeze(0)) ** 2
-            w = paddle.exp(-1e5 * d2) / paddle.exp(-1e5 * d2).sum(axis=1, keepdim=True)
+            w = F.softmax(-1e5 * d2, axis=1)
             coords = paddle.einsum("ic,pi->pc", self.latents, w)
             coords = self.fc(coords)
             coords = self.norm(coords)
@@ -877,7 +866,7 @@ class CVit1D(base.Arch):
 
     def forward(self, x_dict):
         if self._input_transform is not None:
-            x = self._input_transform(x_dict)
+            x_dict = self._input_transform(x_dict)
 
         x, coords = x_dict[self.input_keys[0]], x_dict[self.input_keys[1]]
         if coords.ndim >= 3:
@@ -1053,7 +1042,7 @@ class CVit(base.Arch):
         # process query coordinates
         if self.embedding_type == "grid":
             d2 = ((coords.unsqueeze(1) - self.grid.unsqueeze(0)) ** 2).sum(axis=2)
-            w = paddle.exp(-1e5 * d2) / paddle.exp(-1e5 * d2).sum(axis=1, keepdim=True)
+            w = F.softmax(-1e5 * d2, axis=1)
             coords = paddle.einsum("ic,pi->pc", self.latents, w)
             coords = self.fc(coords)
             coords = self.norm(coords)
@@ -1080,7 +1069,7 @@ class CVit(base.Arch):
 
     def forward(self, x_dict):
         if self._input_transform is not None:
-            x = self._input_transform(x_dict)
+            x_dict = self._input_transform(x_dict)
 
         x, coords = x_dict[self.input_keys[0]], x_dict[self.input_keys[1]]
         if coords.ndim >= 3:

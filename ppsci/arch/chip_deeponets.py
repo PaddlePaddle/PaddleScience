@@ -172,8 +172,6 @@ class ChipDeepONets(base.Arch):
             output_dim=num_features,
         )
         self.trunk_act = act_mod.get_activation(trunk_activation)
-        self.bc_act = act_mod.get_activation(BC_activation)
-        self.branch_act = act_mod.get_activation(branch_activation)
 
         self.use_bias = use_bias
         if use_bias:

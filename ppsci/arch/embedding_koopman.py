@@ -342,6 +342,9 @@ class CylinderEmbedding(base.Arch):
             xidx.append(np.arange(0, embed_size - i))
         self.xidx = paddle.to_tensor(np.concatenate(xidx), dtype="int64")
         self.yidx = paddle.to_tensor(np.concatenate(yidx), dtype="int64")
+        self.register_buffer(
+            "diag_idx", paddle.arange(embed_size, dtype="int64"), persistable=False
+        )
 
         mean = [0.0, 0.0, 0.0, 0.0] if mean is None else mean
         std = [1.0, 1.0, 1.0, 1.0] if std is None else std
@@ -498,12 +501,9 @@ class CylinderEmbedding(base.Arch):
         kMatrix[self.yidx, self.xidx] = kMatrixLT_data_t
 
         # Populate the diagonal
-        ind = np.diag_indices(kMatrix.shape[1])
-        ind = paddle.to_tensor(ind, dtype="int64")
-
         kMatrixDiag = self.k_diag_net(100 * visc)
         kMatrixDiag_t = kMatrixDiag.transpose([1, 0])
-        kMatrix[ind[0], ind[1]] = kMatrixDiag_t
+        kMatrix[self.diag_idx, self.diag_idx] = kMatrixDiag_t
         return kMatrix.transpose([2, 0, 1])
 
     def koopman_operation(self, embed_data: paddle.Tensor, k_matrix: paddle.Tensor):

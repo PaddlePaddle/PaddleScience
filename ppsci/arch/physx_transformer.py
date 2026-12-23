@@ -213,7 +213,7 @@ class Block(nn.Layer):
             embed_size, num_ctx, num_heads, attn_pdrop, resid_pdrop, scale
         )
         self.ln_2 = nn.LayerNorm(embed_size)
-        self.mlp = MLP(embed_size, 4 * embed_size, resid_pdrop)
+        self.mlp = MLP(embed_size, 4 * embed_size, drop=resid_pdrop)
 
     def forward(
         self,
@@ -345,7 +345,7 @@ class PhysformerGPT2(base.Arch):
             )
 
         while cur_len < max_length:
-            model_inputs = x[:, -1:]
+            model_inputs = x[:, -self.num_ctx :]
             outputs = self.forward_tensor(model_inputs)
             next_output = outputs[0][:, -1:]
             x = paddle.concat([x, next_output], axis=1)

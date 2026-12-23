@@ -14,7 +14,10 @@
 
 """Unit tests for MoFlow and GeoFNO sync-free forward paths and checkpointing."""
 
+import typing
 from types import SimpleNamespace
+from typing import Any
+from typing import Tuple
 
 import numpy as np
 import paddle
@@ -25,6 +28,7 @@ from ppsci.arch.geofno import FNO1d
 from ppsci.arch.model_list import ModelList
 from ppsci.arch.moflow_basic import ActNorm
 from ppsci.arch.moflow_basic import ActNorm2D
+from ppsci.arch.moflow_glow import GraphAffineCoupling
 from ppsci.arch.moflow_net import MoFlowNet
 from ppsci.arch.moflow_net import MoFlowProp
 from ppsci.arch.moflow_net import rescale_adj
@@ -275,3 +279,99 @@ def test_fno1d_forward_padding(device, padding):
     out = model({"input": x})["output"]
     assert out.shape == [2, 16, 1]
     assert np.all(np.isfinite(out.numpy()))
+
+
+@pytest.mark.parametrize("masked_row", [[0], [0, 2]])
+def test_graph_affine_coupling_logdet_matches_jacobian(device, masked_row):
+    """GraphAffineCoupling logdet matches numerical Jacobian slogdet and reverses cleanly."""
+    paddle.seed(23)
+    batch_size, n_node, in_dim = 2, 4, 3
+    layer = GraphAffineCoupling(
+        n_node=n_node,
+        in_dim=in_dim,
+        hidden_dim_dict={"gnn": [8], "linear": [8]},
+        masked_row=masked_row,
+        affine=True,
+    )
+    adj = paddle.abs(paddle.randn([batch_size, 4, n_node, n_node], dtype="float32"))
+    x = paddle.randn([batch_size, n_node, in_dim], dtype="float32")
+
+    # Warm up BatchNorm running stats, then switch to eval so each sample maps independently.
+    layer.train()
+    _ = layer(adj, x)
+    layer.eval()
+
+    with paddle.no_grad():
+        out, logdet = layer(adj, x)
+        x_rec = layer.reverse(adj, out)
+
+    assert out.shape == [batch_size, n_node, in_dim]
+    assert logdet.shape == [batch_size]
+    # Affine forward -> reverse round-trip in float32 divides by s and subtracts t (~1e-6 error).
+    np.testing.assert_allclose(x_rec.numpy(), x.numpy(), rtol=1e-5, atol=1e-5)
+
+    # Unchanged rows (mask == 1) must pass through identically.
+    mask_np = layer.mask.numpy().astype(bool)
+    np.testing.assert_allclose(
+        out.numpy()[:, mask_np], x.numpy()[:, mask_np], rtol=0.0, atol=0.0
+    )
+
+    # Central-difference Jacobian slogdet for every batch element.
+    dim = n_node * in_dim
+    eps = 1e-3
+    x_np = x.numpy()
+    with paddle.no_grad():
+        for b in range(batch_size):
+            adj_b = adj[b : b + 1]
+            jac = np.zeros((dim, dim), dtype=np.float64)
+            for j in range(dim):
+                x_plus = x_np[b : b + 1].copy().reshape(-1)
+                x_minus = x_np[b : b + 1].copy().reshape(-1)
+                x_plus[j] += eps
+                x_minus[j] -= eps
+                y_plus, _ = layer(
+                    adj_b,
+                    paddle.to_tensor(
+                        x_plus.reshape(1, n_node, in_dim), dtype="float32"
+                    ),
+                )
+                y_minus, _ = layer(
+                    adj_b,
+                    paddle.to_tensor(
+                        x_minus.reshape(1, n_node, in_dim), dtype="float32"
+                    ),
+                )
+                jac[:, j] = (
+                    y_plus.numpy().reshape(-1).astype(np.float64)
+                    - y_minus.numpy().reshape(-1).astype(np.float64)
+                ) / (2.0 * eps)
+            sign, expected_logdet = np.linalg.slogdet(jac)
+            assert sign > 0.0
+            # Central-difference Jacobian in float32 with eps=1e-3 has O(eps^2 + roundoff/eps) ~1e-3 error.
+            np.testing.assert_allclose(
+                float(logdet[b].numpy()), expected_logdet, rtol=1e-3, atol=1e-3
+            )
+
+    # Additive mode (affine=False) returns logdet=None and reverses cleanly.
+    add_layer = GraphAffineCoupling(
+        n_node=n_node,
+        in_dim=in_dim,
+        hidden_dim_dict={"gnn": [8], "linear": [8]},
+        masked_row=masked_row,
+        affine=False,
+    )
+    add_layer.eval()
+    with paddle.no_grad():
+        add_out, add_logdet = add_layer(adj, x)
+        add_rec = add_layer.reverse(adj, add_out)
+    assert add_logdet is None
+    # Additive forward -> reverse round-trip in float32 adds/subtracts t (~1e-6 error).
+    np.testing.assert_allclose(add_rec.numpy(), x.numpy(), rtol=1e-5, atol=1e-5)
+
+
+def test_moflow_net_init_type_hints():
+    """MoFlowNet.__init__ annotates hyper_params as Any instead of None."""
+    hints = typing.get_type_hints(MoFlowNet.__init__)
+    assert hints["hyper_params"] is Any
+    assert hints["input_keys"] == Tuple[str, ...]
+    assert hints["output_keys"] == Tuple[str, ...]

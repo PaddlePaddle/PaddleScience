@@ -117,7 +117,6 @@ class USCNN(base.Arch):
         y = self.pixel_shuffle(self.conv4(y))
 
         y = self.udfpad(y)
-        y = y[:, 0, :, :].reshape([y.shape[0], 1, y.shape[2], y.shape[3]])
         y = self.split_to_dict(y, self.output_keys)
         if self._output_transform is not None:
             y = self._output_transform(x, y)

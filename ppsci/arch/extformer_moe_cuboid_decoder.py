@@ -103,22 +103,20 @@ def compute_cuboid_cross_attention_mask(
     pad_w = (cuboid_hw[1] - W % cuboid_hw[1]) % cuboid_hw[1]
     mem_cuboid_size = ((T_mem + pad_t_mem) // n_temporal,) + cuboid_hw
     x_cuboid_size = ((T_x + pad_t_x) // n_temporal,) + cuboid_hw
-    if pad_t_mem > 0 or pad_h > 0 or pad_w > 0:
-        if padding_type == "ignore":
-            mem_mask = paddle.ones(shape=(1, T_mem, H, W, 1), dtype="bool")
-            mem_mask = F.pad(
-                mem_mask, [0, 0, 0, pad_w, 0, pad_h, pad_t_mem, 0], data_format="NDHWC"
-            )
+    if (pad_t_mem > 0 or pad_h > 0 or pad_w > 0) and padding_type == "ignore":
+        mem_mask = paddle.ones(shape=(1, T_mem, H, W, 1), dtype="float32")
+        mem_mask = F.pad(
+            mem_mask, [0, 0, 0, pad_w, 0, pad_h, pad_t_mem, 0], data_format="NDHWC"
+        ).astype("bool")
     else:
         mem_mask = paddle.ones(
             shape=(1, T_mem + pad_t_mem, H + pad_h, W + pad_w, 1), dtype="bool"
         )
-    if pad_t_x > 0 or pad_h > 0 or pad_w > 0:
-        if padding_type == "ignore":
-            x_mask = paddle.ones(shape=(1, T_x, H, W, 1), dtype="bool")
-            x_mask = F.pad(
-                x_mask, [0, 0, 0, pad_w, 0, pad_h, 0, pad_t_x], data_format="NDHWC"
-            )
+    if (pad_t_x > 0 or pad_h > 0 or pad_w > 0) and padding_type == "ignore":
+        x_mask = paddle.ones(shape=(1, T_x, H, W, 1), dtype="float32")
+        x_mask = F.pad(
+            x_mask, [0, 0, 0, pad_w, 0, pad_h, 0, pad_t_x], data_format="NDHWC"
+        ).astype("bool")
     else:
         x_mask = paddle.ones(
             shape=(1, T_x + pad_t_x, H + pad_h, W + pad_w, 1), dtype="bool"
@@ -498,10 +496,16 @@ class CuboidCrossAttentionLayer(nn.Layer):
             attn_score_l2l_l2g = paddle.concat(x=(attn_score, l2g_attn_score), axis=-1)
             if attn_mask.ndim == 5:
                 attn_mask_l2l_l2g = F.pad(
-                    attn_mask, [0, num_global], "constant", 1, data_format="NDHWC"
-                )
+                    attn_mask.astype("float32"),
+                    [0, num_global],
+                    "constant",
+                    1,
+                    data_format="NDHWC",
+                ).astype("bool")
             else:
-                attn_mask_l2l_l2g = F.pad(attn_mask, [0, num_global], "constant", 1)
+                attn_mask_l2l_l2g = F.pad(
+                    attn_mask.astype("float32"), [0, num_global], "constant", 1
+                ).astype("bool")
             v_l_g = paddle.concat(
                 x=(
                     v,
@@ -577,7 +581,7 @@ class StackCuboidCrossAttentionBlock(nn.Layer):
         attn_drop (float, optional): The attention dropout. Defaults to 0.0.
         proj_drop (float, optional): The projection dropout. Defaults to 0.0.
         ffn_drop (float, optional): The ratio of FFN dropout. Defaults to 0.0.
-        activation (str, optional): The activation. Defaults to "leaky".
+        activation (str, optional): The activation. Defaults to "leaky_relu".
         gated_ffn (bool, optional): Whether to use gate FFN. Defaults to False.
         norm_layer (str, optional): The normalization layer. Defaults to "layer_norm".
         use_inter_ffn (bool, optional): Whether to use inter FFN. Defaults to True.
@@ -610,7 +614,7 @@ class StackCuboidCrossAttentionBlock(nn.Layer):
         attn_drop: float = 0.0,
         proj_drop: float = 0.0,
         ffn_drop: float = 0.0,
-        activation: str = "leaky",
+        activation: str = "leaky_relu",
         gated_ffn: bool = False,
         norm_layer: str = "layer_norm",
         use_inter_ffn: bool = True,
@@ -638,9 +642,7 @@ class StackCuboidCrossAttentionBlock(nn.Layer):
             raise ValueError(
                 "Incorrect format.The lengths of block_cuboid_hw[0], block_shift_hw, and block_strategy must be greater than zero."
             )
-        if len(block_cuboid_hw) != len(block_shift_hw) and len(block_shift_hw) == len(
-            block_strategy
-        ):
+        if not (len(block_cuboid_hw) == len(block_shift_hw) == len(block_strategy)):
             raise ValueError(
                 "The lengths of block_cuboid_size, block_shift_size, and block_strategy must be equal."
             )
@@ -650,7 +652,7 @@ class StackCuboidCrossAttentionBlock(nn.Layer):
         self.use_inter_ffn = use_inter_ffn
         self.use_global_vector = use_global_vector
         if self.use_inter_ffn:
-            if moe_config["use_ffn_moe"]:
+            if moe_config is not None and moe_config.get("use_ffn_moe", False):
                 self.ffn_l = nn.LayerList(
                     sublayers=[
                         cuboid_encoder.MixtureFFN(
@@ -691,7 +693,7 @@ class StackCuboidCrossAttentionBlock(nn.Layer):
                     ]
                 )
         else:
-            if moe_config["use_ffn_moe"]:
+            if moe_config is not None and moe_config.get("use_ffn_moe", False):
                 self.ffn_l = nn.LayerList(
                     sublayers=[
                         cuboid_encoder.MixtureFFN(
@@ -730,7 +732,7 @@ class StackCuboidCrossAttentionBlock(nn.Layer):
                     ]
                 )
 
-        if moe_config["use_attn_moe"]:
+        if moe_config is not None and moe_config.get("use_attn_moe", False):
             self.attn_l = nn.LayerList(
                 sublayers=[
                     MixtureCrossAttention(
@@ -879,7 +881,7 @@ class Upsample3DLayer(nn.Layer):
         self.out_dim = out_dim
         self.temporal_upsample = temporal_upsample
         if temporal_upsample:
-            self.up = nn.Upsample(size=target_size, mode="nearest")
+            self.up = nn.Upsample(size=target_size, mode="nearest", data_format="NCDHW")
         else:
             self.up = nn.Upsample(size=(target_size[1], target_size[2]), mode="nearest")
         self.conv = nn.Conv2D(
@@ -910,7 +912,16 @@ class Upsample3DLayer(nn.Layer):
             B, T, H, W, C = x.shape
             if self.temporal_upsample:
                 x = x.transpose(perm=[0, 4, 1, 2, 3])
-                return self.conv(self.up(x)).transpose(perm=[0, 2, 3, 4, 1])
+                x = self.up(x)
+                T_out, H_out, W_out = self.target_size
+                x = x.transpose(perm=[0, 2, 1, 3, 4]).reshape(
+                    [B * T_out, C, H_out, W_out]
+                )
+                return (
+                    self.conv(x)
+                    .transpose(perm=[0, 2, 3, 1])
+                    .reshape([B, T_out, H_out, W_out, self.out_dim])
+                )
             else:
                 assert self.target_size[0] == T
                 x = x.reshape([B * T, H, W, C]).transpose(perm=[0, 3, 1, 2])
@@ -923,9 +934,18 @@ class Upsample3DLayer(nn.Layer):
         elif self.layout == "CTHW":
             B, C, T, H, W = x.shape
             if self.temporal_upsample:
-                return self.conv(self.up(x))
+                x = self.up(x)
+                T_out, H_out, W_out = self.target_size
+                x = x.transpose(perm=[0, 2, 1, 3, 4]).reshape(
+                    [B * T_out, C, H_out, W_out]
+                )
+                return (
+                    self.conv(x)
+                    .reshape([B, T_out, self.out_dim, H_out, W_out])
+                    .transpose(perm=[0, 2, 1, 3, 4])
+                )
             else:
-                assert self.output_size[0] == T
+                assert self.target_size[0] == T
                 x = x.transpose(perm=[0, 2, 1, 3, 4])
                 x = x.reshape([B * T, C, H, W])
                 return (
@@ -975,7 +995,7 @@ class CuboidTransformerDecoder(nn.Layer):
         attn_drop (float, optional): The ratio of attention dropout. Defaults to 0.0.
         proj_drop (float, optional): The ratio of projection dropout. Defaults to 0.0.
         ffn_drop (float, optional): The ratio of FFN dropout. Defaults to 0.0.
-        ffn_activation (str, optional): The activation layer of FFN. Defaults to "leaky".
+        ffn_activation (str, optional): The activation layer of FFN. Defaults to "leaky_relu".
         gated_ffn (bool, optional): Whether to use gate FFN. Defaults to False.
         norm_layer (str, optional): The normalization layer. Defaults to "layer_norm".
         use_inter_ffn (bool, optional): Whether to use inter FFN. Defaults to False.
@@ -1029,7 +1049,7 @@ class CuboidTransformerDecoder(nn.Layer):
         attn_drop: float = 0.0,
         proj_drop: float = 0.0,
         ffn_drop: float = 0.0,
-        ffn_activation: str = "leaky",
+        ffn_activation: str = "leaky_relu",
         gated_ffn: bool = False,
         norm_layer: str = "layer_norm",
         use_inter_ffn: bool = False,
@@ -1173,10 +1193,9 @@ class CuboidTransformerDecoder(nn.Layer):
             block_cross_n_temporal = []
             for idx, key in enumerate(block_cross_attn_patterns):
                 if key == "last_frame_dst":
-                    cuboid_hw = None
-                    shift_hw = None
-                    strategy = None
-                    n_temporal = None
+                    raise NotImplementedError(
+                        "Cross-attention pattern 'last_frame_dst' is not implemented."
+                    )
                 else:
                     func = cuboid_utils.CuboidCrossAttentionPatterns.get(key)
                     cuboid_hw, shift_hw, strategy, n_temporal = func(mem_shapes[idx])
@@ -1297,7 +1316,7 @@ class CuboidTransformerDecoder(nn.Layer):
         if self.num_blocks > 1:
             for m in self.upsample_layers:
                 m.reset_parameters()
-        if self.hierarchical_pos_embed:
+        if self.num_blocks > 1 and self.hierarchical_pos_embed:
             for m in self.hierarchical_pos_embed_l:
                 m.reset_parameters()
 

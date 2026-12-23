@@ -9,7 +9,7 @@ from ppsci.utils import initializer
 
 
 def round_to(dat, c):
-    return dat + (dat - dat % c) % c
+    return dat + (c - dat % c) % c
 
 
 class RMSNorm(nn.Layer):
@@ -121,13 +121,7 @@ def generalize_padding(x, pad_t, pad_h, pad_w, padding_type, t_pad_left=False):
     elif t_pad_left:
         return F.pad(x, [0, 0, 0, pad_w, 0, pad_h, pad_t, 0], data_format="NDHWC")
     else:
-        data_pad = F.pad(
-            x, [0, 0, pad_t, 0, pad_h, 0, pad_w, 0, 0, 0], data_format="NDHWC"
-        )
-        data_pad = paddle.concat(
-            [data_pad[:, pad_t:, ...], data_pad[:, :pad_t, ...]], axis=1
-        )
-        return data_pad
+        return F.pad(x, [0, 0, 0, pad_t, 0, pad_h, 0, pad_w, 0, 0], data_format="NDHWC")
 
 
 def generalize_unpadding(x, pad_t, pad_h, pad_w, padding_type):
@@ -180,7 +174,7 @@ def apply_initialization(
             m.bias = initializer.zeros_(m.bias)
     elif isinstance(m, nn.LayerNorm):
         if norm_mode in ("0",):
-            m.weight = initializer.zeros_(m.weight)
+            m.weight = initializer.ones_(m.weight)
             m.bias = initializer.zeros_(m.bias)
         else:
             raise NotImplementedError(f"{norm_mode} is invalid.")

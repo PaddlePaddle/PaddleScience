@@ -282,9 +282,10 @@ class RealVectorSHT(nn.Layer):
         dpct = paddle.to_tensor(dpct)
 
         # combine integration weights, normalization factor in to one:
-        l = paddle.arange(0, self.lmax)
-        norm_factor = 1.0 / l / (l + 1)
-        norm_factor[0] = 1.0
+        l = paddle.arange(0, self.lmax, dtype=dpct.dtype)
+        norm_factor = paddle.ones_like(l)
+        if self.lmax > 1:
+            norm_factor[1:] = 1.0 / l[1:] / (l[1:] + 1)
         weights = paddle.einsum("dmlk,k,l->dmlk", dpct, weights, norm_factor)
         # since the second component is imaginary, we need to take complex conjugation into account
         weights[1] = -1 * weights[1]

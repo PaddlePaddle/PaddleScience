@@ -32,6 +32,8 @@
 Code below is heavily based on [torch-harmonics](https://github.com/NVIDIA/torch-harmonics/blob/main/torch_harmonics/legendre.py)
 """
 
+import math
+
 import numpy as np
 
 
@@ -40,7 +42,7 @@ def clm(l, m):
     Defines the normalization factor to orthonormalize the Spherical Harmonics
     """
     return np.sqrt((2 * l + 1) / 4 / np.pi) * np.sqrt(
-        np.math.factorial(l - m) / np.math.factorial(l + m)
+        math.factorial(l - m) / math.factorial(l + m)
     )
 
 

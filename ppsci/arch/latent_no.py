@@ -409,12 +409,14 @@ class LatentNO_time(base.Arch):
         """
         x = inputs[self.input_keys[0]]
         y1 = inputs[self.input_keys[1]]
-        y2_gt = inputs.get(self.input_keys[2], None)  # optional ground truth
+        y2_gt = (
+            inputs.get(self.input_keys[2], None) if len(self.input_keys) > 2 else None
+        )  # optional ground truth
 
         # simple single-step (original behaviour)
         if not getattr(self, "time_unroll", False):
             r = self._single_step_predict(x, y1)
-            return {"y2": r}
+            return {self.output_keys[0]: r}
 
         # time-unroll (autoregressive) mode
         if self.T is None or self.step is None:
@@ -444,8 +446,7 @@ class LatentNO_time(base.Arch):
                 next_input_part = y2_gt[..., t : t + self.step]
             else:
                 # use prediction as next input; make sure to block gradient so predictions don't backprop through time
-                pred_step.stop_gradient = True
-                next_input_part = pred_step
+                next_input_part = pred_step.detach()
 
             # update current_y: keep trunk part, drop earliest step slot(s), append the next part
             left = current_y[..., : self.trunk_split]

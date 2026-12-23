@@ -146,7 +146,6 @@ class Evolution_Network(nn.Layer):
         self.n_channels = n_channels
         self.n_classes = n_classes
         self.bilinear = bilinear
-        base_c = base_c
         self.inc = DoubleConv(n_channels, base_c)
         self.down1 = Down(base_c * 1, base_c * 2)
         self.down2 = Down(base_c * 2, base_c * 4)
@@ -315,7 +314,6 @@ class OutConv(nn.Layer):
 class Generative_Encoder(nn.Layer):
     def __init__(self, n_channels, base_c=64):
         super().__init__()
-        base_c = base_c
         self.inc = DoubleConv(n_channels, base_c, kernel=3)
         self.down1 = Down(base_c * 1, base_c * 2, 3)
         self.down2 = Down(base_c * 2, base_c * 4, 3)
@@ -536,104 +534,105 @@ def warp(input, flow, grid, mode="bilinear", padding_mode="zeros"):
     vgrid[:, 1, :, :] = 2.0 * vgrid[:, 1, :, :].clone() / max(H - 1, 1) - 1.0
     vgrid = vgrid.transpose(perm=[0, 2, 3, 1])
     output = nn.functional.grid_sample(
-        x=input.cpu(),
-        grid=vgrid.cpu(),
+        x=input,
+        grid=vgrid,
         padding_mode=padding_mode,
         mode=mode,
         align_corners=True,
     )
-    return output.cuda()
+    return output
 
 
-def l2normalize(v, eps=1e-12):
-    return v / (v.norm() + eps)
-
-
-class spectral_norm(nn.Layer):
-    def __init__(self, module, name="weight", power_iterations=1):
-        super().__init__()
-        self.module = module
-        self.name = name
-        self.power_iterations = power_iterations
-        if not self._made_params():
-            self._make_params()
-
-    def _update_u_v(self):
-        u = getattr(self.module, self.name + "_u")
-        v = getattr(self.module, self.name + "_v")
-        w = getattr(self.module, self.name + "_bar")
-        height = w.detach().shape[0]
-        for _ in range(self.power_iterations):
-            v = l2normalize(
-                paddle.mv(
-                    x=paddle.t(input=w.reshape((height, -1)).detach()), vec=u.detach()
-                )
-            )
-            u = l2normalize(
-                paddle.mv(x=w.reshape((height, -1)).detach(), vec=v.detach())
-            )
-        sigma = u.dot(y=w.reshape((height, -1)).mv(vec=v))
-        setattr(self.module, self.name, w / sigma.expand_as(y=w))
-
-    def _made_params(self):
-        try:
-            _ = getattr(self.module, self.name + "_u")
-            _ = getattr(self.module, self.name + "_v")
-            _ = getattr(self.module, self.name + "_bar")
-            return True
-        except AttributeError:
-            return False
-
-    def _make_params(self):
-        w = getattr(self.module, self.name)
-        height = w.detach().shape[0]
-        width = w.reshape((height, -1)).detach().shape[1]
-
-        tmp_w = paddle.normal(shape=[height])
-        out_0 = paddle.create_parameter(
-            shape=tmp_w.shape,
-            dtype=tmp_w.numpy().dtype,
-            default_initializer=nn.initializer.Assign(tmp_w),
-        )
-        out_0.stop_gradient = True
-        u = out_0
-
-        tmp_w = paddle.normal(shape=[width])
-        out_1 = paddle.create_parameter(
-            shape=tmp_w.shape,
-            dtype=tmp_w.numpy().dtype,
-            default_initializer=nn.initializer.Assign(tmp_w),
-        )
-        out_1.stop_gradient = True
-        v = out_1
-        u = l2normalize(u)
-        v = l2normalize(v)
-        tmp_w = w.detach()
-        out_2 = paddle.create_parameter(
-            shape=tmp_w.shape,
-            dtype=tmp_w.numpy().dtype,
-            default_initializer=nn.initializer.Assign(tmp_w),
-        )
-        out_2.stop_gradient = False
-        w_bar = out_2
-        del self.module._parameters[self.name]
-
-        u = create_param(u)
-        v = create_param(v)
-        self.module.add_parameter(name=self.name + "_u", parameter=u)
-        self.module.add_parameter(name=self.name + "_v", parameter=v)
-        self.module.add_parameter(name=self.name + "_bar", parameter=w_bar)
-
-    def forward(self, *args):
-        self._update_u_v()
-        return self.module.forward(*args)
-
-
-def create_param(x):
-    param = paddle.create_parameter(
-        shape=x.shape,
-        dtype=x.dtype,
-        default_initializer=nn.initializer.Assign(x),
-    )
-    param.stop_gradient = x.stop_gradient
-    return param
+# Unused broken dead code superseded by nn.utils.spectral_norm.
+# def l2normalize(v, eps=1e-12):
+#     return v / (v.norm() + eps)
+#
+#
+# class spectral_norm(nn.Layer):
+#     def __init__(self, module, name="weight", power_iterations=1):
+#         super().__init__()
+#         self.module = module
+#         self.name = name
+#         self.power_iterations = power_iterations
+#         if not self._made_params():
+#             self._make_params()
+#
+#     def _update_u_v(self):
+#         u = getattr(self.module, self.name + "_u")
+#         v = getattr(self.module, self.name + "_v")
+#         w = getattr(self.module, self.name + "_bar")
+#         height = w.detach().shape[0]
+#         for _ in range(self.power_iterations):
+#             v = l2normalize(
+#                 paddle.mv(
+#                     x=paddle.t(input=w.reshape((height, -1)).detach()), vec=u.detach()
+#                 )
+#             )
+#             u = l2normalize(
+#                 paddle.mv(x=w.reshape((height, -1)).detach(), vec=v.detach())
+#             )
+#         sigma = u.dot(y=w.reshape((height, -1)).mv(vec=v))
+#         setattr(self.module, self.name, w / sigma.expand_as(y=w))
+#
+#     def _made_params(self):
+#         try:
+#             _ = getattr(self.module, self.name + "_u")
+#             _ = getattr(self.module, self.name + "_v")
+#             _ = getattr(self.module, self.name + "_bar")
+#             return True
+#         except AttributeError:
+#             return False
+#
+#     def _make_params(self):
+#         w = getattr(self.module, self.name)
+#         height = w.detach().shape[0]
+#         width = w.reshape((height, -1)).detach().shape[1]
+#
+#         tmp_w = paddle.normal(shape=[height])
+#         out_0 = paddle.create_parameter(
+#             shape=tmp_w.shape,
+#             dtype=tmp_w.numpy().dtype,
+#             default_initializer=nn.initializer.Assign(tmp_w),
+#         )
+#         out_0.stop_gradient = True
+#         u = out_0
+#
+#         tmp_w = paddle.normal(shape=[width])
+#         out_1 = paddle.create_parameter(
+#             shape=tmp_w.shape,
+#             dtype=tmp_w.numpy().dtype,
+#             default_initializer=nn.initializer.Assign(tmp_w),
+#         )
+#         out_1.stop_gradient = True
+#         v = out_1
+#         u = l2normalize(u)
+#         v = l2normalize(v)
+#         tmp_w = w.detach()
+#         out_2 = paddle.create_parameter(
+#             shape=tmp_w.shape,
+#             dtype=tmp_w.numpy().dtype,
+#             default_initializer=nn.initializer.Assign(tmp_w),
+#         )
+#         out_2.stop_gradient = False
+#         w_bar = out_2
+#         del self.module._parameters[self.name]
+#
+#         u = create_param(u)
+#         v = create_param(v)
+#         self.module.add_parameter(name=self.name + "_u", parameter=u)
+#         self.module.add_parameter(name=self.name + "_v", parameter=v)
+#         self.module.add_parameter(name=self.name + "_bar", parameter=w_bar)
+#
+#     def forward(self, *args):
+#         self._update_u_v()
+#         return self.module.forward(*args)
+#
+#
+# def create_param(x):
+#     param = paddle.create_parameter(
+#         shape=x.shape,
+#         dtype=x.dtype,
+#         default_initializer=nn.initializer.Assign(x),
+#     )
+#     param.stop_gradient = x.stop_gradient
+#     return param

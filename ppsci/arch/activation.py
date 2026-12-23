@@ -123,19 +123,19 @@ class Siren(nn.Layer):
 
 
 act_func_dict = {
-    "elu": nn.ELU(),
-    "relu": nn.ReLU(),
-    "selu": nn.SELU(),
-    "gelu": nn.GELU(),
-    "leaky_relu": nn.LeakyReLU(),
-    "sigmoid": nn.Sigmoid(),
-    "silu": nn.Silu(),
-    "sin": Sin(),
-    "cos": Cos(),
+    "elu": nn.ELU,
+    "relu": nn.ReLU,
+    "selu": nn.SELU,
+    "gelu": nn.GELU,
+    "leaky_relu": nn.LeakyReLU,
+    "sigmoid": nn.Sigmoid,
+    "silu": nn.Silu,
+    "sin": Sin,
+    "cos": Cos,
     "swish": Swish,
-    "tanh": nn.Tanh(),
-    "identity": nn.Identity(),
-    "siren": Siren(),
+    "tanh": nn.Tanh,
+    "identity": nn.Identity,
+    "siren": Siren,
     "stan": Stan,
 }
 
@@ -153,7 +153,7 @@ def get_activation(act_name: str) -> Callable:
         raise ValueError(f"act_name({act_name}) not found in act_func_dict")
 
     act_layer = act_func_dict[act_name.lower()]
-    if isinstance(act_layer, type) and act_name != "stan":
+    if isinstance(act_layer, type) and act_name.lower() != "stan":
         # Is a activation class but not a instance of it, instantiate manually(except for 'Stan')
         return act_layer()
 

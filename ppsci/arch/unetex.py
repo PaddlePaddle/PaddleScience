@@ -32,10 +32,10 @@ def create_layer(
     convolution=nn.Conv2D,
 ):
     if kernel_size % 2 == 0:
-        raise ValueError("kernel_size should even number")
+        raise ValueError("kernel_size should be an odd number")
     conv = convolution(in_channel, out_channel, kernel_size, padding=kernel_size // 2)
     if weight_norm:
-        conv = nn.util.weight_norm(conv)
+        conv = nn.utils.weight_norm(conv)
     layer = []
     layer.append(conv)
     if activation is not None:

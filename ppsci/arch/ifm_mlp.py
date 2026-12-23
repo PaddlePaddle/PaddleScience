@@ -301,14 +301,13 @@ class GaussianEncoding(nn.Layer):
         self.sigma = sigma
         self.n_num_features = n_num_features
         self.size = (d_out, n_num_features)
-        self.B = paddle.randn(self.size) * sigma
+        self.register_buffer("B", paddle.randn(self.size) * sigma, persistable=True)
 
     def forward(self, x: paddle.Tensor) -> paddle.Tensor:
         """
         x: (n_batch, n_features)
         returns: (n_batch, n_features * 2 * d_out)
         """
-        self.B = self.B.to(x.place)
         xp = 2 * np.pi * x @ self.B.T
         return paddle.concat((paddle.cos(xp), paddle.sin(xp)), axis=-1)
 
@@ -480,14 +479,18 @@ class SIM_encoding(nn.Layer):
         self.d_out = d_out
         self.sigma = sigma
         self.n_num_features = n_num_features
-        self.coeffs = 2 * np.pi * sigma ** (paddle.arange(d_out) / d_out)
+        self.register_buffer(
+            "coeffs",
+            2 * np.pi * sigma ** (paddle.arange(d_out) / d_out),
+            persistable=False,
+        )
 
     def forward(self, x: paddle.Tensor) -> paddle.Tensor:
         """
         x: (n_batch, n_features)
         returns: (n_batch, n_features * 2 * d_out)
         """
-        xp = self.coeffs.to(x.device) * paddle.unsqueeze(x, -1)
+        xp = self.coeffs * paddle.unsqueeze(x, -1)
         xp_cat = paddle.concat((paddle.cos(xp), paddle.sin(xp)), axis=-1)
         return xp_cat.flatten(-2, -1)
 

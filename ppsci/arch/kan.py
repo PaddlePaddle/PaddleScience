@@ -183,11 +183,9 @@ class KANLinear(paddle.nn.Layer):
         assert tuple(y.shape) == (x.shape[0], self.in_features, self.out_features)
 
         A = self.b_splines(x).transpose(
-            perm=dim2perm(self.b_splines(x).ndim, 0, 1)
+            perm=[1, 0, 2]
         )  # [in_features, batch_size, grid_size + spline_order]
-        B = y.transpose(
-            perm=dim2perm(y.ndim, 0, 1)
-        )  # [in_features, batch_size, out_features]
+        B = y.transpose(perm=[1, 0, 2])  # [in_features, batch_size, out_features]
         solution = paddle.linalg.lstsq(x=A, y=B)[
             0
         ]  # [in_features, grid_size + spline_order, out_features]
@@ -248,7 +246,7 @@ class KANLinear(paddle.nn.Layer):
         )  # [batch, in, out]
 
         # sort each channel individually to collect data distribution
-        x_sorted = (paddle.sort(x=x, axis=0), paddle.argsort(x=x, axis=0))[0]
+        x_sorted = paddle.sort(x=x, axis=0)
         grid_adaptive = x_sorted[
             paddle.linspace(
                 start=0, stop=batch - 1, num=self.grid_size + 1, dtype="int64"
@@ -489,7 +487,7 @@ class KAN_Laplace(paddle.nn.Layer):
             x=exp_neg * self.laplace_coeffs[0:1, :, :, :grid_size], axis=(-2, -1)
         )
         y += paddle.sum(
-            x=exp_pos * self.laplace_coeffs[0:1, :, :, :grid_size], axis=(-2, -1)
+            x=exp_pos * self.laplace_coeffs[1:2, :, :, :grid_size], axis=(-2, -1)
         )
         if self.addbias:
             y += self.bias
@@ -760,6 +758,9 @@ class PiraKanNet(base.Arch):
                 cur_size, fourier["dim"], fourier["scale"]
             )
             cur_size = fourier["dim"]
+        else:
+            self.linear_emb = nn.Linear(cur_size, hidden_size[0])
+            cur_size = hidden_size[0]
 
         self.embed_u = nn.Sequential(
             (
@@ -854,6 +855,8 @@ class PiraKanNet(base.Arch):
 
         if self.fourier:
             y = self.fourier_emb(y)
+        else:
+            y = self.linear_emb(y)
 
         y = self.forward_tensor(y)
         y = self.split_to_dict(y, self.output_keys, axis=-1)

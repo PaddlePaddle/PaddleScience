@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import csv
 import json
 import os
 import pickle
@@ -8,6 +9,7 @@ from typing import Callable
 from typing import Dict
 from typing import List
 from typing import Optional
+from typing import Sequence
 from typing import Tuple
 from typing import Union
 from warnings import warn
@@ -109,7 +111,7 @@ except NameError:
     pass  # not running this example
 
 
-def reset_featurization_parameters(logger: logging.Logger = None) -> None:
+def reset_featurization_parameters(logger: Optional[logging.Logger] = None) -> None:
     """Function resets feature parameter values to defaults by replacing the parameters instance.
 
     Args:
@@ -220,11 +222,11 @@ def is_reaction(is_mol: bool = True) -> bool:
     return False
 
 
-def reaction_mode() -> str:
+def reaction_mode() -> Optional[str]:
     """Returns the reaction mode.
 
     Returns:
-        str: The reaction mode.
+        Optional[str]: The reaction mode.
     """
     return PARAMS.REACTION_MODE
 
@@ -304,7 +306,7 @@ def onek_encoding_unk(value: int, choices: List[int]) -> List[int]:
 
 
 def atom_features(
-    atom: Chem.rdchem.Atom, functional_groups: List[int] = None
+    atom: Chem.rdchem.Atom, functional_groups: Optional[List[int]] = None
 ) -> List[Union[bool, int, float]]:
     """Builds a feature vector for an atom.
 
@@ -450,8 +452,8 @@ class MolGraph:
     def __init__(
         self,
         mol: Union[str, Chem.Mol, Tuple[Chem.Mol, Chem.Mol]],
-        atom_features_extra: np.ndarray = None,
-        bond_features_extra: np.ndarray = None,
+        atom_features_extra: Optional[np.ndarray] = None,
+        bond_features_extra: Optional[np.ndarray] = None,
         overwrite_default_atom_features: bool = False,
         overwrite_default_bond_features: bool = False,
     ):
@@ -792,7 +794,7 @@ class BatchMolGraph:
             self.b_scope,
         )
 
-    def get_b2b(self) -> paddle.int64:
+    def get_b2b(self) -> paddle.Tensor:
         """Computes (if necessary) and returns a mapping from each bond index to all the incoming bond indices.
 
         Returns:
@@ -807,7 +809,7 @@ class BatchMolGraph:
             self.b2b = b2b * revmask
         return self.b2b
 
-    def get_a2a(self) -> paddle.int64:
+    def get_a2a(self) -> paddle.Tensor:
         """Computes (if necessary) and returns a mapping from each atom index to all neighboring atom indices.
 
         Returns:
@@ -820,8 +822,8 @@ class BatchMolGraph:
 
 def mol2graph(
     mols: Union[List[str], List[Chem.Mol], List[Tuple[Chem.Mol, Chem.Mol]]],
-    atom_features_batch: List[np.array] = (None,),
-    bond_features_batch: List[np.array] = (None,),
+    atom_features_batch: Sequence[Optional[np.ndarray]] = (None,),
+    bond_features_batch: Sequence[Optional[np.ndarray]] = (None,),
     overwrite_default_atom_features: bool = False,
     overwrite_default_bond_features: bool = False,
 ) -> BatchMolGraph:
@@ -829,8 +831,8 @@ def mol2graph(
 
     Args:
         mols (Union[List[str], List[Chem.Mol], List[Tuple[Chem.Mol, Chem.Mol]]]): A list of SMILES or a list of RDKit molecules.
-        atom_features_batch (List[np.array], optional): A list of 2D numpy array containing additional atom features to featurize the molecule. Defaults to (None,).
-        bond_features_batch (List[np.array], optional): A list of 2D numpy array containing additional bond features to featurize the molecule. Defaults to (None,).
+        atom_features_batch (Sequence[Optional[np.ndarray]], optional): A list of 2D numpy array containing additional atom features to featurize the molecule. Defaults to (None,).
+        bond_features_batch (Sequence[Optional[np.ndarray]], optional): A list of 2D numpy array containing additional bond features to featurize the molecule. Defaults to (None,).
         overwrite_default_atom_features (bool, optional): Boolean to overwrite default atom descriptors by atom_descriptors instead of concatenating. Defaults to False.
         overwrite_default_bond_features (bool, optional): Boolean to overwrite default bond descriptors by bond_descriptors instead of concatenating. Defaults to False.
 
@@ -992,108 +994,6 @@ def initialize_weights(model: paddle.nn.Layer) -> None:
         else:
             init_XavierNormal = paddle.nn.initializer.XavierNormal()
             init_XavierNormal(param)
-
-
-class NoamLR(paddle.optimizer.lr.LRScheduler):
-    """
-    Noam learning rate scheduler with piecewise linear increase and exponential decay.
-
-    The learning rate increases linearly from init_lr to max_lr over the course of
-    the first warmup_steps (where :code:`warmup_steps = warmup_epochs * steps_per_epoch`).
-    Then the learning rate decreases exponentially from :code:`max_lr` to :code:`final_lr` over the
-    course of the remaining :code:`total_steps - warmup_steps` (where :code:`total_steps =
-    total_epochs * steps_per_epoch`). This is roughly based on the learning rate
-    schedule from `Attention is All You Need <https://arxiv.org/abs/1706.03762>`_, section 5.3.
-    """
-
-    def __init__(
-        self,
-        optimizer: paddle.optimizer.Optimizer,
-        warmup_epochs: List[Union[float, int]],
-        total_epochs: List[int],
-        steps_per_epoch: int,
-        init_lr: List[float],
-        max_lr: List[float],
-        final_lr: List[float],
-    ):
-        """Initialize Noam learning rate scheduler.
-
-        The learning rate increases linearly from init_lr to max_lr over the course of
-        the first warmup_steps (where warmup_steps = warmup_epochs * steps_per_epoch).
-        Then the learning rate decreases exponentially from max_lr to final_lr over the
-        course of the remaining total_steps - warmup_steps (where total_steps =
-        total_epochs * steps_per_epoch). This is roughly based on the learning rate
-        schedule from Attention is All You Need, section 5.3.
-
-        Args:
-            optimizer (paddle.optimizer.Optimizer): A optimizer.
-            warmup_epochs (List[Union[float, int]]): The number of epochs during which to linearly increase the learning rate.
-            total_epochs (List[int]): The total number of epochs.
-            steps_per_epoch (int): The number of steps (batches) per epoch.
-            init_lr (List[float]): The initial learning rate.
-            max_lr (List[float]): The maximum learning rate (achieved after warmup_epochs).
-            final_lr (List[float]): The final learning rate (achieved after total_epochs).
-        """
-        if (
-            not len(optimizer._param_groups)
-            == len(warmup_epochs)
-            == len(total_epochs)
-            == len(init_lr)
-            == len(max_lr)
-            == len(final_lr)
-        ):
-            raise ValueError(
-                f"Number of param groups must match the number of epochs and learning rates! got: len(optimizer.param_groups)= {len(optimizer._param_groups)}, len(warmup_epochs)= {len(warmup_epochs)}, len(total_epochs)= {len(total_epochs)}, len(init_lr)= {len(init_lr)}, len(max_lr)= {len(max_lr)}, len(final_lr)= {len(final_lr)}"
-            )
-        self.num_lrs = len(optimizer._param_groups)
-        self.optimizer = optimizer
-        self.warmup_epochs = np.array(warmup_epochs)
-        self.total_epochs = np.array(total_epochs)
-        self.steps_per_epoch = steps_per_epoch
-        self.init_lr = np.array(init_lr)
-        self.max_lr = np.array(max_lr)
-        self.final_lr = np.array(final_lr)
-        self.current_step = 0
-        self.lr = init_lr
-        self.warmup_steps = (self.warmup_epochs * self.steps_per_epoch).astype(int)
-        self.total_steps = self.total_epochs * self.steps_per_epoch
-        self.linear_increment = (self.max_lr - self.init_lr) / self.warmup_steps
-        self.exponential_gamma = (self.final_lr / self.max_lr) ** (
-            1 / (self.total_steps - self.warmup_steps)
-        )
-        super(NoamLR, self).__init__(optimizer.get_lr())
-
-    def get_lr(self) -> List[float]:
-        """Gets a list of the current learning rates.
-
-        Returns:
-            List[float]: A list of the current learning rates.
-        """
-        return list(self.lr)
-
-    def step(self, current_step: int = None):
-        """Updates the learning rate by taking a step.
-
-        Args:
-            current_step (int, optional): Optionally specify what step to set the learning rate to.
-                If None, current_step = self.current_step + 1. Defaults to None.
-        """
-        if current_step is not None:
-            self.current_step = current_step
-        else:
-            self.current_step += 1
-        for i in range(self.num_lrs):
-            if self.current_step <= self.warmup_steps[i]:
-                self.lr[i] = (
-                    self.init_lr[i] + self.current_step * self.linear_increment[i]
-                )
-            elif self.current_step <= self.total_steps[i]:
-                self.lr[i] = self.max_lr[i] * self.exponential_gamma[i] ** (
-                    self.current_step - self.warmup_steps[i]
-                )
-            else:
-                self.lr[i] = self.final_lr[i]
-            self.optimizer._param_groups[i]["learning_rate"] = self.lr[i]
 
 
 def activate_dropout(module: paddle.nn.Layer, dropout_prob: float):
@@ -1336,9 +1236,23 @@ def set_cache_mol(cache_mol: bool) -> None:
     CACHE_MOL = cache_mol
 
 
+def get_header(path: str) -> List[str]:
+    """Returns the header of a data CSV file.
+
+    Args:
+        path (str): Path to a CSV file.
+
+    Returns:
+        List[str]: A list of strings containing the strings in the comma-separated header.
+    """
+    with open(path) as f:
+        header = next(csv.reader(f))
+    return header
+
+
 def preprocess_smiles_columns(
     path: str,
-    smiles_columns: Union[str, List[str]] = None,
+    smiles_columns: Optional[Union[str, List[str]]] = None,
     number_of_molecules: int = 1,
 ) -> List[str]:
     """Preprocesses the smiles_columns variable to ensure that it is a list of column headings.
@@ -1355,16 +1269,16 @@ def preprocess_smiles_columns(
         List[str]: The preprocessed version of smiles_columns which is guaranteed to be a list.
     """
     if smiles_columns is None:
-        if os.path.isfile(path):
-            columns = None  # get_header(path)
+        if path is not None and os.path.isfile(path):
+            columns = get_header(path)
             smiles_columns = columns[:number_of_molecules]
         else:
             smiles_columns = [None] * number_of_molecules
     else:
         if not isinstance(smiles_columns, list):
             smiles_columns = [smiles_columns]
-        if os.path.isfile(path):
-            columns = None  # get_header(path)
+        if path is not None and os.path.isfile(path):
+            columns = get_header(path)
             if len(smiles_columns) != number_of_molecules:
                 raise ValueError(
                     "Length of smiles_columns must match number_of_molecules."
@@ -1488,18 +1402,29 @@ class CommonArgs(Tap):
         self._atom_descriptors_size = 0
 
     @property
-    def device(self) -> (paddle.CPUPlace, paddle.CUDAPlace, str):
-        """The :code:`paddle.Place` on which to load and process data and models."""
+    def device(self) -> str:
+        """The device string on which to load and process data and models."""
         if not self.cuda:
-            # return paddle.CPUPlace()
             return "cpu"
-        # return paddle.CUDAPlace(self.gpu)
-        return "gpu:0"
+        if self.gpu is not None:
+            return f"gpu:{self.gpu}"
+        current_device = paddle.get_device()
+        return current_device if current_device.startswith("gpu") else "gpu:0"
 
     @device.setter
-    def device(self, device: (paddle.CPUPlace, paddle.CUDAPlace, str)) -> None:
-        self.cuda = device != "cpu"
-        self.gpu = 0
+    def device(self, device: Union[paddle.CPUPlace, paddle.CUDAPlace, str]) -> None:
+        if device == "cpu" or isinstance(device, paddle.CPUPlace):
+            self.cuda = False
+            self.gpu = None
+        elif isinstance(device, paddle.CUDAPlace):
+            self.cuda = True
+            self.gpu = device.get_device_id()
+        elif isinstance(device, str) and (device == "gpu" or device.startswith("gpu:")):
+            gpu = int(device.split(":", 1)[1]) if ":" in device else None
+            self.cuda = True
+            self.gpu = gpu
+        else:
+            raise ValueError(f"Unsupported device: {device}")
 
     @property
     def cuda(self) -> bool:

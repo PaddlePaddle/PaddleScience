@@ -220,7 +220,7 @@ class Perceiver3DEncoder(paddle.nn.Layer):
                 x_surf = paddle.cat((x_surf, x_static), axis=2)
                 surf_vars = surf_vars + static_vars
                 if self.atmos_static_vars:
-                    atmos_vars = atmos_vars + static_vars
+                    atmos_vars += tuple(f"static_{v}" for v in static_vars)
                     x_atmos = paddle.cat(
                         (
                             x_atmos,

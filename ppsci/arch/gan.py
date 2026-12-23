@@ -347,7 +347,7 @@ class Discriminator(base.Arch):
             )
 
         layers_list.append(
-            FCBlock(self.fc_channel, self.acts[4], mean=0.0, std=0.04, value=0.1)
+            FCBlock(self.fc_channel, self.acts[-1], mean=0.0, std=0.04, value=0.1)
         )
         self.layers = nn.LayerList(layers_list)
 

@@ -655,7 +655,16 @@ class PrecipNet(base.Arch):
         self.act = nn.ReLU()
         self.apply(self._init_weights)
         self.wind_model = wind_model
-        self.wind_model.eval()
+        for param in self.wind_model.parameters():
+            param.stop_gradient = True
+        for layer in self.wind_model.sublayers(include_self=True):
+            layer.training = False
+
+    def train(self, mode: bool = True):
+        super().train(mode)
+        for layer in self.wind_model.sublayers(include_self=True):
+            layer.training = False
+        return self
 
     def _init_weights(self, m):
         if isinstance(m, nn.Linear):

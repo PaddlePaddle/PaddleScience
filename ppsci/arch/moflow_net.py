@@ -16,6 +16,7 @@
 from __future__ import annotations
 
 import math
+from typing import Any
 from typing import Dict
 from typing import Tuple
 
@@ -106,14 +107,14 @@ class MoFlowNet(base.Arch):
     Args:
         input_keys (Tuple[str, ...]): Name of input keys, such as ("nodes","edges",).
         output_keys (Tuple[str, ...]): Name of output keys, such as ("output","sum_log_det").
-        hyper_params (object): More parameters derived from hyper_params for easy use.
+        hyper_params (Any): More parameters derived from hyper_params for easy use.
     """
 
     def __init__(
         self,
         input_keys: Tuple[str, ...],
         output_keys: Tuple[str, ...],
-        hyper_params: None,
+        hyper_params: Any,
     ):
         super(MoFlowNet, self).__init__()
         self.input_keys = input_keys

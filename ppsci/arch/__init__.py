@@ -43,6 +43,8 @@ from ppsci.arch.gan import Generator  # isort:skip
 from ppsci.arch.geofno import FNO1d  # isort:skip
 from ppsci.arch.graphcast import GraphCastNet  # isort:skip
 from ppsci.arch.he_deeponets import HEDeepONets  # isort:skip
+from ppsci.arch.kan import KAN  # isort:skip
+from ppsci.arch.kan import PiraKanNet  # isort:skip
 from ppsci.arch.latent_no import LatentNO, LatentNO_time  # isort:skip
 from ppsci.arch.lno import LNO  # isort:skip
 from ppsci.arch.mlp import MLP  # isort:skip
@@ -55,7 +57,8 @@ from ppsci.arch.phylstm import DeepPhyLSTM  # isort:skip
 from ppsci.arch.physx_transformer import PhysformerGPT2  # isort:skip
 from ppsci.arch.sfnonet import SFNONet  # isort:skip
 from ppsci.arch.spinn import SPINN  # isort:skip
-from ppsci.arch.tfnonet import TFNO1dNet, TFNO2dNet, TFNO3dNet  # isort:skip
+from ppsci.arch.tfnonet import FNONet, TFNO1dNet, TFNO2dNet, TFNO3dNet  # isort:skip
+from ppsci.arch.tgcn import TGCN  # isort:skip
 from ppsci.arch.transformer import Transformer  # isort:skip
 from ppsci.arch.unetex import UNetEx  # isort:skip
 from ppsci.arch.unonet import UNONet  # isort:skip
@@ -118,9 +121,11 @@ __all__ = [
     "Epnn",
     "ExtFormerMoECuboid",
     "FNO1d",
+    "FNONet",
     "Generator",
     "GraphCastNet",
     "HEDeepONets",
+    "KAN",
     "LorenzEmbedding",
     "LatentNO",
     "LatentNO_time",
@@ -131,6 +136,7 @@ __all__ = [
     "NowcastNet",
     "PhyCRNet",
     "PhysformerGPT2",
+    "PiraKanNet",
     "PirateNet",
     "PrecipNet",
     "RosslerEmbedding",
@@ -140,6 +146,7 @@ __all__ = [
     "TFNO1dNet",
     "TFNO2dNet",
     "TFNO3dNet",
+    "TGCN",
     "Transformer",
     "UNetEx",
     "UNONet",

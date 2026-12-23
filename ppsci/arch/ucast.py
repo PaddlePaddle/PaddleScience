@@ -441,18 +441,17 @@ class UCast(base.Arch):
                 .expand([ensemble_size, -1, -1, -1, -1])
                 .reshape([-1, *inputs.shape[1:]])
             )
-            enable_eval_dropout = not self.training
-            if enable_eval_dropout:
+            eval_dropout_layers = []
+            if not self.training:
                 for layer in self.sublayers():
-                    if isinstance(layer, nn.Dropout):
+                    if isinstance(layer, nn.Dropout) and not layer.training:
                         layer.train()
+                        eval_dropout_layers.append(layer)
             try:
                 prediction = self.forward_tensor(inputs)
             finally:
-                if enable_eval_dropout:
-                    for layer in self.sublayers():
-                        if isinstance(layer, nn.Dropout):
-                            layer.eval()
+                for layer in eval_dropout_layers:
+                    layer.eval()
             prediction = prediction.reshape(
                 [ensemble_size, batch_size, *prediction.shape[1:]]
             )
