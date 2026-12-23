@@ -63,10 +63,13 @@ class FunctionalMetric(base.Metric):
         self.metric_expr = metric_expr
 
     def forward(self, output_dict, label_dict=None) -> Dict[str, "paddle.Tensor"]:
-        metric: "paddle.Tensor" = self.metric_expr(output_dict, label_dict)
+        metric: Dict[str, "paddle.Tensor"] = self.metric_expr(output_dict, label_dict)
         if self.keep_batch:
-            assert metric.ndim >= 1, (
-                f"metric.shape should be like [batch_size, ...], but got {metric.shape} when keep_batch is True, "
-                "please check the return value of your metric_expr function."
-            )
+            for name, value in metric.items():
+                if hasattr(value, "ndim") and value.ndim < 1:
+                    raise AssertionError(
+                        f"metric[{name!r}].shape should be like [batch_size, ...], "
+                        f"but got {value.shape} when keep_batch is True, please check "
+                        "the return value of your metric_expr function."
+                    )
         return metric

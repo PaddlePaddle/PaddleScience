@@ -72,6 +72,7 @@ class PeriodicConstraint(base.Constraint):
         weight_dict: Optional[Dict[str, Callable]] = None,
         name: str = "PeriodicBC",
     ):
+        self.label_dict = label_dict
         self.input_keys = geom.dim_keys
         self.output_keys = tuple(output_expr.keys())
         self.output_expr = {
@@ -83,12 +84,12 @@ class PeriodicConstraint(base.Constraint):
 
         if dataloader_cfg["batch_size"] % 2 > 0:
             raise ValueError(
-                f"batch_size({dataloader_cfg['sampler']['batch_size']}) "
+                f"batch_size({dataloader_cfg['batch_size']}) "
                 "should be positive and even when using PeriodicConstraint"
             )
         if dataloader_cfg.get("shuffle", False):
             raise ValueError(
-                f"shuffle({dataloader_cfg['sampler']['batch_size']}) "
+                f"shuffle({dataloader_cfg.get('shuffle')}) "
                 "should be False when using PeriodicConstraint"
             )
 

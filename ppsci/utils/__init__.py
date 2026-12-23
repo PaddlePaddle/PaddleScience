@@ -27,7 +27,7 @@ if TYPE_CHECKING:
     from ppsci.utils import misc
     from ppsci.utils import reader
     from ppsci.utils import writer
-    from ppsci.utils.checker import dynamic_import_to_globals
+    from ppsci.utils.checker import is_installed
     from ppsci.utils.checker import run_check
     from ppsci.utils.checker import run_check_mesh
     from ppsci.utils.expression import ExpressionSolver
@@ -61,7 +61,7 @@ __all__ = [
     "load_vtk_with_time_file",
     "save_csv_file",
     "save_tecplot_file",
-    "dynamic_import_to_globals",
+    "is_installed",
     "run_check",
     "run_check_mesh",
     "set_random_seed",
@@ -94,7 +94,7 @@ _SUBMODULES: Dict[str, str] = {
 _ATTRS: Dict[str, tuple] = {
     "AverageMeter": ("ppsci.utils.misc", "AverageMeter"),
     "ExpressionSolver": ("ppsci.utils.expression", "ExpressionSolver"),
-    "dynamic_import_to_globals": ("ppsci.utils.checker", "dynamic_import_to_globals"),
+    "is_installed": ("ppsci.utils.checker", "is_installed"),
     "lambdify": ("ppsci.utils.symbolic", "lambdify"),
     "load_checkpoint": ("ppsci.utils.save_load", "load_checkpoint"),
     "load_csv_file": ("ppsci.utils.reader", "load_csv_file"),

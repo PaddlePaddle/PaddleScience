@@ -198,27 +198,29 @@ def test_functional_metric(output_label):
     result = metric(output, label)
     assert result["mae"].item() == pytest.approx(0.75, rel=1e-6)
 
-    # A 0-dim result is rejected when keep_batch is True.
+    # A 0-dim metric value is rejected when keep_batch is True.
     scalar_metric = FunctionalMetric(
-        lambda output_dict, label_dict: (output_dict["u"] - label_dict["u"])
-        .abs()
-        .mean(),
+        lambda output_dict, label_dict: {
+            "mae": (output_dict["u"] - label_dict["u"]).abs().mean()
+        },
         keep_batch=True,
     )
     with pytest.raises(AssertionError):
         scalar_metric(output, label)
 
-    # A per-sample result is accepted and kept as-is.
+    # A per-sample metric value is accepted and kept as-is.
     per_sample_metric = FunctionalMetric(
-        lambda output_dict, label_dict: (
-            (output_dict["u"] - label_dict["u"]) ** 2
-        ).mean(axis=1),
+        lambda output_dict, label_dict: {
+            "mse_per_sample": ((output_dict["u"] - label_dict["u"]) ** 2).mean(
+                axis=1
+            )
+        },
         keep_batch=True,
     )
     result = per_sample_metric(output, label)
-    assert result.shape == (2,)
-    assert result[0].item() == pytest.approx(0.5, rel=1e-6)
-    assert result[1].item() == pytest.approx(2.0, rel=1e-6)
+    assert result["mse_per_sample"].shape == (2,)
+    assert result["mse_per_sample"][0].item() == pytest.approx(0.5, rel=1e-6)
+    assert result["mse_per_sample"][1].item() == pytest.approx(2.0, rel=1e-6)
 
 
 if __name__ == "__main__":

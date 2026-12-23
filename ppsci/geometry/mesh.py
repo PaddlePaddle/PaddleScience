@@ -57,7 +57,7 @@ class Mesh(geometry.Geometry):
 
     def __init__(self, mesh: Union["pymesh.Mesh", str]):
         # check if pymesh is installed when using Mesh Class
-        if not checker.dynamic_import_to_globals(["pymesh"]):
+        if not checker.is_installed("pymesh"):
             raise ImportError(
                 "Could not import pymesh python package."
                 "Please install it as https://pymesh.readthedocs.io/en/latest/installation.html."
@@ -100,7 +100,7 @@ class Mesh(geometry.Geometry):
              [0. 1. 1.]]
         """
         # check if pymesh is installed when using Mesh Class
-        if not checker.dynamic_import_to_globals(["pymesh"]):
+        if not checker.is_installed("pymesh"):
             raise ImportError(
                 "Could not import pymesh python package."
                 "Please install it as https://pymesh.readthedocs.io/en/latest/installation.html."
@@ -120,7 +120,7 @@ class Mesh(geometry.Geometry):
             self.py_mesh.add_attribute("face_normal")
         self.face_normal = self.py_mesh.get_attribute("face_normal").reshape([-1, 3])
 
-        if not checker.dynamic_import_to_globals(["open3d"]):
+        if not checker.is_installed("open3d"):
             raise ImportError(
                 "Could not import open3d python package. "
                 "Please install it with `pip install open3d`."
@@ -147,7 +147,7 @@ class Mesh(geometry.Geometry):
         self.num_vertices = self.py_mesh.num_vertices
         self.num_faces = self.py_mesh.num_faces
 
-        if not checker.dynamic_import_to_globals(["pysdf"]):
+        if not checker.is_installed("pysdf"):
             raise ImportError(
                 "Could not import pysdf python package. "
                 "Please install open3d with `pip install pysdf`."
@@ -177,7 +177,7 @@ class Mesh(geometry.Geometry):
         is 0. Therefore, when used for weighting, a negative sign is often added before
         the result of this function.
         """
-        if not checker.dynamic_import_to_globals(["pymesh"]):
+        if not checker.is_installed("pymesh"):
             raise ImportError(
                 "Could not import pymesh python package."
                 "Please install it as https://pymesh.readthedocs.io/en/latest/installation.html."
@@ -246,7 +246,7 @@ class Mesh(geometry.Geometry):
         vertices = np.array(self.vertices, dtype=paddle.get_default_dtype())
         faces = np.array(self.faces)
 
-        if not checker.dynamic_import_to_globals(("open3d", "pymesh")):
+        if not (checker.is_installed("open3d") and checker.is_installed("pymesh")):
             raise ImportError(
                 "Could not import open3d and pymesh python package. "
                 "Please install open3d with `pip install open3d` and "
@@ -311,7 +311,7 @@ class Mesh(geometry.Geometry):
         vertices = np.array(self.vertices, dtype=paddle.get_default_dtype())
         faces = np.array(self.faces, dtype=paddle.get_default_dtype())
 
-        if not checker.dynamic_import_to_globals(("open3d", "pymesh")):
+        if not (checker.is_installed("open3d") and checker.is_installed("pymesh")):
             raise ImportError(
                 "Could not import open3d and pymesh python package. "
                 "Please install open3d with `pip install open3d` and "
@@ -613,7 +613,7 @@ class Mesh(geometry.Geometry):
         return {**x_dict, **area_dict, **sdf_dict, **sdf_derives_dict}
 
     def union(self, other: "Mesh"):
-        if not checker.dynamic_import_to_globals(["pymesh"]):
+        if not checker.is_installed("pymesh"):
             raise ImportError(
                 "Could not import pymesh python package. "
                 "Please install it as https://pymesh.readthedocs.io/en/latest/installation.html."
@@ -632,7 +632,7 @@ class Mesh(geometry.Geometry):
         return self.union(other)
 
     def difference(self, other: "Mesh"):
-        if not checker.dynamic_import_to_globals(["pymesh"]):
+        if not checker.is_installed("pymesh"):
             raise ImportError(
                 "Could not import pymesh python package. "
                 "Please install it as https://pymesh.readthedocs.io/en/latest/installation.html."
@@ -648,7 +648,7 @@ class Mesh(geometry.Geometry):
         return self.difference(other)
 
     def intersection(self, other: "Mesh"):
-        if not checker.dynamic_import_to_globals(["pymesh"]):
+        if not checker.is_installed("pymesh"):
             raise ImportError(
                 "Could not import pymesh python package. "
                 "Please install it as https://pymesh.readthedocs.io/en/latest/installation.html."
@@ -754,7 +754,7 @@ class SDFMesh(geometry.Geometry):
             (12, 3, 3)
         """
         # check if pymesh is installed when using Mesh Class
-        if not checker.dynamic_import_to_globals(["stl"]):
+        if not checker.is_installed("stl"):
             raise ImportError(
                 "Could not import stl python package. "
                 "Please install numpy-stl with: pip install 'numpy-stl>=2.16,<2.17'"

@@ -134,5 +134,55 @@ def test_periodic_shuffle_true_raises():
     assert "should be False when using PeriodicConstraint" in str(excinfo.value)
 
 
+def test_periodic_weight_dict_variants():
+    """Weight specs: numeric, sympy expression and callable are all supported."""
+    import sympy
+
+    np.random.seed(0)
+    con = _build(weight_dict={"u": 2.0})
+    _, _, weight = next(iter(con.data_iter))
+    np.testing.assert_allclose(np.asarray(weight["u"]), 2.0)
+
+    np.random.seed(0)
+    con = _build(weight_dict={"u": 2 * sympy.Symbol("x") + 0.5})
+    input_dict, _, weight = next(iter(con.data_iter))
+    np.testing.assert_allclose(
+        np.asarray(weight["u"]), 2 * np.asarray(input_dict["x"]) + 0.5, rtol=1e-5
+    )
+
+    np.random.seed(0)
+    con = _build(weight_dict={"u": lambda d: np.ones_like(np.asarray(d["x"])) * 3})
+    _, _, weight = next(iter(con.data_iter))
+    np.testing.assert_allclose(np.asarray(weight["u"]), 3.0)
+
+
+def test_periodic_scalar_callable_weight_is_broadcast():
+    np.random.seed(0)
+    con = _build(weight_dict={"u": lambda d: 4})
+    _, _, weight = next(iter(con.data_iter))
+    np.testing.assert_allclose(np.asarray(weight["u"]), 4.0)
+
+
+def test_periodic_invalid_weight_type_raises():
+    np.random.seed(0)
+    with pytest.raises(NotImplementedError, match="type of <class 'list'>"):
+        _build(weight_dict={"u": [1, 2, 3]})
+
+
+def test_periodic_string_criteria_is_evaluated():
+    np.random.seed(0)
+    con = constraint.PeriodicConstraint(
+        {"u": lambda out: out["u"]},
+        {"u": 0},
+        geometry.Rectangle((0, 0), (1, 1)),
+        "x",
+        _dataloader_cfg(),
+        loss.MSELoss("mean"),
+        criteria="lambda x, y: np.ones_like(x, dtype=bool)",
+    )
+    input_dict, _, _ = next(iter(con.data_iter))
+    assert tuple(input_dict["x"].shape) == (8, 1)
+
+
 if __name__ == "__main__":
     pytest.main()

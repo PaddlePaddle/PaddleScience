@@ -21,6 +21,7 @@ from typing import Dict
 from typing import List
 
 from ppsci.utils.config import apply_config as _apply_config
+from ppsci.utils.sigterm_guard import install_sigterm_fork_guard as _install_guard
 
 try:
     # import auto-generated version information from '._version' file, using
@@ -124,3 +125,7 @@ def __dir__() -> List[str]:
 # Initialize shared configuration once at the package entry point, before Hydra
 # composes example configs. Importing config.py itself does not register them.
 _apply_config()
+
+# Reset SIGTERM in forked DataLoader workers; see ppsci/utils/sigterm_guard.py
+# for the deadlock this prevents. Installed before any DataLoader can fork.
+_install_guard()

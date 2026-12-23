@@ -17,10 +17,11 @@ from __future__ import annotations
 import numpy as np
 import paddle
 
-from ppsci.utils import checker
-
-if not checker.dynamic_import_to_globals(["pymesh", "open3d"]):
-    raise ModuleNotFoundError
+# Optional dependencies: imported at module level (the standard way for a
+# module that cannot work without them). A missing package raises the usual
+# ModuleNotFoundError, which is what users and tooling expect.
+import open3d
+import pymesh
 
 __all__ = [
     "pymesh_inflation",

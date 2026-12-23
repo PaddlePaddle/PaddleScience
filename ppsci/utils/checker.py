@@ -29,7 +29,7 @@ from ppsci.utils import logger
 __all__ = [
     "run_check",
     "run_check_mesh",
-    "dynamic_import_to_globals",
+    "is_installed",
 ]
 
 
@@ -264,40 +264,32 @@ def run_check_mesh() -> None:
         logger.message("ppsci.geometry.Mesh module running successfully.✨ 🍰 ✨")
 
 
-def dynamic_import_to_globals(
-    names: Union[str, Sequence[str]], alias: Dict[str, str] = None
-) -> bool:
-    """Import module and add it to globals() by given names dynamically.
+def is_installed(name: str) -> bool:
+    """Return whether the given module is importable, without importing it.
+
+    This is the standard `importlib.util.find_spec` check used to guard
+    *optional* dependencies before using them. Callers keep their own
+    ``import <name>`` statement: injecting a module into another module's
+    globals (as an earlier version of this helper did) is fragile and not
+    recommended, since the name would only bind on first access and Python
+    3.15 removes the loader APIs such an idiom relied on.
 
     Args:
-        names (Union[str, Sequence[str]]): Module name or sequence of module names.
-        alias (Dict[str, str]): Alias name of module when imported into globals().
+        name (str): Importable module name, e.g. ``"pymesh"``.
 
     Returns:
-        bool: Whether given names all exist.
+        bool: True if the module can be imported, else False.
+
+    Examples:
+        >>> from ppsci.utils.checker import is_installed
+        >>> is_installed("json")
+        True
+        >>> is_installed("a_module_that_does_not_exist")
+        False
     """
-    if isinstance(names, str):
-        names = (names,)
-
-    if alias is None:
-        alias = {}
-
-    for name in names:
-        # find module in environment by it's name and alias(if given)
-        module_spec = importlib.util.find_spec(name)
-        if module_spec is None and name in alias:
-            module_spec = importlib.util.find_spec(alias[name])
-
-        # log error and return False if module do not exist
-        if not module_spec:
-            logger.error(f"Module {name} should be installed first.")
-            return False
-
-        # module exist, add to globals() if not in globals()
-        add_name = name
-        if add_name in alias:
-            add_name = alias[add_name]
-        if add_name not in globals():
-            globals()[add_name] = importlib.import_module(name)
-
-    return True
+    try:
+        return importlib.util.find_spec(name) is not None
+    except (ImportError, ValueError):
+        # a missing parent package makes find_spec raise instead of returning
+        # None; treat that as "not installed" too
+        return False
