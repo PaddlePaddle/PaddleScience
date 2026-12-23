@@ -214,7 +214,7 @@ class RankZeroOnly:
         return self.is_master
 
     def __exit__(self, exc_type, exc_value, traceback):
-        if dist.get_world_size() > 1:
+        if dist.is_initialized() and dist.get_world_size() > 1:
             dist.barrier()
 
 
@@ -235,6 +235,7 @@ class RankZeroFirst(ContextDecorator):
     """
 
     def __init__(self, rank: Optional[int] = None):
+        self._rank = rank
         if dist.is_initialized():
             self.rank = rank if rank is not None else dist.get_rank()
             self.world_size = dist.get_world_size()
@@ -242,6 +243,9 @@ class RankZeroFirst(ContextDecorator):
             self.rank = 0
             self.world_size = 1
         self.is_master = self.rank == 0
+
+    def _recreate_cm(self):
+        return type(self)(self._rank)
 
     def __enter__(self):
         if self.world_size > 1 and not self.is_master:
@@ -722,7 +726,6 @@ def plot_curve(
     plt.figure()
     if use_semilogy:
         plt.yscale("log")
-        plt.xscale("log")
     plt.plot(np.arange(data_arr.shape[0]) * smooth_step, data_arr)
     plt.legend(
         list(data.keys()),

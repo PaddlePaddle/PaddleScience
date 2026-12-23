@@ -14,6 +14,10 @@
 
 """Coverage for the file readers and weight initializers."""
 
+from typing import Dict
+from typing import Tuple
+from typing import get_type_hints
+
 import numpy as np
 import paddle
 import pytest
@@ -46,9 +50,7 @@ def test_load_csv_file(tmp_path):
 def test_load_csv_file_with_alias_and_delimiter(tmp_path):
     path = tmp_path / "data.csv"
     path.write_text("a;b\n1.0;2.0\n")
-    data = reader.load_csv_file(
-        str(path), ("x",), alias_dict={"x": "a"}, delimiter=";"
-    )
+    data = reader.load_csv_file(str(path), ("x",), alias_dict={"x": "a"}, delimiter=";")
     np.testing.assert_allclose(data["x"], [[1.0]])
 
 
@@ -79,12 +81,29 @@ def test_load_npz_file_with_alias(tmp_path):
     assert data["x"].shape[0] == 3
 
 
+def test_load_npz_file_missing_key(tmp_path):
+    path = tmp_path / "data.npz"
+    np.savez(path, x=np.arange(3.0))
+    with pytest.raises(KeyError, match="do not exist"):
+        reader.load_npz_file(str(path), ("missing",))
+
+
 def test_load_mat_file(tmp_path):
     scipy_io = pytest.importorskip("scipy.io")
     path = tmp_path / "data.mat"
     scipy_io.savemat(str(path), {"x": np.arange(5.0).reshape(-1, 1)})
     data = reader.load_mat_file(str(path), ("x",))
     np.testing.assert_allclose(data["x"].ravel(), np.arange(5.0))
+
+
+def test_load_mat_file_missing_file(tmp_path):
+    with pytest.raises(FileNotFoundError):
+        reader.load_mat_file(str(tmp_path / "nope.mat"), ("x",))
+
+
+def test_load_vtk_file_return_type_hint():
+    hints = get_type_hints(reader.load_vtk_file)
+    assert hints["return"] == Tuple[Dict[str, np.ndarray], Dict[str, np.ndarray]]
 
 
 def _write_pickle_dat(path):
@@ -192,6 +211,55 @@ def test_calculate_fan_in_and_fan_out():
     # reverse swaps them
     fan_in_r, fan_out_r = initializer._calculate_fan_in_and_fan_out(t, reverse=True)
     assert fan_in_r == fan_out and fan_out_r == fan_in
+
+
+def test_glorot_normal_variance():
+    fin, fout = 512, 512
+    t = paddle.empty([fin, fout], dtype="float32")
+    initializer.glorot_normal_(t)
+    expected_var = 2.0 / (fin + fout)
+    actual_var = float(paddle.var(t))
+    assert actual_var == pytest.approx(expected_var, rel=0.05)
+
+
+@pytest.mark.parametrize("dtype", ["float32", "float64", "float16", "bfloat16"])
+def test_normal_initializers_preserve_dtype(dtype):
+    with paddle.device.device_guard("cpu"):
+        for fn in (
+            lambda tensor: initializer.normal_(tensor, mean=0.5, std=0.2),
+            initializer.xavier_normal_,
+            initializer.kaiming_normal_,
+        ):
+            t = paddle.zeros([16, 8], dtype=dtype)
+            expected_dtype = t.dtype
+            out = fn(t)
+            assert out is t
+            assert t.dtype == expected_dtype
+            assert bool(paddle.isfinite(t).all())
+            assert bool((t.astype("float32") != 0.0).any())
+
+
+@pytest.mark.skipif(
+    not (
+        paddle.device.is_compiled_with_cuda() and paddle.device.cuda.device_count() > 0
+    ),
+    reason="CUDA device required",
+)
+@pytest.mark.parametrize("dtype", ["float32", "float64", "float16", "bfloat16"])
+def test_normal_initializers_preserve_dtype_gpu(dtype):
+    with paddle.device.device_guard("gpu:0"):
+        for fn in (
+            lambda tensor: initializer.normal_(tensor, mean=0.5, std=0.2),
+            initializer.xavier_normal_,
+            initializer.kaiming_normal_,
+        ):
+            t = paddle.zeros([16, 8], dtype=dtype)
+            expected_dtype = t.dtype
+            out = fn(t)
+            assert out is t
+            assert t.dtype == expected_dtype
+            assert bool(paddle.isfinite(t).all())
+            assert bool((t.astype("float32") != 0.0).any())
 
 
 if __name__ == "__main__":

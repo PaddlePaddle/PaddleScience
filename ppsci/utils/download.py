@@ -93,22 +93,28 @@ def get_path_from_url(url, root_dir, md5sum=None, check_exist=True, decompress=T
     # data, and the same node will only download data once.
     rank_id_curr_node = int(os.environ.get("PADDLE_RANK_IN_NODE", 0))
 
-    if osp.exists(fullpath) and check_exist and _md5check(fullpath, md5sum):
-        logger.message(f"Found {fullpath} already in {WEIGHTS_HOME}, skip downloading.")
-    else:
-        with misc.RankZeroOnly(rank_id_curr_node) as is_master:
-            if is_master:
-                fullpath = _download(url, root_dir, md5sum)
+    # Keep cache check inside RankZeroOnly so all ranks hit the same dist.barrier()
+    # even when nodes have differing local cache states.
+    with misc.RankZeroOnly(rank_id_curr_node) as is_master:
+        if is_master:
+            if osp.exists(fullpath) and check_exist and _md5check(fullpath, md5sum):
+                logger.message(
+                    f"Found {fullpath} already in {root_dir}, skip downloading."
+                )
+            else:
+                fullpath = _download(url, root_dir, md5sum, check_exist=check_exist)
 
     if decompress and (tarfile.is_tarfile(fullpath) or zipfile.is_zipfile(fullpath)):
         with misc.RankZeroOnly(rank_id_curr_node) as is_master:
             if is_master:
                 fullpath = _decompress(fullpath)
+        if not is_master:
+            fullpath = _get_decompressed_path(fullpath)
 
     return fullpath
 
 
-def _download(url, path, md5sum=None):
+def _download(url, path, md5sum=None, check_exist=True):
     """
     Download from url, save to path.
 
@@ -122,7 +128,9 @@ def _download(url, path, md5sum=None):
     fullname = osp.join(path, fname)
     retry_cnt = 0
 
-    while not (osp.exists(fullname) and _md5check(fullname, md5sum)):
+    while (not check_exist and retry_cnt == 0) or not (
+        osp.exists(fullname) and _md5check(fullname, md5sum)
+    ):
         if retry_cnt < DOWNLOAD_RETRY_LIMIT:
             retry_cnt += 1
         else:
@@ -139,26 +147,27 @@ def _download(url, path, md5sum=None):
             time.sleep(1)
             continue
 
-        if req.status_code != 200:
-            raise RuntimeError(
-                f"Downloading from {url} failed with code " f"{req.status_code}!"
-            )
+        with req:
+            if req.status_code != 200:
+                raise RuntimeError(
+                    f"Downloading from {url} failed with code " f"{req.status_code}!"
+                )
 
-        # For protecting download interrupted, download to
-        # tmp_fullname firstly, move tmp_fullname to fullname
-        # after download finished
-        tmp_fullname = fullname + "_tmp"
-        total_size = req.headers.get("content-length")
-        with open(tmp_fullname, "wb") as f:
-            if total_size:
-                with tqdm.tqdm(total=(int(total_size) + 1023) // 1024) as pbar:
+            # For protecting download interrupted, download to
+            # tmp_fullname firstly, move tmp_fullname to fullname
+            # after download finished
+            tmp_fullname = fullname + "_tmp"
+            total_size = req.headers.get("content-length")
+            with open(tmp_fullname, "wb") as f:
+                if total_size:
+                    with tqdm.tqdm(total=(int(total_size) + 1023) // 1024) as pbar:
+                        for chunk in req.iter_content(chunk_size=1024):
+                            f.write(chunk)
+                            pbar.update(1)
+                else:
                     for chunk in req.iter_content(chunk_size=1024):
-                        f.write(chunk)
-                        pbar.update(1)
-            else:
-                for chunk in req.iter_content(chunk_size=1024):
-                    if chunk:
-                        f.write(chunk)
+                        if chunk:
+                            f.write(chunk)
         shutil.move(tmp_fullname, fullname)
         logger.message(f"Finish downloading pretrained model and saved to {fullname}")
 
@@ -206,72 +215,81 @@ def _decompress(fname):
     return uncompressed_path
 
 
+def _get_uncompressed_path(filepath, file_list):
+    file_dir = os.path.dirname(filepath)
+    if _is_a_single_file(file_list):
+        rootpath = file_list[0]
+    elif _is_a_single_dir(file_list):
+        rootpath = file_list[0].replace("\\", "/").split("/")[0]
+    else:
+        rootpath = os.path.splitext(filepath)[0].split(os.sep)[-1]
+    return os.path.join(file_dir, rootpath)
+
+
+def _get_decompressed_path(fname):
+    if tarfile.is_tarfile(fname):
+        with tarfile.open(fname, "r:*") as files:
+            file_list = files.getnames()
+    elif zipfile.is_zipfile(fname):
+        with zipfile.ZipFile(fname, "r") as files:
+            file_list = files.namelist()
+    else:
+        raise TypeError(f"Unsupported compress file type {fname}")
+    return _get_uncompressed_path(fname, file_list)
+
+
 def _uncompress_file_zip(filepath):
     with zipfile.ZipFile(filepath, "r") as files:
         file_list = files.namelist()
-
         file_dir = os.path.dirname(filepath)
+        uncompressed_path = _get_uncompressed_path(filepath, file_list)
 
-        if _is_a_single_file(file_list):
-            rootpath = file_list[0]
-            uncompressed_path = os.path.join(file_dir, rootpath)
-
-            for item in file_list:
-                files.extract(item, file_dir)
-
-        elif _is_a_single_dir(file_list):
-            rootpath = os.path.splitext(file_list[0])[0].split(os.sep)[-1]
-            uncompressed_path = os.path.join(file_dir, rootpath)
-
-            for item in file_list:
-                files.extract(item, file_dir)
-
+        if _is_a_single_file(file_list) or _is_a_single_dir(file_list):
+            extract_dir = file_dir
         else:
-            rootpath = os.path.splitext(filepath)[0].split(os.sep)[-1]
-            uncompressed_path = os.path.join(file_dir, rootpath)
-            if not os.path.exists(uncompressed_path):
-                os.makedirs(uncompressed_path)
-            for item in file_list:
-                files.extract(item, os.path.join(file_dir, rootpath))
+            extract_dir = uncompressed_path
+            if not os.path.exists(extract_dir):
+                os.makedirs(extract_dir)
+        for item in file_list:
+            files.extract(item, extract_dir)
 
     return uncompressed_path
 
 
 def _uncompress_file_tar(filepath, mode="r:*"):
     with tarfile.open(filepath, mode) as files:
-        file_list = files.getnames()
-
+        members = files.getmembers()
+        file_list = [m.name for m in members]
         file_dir = os.path.dirname(filepath)
+        uncompressed_path = _get_uncompressed_path(filepath, file_list)
 
-        if _is_a_single_file(file_list):
-            rootpath = file_list[0]
-            uncompressed_path = os.path.join(file_dir, rootpath)
-            for item in file_list:
-                files.extract(item, file_dir)
-        elif _is_a_single_dir(file_list):
-            rootpath = os.path.splitext(file_list[0])[0].split(os.sep)[-1]
-            uncompressed_path = os.path.join(file_dir, rootpath)
-            for item in file_list:
-                files.extract(item, file_dir)
+        if _is_a_single_file(file_list) or _is_a_single_dir(file_list):
+            extract_dir = file_dir or "."
         else:
-            rootpath = os.path.splitext(filepath)[0].split(os.sep)[-1]
-            uncompressed_path = os.path.join(file_dir, rootpath)
-            if not os.path.exists(uncompressed_path):
-                os.makedirs(uncompressed_path)
+            extract_dir = uncompressed_path
 
-            for item in file_list:
-                files.extract(item, os.path.join(file_dir, rootpath))
+        # Validate every member before writing anything to disk.
+        for member in members:
+            tarfile.data_filter(member, extract_dir)
+
+        if not os.path.exists(extract_dir):
+            os.makedirs(extract_dir)
+
+        for member in members:
+            files.extract(member, extract_dir, filter="data")
 
     return uncompressed_path
 
 
 def _is_a_single_file(file_list):
-    if len(file_list) == 1 and file_list[0].find(os.sep) < -1:
+    if len(file_list) == 1 and os.sep not in file_list[0] and "/" not in file_list[0]:
         return True
     return False
 
 
 def _is_a_single_dir(file_list):
+    if not file_list:
+        return False
     new_file_list = []
     for file_path in file_list:
         if "/" in file_path:

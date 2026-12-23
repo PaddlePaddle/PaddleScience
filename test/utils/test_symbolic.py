@@ -12,17 +12,20 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import sys
+
 import numpy as np
 import paddle
 import pytest
 import sympy as sp
 
 import ppsci
+from ppsci.utils import symbolic
 from ppsci.utils.symbolic import JetNode
 
 
 def test_multi_model_and_sdf():
-    """Test for Vibration equation."""
+    """Test lambdify with multiple models and precomputed SDF derivatives."""
     paddle.seed(2023)
     # construct symbolic equation
     x, y, z = sp.symbols("x y z")
@@ -100,53 +103,55 @@ def test_complicated_symbolic():
     z_ten = paddle.randn([32, 1])
     z_ten.stop_gradient = False
 
-    input_data = {
+    base_input = {
         "x": x_ten,
         "y": y_ten,
         "z": z_ten,
     }
     x_sp, y_sp, z_sp = ppsci.equation.PDE.create_symbols("x y z")
     f = sp.Function("f")(x_sp, y_sp, z_sp)
-    # g = sp.Function("g")(x_sp, y_sp, z_sp)
     model_f = ppsci.arch.MLP((x_sp.name, y_sp.name, z_sp.name), (f.name,), 3, 6)
-    # model_g = ppsci.arch.MLP((x_sp.name, y_sp.name, z_sp.name), (f.name,), 3, 6)
 
-    for test_id in range(100):
+    def random_derivative(state):
+        ret = f
+        for k in range(4):
+            if state & (1 << k):
+                ret = ret.diff(x_sp)
+            else:
+                ret = ret.diff(y_sp)
+        return ret
 
-        def random_derivative(state):
-            ret = f
-            for k in range(4):
-                if state & (1 << k):
-                    ret = ret.diff(x_sp)
-                else:
-                    ret = ret.diff(y_sp)
-            return ret
+    rng = np.random.default_rng(2023)
+    try:
+        for _ in range(100):
+            targets = [
+                random_derivative(int(rng.integers(0, 1 << 4))) for _ in range(4)
+            ]
+            eqs_fuse = ppsci.lambdify(
+                targets,
+                model_f,
+                fuse_derivative=True,
+            )
+            eqs_expected = ppsci.lambdify(
+                targets,
+                model_f,
+                fuse_derivative=False,
+            )
 
-        state1 = np.random.randint(0, 1 << 4)
-        state2 = np.random.randint(0, 1 << 4)
-        state3 = np.random.randint(0, 1 << 4)
-        state4 = np.random.randint(0, 1 << 4)
-        targets = [
-            random_derivative(state1),
-            random_derivative(state2),
-            random_derivative(state3),
-            random_derivative(state4),
-        ]
-        eqs_fuse = ppsci.lambdify(
-            targets,
-            model_f,
-            fuse_derivative=True,
-        )
-        eqs_expected = ppsci.lambdify(
-            targets,
-            model_f,
-            fuse_derivative=False,
-        )
+            data_fuse = dict(base_input)
+            outputs_fuse = [eq(data_fuse) for eq in eqs_fuse]
+            ppsci.autodiff.clear()
 
-        for i in range(len(targets)):
-            output_fuse = eqs_fuse[i](input_data)
-            output_expected = eqs_expected[i](input_data)
-            np.testing.assert_allclose(output_fuse.numpy(), output_expected.numpy())
+            data_expected = dict(base_input)
+            outputs_expected = [eq(data_expected) for eq in eqs_expected]
+
+            for out_fuse, out_expected in zip(outputs_fuse, outputs_expected):
+                assert out_fuse is not out_expected
+                np.testing.assert_allclose(
+                    out_fuse.numpy(), out_expected.numpy(), rtol=0.0, atol=0.0
+                )
+            ppsci.autodiff.clear()
+    finally:
         ppsci.autodiff.clear()
 
 
@@ -319,6 +324,199 @@ def test_lambdify_unwraps_dataparallel_for_jet_and_to_static(monkeypatch):
         assert float((static_out - ref_coupled).abs().max()) <= 1e-4 * (
             float(ref_coupled.abs().max()) + 1e-6
         )
+
+
+def test_lambdify_models_none_with_sdf():
+    x = sp.Symbol("x")
+    sdf = sp.Function("sdf")(x)
+    func = ppsci.lambdify(sdf * 2 + x, models=None)
+    x_t = paddle.to_tensor([[1.0], [2.0]])
+    sdf_t = paddle.to_tensor([[3.0], [4.0]])
+    out = func({"x": x_t, "sdf": sdf_t})
+    np.testing.assert_allclose(out.numpy(), np.array([[7.0], [10.0]]))
+
+
+@pytest.mark.parametrize("dtype", ["float32", "float64"])
+@pytest.mark.parametrize(
+    ("second_arg", "zero_val"),
+    [
+        (None, 0.5),
+        (1, 1.0),
+        (0, 0.0),
+    ],
+)
+def test_lambdify_heaviside(dtype, second_arg, zero_val):
+    x = sp.Symbol("x")
+    expr = sp.Heaviside(x) if second_arg is None else sp.Heaviside(x, second_arg)
+    func = ppsci.lambdify(expr, models=None)
+    x_t = paddle.to_tensor([[-2.0], [0.0], [3.0]], dtype=dtype)
+    out = func({"x": x_t})
+    assert out.dtype == x_t.dtype
+    expected = np.array([[0.0], [zero_val], [1.0]], dtype=dtype)
+    np.testing.assert_allclose(out.numpy(), expected, rtol=0.0, atol=0.0)
+
+
+@pytest.mark.parametrize("fuse_derivative", [False, True])
+def test_lambdify_create_graph_false_higher_order_and_mixed(fuse_derivative):
+    class _PolyModel(ppsci.arch.Arch):
+        def __init__(self):
+            super().__init__()
+            self.input_keys = ("x", "y")
+            self.output_keys = ("u",)
+
+        def forward(self, data_dict):
+            x_in = data_dict["x"]
+            y_in = data_dict["y"]
+            return {"u": (x_in * x_in * x_in * x_in) * (y_in * y_in)}
+
+    model = _PolyModel()
+    x, y = sp.symbols("x y")
+    u = sp.Function("u")(x, y)
+
+    x_np = np.array([[1.0], [2.0], [-1.0], [3.0]], dtype=np.float64)
+    y_np = np.array([[2.0], [-1.0], [3.0], [2.0]], dtype=np.float64)
+
+    def _make_inputs():
+        x_t = paddle.to_tensor(x_np)
+        y_t = paddle.to_tensor(y_np)
+        x_t.stop_gradient = False
+        y_t.stop_gradient = False
+        return {"x": x_t, "y": y_t}
+
+    analytic = {
+        "u__x": 4.0 * (x_np**3) * (y_np**2),
+        "u__x__x": 12.0 * (x_np**2) * (y_np**2),
+        "u__x__x__x": 24.0 * x_np * (y_np**2),
+        "u__x__x__x__x": 24.0 * (y_np**2),
+        "u__x__y": 8.0 * (x_np**3) * y_np,
+        "u__x__x__y": 24.0 * (x_np**2) * y_np,
+        "u__y": 2.0 * (x_np**4) * y_np,
+        "u__y__y": 2.0 * (x_np**4),
+    }
+
+    try:
+        # 1. [u_x, u_xx]: exercises ad.py cache upgrade (fuse=False) and trie parent (fuse=True)
+        eqs = ppsci.lambdify(
+            [u.diff(x), u.diff(x, 2)],
+            model,
+            create_graph=False,
+            fuse_derivative=fuse_derivative,
+        )
+        data = _make_inputs()
+        out_ux = eqs[0](data)
+        out_uxx = eqs[1](data)
+        np.testing.assert_allclose(out_ux.numpy(), analytic["u__x"], rtol=0.0, atol=0.0)
+        np.testing.assert_allclose(
+            out_uxx.numpy(), analytic["u__x__x"], rtol=0.0, atol=0.0
+        )
+        assert out_uxx.stop_gradient is True
+        if not fuse_derivative:
+            assert out_ux.stop_gradient is True
+        ppsci.autodiff.clear()
+
+        # 2. Single-expression 3rd-order, 4th-order, and mixed derivatives
+        for expr, key in (
+            (u.diff(x, 3), "u__x__x__x"),
+            (u.diff(x, 4), "u__x__x__x__x"),
+            (u.diff(x).diff(y), "u__x__y"),
+            (u.diff(x, 2).diff(y), "u__x__x__y"),
+        ):
+            fn = ppsci.lambdify(
+                expr, model, create_graph=False, fuse_derivative=fuse_derivative
+            )
+            out = fn(_make_inputs())
+            np.testing.assert_allclose(out.numpy(), analytic[key], rtol=0.0, atol=0.0)
+            assert out.stop_gradient is True
+            ppsci.autodiff.clear()
+
+        # 3. Multi-expression cases that trigger derivative fusion when fuse_derivative=True
+        for exprs, keys, leaf_indices in (
+            ([u.diff(x, 3), u.diff(y)], ("u__x__x__x", "u__y"), (0,)),
+            ([u.diff(x, 4), u.diff(y)], ("u__x__x__x__x", "u__y"), (0,)),
+            ([u.diff(x).diff(y), u.diff(y, 2)], ("u__x__y", "u__y__y"), (0, 1)),
+            ([u.diff(x, 2).diff(y), u.diff(y, 2)], ("u__x__x__y", "u__y__y"), (0, 1)),
+        ):
+            fns = ppsci.lambdify(
+                exprs, model, create_graph=False, fuse_derivative=fuse_derivative
+            )
+            data = _make_inputs()
+            outs = [fn(data) for fn in fns]
+            for out, key in zip(outs, keys):
+                np.testing.assert_allclose(
+                    out.numpy(), analytic[key], rtol=0.0, atol=0.0
+                )
+            for idx in leaf_indices:
+                assert outs[idx].stop_gradient is True
+            ppsci.autodiff.clear()
+
+        # 4. Sequential [u_x, u_y] (create_graph=False) then [u_xx, u_yy] (create_graph=False)
+        # on the same data_dict exercises Jacobians list-input cache upgrade in ad.py
+        fns_first = ppsci.lambdify(
+            [u.diff(x), u.diff(y)],
+            model,
+            create_graph=False,
+            fuse_derivative=fuse_derivative,
+        )
+        fns_second = ppsci.lambdify(
+            [u.diff(x, 2), u.diff(y, 2)],
+            model,
+            create_graph=False,
+            fuse_derivative=fuse_derivative,
+        )
+        data = _make_inputs()
+        for fn, key in zip(fns_first, ("u__x", "u__y")):
+            out = fn(data)
+            np.testing.assert_allclose(out.numpy(), analytic[key], rtol=0.0, atol=0.0)
+            assert out.stop_gradient is True
+        for fn, key in zip(fns_second, ("u__x__x", "u__y__y")):
+            out = fn(data)
+            np.testing.assert_allclose(out.numpy(), analytic[key], rtol=0.0, atol=0.0)
+            assert out.stop_gradient is True
+        ppsci.autodiff.clear()
+
+        # 5. Shared data_dict upgraded from create_graph=False to create_graph=True on
+        # DerivativeNode populates model parameter grads instead of returning stale detached u__x
+        mlp = ppsci.arch.MLP(("x",), ("u",), 2, 8)
+        fn_eval = ppsci.lambdify(
+            u.diff(x), mlp, create_graph=False, fuse_derivative=fuse_derivative
+        )
+        fn_train = ppsci.lambdify(
+            u.diff(x), mlp, create_graph=True, fuse_derivative=False
+        )
+        shared_data = {"x": paddle.to_tensor([[0.5], [1.0]], dtype="float32")}
+        shared_data["x"].stop_gradient = False
+        out_eval = fn_eval(shared_data)
+        assert out_eval.stop_gradient is True
+
+        out_train = fn_train(shared_data)
+        assert out_train.stop_gradient is False
+        (out_train**2).mean().backward()
+        # Final additive output bias drops out of du/dx; all other parameters get grads.
+        grads_present = [p.grad is not None for p in mlp.parameters()]
+        assert grads_present[:-1] == [True] * (len(grads_present) - 1)
+        for param in mlp.parameters()[:-1]:
+            assert bool(paddle.all(paddle.isfinite(param.grad)))
+        ppsci.autodiff.clear()
+
+        # 6. Precomputed non-differentiable sdf__x is preserved when create_graph=True
+        sdf = sp.Function("sdf")(x)
+        fn_sdf = ppsci.lambdify(sdf.diff(x), create_graph=True, fuse_derivative=False)
+        precomputed_sdf_x = paddle.to_tensor([[1.0], [-1.0]], dtype="float32")
+        sdf_data = {
+            "x": paddle.to_tensor([[0.5], [1.0]], dtype="float32"),
+            "sdf": paddle.to_tensor([[0.2], [0.4]], dtype="float32"),
+            "sdf__x": precomputed_sdf_x,
+        }
+        assert fn_sdf(sdf_data) is precomputed_sdf_x
+    finally:
+        ppsci.autodiff.clear()
+
+
+def test_visualize_graph_missing_pygraphviz_chains_cause(monkeypatch, tmp_path):
+    monkeypatch.setitem(sys.modules, "pygraphviz", None)
+    with pytest.raises(ModuleNotFoundError, match="pygraphviz") as exc_info:
+        symbolic._visualize_graph([], str(tmp_path / "graph"))
+    assert isinstance(exc_info.value.__cause__, ModuleNotFoundError)
 
 
 if __name__ == "__main__":

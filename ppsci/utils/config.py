@@ -154,7 +154,7 @@ class TrainConfig(BaseModel):
 
     @field_validator("start_eval_epoch")
     def start_eval_epoch_check(cls, v, info: ValidationInfo):
-        if info.data["eval_during_train"]:
+        if info.data.get("eval_during_train"):
             if v <= 0:
                 raise ValueError(
                     f"'TRAIN.start_eval_epoch' should be a positive integer when "
@@ -164,7 +164,7 @@ class TrainConfig(BaseModel):
 
     @field_validator("eval_freq")
     def eval_freq_check(cls, v, info: ValidationInfo):
-        if info.data["eval_during_train"]:
+        if info.data.get("eval_during_train"):
             if v <= 0:
                 raise ValueError(
                     f"'TRAIN.eval_freq' should be a positive integer when "
@@ -183,7 +183,12 @@ class TrainConfig(BaseModel):
 
     @model_validator(mode="after")
     def swa_avg_range_checker(self):
-        if self.swa and self.swa.use_swa and self.swa.avg_range[1] > self.epochs:
+        if (
+            self.swa
+            and self.swa.use_swa
+            and self.swa.avg_range is not None
+            and self.swa.avg_range[1] > self.epochs
+        ):
             raise ValueError(
                 "The end epoch of 'swa.avg_range' should not be lager than "
                 f"'epochs'({self.epochs}), but got {self.swa.avg_range[1]}."
@@ -232,22 +237,28 @@ class InferConfig(BaseModel):
     batch_size: Optional[int] = 256
 
     # Fine-grained validator(s) below
-    @field_validator("engine")
-    def engine_check(cls, v, info: ValidationInfo):
+    @field_validator("engine", mode="before")
+    def engine_deprecation_check(cls, v):
         if v == "mkldnn":
             raise ValueError(
                 "The 'mkldnn' engine is deprecated. Please use 'onednn' instead."
             )
-        if v == "tensorrt" and info.data["device"] != "gpu":
-            raise ValueError(
-                "'INFER.device' should be 'gpu' when 'INFER.engine' is 'tensorrt', "
-                f"but got '{info.data['device']}'"
-            )
-        if v == "onednn" and info.data["device"] != "cpu":
-            raise ValueError(
-                "'INFER.device' should be 'cpu' when 'INFER.engine' is 'onednn', "
-                f"but got '{info.data['device']}'"
-            )
+        return v
+
+    @field_validator("engine")
+    def engine_check(cls, v, info: ValidationInfo):
+        device = info.data.get("device")
+        if device is not None:
+            if v == "tensorrt" and device != "gpu":
+                raise ValueError(
+                    "'INFER.device' should be 'gpu' when 'INFER.engine' is 'tensorrt', "
+                    f"but got '{device}'"
+                )
+            if v == "onednn" and device != "cpu":
+                raise ValueError(
+                    "'INFER.device' should be 'cpu' when 'INFER.engine' is 'onednn', "
+                    f"but got '{device}'"
+                )
 
         return v
 
@@ -357,7 +368,11 @@ class SolverConfig(BaseModel):
 
     @field_validator("use_wandb")
     def use_wandb_check(cls, v, info: ValidationInfo):
-        if v and not isinstance(info.data["wandb_config"], dict):
+        if (
+            v
+            and "wandb_config" in info.data
+            and not isinstance(info.data["wandb_config"], dict)
+        ):
             raise ValueError(
                 "'wandb_config' should be a dict when 'use_wandb' is True, "
                 f"but got {info.data['wandb_config'].__class__.__name__}"

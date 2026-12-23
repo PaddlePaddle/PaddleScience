@@ -14,7 +14,6 @@
 
 """Offline tests for the download helpers (no network)."""
 
-import os
 import os.path as osp
 import tarfile
 import zipfile
@@ -36,10 +35,6 @@ def test_map_path():
     assert mapped == osp.join("/root", "file.zip")
 
 
-@pytest.mark.skipif(
-    not osp.isdir(download.WEIGHTS_HOME if hasattr(download, "WEIGHTS_HOME") else "."),
-    reason="WEIGHTS_HOME missing",
-)
 def test_get_weights_path_uses_cache(tmp_path, monkeypatch):
     """An already-downloaded weight is returned from the cache untouched."""
     cache = tmp_path / "weights"
@@ -72,30 +67,40 @@ def test_decompress_single_file_zip(tmp_path):
     archive = tmp_path / "single.zip"
     _make_zip(archive, ["only.txt"])
     out = download._decompress(str(archive))
-    # the archive is always extracted next to itself
-    assert osp.exists(out) or (tmp_path / "only.txt").is_file()
+    assert out == osp.join(str(tmp_path), "only.txt")
+    assert osp.isfile(out)
 
 
 def test_decompress_multi_file_zip(tmp_path):
     archive = tmp_path / "multi.zip"
     _make_zip(archive, ["a.txt", "b.txt"])
     out = download._decompress(str(archive))
-    assert osp.exists(out)
+    assert out == osp.join(str(tmp_path), "multi")
+    assert osp.isdir(out)
+    assert (tmp_path / "multi" / "a.txt").is_file()
 
 
 def test_decompress_single_dir_zip(tmp_path):
     archive = tmp_path / "dir.zip"
     _make_zip(archive, ["sub/a.txt", "sub/b.txt"])
     out = download._decompress(str(archive))
-    # the entries are extracted somewhere under the archive's directory
-    assert any(tmp_path.rglob("a.txt"))
+    assert out == osp.join(str(tmp_path), "sub")
+    assert osp.isdir(out)
+    assert (tmp_path / "sub" / "a.txt").is_file()
 
 
 def test_decompress_tar(tmp_path):
     archive = tmp_path / "data.tar"
     _make_tar(archive, ["x.txt"])
     out = download._decompress(str(archive))
-    assert out is not None
+    assert out == osp.join(str(tmp_path), "x.txt")
+    assert osp.isfile(out)
+
+    dir_archive = tmp_path / "dir_data.tar"
+    _make_tar(dir_archive, ["pkg/x.txt", "pkg/y.txt"])
+    dir_out = download._decompress(str(dir_archive))
+    assert dir_out == osp.join(str(tmp_path), "pkg")
+    assert osp.isdir(dir_out)
 
 
 def test_decompress_rejects_unknown_format(tmp_path):
@@ -106,9 +111,20 @@ def test_decompress_rejects_unknown_format(tmp_path):
 
 
 def test_is_a_single_file():
-    # NOTE: the implementation tests `find(os.sep) < -1`, which is never true,
-    # so a single entry only counts when it has no path separator at all.
+    assert download._is_a_single_file(["a.txt"]) is True
+    assert download._is_a_single_file(["sub/a.txt"]) is False
     assert download._is_a_single_file(["a.txt", "b.txt"]) is False
+    assert download._is_a_single_file([]) is False
+
+
+def test_get_path_from_url_non_master_returns_decompressed_path(tmp_path, monkeypatch):
+    archive = tmp_path / "dir.zip"
+    _make_zip(archive, ["sub/a.txt", "sub/b.txt"])
+    monkeypatch.setenv("PADDLE_RANK_IN_NODE", "1")
+    out = download.get_path_from_url(
+        "https://host/dir.zip", str(tmp_path), check_exist=True, decompress=True
+    )
+    assert out == osp.join(str(tmp_path), "sub")
 
 
 def test_is_a_single_dir():
@@ -118,19 +134,19 @@ def test_is_a_single_dir():
     assert download._is_a_single_dir(["sub\\a", "sub\\b"]) is True
 
 
-def test_md5check(tmp_path, caplog):
+def test_md5check(tmp_path):
     import hashlib
 
     path = tmp_path / "f.bin"
     path.write_bytes(b"payload")
     good = hashlib.md5(b"payload").hexdigest()
 
-    # matching md5 passes silently
-    download._md5check(str(path), good)
+    # matching md5 returns True
+    assert download._md5check(str(path), good) is True
     # mismatching md5 is reported as False (not an exception)
     assert download._md5check(str(path), "0" * 32) is False
-    # None md5 is skipped
-    download._md5check(str(path), None)
+    # None md5 skips hashing and returns True
+    assert download._md5check(str(path), None) is True
 
 
 if __name__ == "__main__":

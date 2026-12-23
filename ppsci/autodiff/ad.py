@@ -18,7 +18,6 @@ This module is adapted from [https://github.com/lululxvi/deepxde](https://github
 
 from __future__ import annotations
 
-from typing import Callable
 from typing import Dict
 from typing import List
 from typing import Optional
@@ -68,7 +67,7 @@ class _Jacobian:
         if j is not None and not 0 <= j < self.dim_x:
             raise ValueError(f"j({j}) should in range [0, {self.dim_x}).")
         # Compute J[i]
-        if i not in self.J:
+        if i not in self.J or (create_graph and self.J[i].stop_gradient):
             y = self.ys[:, i : i + 1] if self.dim_y > 1 else self.ys
             self.J[i] = paddle.grad(
                 y, self.xs, retain_graph=retain_graph, create_graph=create_graph
@@ -116,7 +115,7 @@ class Jacobians:
             create_graph (bool, optional): Whether to create the gradient graphs of
                 the computing process. When it is True, higher order derivatives are
                 supported to compute; when it is False, the gradient graphs of the
-                computing process would be discarded. Default False.
+                computing process would be discarded. Defaults to True.
 
         Returns:
             paddle.Tensor: Jacobian matrix of ys[i] to xs[j].
@@ -137,18 +136,38 @@ class Jacobians:
                 self.Js[key] = _Jacobian(ys, xs)
             return self.Js[key](i, j, retain_graph, create_graph)
         else:
-            # NOTE: do not name the comprehension variable `i`: dy2static rewrites
-            # comprehensions into loops, which leaks the name into the enclosing
-            # scope and shadows the `i` argument used below (NameError on py3.13)
-            xs_require = [x for x in xs if (ys, x) not in self.Js]
-            grads_require = paddle.grad(
-                ys,
-                xs_require,
-                create_graph=create_graph,
-                retain_graph=retain_graph,
-            )
+            dim_y = ys.shape[1]
+            if not 0 <= i < dim_y:
+                raise ValueError(f"i({i}) should in range [0, {dim_y}).")
+            # NOTE: do not name the loop variable `i`: it would shadow the `i`
+            # argument used below.
+            xs_require = []
+            seen_keys = set()
+            for x in xs:
+                key = (ys, x)
+                if key not in seen_keys and (
+                    key not in self.Js
+                    or i not in self.Js[key].J
+                    or (create_graph and self.Js[key].J[i].stop_gradient)
+                ):
+                    seen_keys.add(key)
+                    xs_require.append(x)
 
-            idx = 0
+            if xs_require:
+                y = ys[:, i : i + 1] if dim_y > 1 else ys
+                grads_require = paddle.grad(
+                    y,
+                    xs_require,
+                    create_graph=create_graph,
+                    retain_graph=retain_graph,
+                )
+                for x, grad in zip(xs_require, grads_require):
+                    key = (ys, x)
+                    if key not in self.Js:
+                        self.Js[key] = _Jacobian(ys, x, {i: grad})
+                    else:
+                        self.Js[key].J[i] = grad
+
             Js_list = []
             for k, xs_ in enumerate(xs):
                 key = (ys, xs_)
@@ -156,9 +175,6 @@ class Jacobians:
                     f"The last dim of each xs should be 1, but xs[{k}] has shape "
                     f"{xs_.shape}"
                 )
-                if key not in self.Js:
-                    self.Js[key] = _Jacobian(ys, xs_, {0: grads_require[idx]})
-                    idx += 1
                 Js_list.append(self.Js[key](i, j, retain_graph, create_graph))
             return Js_list
 
@@ -168,17 +184,7 @@ class Jacobians:
 
 
 # Use high-order differentiation with singleton pattern for convenient
-jacobian: Callable[
-    [
-        "paddle.Tensor",
-        Union["paddle.Tensor", List["paddle.Tensor"]],
-        int,
-        Optional[int],
-        Optional[bool],
-        bool,
-    ],
-    Union["paddle.Tensor", List["paddle.Tensor"]],
-] = Jacobians()
+jacobian: Jacobians = Jacobians()
 
 
 class _Hessian:
@@ -285,7 +291,7 @@ class Hessians:
             create_graph (bool, optional): Whether to create the gradient graphs of
                 the computing process. When it is True, higher order derivatives are
                 supported to compute; when it is False, the gradient graphs of the
-                computing process would be discarded. Default False.
+                computing process would be discarded. Defaults to True.
 
         Returns:
             paddle.Tensor: Hessian matrix.
@@ -311,19 +317,7 @@ class Hessians:
 
 
 # Use high-order differentiation with singleton pattern for convenient
-hessian: Callable[
-    [
-        "paddle.Tensor",
-        "paddle.Tensor",
-        Optional[int],
-        int,
-        int,
-        Optional["paddle.Tensor"],
-        Optional[bool],
-        bool,
-    ],
-    "paddle.Tensor",
-] = Hessians()
+hessian: Hessians = Hessians()
 
 
 def clear():

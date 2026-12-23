@@ -18,7 +18,6 @@ Sympy to python function conversion module
 
 from __future__ import annotations
 
-import functools
 import os
 from typing import Dict
 from typing import List
@@ -219,10 +218,6 @@ class OperatorNode(Node):
             self.children = [_cvt_to_key(self.expr.base)] * int(self.expr.exp)
         elif self.expr.func == sp.Heaviside:
             self._apply_func = self._heaviside_operator_func
-            self._auxiliary_func = SYMPY_TO_PADDLE[sp.Heaviside]
-            self._auxiliary_func = functools.partial(
-                self._auxiliary_func, y=paddle.zeros([])
-            )
         elif self.expr.func == sp.Min:
             self._apply_func = self._minimum_operator_func
         elif self.expr.func == sp.Max:
@@ -253,7 +248,13 @@ class OperatorNode(Node):
         return data_dict
 
     def _heaviside_operator_func(self, data_dict: DATA_DICT) -> DATA_DICT:
-        data_dict[self.key] = self._auxiliary_func(data_dict[self.children[0]])
+        x = data_dict[self.children[0]]
+        y = (
+            data_dict[self.children[1]].astype(x.dtype)
+            if len(self.children) > 1
+            else paddle.full([], 0.5, dtype=x.dtype)
+        )
+        data_dict[self.key] = paddle.heaviside(x, y)
         return data_dict
 
     def _minimum_operator_func(self, data_dict: DATA_DICT) -> DATA_DICT:
@@ -313,6 +314,7 @@ class DerivativeNode(Node):
         self.children = [_cvt_to_key(self.expr.args[0])] + [
             (_cvt_to_key(arg), int(order)) for (arg, order) in self.expr.args[1:]
         ]
+        self._total_order = sum(order for _, order in self.children[1:])
         self.create_graph = create_graph
         self.retain_graph = retain_graph
         self._apply_func = self._derivate_operator_func
@@ -320,7 +322,12 @@ class DerivativeNode(Node):
 
     def forward(self, data_dict: DATA_DICT):
         # use cache
-        if self.key in data_dict:
+        if self.key in data_dict and not (
+            self.create_graph
+            and data_dict[self.key].stop_gradient
+            and self.children[0] in data_dict
+            and not data_dict[self.children[0]].stop_gradient
+        ):
             return data_dict
 
         return self._apply_func(data_dict)
@@ -331,21 +338,24 @@ class DerivativeNode(Node):
         # method(see also: ppsci/geometry/geometry.py: Geometry.sdf_derivatives),
         # such as 'sdf__x', 'sdf__y'.
         data_dict[self.key] = data_dict[self.children[0]]
+        remaining = self._total_order
         for child, order in self.children[1:]:
             if order & 1:
+                remaining -= 1
                 data_dict[self.key] = jacobian(
                     data_dict[self.key],
                     data_dict[child],
-                    create_graph=self.create_graph,
-                    retain_graph=self.retain_graph,
+                    create_graph=True if remaining > 0 else self.create_graph,
+                    retain_graph=True if remaining > 0 else self.retain_graph,
                 )
                 order -= 1
             for _ in range(0, order, 2):
+                remaining -= 2
                 data_dict[self.key] = hessian(
                     data_dict[self.key],
                     data_dict[child],
-                    create_graph=self.create_graph,
-                    retain_graph=self.retain_graph,
+                    create_graph=True if remaining > 0 else self.create_graph,
+                    retain_graph=True if remaining > 0 else self.retain_graph,
                 )
                 order -= 2
         return data_dict
@@ -398,7 +408,9 @@ class FusedDerivativeNode(nn.Layer):
         # full_graph=True).
         all_cached = True
         for key in self.key:
-            if key not in data_dict:
+            if key not in data_dict or (
+                self.create_graph and data_dict[key].stop_gradient
+            ):
                 all_cached = False
                 break
         if all_cached:
@@ -624,12 +636,12 @@ def _post_traverse(cur_node: sp.Basic, nodes: List[sp.Basic]) -> List[sp.Basic]:
 def _visualize_graph(nodes: List[sp.Basic], graph_filename: str):
     try:
         import pygraphviz
-    except ModuleNotFoundError:
+    except ModuleNotFoundError as e:
         raise ModuleNotFoundError(
             "Please install pygraphviz by steps below:\n"
             "1. apt-get install graphviz graphviz-dev\n"
             "2. python -m pip install pygraphviz"
-        )
+        ) from e
 
     SYMPY_BUILTIN_NAME = {
         sp.sin: "sin",
@@ -759,11 +771,12 @@ def _fuse_derivative_nodes(
         node: DerivativeTrie, fused_derivative_nodes: List[FusedDerivativeNode]
     ) -> None:
         if node.next:
+            has_grandchildren = any(child.next for child in node.next.values())
             fused_derivative_nodes.append(
                 FusedDerivativeNode(
                     [(node.expr, name) for name in node.next],
-                    create_graph=create_graph,
-                    retain_graph=retain_graph,
+                    create_graph=True if has_grandchildren else create_graph,
+                    retain_graph=True if has_grandchildren else retain_graph,
                 )
             )
         for child in node.next:
@@ -972,6 +985,8 @@ def lambdify(
     # Unwrap DataParallel so JetNode and LayerNode inspect and call the underlying
     # arch directly: DataParallel hides `jet_supported`/`forward_jet` and its
     # dygraph-only `forward` fails during `paddle.jit.to_static` tracing.
+    if models is None:
+        models = ()
     if isinstance(models, paddle.DataParallel):
         models = models._layers
     if isinstance(models, arch.ModelList):
@@ -981,6 +996,7 @@ def lambdify(
     models = tuple(
         model._layers if isinstance(model, paddle.DataParallel) else model
         for model in models
+        if model is not None
     )
 
     def _expr_to_callable_nodes(

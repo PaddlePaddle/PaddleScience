@@ -22,9 +22,11 @@ from typing import Dict
 from typing import Optional
 
 import paddle
+import requests
 
 from ppsci.utils import download
 from ppsci.utils import logger
+from ppsci.utils import misc
 
 if TYPE_CHECKING:
     from paddle import amp
@@ -107,23 +109,26 @@ def load_pretrain(
     """
     if path.startswith("http"):
         # download from path(url) and get its' physical path
-        eqn_path = path.replace(".pdparams", ".pdeqn", 1)
-        path = download.get_weights_path_from_url(path)
+        url = path
+        path = download.get_weights_path_from_url(url)
 
         # automatically download additional equation weights if available
-        def is_url_accessible(url: str):
-            try:
-                import requests
-
-                response = requests.head(url, timeout=5)
-                return response.status_code == requests.codes.ok
-            except requests.RequestException:
-                return False
-            except Exception:
-                return False
-
-        if is_url_accessible(eqn_path):
-            download.get_weights_path_from_url(eqn_path)
+        has_learnable_eqn = equation is not None and any(
+            len(eq.learnable_parameters) > 0 for eq in equation.values()
+        )
+        if has_learnable_eqn and url.endswith(".pdparams"):
+            eqn_url = f"{url[:-9]}.pdeqn"
+            eqn_local_path = download._map_path(eqn_url, download.WEIGHTS_HOME)
+            rank_id_curr_node = int(os.environ.get("PADDLE_RANK_IN_NODE", 0))
+            with misc.RankZeroOnly(rank_id_curr_node) as is_master:
+                if is_master and not osp.exists(eqn_local_path):
+                    response = requests.head(eqn_url, timeout=5)
+                    if response.status_code == 200:
+                        download._download(eqn_url, download.WEIGHTS_HOME)
+                    elif response.status_code != 404:
+                        raise RuntimeError(
+                            f"Failed to check {eqn_url}: HTTP {response.status_code}"
+                        )
 
     # remove ".pdparams" in suffix of path for convenient
     if path.endswith(".pdparams"):

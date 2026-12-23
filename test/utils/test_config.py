@@ -8,10 +8,11 @@ import hydra
 import paddle
 import pytest
 import yaml
-from hydra.core.hydra_config import HydraConfig
 from hydra.core.config_store import ConfigStore
+from hydra.core.hydra_config import HydraConfig
 from hydra.core.object_type import ObjectType
 from omegaconf import OmegaConf
+from pydantic import ValidationError
 
 from ppsci.utils import config as config_module
 from ppsci.utils.callbacks import InitCallback
@@ -241,8 +242,12 @@ def test_cinn_sets_compilation_defaults(overrides, expected):
         ),
         # EvalConfig / InferConfig
         (config_module.EvalConfig, {"batch_size": 0}, "EVAL.batch_size"),
-        (config_module.InferConfig, {"engine": "mkldnn"}, "mkldnn"),
-        (config_module.InferConfig, {"engine": "tensorrt", "device": "cpu"}, "tensorrt"),
+        (config_module.InferConfig, {"engine": "mkldnn"}, "deprecated.*onednn"),
+        (
+            config_module.InferConfig,
+            {"engine": "tensorrt", "device": "cpu"},
+            "tensorrt",
+        ),
         (
             config_module.InferConfig,
             {"engine": "onednn", "device": "gpu"},
@@ -264,7 +269,7 @@ def test_cinn_sets_compilation_defaults(overrides, expected):
 )
 def test_config_validators_reject_invalid_values(config_cls, kwargs, message):
     """Each pydantic validator must reject its documented invalid values."""
-    with pytest.raises(Exception, match=message):
+    with pytest.raises(ValidationError, match=message):
         config_cls(**kwargs)
 
 
@@ -348,10 +353,27 @@ def test_alias_does_not_override_without_alias():
 
 
 def test_solver_config_rejects_invalid_log_freq_and_wandb_config():
-    with pytest.raises(Exception, match="log_freq"):
+    with pytest.raises(ValidationError, match="log_freq"):
         config_module.SolverConfig(log_freq=0)
-    with pytest.raises(Exception, match="wandb_config"):
+    with pytest.raises(ValidationError, match="wandb_config"):
         config_module.SolverConfig(use_wandb=True, wandb_config=None)
+
+
+def test_cross_field_validators_raise_validation_error_not_key_error():
+    full_train_cfg = config_module.TrainConfig().model_dump()
+    full_train_cfg["eval_during_train"] = "not-a-bool"
+    with pytest.raises(ValidationError, match="eval_during_train"):
+        config_module.TrainConfig(**full_train_cfg)
+
+    for engine in ("tensorrt", "onednn"):
+        with pytest.raises(ValidationError, match="device"):
+            config_module.InferConfig(device="invalid", engine=engine)
+
+
+def test_train_config_swa_without_avg_range():
+    cfg = config_module.TrainConfig(epochs=5, swa={"use_swa": True})
+    assert cfg.swa.use_swa is True
+    assert cfg.swa.avg_range is None
 
 
 @pytest.mark.parametrize(
@@ -427,20 +449,52 @@ def test_init_callback_pinned_memory_for_full_graph(
     monkeypatch.setattr(
         HydraConfig,
         "get",
-        staticmethod(
-            lambda: OmegaConf.create({"job": {}, "launcher": {}})
-        ),
+        staticmethod(lambda: OmegaConf.create({"job": {}, "launcher": {}})),
     )
     with hydra.initialize_config_dir(config_dir=str(tmp_path), version_base=None):
         cfg = hydra.compose(config_name="test_config.yaml", overrides=overrides)
         InitCallback().on_job_start(config=cfg)
 
-    assert calls == ([False] if expect_disabled else [])
+    assert calls == [not expect_disabled]
 
 
-# 这部分通常不需要，除非你想直接从脚本运行测试
-if __name__ == "__main__":
-    pytest.main()
+@pytest.mark.parametrize(
+    "job_num,n_jobs,current_device,expected_devices",
+    [
+        (0, 4, "gpu:0", ["gpu:0"]),
+        (1, 4, "gpu:0", ["gpu:1"]),
+        (0, -1, "gpu:0", []),
+        (1, -1, "gpu:0", []),
+        (0, 4, "cpu", []),
+        (1, 4, "cpu", []),
+    ],
+)
+def test_init_callback_multirun_device_binding(
+    monkeypatch, job_num, n_jobs, current_device, expected_devices
+):
+    cfg = OmegaConf.create(
+        {
+            "mode": "train",
+            "seed": 42,
+            "TRAIN": {"epochs": 1},
+        }
+    )
+    set_device_calls = []
+    monkeypatch.setattr(paddle, "get_device", lambda: current_device)
+    monkeypatch.setattr(paddle, "set_device", lambda dev: set_device_calls.append(dev))
+    monkeypatch.setattr(
+        HydraConfig,
+        "get",
+        staticmethod(
+            lambda: OmegaConf.create(
+                {"job": {"num": job_num}, "launcher": {"n_jobs": n_jobs}}
+            )
+        ),
+    )
+
+    InitCallback().on_job_start(config=cfg)
+
+    assert set_device_calls == expected_devices
 
 
 def test_alias_interpolation_in_multirun_overrides():
@@ -464,3 +518,188 @@ def test_alias_interpolation_in_multirun_overrides():
         "INFER.pretrained_model_path=${pretrain}",
         "TRAIN.checkpoint_path=${ckpt}",
     ]
+
+
+def test_init_callback_serial_multirun_resets_pinned_memory_and_prim(monkeypatch):
+    from paddle.framework import core
+
+    pinned_calls = []
+    prim_eager_calls = []
+    prim_all_calls = []
+    monkeypatch.setattr(
+        paddle.io.reader,
+        "use_pinned_memory",
+        lambda value: pinned_calls.append(value),
+        raising=False,
+    )
+    monkeypatch.setattr(
+        core,
+        "set_prim_eager_enabled",
+        lambda value: prim_eager_calls.append(value),
+    )
+    monkeypatch.setattr(
+        core,
+        "_set_prim_all_enabled",
+        lambda value: prim_all_calls.append(value),
+    )
+    monkeypatch.setattr(
+        HydraConfig,
+        "get",
+        staticmethod(lambda: OmegaConf.create({"job": {}, "launcher": {}})),
+    )
+
+    callback = InitCallback()
+    callback.on_job_start(
+        config=OmegaConf.create(
+            {
+                "mode": "train",
+                "seed": 42,
+                "to_static": True,
+                "full_graph": True,
+                "prim": True,
+            }
+        )
+    )
+    callback.on_job_start(
+        config=OmegaConf.create(
+            {
+                "mode": "train",
+                "seed": 42,
+                "to_static": False,
+                "full_graph": False,
+                "pin_mem": True,
+                "prim": False,
+            }
+        )
+    )
+
+    assert pinned_calls == [False, True]
+    assert prim_eager_calls == [True, False]
+    assert prim_all_calls == [True, False]
+
+
+def test_init_callback_prints_traceback_on_unexpected_error(capsys):
+    with pytest.raises(SystemExit) as exec_info:
+        InitCallback().on_job_start(config=None)
+    assert exec_info.value.code == 1
+    captured = capsys.readouterr()
+    assert "Traceback (most recent call last):" in captured.err
+    assert "TypeError" in captured.err
+
+
+def test_init_callback_trace_detached_head_output_dir_and_rank(tmp_path, monkeypatch):
+    from git import Repo
+
+    from ppsci.utils import logger
+
+    repo_dir = tmp_path / "repo"
+    with Repo.init(repo_dir) as repo:
+        with repo.config_writer() as cw:
+            cw.set_value("user", "name", "test")
+            cw.set_value("user", "email", "test@example.com")
+        sample = repo_dir / "sample.txt"
+        sample.write_text("base\n", encoding="utf-8")
+        repo.index.add(["sample.txt"])
+        repo.index.commit("initial")
+        repo.git.checkout("--detach", "HEAD")
+        sample.write_text("staged\n", encoding="utf-8")
+        repo.index.add(["sample.txt"])
+        sample.write_text("unstaged\n", encoding="utf-8")
+
+    monkeypatch.chdir(repo_dir)
+    monkeypatch.setattr(
+        HydraConfig,
+        "get",
+        staticmethod(lambda: OmegaConf.create({"job": {}, "launcher": {}})),
+    )
+
+    opened_repos = []
+    closed_repos = set()
+    orig_init = Repo.__init__
+    orig_close = Repo.close
+
+    def tracked_init(self, *args, **kwargs):
+        orig_init(self, *args, **kwargs)
+        opened_repos.append(self)
+
+    def tracked_close(self):
+        closed_repos.add(id(self))
+        return orig_close(self)
+
+    monkeypatch.setattr(Repo, "__init__", tracked_init)
+    monkeypatch.setattr(Repo, "close", tracked_close)
+
+    messages = []
+    warnings = []
+    orig_message = logger.message
+    orig_warning = logger.warning
+    monkeypatch.setattr(
+        logger,
+        "message",
+        lambda msg: messages.append(msg) or orig_message(msg),
+    )
+    monkeypatch.setattr(
+        logger,
+        "warning",
+        lambda msg: warnings.append(msg) or orig_warning(msg),
+    )
+
+    callback = InitCallback()
+
+    # 1. Detached HEAD on rank 0 with output_dir writes both diff files.
+    out_dir = tmp_path / "out_rank0"
+    callback.on_job_start(
+        config=OmegaConf.create(
+            {
+                "mode": "train",
+                "seed": 42,
+                "trace": True,
+                "output_dir": str(out_dir),
+            }
+        )
+    )
+    assert any("DETACHED" in msg for msg in messages)
+    staged_diff = out_dir / "code_snapshot" / "staged.diff"
+    unstaged_diff = out_dir / "code_snapshot" / "unstaged.diff"
+    assert staged_diff.is_file() and len(staged_diff.read_text(encoding="utf-8")) > 0
+    assert (
+        unstaged_diff.is_file() and len(unstaged_diff.read_text(encoding="utf-8")) > 0
+    )
+    assert len(opened_repos) == 1 and id(opened_repos[-1]) in closed_repos
+
+    # 2. output_dir=None logs a warning and skips writing diff files.
+    warnings.clear()
+    callback.on_job_start(
+        config=OmegaConf.create(
+            {
+                "mode": "train",
+                "seed": 42,
+                "trace": True,
+                "output_dir": None,
+            }
+        )
+    )
+    assert any("output_dir" in msg for msg in warnings)
+    assert not (repo_dir / "code_snapshot").exists()
+    assert len(opened_repos) == 2 and id(opened_repos[-1]) in closed_repos
+
+    # 3. Non-zero rank skips writing diff files even when output_dir is set.
+    rank1_dir = tmp_path / "out_rank1"
+    with monkeypatch.context() as mp:
+        mp.setattr(paddle.distributed, "get_rank", lambda: 1)
+        try:
+            callback.on_job_start(
+                config=OmegaConf.create(
+                    {
+                        "mode": "train",
+                        "seed": 42,
+                        "trace": True,
+                        "output_dir": str(rank1_dir),
+                    }
+                )
+            )
+            assert not (rank1_dir / "code_snapshot").exists()
+            assert len(opened_repos) == 3 and id(opened_repos[-1]) in closed_repos
+        finally:
+            mp.undo()
+            logger.init_logger("ppsci")

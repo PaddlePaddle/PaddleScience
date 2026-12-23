@@ -69,9 +69,7 @@ class InitCallback(Callback):
         config_module.apply_path_aliases(config)
 
     def on_multirun_start(self, config: DictConfig, **kwargs: Any) -> None:
-        aliases = config_module.path_aliases_in_overrides(
-            config.hydra.overrides.task
-        )
+        aliases = config_module.path_aliases_in_overrides(config.hydra.overrides.task)
         for name in ("pretrain", "ckpt"):
             if config.get(name) is not None:
                 aliases.add(name)
@@ -105,6 +103,7 @@ class InitCallback(Callback):
             sys.exit(VALIDATION_ERROR_EXIT_CODE)
         except Exception as e:
             print(e)
+            traceback.print_exc()
             sys.exit(RUNTIME_EXIT_CODE)
 
         # fix random seed for reproducibility
@@ -119,12 +118,11 @@ class InitCallback(Callback):
             full_cfg.log_level,
         )
 
-        # set device before running into example function
-        if "device" in full_cfg:
-            import paddle
+        import paddle
 
-            if isinstance(full_cfg.device, str):
-                paddle.device.set_device(full_cfg.device)
+        # set device before running into example function
+        if "device" in full_cfg and isinstance(full_cfg.device, str):
+            paddle.device.set_device(full_cfg.device)
 
         try:
             if "num" in HydraConfig.get().job:
@@ -136,13 +134,18 @@ class InitCallback(Callback):
             else:
                 parallel_jobs_num = None
 
-            if jobs_id and parallel_jobs_num:
-                job_device_id = jobs_id % parallel_jobs_num
+            if (
+                jobs_id is not None
+                and parallel_jobs_num is not None
+                and parallel_jobs_num > 0
+            ):
                 device_type = paddle.get_device().split(":")[0]
-                logger.message(
-                    f"Running job {jobs_id} on device {device_type}:{job_device_id}(logical device id)"
-                )
-                paddle.set_device(f"{device_type}:{job_device_id}")
+                if device_type != "cpu":
+                    job_device_id = jobs_id % parallel_jobs_num
+                    logger.message(
+                        f"Running job {jobs_id} on device {device_type}:{job_device_id}(logical device id)"
+                    )
+                    paddle.set_device(f"{device_type}:{job_device_id}")
         except Exception as e:
             print(e)
             traceback.print_exc()
@@ -151,13 +154,15 @@ class InitCallback(Callback):
         # PIR FastGC cannot yet guarantee the lifetime of asynchronous H2D copies
         # from CUDA pinned tensors. Disable pinned DataLoader batches in the mode
         # that exercises this path, or when explicitly disabled via `pin_mem=0`.
-        if (bool(full_cfg.to_static) and bool(full_cfg.full_graph)) or (
+        # Applied on every job so serial Hydra multirun resets state between jobs.
+        disable_pinned = (bool(full_cfg.to_static) and bool(full_cfg.full_graph)) or (
             not bool(full_cfg.pin_mem)
-        ):
-            from paddle.io import reader as paddle_io_reader
+        )
+        from paddle.io import reader as paddle_io_reader
 
-            if hasattr(paddle_io_reader, "use_pinned_memory"):
-                paddle_io_reader.use_pinned_memory(False)
+        if hasattr(paddle_io_reader, "use_pinned_memory"):
+            paddle_io_reader.use_pinned_memory(not disable_pinned)
+            if disable_pinned:
                 reason = (
                     "pin_mem is disabled"
                     if not bool(full_cfg.pin_mem)
@@ -166,19 +171,20 @@ class InitCallback(Callback):
                 logger.message(
                     f"Pinned memory is disabled for DataLoaders because {reason}."
                 )
-            else:
-                logger.warning(
-                    "Unable to disable pinned memory because "
-                    "paddle.io.reader.use_pinned_memory is unavailable."
-                )
+        elif disable_pinned:
+            logger.warning(
+                "Unable to disable pinned memory because "
+                "paddle.io.reader.use_pinned_memory is unavailable."
+            )
 
-        # enable prim if specified
-        if "prim" in full_cfg and bool(full_cfg.prim):
-            # Mostly for compiler running with dy2st.
-            from paddle.framework import core
+        # Configure prim mode on every job so serial Hydra multirun resets state.
+        enable_prim = bool(full_cfg.get("prim", False))
+        # Mostly for compiler running with dy2st.
+        from paddle.framework import core
 
-            core.set_prim_eager_enabled(True)
-            core._set_prim_all_enabled(True)
+        core.set_prim_eager_enabled(enable_prim)
+        core._set_prim_all_enabled(enable_prim)
+        if enable_prim:
             logger.message("Prim mode is enabled.")
 
         # let Constraints built later in this job stage batches on the host, so
@@ -211,46 +217,57 @@ class InitCallback(Callback):
             from git import Repo
 
             try:
-                repo = Repo(".", search_parent_directories=True)
-                branch = repo.active_branch.name
-                commit = repo.head.commit
-                commit_hash = commit.hexsha
-                commit_time = commit.committed_datetime.isoformat()
-                is_dirty = repo.is_dirty()
+                with Repo(".", search_parent_directories=True) as repo:
+                    branch = (
+                        "DETACHED" if repo.head.is_detached else repo.active_branch.name
+                    )
+                    commit = repo.head.commit
+                    commit_hash = commit.hexsha
+                    commit_time = commit.committed_datetime.isoformat()
+                    is_dirty = repo.is_dirty()
 
-                logger.message("[Code Trace] Git Information:")
-                logger.message(f"  Branch : {branch}")
-                logger.message(f"  Commit : {commit_hash}")
-                logger.message(f"  Date   : {commit_time}")
-                logger.message(f"  Dirty  : {is_dirty}")
+                    logger.message("[Code Trace] Git Information:")
+                    logger.message(f"  Branch : {branch}")
+                    logger.message(f"  Commit : {commit_hash}")
+                    logger.message(f"  Date   : {commit_time}")
+                    logger.message(f"  Dirty  : {is_dirty}")
 
-                if is_dirty:
-                    trace_dir = osp.join(full_cfg.output_dir, "code_snapshot")
-                    os.makedirs(trace_dir, exist_ok=True)
+                    if is_dirty and paddle.distributed.get_rank() == 0:
+                        if not full_cfg.output_dir:
+                            logger.warning(
+                                "[Code Trace] output_dir is empty; skipping diff snapshot."
+                            )
+                        else:
+                            trace_dir = osp.join(full_cfg.output_dir, "code_snapshot")
+                            os.makedirs(trace_dir, exist_ok=True)
 
-                    staged_diff = repo.git.diff("--cached")
-                    if len(staged_diff) > 0:
-                        staged_diff_path = osp.join(trace_dir, "staged.diff")
-                        with open(staged_diff_path, "w", encoding="utf-8") as f:
-                            f.write(staged_diff)
-                        logger.info(
-                            f"[Code Trace] Staged changes saved to: {staged_diff_path}"
-                        )
-                        logger.info(
-                            f"[Code Trace] To restore your code to this staged version, run: git apply {staged_diff_path}"
-                        )
+                            staged_diff = repo.git.diff("--cached")
+                            if len(staged_diff) > 0:
+                                staged_diff_path = osp.join(trace_dir, "staged.diff")
+                                with open(staged_diff_path, "w", encoding="utf-8") as f:
+                                    f.write(staged_diff)
+                                logger.info(
+                                    f"[Code Trace] Staged changes saved to: {staged_diff_path}"
+                                )
+                                logger.info(
+                                    f"[Code Trace] To restore your code to this staged version, run: git apply {staged_diff_path}"
+                                )
 
-                    unstaged_diff = repo.git.diff()
-                    if len(unstaged_diff) > 0:
-                        unstaged_diff_path = osp.join(trace_dir, "unstaged.diff")
-                        with open(unstaged_diff_path, "w", encoding="utf-8") as f:
-                            f.write(unstaged_diff)
-                        logger.info(
-                            f"[Code Trace] Unstaged changes saved to: {unstaged_diff_path}"
-                        )
-                        logger.info(
-                            f"[Code Trace] To restore your code to this unstaged version, run: git apply {unstaged_diff_path}"
-                        )
+                            unstaged_diff = repo.git.diff()
+                            if len(unstaged_diff) > 0:
+                                unstaged_diff_path = osp.join(
+                                    trace_dir, "unstaged.diff"
+                                )
+                                with open(
+                                    unstaged_diff_path, "w", encoding="utf-8"
+                                ) as f:
+                                    f.write(unstaged_diff)
+                                logger.info(
+                                    f"[Code Trace] Unstaged changes saved to: {unstaged_diff_path}"
+                                )
+                                logger.info(
+                                    f"[Code Trace] To restore your code to this unstaged version, run: git apply {unstaged_diff_path}"
+                                )
 
             except InvalidGitRepositoryError:
                 logger.warning("[Code Trace] Not a Git repository. Skipping.")

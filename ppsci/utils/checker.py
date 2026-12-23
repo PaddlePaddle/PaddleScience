@@ -18,9 +18,6 @@ import importlib.util
 import platform
 import sys
 import traceback
-from typing import Dict
-from typing import Sequence
-from typing import Union
 
 import paddle
 

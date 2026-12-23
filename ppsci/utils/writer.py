@@ -174,7 +174,17 @@ def save_tecplot_file(
     if alias_dict is None:
         alias_dict = {}
 
-    ntxy = len(next(iter(data_dict.values())))
+    fetch_keys = [alias_dict.get(key, key) for key in keys]
+    data_fields = []
+    for key in fetch_keys:
+        data = data_dict[key]
+        if isinstance(data, paddle.Tensor):
+            if data.dtype == paddle.bfloat16:
+                data = data.astype("float32")
+            data = data.numpy()
+        data_fields.append(np.asarray(data, dtype=float).reshape(-1))
+
+    ntxy = len(data_fields[0])
     if ntxy % num_timestamps != 0:
         raise ValueError(
             f"num_points({ntxy}) must be a multiple of "
@@ -198,7 +208,6 @@ def save_tecplot_file(
         else:
             dump_filename = f"{filename}.dat"
 
-        fetch_keys = [alias_dict.get(key, key) for key in keys]
         with open(dump_filename, "w", encoding=encoding) as f:
             # write meta information of tec
             f.write(f'title = "{dump_filename}"\n')
@@ -211,11 +220,11 @@ def save_tecplot_file(
 
             # write points data into file
             data_cur_time_step = [
-                data_dict[key][t * nxy : (t + 1) * nxy] for key in fetch_keys
+                arr[t * nxy : (t + 1) * nxy].tolist() for arr in data_fields
             ]
 
             for items in zip(*data_cur_time_step):
-                f.write(delimiter.join([str(float(x)) for x in items]) + "\n")
+                f.write(delimiter.join(str(x) for x in items) + "\n")
 
     if num_timestamps > 1:
         logger.message(

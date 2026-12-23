@@ -61,7 +61,9 @@ def _no_grad_uniform_(tensor, a, b):
 
 def _no_grad_normal_(tensor, mean=0.0, std=1.0):
     with paddle.no_grad():
-        tensor.set_value(paddle.normal(mean=mean, std=std, shape=tensor.shape))
+        tensor.set_value(
+            paddle.randn(shape=tensor.shape, dtype=tensor.dtype) * std + mean
+        )
         return tensor
 
 
@@ -494,7 +496,7 @@ def glorot_normal_(tensor: paddle.Tensor) -> paddle.Tensor:
     ), f"glorot_normal_ only support 2D tensor now, but got ndim={tensor.ndim}"
     fin, fout = tensor.shape
     var = 2.0 / (fin + fout)
-    stddev = math.sqrt(var) * 0.87962566103423978
+    stddev = math.sqrt(var) / 0.87962566103423978
     trunc_normal_(tensor)
     tensor.set_value(tensor * stddev)
     return tensor

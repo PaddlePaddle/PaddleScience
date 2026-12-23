@@ -83,14 +83,29 @@ def test_pretty_defaultdict_str_and_default():
     assert data["missing"] == 0.0
 
 
-def test_rank_zero_only_context():
+def test_rank_zero_only_context(monkeypatch):
     with misc.RankZeroOnly(0) as is_master:
         assert is_master is True
     with misc.RankZeroOnly(1) as is_master:
         assert is_master is False
 
+    # Multi-process launch before dist.init_parallel_env(): world_size > 1 but not initialized.
+    barriers = []
+    monkeypatch.setattr(misc.dist, "is_initialized", lambda: False)
+    monkeypatch.setattr(misc.dist, "get_world_size", lambda: 2)
+    monkeypatch.setattr(misc.dist, "barrier", lambda: barriers.append("barrier"))
+    with misc.RankZeroOnly(0) as is_master:
+        assert is_master is True
+    assert barriers == []
 
-def test_rank_zero_first_context():
+    # Once initialized with world_size > 1, exiting RankZeroOnly synchronizes via barrier.
+    monkeypatch.setattr(misc.dist, "is_initialized", lambda: True)
+    with misc.RankZeroOnly(0) as is_master:
+        assert is_master is True
+    assert barriers == ["barrier"]
+
+
+def test_rank_zero_first_context(monkeypatch):
     executed = []
     with misc.RankZeroFirst(0):
         executed.append(True)
@@ -102,6 +117,27 @@ def test_rank_zero_first_context():
         executed.append(True)
     assert executed == [True, True]
     assert misc.RankZeroFirst(1).is_master is True
+
+    # Decorated before distributed init, then invoked after distributed init on rank 0 and rank 1.
+    events = []
+    monkeypatch.setattr(misc.dist, "is_initialized", lambda: False)
+
+    @misc.RankZeroFirst()
+    def _decorated():
+        events.append("body")
+
+    monkeypatch.setattr(misc.dist, "is_initialized", lambda: True)
+    monkeypatch.setattr(misc.dist, "get_world_size", lambda: 2)
+    monkeypatch.setattr(misc.dist, "barrier", lambda: events.append("barrier"))
+
+    monkeypatch.setattr(misc.dist, "get_rank", lambda: 0)
+    _decorated()
+    assert events == ["body", "barrier"]
+
+    events.clear()
+    monkeypatch.setattr(misc.dist, "get_rank", lambda: 1)
+    _decorated()
+    assert events == ["barrier", "body"]
 
 
 def test_set_random_seed_reproducibility():
@@ -162,7 +198,22 @@ def test_plot_curve_smooth_step_and_nondivisible(tmp_path):
     assert os.path.getsize(output_file) > 0
 
 
-def test_plot_curve_semilogy(tmp_path):
+def test_plot_curve_semilogy(tmp_path, monkeypatch):
+    from matplotlib import pyplot as plt
+
+    scales = {}
+    orig_xscale = plt.xscale
+    orig_yscale = plt.yscale
+    monkeypatch.setattr(
+        plt,
+        "xscale",
+        lambda val, *a, **kw: scales.setdefault("x", val) or orig_xscale(val, *a, **kw),
+    )
+    monkeypatch.setattr(
+        plt,
+        "yscale",
+        lambda val, *a, **kw: scales.setdefault("y", val) or orig_yscale(val, *a, **kw),
+    )
     misc.plot_curve(
         {"a": [1.0, 2.0, 3.0]},
         xlabel="epoch_log",
@@ -174,6 +225,37 @@ def test_plot_curve_semilogy(tmp_path):
     output_file = tmp_path / "epoch_log-loss_log_curve.jpg"
     assert output_file.exists()
     assert os.path.getsize(output_file) > 0
+    assert scales.get("y") == "log"
+    assert "x" not in scales
+
+
+def test_logger_set_log_level_initializes_when_none():
+    import logging
+
+    from ppsci.utils import logger
+
+    ppsci_logger = logging.getLogger("ppsci")
+    prev_handlers = list(ppsci_logger.handlers)
+    prev_level = ppsci_logger.level
+    prev_propagate = ppsci_logger.propagate
+    prev_module_logger = logger._logger
+
+    # Detach existing handlers so init_logger() does not close them.
+    ppsci_logger.handlers.clear()
+    try:
+        logger._logger = None
+        logger.set_log_level(logging.WARNING)
+        assert logger._logger is ppsci_logger
+        assert logger._logger.level == logging.WARNING
+    finally:
+        for handler in list(ppsci_logger.handlers):
+            ppsci_logger.removeHandler(handler)
+            handler.close()
+        for handler in prev_handlers:
+            ppsci_logger.addHandler(handler)
+        ppsci_logger.setLevel(prev_level)
+        ppsci_logger.propagate = prev_propagate
+        logger._logger = prev_module_logger
 
 
 def test_convert_to_dict_and_array_roundtrip():

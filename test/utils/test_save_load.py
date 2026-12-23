@@ -13,12 +13,16 @@
 # limitations under the License.
 
 import os
+import shutil
+from types import SimpleNamespace
 
 import numpy as np
 import paddle
 import pytest
+import requests
 
 import ppsci
+from ppsci.utils import download
 from ppsci.utils import save_load
 
 
@@ -312,6 +316,285 @@ def test_save_checkpoint_skips_pdeqn_without_learnable_params(tmp_path, device):
     ckpt_dir = tmp_path / "out" / "checkpoints"
     assert (ckpt_dir / "no_vib.pdparams").is_file()
     assert not (ckpt_dir / "no_vib.pdeqn").exists()
+
+
+@pytest.mark.parametrize(
+    "equation_factory",
+    [
+        lambda: None,
+        lambda: {"laplace": ppsci.equation.Laplace(2)},
+    ],
+)
+def test_load_pretrain_http_skips_pdeqn_probe_without_learnable_equation(
+    tmp_path, monkeypatch, equation_factory
+):
+    model = _make_model()
+    expected_state = _state_to_numpy(model)
+    remote_dir = tmp_path / "remote"
+    remote_dir.mkdir()
+    paddle.save(model.state_dict(), str(remote_dir / "pre.pdparams"))
+
+    cache_dir = tmp_path / "cache"
+    monkeypatch.setattr(download, "WEIGHTS_HOME", str(cache_dir))
+
+    downloaded_urls = []
+
+    def fake_download(url, path, md5sum=None, check_exist=True):
+        downloaded_urls.append(url)
+        os.makedirs(path, exist_ok=True)
+        fname = os.path.split(url)[-1]
+        dst = os.path.join(path, fname)
+        shutil.copyfile(remote_dir / fname, dst)
+        return dst
+
+    head_calls = []
+
+    def fake_head(url, timeout=None):
+        head_calls.append((url, timeout))
+        return SimpleNamespace(status_code=200)
+
+    monkeypatch.setattr(download, "_download", fake_download)
+    monkeypatch.setattr(requests, "head", fake_head)
+
+    url = "https://example.com/weights/pre.pdparams"
+    new_model = _make_model()
+    save_load.load_pretrain(new_model, url, equation=equation_factory())
+
+    assert head_calls == []
+    assert downloaded_urls == [url]
+    for key, value in new_model.state_dict().items():
+        np.testing.assert_allclose(
+            value.detach().numpy(), expected_state[key], rtol=0.0, atol=0.0
+        )
+
+
+def test_load_pretrain_http_non_pdparams_url_skips_probe_and_duplicate_download(
+    tmp_path, monkeypatch
+):
+    model = _make_model()
+    expected_state = _state_to_numpy(model)
+    output_dir = str(tmp_path / "out")
+    save_load.save_checkpoint(
+        model, None, None, output_dir=output_dir, prefix="pre_stem"
+    )
+    local_stem = str(tmp_path / "out" / "checkpoints" / "pre_stem")
+
+    get_calls = []
+
+    def fake_get_weights(url, md5sum=None):
+        get_calls.append(url)
+        return local_stem
+
+    head_calls = []
+
+    def fake_head(url, timeout=None):
+        head_calls.append((url, timeout))
+        return SimpleNamespace(status_code=200)
+
+    download_calls = []
+
+    def fake_download(url, path, md5sum=None, check_exist=True):
+        download_calls.append(url)
+        return os.path.join(path, os.path.split(url)[-1])
+
+    monkeypatch.setattr(download, "get_weights_path_from_url", fake_get_weights)
+    monkeypatch.setattr(download, "_download", fake_download)
+    monkeypatch.setattr(requests, "head", fake_head)
+
+    url = "https://example.com/weights/pre_stem"
+    new_model = _make_model()
+    new_pde = ppsci.equation.Vibration(1.0, 0.0, 0.0)
+    save_load.load_pretrain(new_model, url, equation={"vib": new_pde})
+
+    assert head_calls == []
+    assert get_calls == [url]
+    assert download_calls == []
+    for key, value in new_model.state_dict().items():
+        np.testing.assert_allclose(
+            value.detach().numpy(), expected_state[key], rtol=0.0, atol=0.0
+        )
+
+
+@pytest.mark.parametrize("probe_outcome", ["200", "404", "500", "request_exception"])
+def test_load_pretrain_http_pdeqn_probe_outcomes_and_cache(
+    tmp_path, monkeypatch, probe_outcome
+):
+    pde = ppsci.equation.Vibration(1.0, 4.0, -1.0)
+    model = _make_model()
+    expected_state = _state_to_numpy(model)
+    remote_dir = tmp_path / "remote"
+    remote_dir.mkdir()
+    paddle.save(model.state_dict(), str(remote_dir / "pre.pdparams"))
+    paddle.save({"vib": pde.state_dict()}, str(remote_dir / "pre.pdeqn"))
+
+    cache_dir = tmp_path / "cache"
+    monkeypatch.setattr(download, "WEIGHTS_HOME", str(cache_dir))
+    monkeypatch.setenv("PADDLE_RANK_IN_NODE", "0")
+    monkeypatch.setattr(paddle.distributed, "is_initialized", lambda: True)
+    monkeypatch.setattr(paddle.distributed, "get_world_size", lambda: 2)
+
+    barrier_count = 0
+
+    def fake_barrier():
+        nonlocal barrier_count
+        barrier_count += 1
+
+    monkeypatch.setattr(paddle.distributed, "barrier", fake_barrier)
+
+    downloaded_urls = []
+
+    def fake_download(url, path, md5sum=None, check_exist=True):
+        downloaded_urls.append(url)
+        os.makedirs(path, exist_ok=True)
+        fname = os.path.split(url)[-1]
+        dst = os.path.join(path, fname)
+        shutil.copyfile(remote_dir / fname, dst)
+        return dst
+
+    head_calls = []
+
+    def fake_head(url, timeout=None):
+        head_calls.append((url, timeout))
+        if probe_outcome == "200":
+            return SimpleNamespace(status_code=200)
+        if probe_outcome == "404":
+            return SimpleNamespace(status_code=404)
+        if probe_outcome == "500":
+            return SimpleNamespace(status_code=500)
+        raise requests.Timeout("timed out")
+
+    monkeypatch.setattr(download, "_download", fake_download)
+    monkeypatch.setattr(requests, "head", fake_head)
+
+    # Also verify suffix-only replacement when ".pdparams" appears in a directory segment.
+    url = "https://example.com/v1.pdparams/pre.pdparams"
+    expected_eqn_url = "https://example.com/v1.pdparams/pre.pdeqn"
+
+    new_model = _make_model()
+    new_pde = ppsci.equation.Vibration(1.0, 0.0, 0.0)
+    if probe_outcome == "500":
+        with pytest.raises(RuntimeError) as exc_info:
+            save_load.load_pretrain(new_model, url, equation={"vib": new_pde})
+        assert str(exc_info.value) == f"Failed to check {expected_eqn_url}: HTTP 500"
+        assert head_calls == [(expected_eqn_url, 5)]
+        assert barrier_count == 2
+        assert downloaded_urls == [url]
+        assert not (cache_dir / "pre.pdeqn").exists()
+        return
+
+    if probe_outcome == "request_exception":
+        with pytest.raises(requests.Timeout, match="timed out"):
+            save_load.load_pretrain(new_model, url, equation={"vib": new_pde})
+        assert head_calls == [(expected_eqn_url, 5)]
+        assert barrier_count == 2
+        assert downloaded_urls == [url]
+        assert not (cache_dir / "pre.pdeqn").exists()
+        return
+
+    save_load.load_pretrain(new_model, url, equation={"vib": new_pde})
+
+    assert head_calls == [(expected_eqn_url, 5)]
+    assert barrier_count == 2
+    for key, value in new_model.state_dict().items():
+        np.testing.assert_allclose(
+            value.detach().numpy(), expected_state[key], rtol=0.0, atol=0.0
+        )
+
+    loaded_eqn = new_pde.state_dict()
+    if probe_outcome == "200":
+        assert downloaded_urls == [url, expected_eqn_url]
+        np.testing.assert_allclose(
+            loaded_eqn["0"].detach().numpy(),
+            pde.state_dict()["0"].detach().numpy(),
+            rtol=0.0,
+            atol=0.0,
+        )
+        np.testing.assert_allclose(
+            loaded_eqn["1"].detach().numpy(),
+            pde.state_dict()["1"].detach().numpy(),
+            rtol=0.0,
+            atol=0.0,
+        )
+
+        # Second call with cached .pdeqn must not probe or download again.
+        head_calls.clear()
+        downloaded_urls.clear()
+        barrier_count = 0
+        cached_model = _make_model()
+        cached_pde = ppsci.equation.Vibration(1.0, 0.0, 0.0)
+        save_load.load_pretrain(cached_model, url, equation={"vib": cached_pde})
+        assert head_calls == []
+        assert downloaded_urls == []
+        assert barrier_count == 2
+    else:
+        assert downloaded_urls == [url]
+        assert not (cache_dir / "pre.pdeqn").exists()
+        assert float(loaded_eqn["0"]) == 0.0
+        assert float(loaded_eqn["1"]) == 0.0
+
+
+def test_load_pretrain_http_non_master_rank_skips_probe_and_hits_single_barrier(
+    tmp_path, monkeypatch
+):
+    pde = ppsci.equation.Vibration(1.0, 4.0, -1.0)
+    model = _make_model()
+    expected_state = _state_to_numpy(model)
+
+    cache_dir = tmp_path / "cache"
+    cache_dir.mkdir()
+    # Pre-populate local cache as if rank 0 downloaded both files before barrier.
+    paddle.save(model.state_dict(), str(cache_dir / "pre.pdparams"))
+    paddle.save({"vib": pde.state_dict()}, str(cache_dir / "pre.pdeqn"))
+
+    monkeypatch.setattr(download, "WEIGHTS_HOME", str(cache_dir))
+    monkeypatch.setenv("PADDLE_RANK_IN_NODE", "1")
+    monkeypatch.setattr(paddle.distributed, "is_initialized", lambda: True)
+    monkeypatch.setattr(paddle.distributed, "get_world_size", lambda: 2)
+
+    barrier_count = 0
+
+    def fake_barrier():
+        nonlocal barrier_count
+        barrier_count += 1
+
+    head_calls = []
+    download_calls = []
+
+    monkeypatch.setattr(paddle.distributed, "barrier", fake_barrier)
+    monkeypatch.setattr(
+        requests, "head", lambda url, timeout=None: head_calls.append(url)
+    )
+    monkeypatch.setattr(
+        download,
+        "_download",
+        lambda url, path, md5sum=None, check_exist=True: download_calls.append(url),
+    )
+
+    url = "https://example.com/weights/pre.pdparams"
+    new_model = _make_model()
+    new_pde = ppsci.equation.Vibration(1.0, 0.0, 0.0)
+    save_load.load_pretrain(new_model, url, equation={"vib": new_pde})
+
+    assert head_calls == []
+    assert download_calls == []
+    # 1 barrier from download.get_weights_path_from_url + 1 barrier from .pdeqn RankZeroOnly.
+    assert barrier_count == 2
+    for key, value in new_model.state_dict().items():
+        np.testing.assert_allclose(
+            value.detach().numpy(), expected_state[key], rtol=0.0, atol=0.0
+        )
+    np.testing.assert_allclose(
+        new_pde.state_dict()["0"].detach().numpy(),
+        pde.state_dict()["0"].detach().numpy(),
+        rtol=0.0,
+        atol=0.0,
+    )
+    np.testing.assert_allclose(
+        new_pde.state_dict()["1"].detach().numpy(),
+        pde.state_dict()["1"].detach().numpy(),
+        rtol=0.0,
+        atol=0.0,
+    )
 
 
 if __name__ == "__main__":
