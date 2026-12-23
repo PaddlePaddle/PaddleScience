@@ -18,7 +18,6 @@ from ppsci.visualize.base import Visualizer  # isort:skip
 from ppsci.visualize.visualizer import VisualizerScatter1D  # isort:skip
 from ppsci.visualize.visualizer import VisualizerScatter3D  # isort:skip
 from ppsci.visualize.visualizer import VisualizerVtu  # isort:skip
-from ppsci.visualize.visualizer import Visualizer2D  # isort:skip
 from ppsci.visualize.visualizer import Visualizer2DPlot  # isort:skip
 from ppsci.visualize.visualizer import Visualizer3D  # isort:skip
 from ppsci.visualize.visualizer import VisualizerWeather  # isort:skip
@@ -34,7 +33,6 @@ __all__ = [
     "VisualizerScatter1D",
     "VisualizerScatter3D",
     "VisualizerVtu",
-    "Visualizer2D",
     "Visualizer2DPlot",
     "Visualizer3D",
     "VisualizerWeather",

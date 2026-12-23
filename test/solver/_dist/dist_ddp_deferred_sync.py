@@ -337,20 +337,47 @@ def _run_sync_case(
         if lbfgs
         else ppsci.optimizer.Adam(1e-3)(m_ddp)
     )
-    solver = ppsci.solver.Solver(
-        m_ddp,
-        constraints,
-        output_dir=str(out_dir),
-        optimizer=opt,
-        epochs=epochs,
-        iters_per_epoch=iters_per_epoch,
-        update_freq=update_freq,
-        use_amp=use_amp,
-        amp_level="O1",
-        log_freq=100,
-        device="gpu",
-        find_unused_parameters=find_unused_parameters,
-    )
+    if find_unused_parameters:
+        cfg = OmegaConf.create(
+            SolverConfig(
+                mode="train",
+                output_dir=str(out_dir),
+                log_freq=100,
+                device="gpu",
+                use_amp=use_amp,
+                amp_level="O1",
+                TRAIN=TrainConfig(
+                    epochs=epochs,
+                    iters_per_epoch=iters_per_epoch,
+                    update_freq=update_freq,
+                    find_unused_parameters=True,
+                    ema={"use_ema": False},
+                    swa={"use_swa": False},
+                ),
+                EVAL=EvalConfig(),
+                INFER=InferConfig(),
+            ).model_dump()
+        )
+        solver = ppsci.solver.Solver(
+            m_ddp,
+            constraints,
+            optimizer=opt,
+            cfg=cfg,
+        )
+    else:
+        solver = ppsci.solver.Solver(
+            m_ddp,
+            constraints,
+            output_dir=str(out_dir),
+            optimizer=opt,
+            epochs=epochs,
+            iters_per_epoch=iters_per_epoch,
+            update_freq=update_freq,
+            use_amp=use_amp,
+            amp_level="O1",
+            log_freq=100,
+            device="gpu",
+        )
     if cuda_graph:
         solver.cuda_graph = True
     if lbfgs:

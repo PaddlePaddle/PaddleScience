@@ -179,5 +179,60 @@ def test_geometry_validator_str():
     assert "metric = ['MAE']" in text
 
 
+def test_validator_does_not_create_data_iter_on_init(monkeypatch):
+    class _CountingIterableDataset(paddle.io.IterableDataset):
+        def __init__(self):
+            super().__init__()
+            self.iter_calls = 0
+
+        def __iter__(self):
+            self.iter_calls += 1
+            yield (
+                {"x": paddle.zeros((2, 1), dtype="float32")},
+                {"u": paddle.zeros((2, 1), dtype="float32")},
+                {},
+            )
+
+        def __len__(self):
+            return 1
+
+    iterable_ds = _CountingIterableDataset()
+    base_validator = ppsci.validate.Validator(iterable_ds, {"batch_size": 2})
+    assert not hasattr(base_validator, "data_iter")
+    assert iterable_ds.iter_calls == 0
+
+    _ = next(iter(base_validator.data_loader))
+    assert iterable_ds.iter_calls == 1
+
+    orig_iter = paddle.io.DataLoader.__iter__
+    loader_iter_calls = 0
+
+    def _counting_iter(self):
+        nonlocal loader_iter_calls
+        loader_iter_calls += 1
+        return orig_iter(self)
+
+    monkeypatch.setattr(paddle.io.DataLoader, "__iter__", _counting_iter)
+
+    cfg_workers = _supervised_cfg(num_samples=8, batch_size=4)
+    cfg_workers["num_workers"] = 1
+    sup_workers = ppsci.validate.SupervisedValidator(
+        cfg_workers,
+        ppsci.loss.MSELoss("mean"),
+        name="sup_workers",
+    )
+    assert not hasattr(sup_workers, "data_iter")
+    assert loader_iter_calls == 0
+
+    sup_validator = _make_supervised_validator()
+    assert not hasattr(sup_validator, "data_iter")
+    assert loader_iter_calls == 0
+
+    batches = list(sup_validator.data_loader)
+    assert loader_iter_calls == 1
+    assert len(batches) == 2
+    assert tuple(batches[0][0]["x"].shape) == (4, 1)
+
+
 if __name__ == "__main__":
     pytest.main()

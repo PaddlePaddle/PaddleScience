@@ -21,6 +21,7 @@ from typing import TYPE_CHECKING
 from typing import Any
 from typing import Callable
 from typing import Dict
+from typing import Iterator
 from typing import Optional
 from typing import Sequence
 from typing import Tuple
@@ -173,6 +174,23 @@ def _mapping_shapes_match(
     return True
 
 
+def _iter_solver_parameters(solver: "solver.Solver") -> Iterator[paddle.Tensor]:
+    """Yield unique parameters from the model and any equation learnable parameters."""
+    seen = set()
+    for parameter in solver.model.parameters():
+        pid = id(parameter)
+        if pid not in seen:
+            seen.add(pid)
+            yield parameter
+    if solver.equation:
+        for equation in solver.equation.values():
+            for parameter in equation.learnable_parameters:
+                pid = id(parameter)
+                if pid not in seen:
+                    seen.add(pid)
+                    yield parameter
+
+
 def _zero_grads_inplace(solver: "solver.Solver") -> None:
     """Zero every parameter's gradient in place, keeping the gradient buffers alive.
 
@@ -187,7 +205,7 @@ def _zero_grads_inplace(solver: "solver.Solver") -> None:
     ``fill_(0)`` zero the storage in place (cheaper than allocating a fresh zero
     tensor for ``set_value``).
     """
-    for parameter in solver.model.parameters():
+    for parameter in _iter_solver_parameters(solver):
         if parameter.grad is not None:
             parameter.grad.detach().fill_(0.0)
 
@@ -312,7 +330,7 @@ class _CudaGraphStepRunner:
         else:
             saved_grads = [
                 (parameter, parameter.grad)
-                for parameter in solver.model.parameters()
+                for parameter in _iter_solver_parameters(solver)
                 if parameter.grad is not None
             ]
 
@@ -520,10 +538,11 @@ class _CudaGraphStepRunner:
             # With gradient accumulation (update_freq>1), capture must see existing
             # `.grad` buffers so Paddle records `+=` instead of overwrite (`=`). If
             # invalidation released them, run one eager step to materialize them.
+            solver_params = list(_iter_solver_parameters(solver))
             if (
                 self.update_freq > 1
-                and any(not p.stop_gradient for p in solver.model.parameters())
-                and all(p.grad is None for p in solver.model.parameters())
+                and any(not p.stop_gradient for p in solver_params)
+                and all(p.grad is None for p in solver_params)
             ):
                 return self.forward_backward(
                     solver,
@@ -575,7 +594,7 @@ class _CudaGraphStepRunner:
             # retain gradient storage identities and addresses for invalidation checks
             self._gradient_handles = tuple(
                 (parameter, parameter.grad, parameter.grad.data_ptr())
-                for parameter in solver.model.parameters()
+                for parameter in solver_params
                 if parameter.grad is not None
             )
             self._scale_handle = self._active_scale(solver)

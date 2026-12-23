@@ -21,7 +21,7 @@ from typing import Dict
 import numpy as np
 
 
-class Visualizer:
+class Visualizer(abc.ABC):
     """Base class for visualizer.
 
     Args:
@@ -49,7 +49,7 @@ class Visualizer:
         self.prefix = prefix
 
     @abc.abstractmethod
-    def save(self, data_dict):
+    def save(self, filename: str, data_dict: Dict[str, np.ndarray]):
         """Visualize result from data_dict and save as files"""
 
     def __str__(self):

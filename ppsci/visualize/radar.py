@@ -61,14 +61,11 @@ class VisualizerRadar(base.Visualizer):
         super().__init__(input_dict, output_expr, batch_size, num_timestamps, prefix)
         self.case_type = case_type
         self.total_length = total_length
-        self.input_dict = input_dict
 
     def save(self, path, data_dict):
-        if not os.path.exists(path):
-            os.makedirs(path)
-        test_ims = self.input_dict[list(self.input_dict.keys())[0]]
-        # keys: {"input", "output"}
-        img_gen = data_dict[list(data_dict.keys())[1]]
+        os.makedirs(path, exist_ok=True)
+        test_ims = data_dict[self.input_keys[0]]
+        img_gen = data_dict[self.output_keys[0]]
         vis_info = {"vmin": 1, "vmax": 40}
         if self.case_type == "normal":
             test_ims_plot = test_ims[0][

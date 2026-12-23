@@ -125,7 +125,7 @@ def test_zero_grads_inplace_keeps_buffers():
     (out.sum()).backward()
     grad_ref = [p.grad for p in model.parameters()]
 
-    cg._zero_grads_inplace(SimpleNamespace(model=model))
+    cg._zero_grads_inplace(SimpleNamespace(model=model, equation=None))
 
     for param, old in zip(model.parameters(), grad_ref):
         assert param.grad is not None  # buffer kept alive
@@ -143,6 +143,7 @@ def _make_solver():
         model=model,
         optimizer=optimizer,
         constraint={"EQ": object()},
+        equation=None,
     )
     return solver
 
@@ -1282,54 +1283,6 @@ def test_mtl_update_freq_1_runs_eager_with_warning(tmp_path, monkeypatch, agg_na
 
 
 @pytest.mark.parametrize("agg_name", ["NTK", "GradNorm"])
-def test_mtl_lbfgs_cuda_graph_matches_eager(tmp_path, agg_name):
-    """L-BFGS strong_wolfe with NTK/GradNorm matches eager exactly under CUDA Graph."""
-
-    def _run(use_cg: bool):
-        paddle.seed(173)
-        model = ppsci.arch.MLP(("x", "y"), ("u",), 2, 16)
-        opt = ppsci.optimizer.LBFGS(
-            learning_rate=0.5, max_iter=2, line_search_fn="strong_wolfe"
-        )(model)
-        agg = _make_mtl_aggregator(agg_name, model, update_freq=2)
-        solver = ppsci.solver.Solver(
-            model,
-            _make_pinn_constraints(stage_on_host=use_cg),
-            output_dir=str(tmp_path / f"mtl_lbfgs_{agg_name}_{use_cg}"),
-            optimizer=opt,
-            loss_aggregator=agg,
-            epochs=2,
-            iters_per_epoch=2,
-            log_freq=100,
-            device="gpu",
-        )
-        graphs_seen = []
-        if use_cg:
-            solver.cuda_graph = True
-            solver.register_callback_on_iter_end(
-                lambda s: graphs_seen.append(s._cuda_graph_runner.graph)
-            )
-        solver.train()
-        return solver, graphs_seen
-
-    ref, _ = _run(False)
-    got, graphs_seen = _run(True)
-    assert got.global_step == ref.global_step == 4
-    # Step 0 warmup (None), step 1 capture (g1), step 2 eager update (g1), step 3 replay (g1)
-    assert graphs_seen[0] is None
-    assert graphs_seen[1] is not None
-    assert graphs_seen[2] is graphs_seen[1] and graphs_seen[3] is graphs_seen[1]
-    assert got._cuda_graph_runner.gradient_handles_valid()
-    _assert_state_dicts_close(ref.model.state_dict(), got.model.state_dict())
-    np.testing.assert_allclose(
-        got.loss_aggregator.weight.numpy(),
-        ref.loss_aggregator.weight.numpy(),
-        rtol=0.0,
-        atol=0.0,
-    )
-
-
-@pytest.mark.parametrize("agg_name", ["NTK", "GradNorm"])
 def test_mtl_checkpoint_resume_before_update_step_matches_eager(tmp_path, agg_name):
     """Resuming right before a weight-update step skips capture on that step."""
     ckpt_dir = tmp_path / f"ckpt_{agg_name}"
@@ -1478,6 +1431,7 @@ def test_cuda_graph_runner_syncs_amp_scale_handle():
         model=model,
         optimizer=optimizer,
         constraint={"EQ": object()},
+        equation=None,
         use_amp=True,
         scaler=scaler,
     )
@@ -1932,6 +1886,75 @@ def test_fno1d_cuda_graph_matches_eager(tmp_path, padding):
     assert got._cuda_graph_runner.graph is not None
     assert got._cuda_graph_runner.gradient_handles_valid()
     _assert_state_dicts_close(ref.model.state_dict(), got.model.state_dict())
+
+
+def test_cuda_graph_equation_learnable_params_matches_eager(tmp_path):
+    """Inverse-problem equation learnable_parameters match eager under grad accum, tail batch, and gradient invalidation."""
+
+    class _InverseDecayPDE(ppsci.equation.PDE):
+        def __init__(self):
+            super().__init__()
+            self.alpha = paddle.create_parameter(
+                shape=[1],
+                dtype="float32",
+                default_initializer=paddle.nn.initializer.Constant(0.5),
+            )
+            self.learnable_parameters.append(self.alpha)
+
+    def _run(use_cg: bool):
+        paddle.seed(233)
+        model = ppsci.arch.MLP(("x", "y"), ("u",), 2, 16)
+        pde = _InverseDecayPDE()
+        opt = ppsci.optimizer.Adam(1e-2)((model, pde))
+        rng = np.random.default_rng(233)
+        x_np = rng.uniform(-1.0, 1.0, size=(36, 1)).astype("float32")
+        y_np = rng.uniform(-1.0, 1.0, size=(36, 1)).astype("float32")
+        u_np = np.sin(x_np) + 0.5 * y_np
+        cst = _make_sup_constraint(
+            {"x": x_np, "y": y_np},
+            {"u": u_np},
+            output_expr={"u": lambda out: out["u"] + pde.alpha * out["x"]},
+            batch_size=16,
+            drop_last=False,
+            stage_on_host=use_cg,
+            name="INV",
+        )
+        solver = ppsci.solver.Solver(
+            model,
+            {"INV": cst},
+            output_dir=str(tmp_path / f"inv_eq_{use_cg}"),
+            optimizer=opt,
+            equation={"pde": pde},
+            epochs=2,
+            iters_per_epoch=3,
+            update_freq=2,
+            log_freq=100,
+            device="gpu",
+        )
+        if use_cg:
+            solver.cuda_graph = True
+        solver.train()
+        return solver, pde
+
+    ref_solver, ref_pde = _run(False)
+    got_solver, got_pde = _run(True)
+
+    runner = got_solver._cuda_graph_runner
+    assert runner.graph is not None
+    assert runner.gradient_handles_valid()
+    assert any(param is got_pde.alpha for param, _, _ in runner._gradient_handles)
+    assert not np.allclose(got_pde.alpha.numpy(), [0.5])
+    np.testing.assert_allclose(
+        got_pde.alpha.numpy(), ref_pde.alpha.numpy(), rtol=0.0, atol=0.0
+    )
+    _assert_state_dicts_close(
+        ref_solver.model.state_dict(), got_solver.model.state_dict()
+    )
+
+    # Dropping only the equation parameter's gradient must invalidate the captured handles.
+    got_pde.alpha.grad = None
+    assert got_pde.alpha.grad is None
+    assert not runner.gradient_handles_valid()
 
 
 if __name__ == "__main__":

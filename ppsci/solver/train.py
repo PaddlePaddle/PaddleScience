@@ -32,6 +32,7 @@ from paddle.distributed.fleet.utils import hybrid_parallel_util as hpu
 from paddle.framework import core
 
 from ppsci.loss import mtl
+from ppsci.optimizer.lr_scheduler import SchedulerList
 from ppsci.solver import printer
 from ppsci.utils import logger
 from ppsci.utils import misc
@@ -439,12 +440,11 @@ def train_epoch_func(solver: "solver.Solver", epoch_id: int, log_freq: int) -> b
                     _zero_grads_inplace(solver)
 
             # update learning rate by step
-            # a plain `paddle.optimizer.lr.LRScheduler` has no `by_epoch` attribute;
-            # treat it as iter-based (Paddle steps it per iteration)
-            if solver.lr_scheduler is not None and not getattr(
-                solver.lr_scheduler, "by_epoch", False
-            ):
-                solver.lr_scheduler.step()
+            if solver.lr_scheduler is not None:
+                if isinstance(solver.lr_scheduler, SchedulerList):
+                    solver.lr_scheduler.step(by_epoch=False)
+                elif not getattr(solver.lr_scheduler, "by_epoch", False):
+                    solver.lr_scheduler.step()
 
             # Single end-of-step D2H loss sync: drains GPU backward/step before
             # timer.step() finishes batch_cost so the next iteration's reader_cost is accurate.
@@ -602,12 +602,7 @@ def train_LBFGS_epoch_func(
                         weight_dicts,
                         timer,
                         copy_inputs=not batch_copied,
-                        force_eager=_requires_eager_step(
-                            solver.loss_aggregator, solver.global_step
-                        ),
                     )
-                    # Replay skips Python __call__, so keep aggregator.step aligned.
-                    solver.loss_aggregator.step = solver.global_step
                     batch_copied = True
                     if solver.world_size > 1:
                         # CUDA Graph capture disables Paddle's stream-safe
@@ -661,12 +656,11 @@ def train_LBFGS_epoch_func(
                 prev_n_iter = curr_n_iter
 
             # update learning rate by step
-            # a plain `paddle.optimizer.lr.LRScheduler` has no `by_epoch` attribute;
-            # treat it as iter-based (Paddle steps it per iteration)
-            if solver.lr_scheduler is not None and not getattr(
-                solver.lr_scheduler, "by_epoch", False
-            ):
-                solver.lr_scheduler.step()
+            if solver.lr_scheduler is not None:
+                if isinstance(solver.lr_scheduler, SchedulerList):
+                    solver.lr_scheduler.step(by_epoch=False)
+                elif not getattr(solver.lr_scheduler, "by_epoch", False):
+                    solver.lr_scheduler.step()
 
             printer.update_train_loss(solver, loss_dict, total_batch_size)
 

@@ -134,6 +134,75 @@ def test_periodic_shuffle_true_raises():
     assert "should be False when using PeriodicConstraint" in str(excinfo.value)
 
 
+@pytest.mark.parametrize("batch_size", [0, -2, -3, 1])
+def test_periodic_non_positive_or_odd_batch_size_raises(batch_size):
+    geom = geometry.Rectangle((0, 0), (1, 1))
+    with pytest.raises(ValueError) as excinfo:
+        constraint.PeriodicConstraint(
+            {"u": lambda out: out["u"]},
+            {"u": 0},
+            geom,
+            "x",
+            _dataloader_cfg(batch_size=batch_size),
+            loss.MSELoss("mean"),
+        )
+    assert f"batch_size({batch_size})" in str(excinfo.value)
+    assert "positive and even when using PeriodicConstraint" in str(excinfo.value)
+
+
+def test_periodic_sampler_shuffle_true_raises():
+    geom = geometry.Rectangle((0, 0), (1, 1))
+    cfg = {
+        "dataset": "NamedArrayDataset",
+        "iters_per_epoch": 1,
+        "batch_size": 4,
+        "num_workers": 0,
+        "sampler": {"name": "BatchSampler", "shuffle": True, "drop_last": False},
+    }
+    with pytest.raises(ValueError) as excinfo:
+        constraint.PeriodicConstraint(
+            {"u": lambda out: out["u"]},
+            {"u": 0},
+            geom,
+            "x",
+            cfg,
+            loss.MSELoss("mean"),
+        )
+    assert "shuffle(True)" in str(excinfo.value)
+    assert "should be False when using PeriodicConstraint" in str(excinfo.value)
+
+
+def test_periodic_sampler_shuffle_false_succeeds():
+    np.random.seed(0)
+    geom = geometry.Rectangle((0, 0), (1, 1))
+    cfg = {
+        "dataset": "NamedArrayDataset",
+        "iters_per_epoch": 2,
+        "batch_size": 4,
+        "num_workers": 0,
+        "sampler": {"name": "BatchSampler", "shuffle": False, "drop_last": False},
+    }
+    con = constraint.PeriodicConstraint(
+        {"u": lambda out: out["u"]},
+        {"u": 0},
+        geom,
+        "x",
+        cfg,
+        loss.MSELoss("mean"),
+    )
+    input_dict, _, _ = next(iter(con.data_iter))
+    arr = {key: np.asarray(value) for key, value in input_dict.items()}
+    orig = {key: arr[key][:2] for key in arr}
+    expected = geom.periodic_point(orig, geom.dim_keys.index("x"))
+    for key in arr:
+        np.testing.assert_allclose(
+            arr[key][2:],
+            np.asarray(expected[key]),
+            rtol=0.0,
+            atol=0.0,
+        )
+
+
 def test_periodic_weight_dict_variants():
     """Weight specs: numeric, sympy expression and callable are all supported."""
     import sympy

@@ -20,7 +20,6 @@ from typing import Tuple
 
 import meshio
 import numpy as np
-import paddle
 from pyevtk import hl
 
 from ppsci.utils import logger
@@ -31,7 +30,7 @@ def _save_vtu_from_array(filename, coord, value, value_keys, num_timestamps=1):
 
     Args:
         filename (str): Output filename.
-        coord (np.ndarray): Coordinate points with shape of [N, 2] or [N, 3].
+        coord (np.ndarray): Coordinate points with shape of [N, 1], [N, 2], or [N, 3].
         value (np.ndarray): Value of each coord points with shape of [N, M].
         value_keys (Tuple[str, ...]): Names of each dimension of value, such as ("u", "v").
         num_timestamps (int, optional): Number of timestamp over coord and value.
@@ -50,8 +49,8 @@ def _save_vtu_from_array(filename, coord, value, value_keys, num_timestamps=1):
             f"coord length({len(coord)}) should be an integer multiple of "
             f"num_timestamps({num_timestamps})"
         )
-    if coord.shape[1] not in [2, 3]:
-        raise ValueError(f"ndim of coord({coord.shape[1]}) should be 2 or 3.")
+    if coord.shape[1] not in [1, 2, 3]:
+        raise ValueError(f"ndim of coord({coord.shape[1]}) should be 1, 2, or 3.")
 
     if len(os.path.dirname(filename)):
         os.makedirs(os.path.dirname(filename), exist_ok=True)
@@ -70,10 +69,14 @@ def _save_vtu_from_array(filename, coord, value, value_keys, num_timestamps=1):
     nx = npoint // num_timestamps
     for t in range(num_timestamps):
         # NOTE: each array in data_vtu should be 1-dim, i.e. [N, 1] will occur error.
-        if coord_ndim == 2:
+        if coord_ndim == 1:
+            axis_x = np.ascontiguousarray(coord[t * nx : (t + 1) * nx, 0])
+            axis_y = np.zeros([nx], dtype=coord.dtype)
+            axis_z = np.zeros([nx], dtype=coord.dtype)
+        elif coord_ndim == 2:
             axis_x = np.ascontiguousarray(coord[t * nx : (t + 1) * nx, 0])
             axis_y = np.ascontiguousarray(coord[t * nx : (t + 1) * nx, 1])
-            axis_z = np.zeros([nx], dtype=paddle.get_default_dtype())
+            axis_z = np.zeros([nx], dtype=coord.dtype)
         elif coord_ndim == 3:
             axis_x = np.ascontiguousarray(coord[t * nx : (t + 1) * nx, 0])
             axis_y = np.ascontiguousarray(coord[t * nx : (t + 1) * nx, 1])

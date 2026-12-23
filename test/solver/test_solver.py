@@ -12,13 +12,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import gc
 import json
 import logging
 import math
 import re
 import subprocess
 import sys
+import typing
 from contextlib import contextmanager
 from contextlib import nullcontext
 from types import SimpleNamespace
@@ -96,8 +96,12 @@ def test_solver_train_with_grad_accumulation_and_epoch_scheduler(tmp_path, devic
     epoch-based scheduler steps once per epoch."""
     model = _make_model()
     scheduler = ppsci.optimizer.lr_scheduler.Step(
-        epochs=2, iters_per_epoch=3, learning_rate=1e-3,
-        step_size=1, gamma=0.5, by_epoch=True,
+        epochs=2,
+        iters_per_epoch=3,
+        learning_rate=1e-3,
+        step_size=1,
+        gamma=0.5,
+        by_epoch=True,
     )()
     optimizer = ppsci.optimizer.Adam(scheduler)(model)
     solver = ppsci.solver.Solver(
@@ -128,8 +132,12 @@ def test_solver_train_with_iter_scheduler_and_save_freq(tmp_path, device):
     """An iter-based scheduler steps each iteration; `save_freq` writes files."""
     model = _make_model()
     scheduler = ppsci.optimizer.lr_scheduler.Step(
-        epochs=1, iters_per_epoch=2, learning_rate=1e-3,
-        step_size=1, gamma=0.5, by_epoch=False,
+        epochs=1,
+        iters_per_epoch=2,
+        learning_rate=1e-3,
+        step_size=1,
+        gamma=0.5,
+        by_epoch=False,
     )()
     optimizer = ppsci.optimizer.Adam(scheduler)(model)
     solver = ppsci.solver.Solver(
@@ -150,8 +158,8 @@ def test_solver_train_with_iter_scheduler_and_save_freq(tmp_path, device):
     assert (tmp_path / "checkpoints" / "epoch_1.pdparams").is_file()
 
 
-def test_solver_eval_during_train_updates_best_metric_and_ema(tmp_path, device):
-    """Training with a validator records the best metric; EMA path also runs."""
+def test_solver_eval_during_train_updates_best_metric(tmp_path, device):
+    """Training with a validator records the best metric and saves best_model."""
     model = _make_model()
     validator = _make_supervised_validator()
     solver = ppsci.solver.Solver(
@@ -265,14 +273,16 @@ def test_solver_train_visualizes_and_plots_curve(tmp_path, device):
     solver.plot_loss_history()
 
 
-def test_solver_predict_pads_and_splits_across_ranks(tmp_path, monkeypatch, device):
-    """`predict` pads to a world-size multiple then strips the padding."""
+def test_solver_predict_handles_numpy_tensor_and_invalid_input(tmp_path, device):
+    """`predict` accepts numpy and tensor inputs and rejects invalid input types."""
     model = _make_model()
     solver = ppsci.solver.Solver(model, output_dir=str(tmp_path), device=device)
 
     rng = np.random.default_rng(0)
-    input_np = {"x": rng.random((7, 1), dtype="float32"),
-                "y": rng.random((7, 1), dtype="float32")}
+    input_np = {
+        "x": rng.random((7, 1), dtype="float32"),
+        "y": rng.random((7, 1), dtype="float32"),
+    }
     input_tensor = {k: paddle.to_tensor(v) for k, v in input_np.items()}
 
     out_np = solver.predict(input_np, batch_size=64, return_numpy=True)
@@ -282,7 +292,7 @@ def test_solver_predict_pads_and_splits_across_ranks(tmp_path, monkeypatch, devi
 
     # world_size==1 so padding is skipped; unsupported dtype is rejected by
     # to_tensor before reaching the padding branch, so assert the error path
-    with pytest.raises(Exception):
+    with pytest.raises(TypeError):
         solver.predict({"x": "not-an-array"}, batch_size=64)
 
 
@@ -350,7 +360,11 @@ def test_forward_backward_amp_branches(tmp_path, monkeypatch):
         solver, train_module._StepTimer(solver.train_time_info)
     )
     total_loss, losses, total_scaled = train_module._forward_backward(
-        solver, expr_dicts, input_dicts, label_dicts, weight_dicts,
+        solver,
+        expr_dicts,
+        input_dicts,
+        label_dicts,
+        weight_dicts,
         train_module._StepTimer(solver.train_time_info),
     )
     assert scaled == [True]
@@ -458,21 +472,18 @@ def test_solver_optimizer_list_builds_scheduler_list(tmp_path):
         optimizer=ppsci.optimizer.OptimizerList((opt1, opt2)),
         device="cpu",
     )
-    assert isinstance(
-        solver.lr_scheduler, ppsci.optimizer.lr_scheduler.SchedulerList
-    )
+    assert isinstance(solver.lr_scheduler, ppsci.optimizer.lr_scheduler.SchedulerList)
 
 
 def test_solver_cpu_fallback_when_device_unavailable(tmp_path, monkeypatch):
     """Requesting gpu on a cpu-only build falls back and warns."""
     monkeypatch.setattr(paddle.device, "get_device", lambda: "cpu")
-    solver = ppsci.solver.Solver(
-        _make_model(), output_dir=str(tmp_path), device="gpu"
-    )
+    solver = ppsci.solver.Solver(_make_model(), output_dir=str(tmp_path), device="gpu")
     assert str(solver.device) == "Place(cpu)"
 
 
-def test_solver_ema_and_swa_models_are_built_from_cfg(tmp_path):
+def test_solver_ema_model_is_built_from_cfg(tmp_path):
+    """`TRAIN.ema.use_ema=True` builds an `ExponentialMovingAverage` model."""
     from ppsci.utils import ema as ema_module
 
     model = _make_model()
@@ -480,7 +491,9 @@ def test_solver_ema_and_swa_models_are_built_from_cfg(tmp_path):
     cfg.TRAIN.ema.use_ema = True
     cfg.TRAIN.ema.decay = 0.99
     solver = ppsci.solver.Solver(
-        model, {"EQ": _make_interior_constraint()}, optimizer=_make_optimizer(model),
+        model,
+        {"EQ": _make_interior_constraint()},
+        optimizer=_make_optimizer(model),
         cfg=cfg,
     )
     assert isinstance(solver.ema_model, ema_module.ExponentialMovingAverage)
@@ -538,7 +551,9 @@ def test_solver_train_with_ema_updates_average_model(tmp_path, device):
     cfg.TRAIN.ema.avg_freq = 1
     cfg.TRAIN.epochs = 2
     solver = ppsci.solver.Solver(
-        model, {"EQ": _make_interior_constraint()}, optimizer=_make_optimizer(model),
+        model,
+        {"EQ": _make_interior_constraint()},
+        optimizer=_make_optimizer(model),
         validator={"sup": _make_supervised_validator()},
         cfg=cfg,
     )
@@ -579,13 +594,20 @@ def test_sync_stop_flag_or_reduces_across_ranks(monkeypatch):
     def _all_reduce(tensor, op=None):
         seen["op"] = op
 
-    monkeypatch.setattr(train_module, "dist", SimpleNamespace(
-        is_initialized=lambda: True,
-        all_reduce=_all_reduce,
-        ReduceOp=SimpleNamespace(MAX="max"),
-    ))
-    monkeypatch.setattr(train_module.paddle, "to_tensor",
-                        lambda data, dtype=None: _FakeTensor(data, dtype))
+    monkeypatch.setattr(
+        train_module,
+        "dist",
+        SimpleNamespace(
+            is_initialized=lambda: True,
+            all_reduce=_all_reduce,
+            ReduceOp=SimpleNamespace(MAX="max"),
+        ),
+    )
+    monkeypatch.setattr(
+        train_module.paddle,
+        "to_tensor",
+        lambda data, dtype=None: _FakeTensor(data, dtype),
+    )
 
     # any rank wanting to stop stops all ranks
     assert train_module._sync_stop_flag(solver, True) is True
@@ -595,10 +617,15 @@ def test_sync_stop_flag_single_process_passthrough(monkeypatch):
     from ppsci.solver import train as train_module
 
     solver = SimpleNamespace(world_size=1)
-    monkeypatch.setattr(train_module, "dist", SimpleNamespace(
-        is_initialized=lambda: False, all_reduce=lambda *a, **k: None,
-        ReduceOp=SimpleNamespace(MAX="max"),
-    ))
+    monkeypatch.setattr(
+        train_module,
+        "dist",
+        SimpleNamespace(
+            is_initialized=lambda: False,
+            all_reduce=lambda *a, **k: None,
+            ReduceOp=SimpleNamespace(MAX="max"),
+        ),
+    )
     assert train_module._sync_stop_flag(solver, True) is True
     assert train_module._sync_stop_flag(solver, False) is False
 
@@ -621,7 +648,9 @@ def test_solver_swa_model_from_cfg(tmp_path):
     cfg.TRAIN.swa.use_swa = True
     cfg.TRAIN.swa.avg_freq = 1
     solver = ppsci.solver.Solver(
-        model, {"EQ": _make_interior_constraint()}, optimizer=_make_optimizer(model),
+        model,
+        {"EQ": _make_interior_constraint()},
+        optimizer=_make_optimizer(model),
         cfg=cfg,
     )
     assert isinstance(solver.ema_model, ema_module.StochasticWeightAverage)
@@ -639,12 +668,12 @@ def test_solver_export_ignore_modules(tmp_path, monkeypatch):
     monkeypatch.setattr(paddle.jit, "save", lambda *a, **k: None)
 
     input_spec = [
-        {key: paddle.static.InputSpec([None, 1], "float32", name=key)
-         for key in model.input_keys}
+        {
+            key: paddle.static.InputSpec([None, 1], "float32", name=key)
+            for key in model.input_keys
+        }
     ]
-    solver.export(
-        input_spec, str(tmp_path / "infer" / "model"), ignore_modules=[np]
-    )
+    solver.export(input_spec, str(tmp_path / "infer" / "model"), ignore_modules=[np])
     assert np in ignored
 
 
@@ -663,8 +692,10 @@ def test_solver_predict_distributed_padding(tmp_path, monkeypatch, device):
     monkeypatch.setattr(solver, "no_sync_context_manager", lambda *a: nullcontext())
 
     rng = np.random.default_rng(0)
-    input_np = {"x": rng.random((5, 1), dtype="float32"),
-                "y": rng.random((5, 1), dtype="float32")}
+    input_np = {
+        "x": rng.random((5, 1), dtype="float32"),
+        "y": rng.random((5, 1), dtype="float32"),
+    }
     out = solver.predict(input_np, batch_size=64, return_numpy=True)
     # 5 samples padded to 6, then stripped back to 5
     assert out["u"].shape[0] == 5
@@ -673,15 +704,15 @@ def test_solver_predict_distributed_padding(tmp_path, monkeypatch, device):
 def test_solver_predict_rejects_unsupported_type(tmp_path):
     model = _make_model()
     solver = ppsci.solver.Solver(model, output_dir=str(tmp_path), device="cpu")
-    with pytest.raises(Exception):
+    with pytest.raises(TypeError):
         solver.predict({"x": object(), "y": object()}, batch_size=64)
 
 
-def test_visualize_logs_when_epoch_id_given(tmp_path):
+def test_visualize_forwards_epoch_id(tmp_path):
+    """`visualize` forwards explicit and default `epoch_id` to `visualize_func`."""
     model = _make_model()
     solver = ppsci.solver.Solver(model, output_dir=str(tmp_path), device="cpu")
     calls = []
-    monkeypatch_target = "ppsci.solver.visu.visualize_func"
     import ppsci.solver.visu as visu_module
 
     orig = visu_module.visualize_func
@@ -754,7 +785,8 @@ def test_solver_validates_amp_and_cuda_graph_combinations(tmp_path):
     cfg.use_amp = False
     with pytest.raises(ValueError, match="CUDA Graph supports only Sum, NTK, GradNorm"):
         ppsci.solver.Solver(
-            model, {"EQ": _make_interior_constraint()},
+            model,
+            {"EQ": _make_interior_constraint()},
             optimizer=_make_optimizer(model),
             loss_aggregator=ppsci.loss.mtl.AGDA(model),
             cfg=cfg,
@@ -785,7 +817,8 @@ def test_solver_cuda_graph_rejects_unsupported_aggregators(
     cfg.use_amp = False
     with pytest.raises(ValueError, match="CUDA Graph supports only Sum, NTK, GradNorm"):
         ppsci.solver.Solver(
-            model, {"EQ": _make_interior_constraint()},
+            model,
+            {"EQ": _make_interior_constraint()},
             optimizer=_make_optimizer(model),
             loss_aggregator=aggregator_factory(model),
             cfg=cfg,
@@ -808,7 +841,8 @@ def test_solver_cuda_graph_accepts_supported_aggregators(
     cfg.cuda_graph = True
     cfg.use_amp = False
     solver = ppsci.solver.Solver(
-        model, {"EQ": _make_interior_constraint()},
+        model,
+        {"EQ": _make_interior_constraint()},
         optimizer=_make_optimizer(model),
         loss_aggregator=aggregator_factory(model),
         cfg=cfg,
@@ -832,8 +866,10 @@ def test_solver_loads_pretrained_model_path(tmp_path, device):
     assert solver.pretrained_model_path is not None
 
 
-def test_solver_predict_world_size_padding_tensor_and_invalid(tmp_path, monkeypatch, device):
-    """world_size>1 pads numpy and tensor inputs, and rejects other types."""
+def test_solver_predict_world_size_padding_tensor_and_invalid(
+    tmp_path, monkeypatch, device
+):
+    """world_size>1 pads tensor inputs and rejects unsupported data types."""
     model = _make_model()
     solver = ppsci.solver.Solver(model, output_dir=str(tmp_path), device=device)
     solver.world_size = 3
@@ -853,11 +889,13 @@ def test_solver_predict_world_size_padding_tensor_and_invalid(tmp_path, monkeypa
     assert out["u"].shape[0] == 4
 
     # unsupported ndarray-like types are rejected during padding
-    import numpy as _np
     class _Weird:
         ndim = 2
-        def __len__(self): return 2
-    with pytest.raises((ValueError, TypeError)):
+
+        def __len__(self):
+            return 2
+
+    with pytest.raises(ValueError, match="Unsupported data type"):
         solver.predict({"x": _Weird(), "y": _Weird()}, batch_size=64)
 
 
@@ -893,9 +931,14 @@ def test_no_sync_accepts_dataparallel_and_model_list(tmp_path):
 def test_solver_nvtx_flag_starts_profiler(tmp_path, monkeypatch, device):
     model = _make_model()
     solver = ppsci.solver.Solver(
-        model, {"EQ": _make_interior_constraint()},
-        output_dir=str(tmp_path), optimizer=_make_optimizer(model),
-        epochs=1, iters_per_epoch=1, log_freq=100, device=device,
+        model,
+        {"EQ": _make_interior_constraint()},
+        output_dir=str(tmp_path),
+        optimizer=_make_optimizer(model),
+        epochs=1,
+        iters_per_epoch=1,
+        log_freq=100,
+        device=device,
     )
     started = []
     monkeypatch.setattr(solver, "nvtx_flag", True)
@@ -936,9 +979,7 @@ def test_solver_profiler_flag_writes_stage_trace(
     trace = json.loads(trace_files[0].read_text())
     events = [e for e in trace["traceEvents"] if e and e.get("ph") == "X"]
     stage_names = {
-        e["name"].split("[")[0]
-        for e in events
-        if e.get("cat") == "PythonUserDefined"
+        e["name"].split("[")[0] for e in events if e.get("cat") == "PythonUserDefined"
     }
     assert {
         "Training iteration",
@@ -951,14 +992,20 @@ def test_solver_profiler_flag_writes_stage_trace(
     } <= stage_names
 
 
-def test_lbfgs_epoch_func_steps_iter_scheduler_and_allreduces(tmp_path, monkeypatch, device):
+def test_lbfgs_epoch_func_steps_iter_scheduler_and_allreduces(
+    tmp_path, monkeypatch, device
+):
     """LBFGS path covers the online-scheduler step and DDP all-reduce call."""
     from ppsci.solver import train as train_module
 
     model = _make_model()
     scheduler = ppsci.optimizer.lr_scheduler.Step(
-        epochs=1, iters_per_epoch=2, learning_rate=1.0,
-        step_size=1, gamma=0.5, by_epoch=False,
+        epochs=1,
+        iters_per_epoch=2,
+        learning_rate=1.0,
+        step_size=1,
+        gamma=0.5,
+        by_epoch=False,
     )()
     optimizer = ppsci.optimizer.LBFGS(max_iter=1)(model)
     solver = ppsci.solver.Solver(
@@ -977,7 +1024,8 @@ def test_lbfgs_epoch_func_steps_iter_scheduler_and_allreduces(tmp_path, monkeypa
     monkeypatch.setattr(solver, "world_size", 2)
     monkeypatch.setattr(solver, "no_sync_context_manager", lambda *a: nullcontext())
     monkeypatch.setattr(
-        train_module.hpu, "fused_allreduce_gradients",
+        train_module.hpu,
+        "fused_allreduce_gradients",
         lambda params, group: calls.append("allreduce"),
     )
     # keep the scheduler's by_epoch flag false so the per-step branch runs
@@ -1207,9 +1255,7 @@ def test_lbfgs_training_stops_early_after_convergence(tmp_path, max_iter):
     not being the limiting factor.
     """
     model = _make_model()
-    optimizer = ppsci.optimizer.LBFGS(
-        max_iter=max_iter, tolerance_grad=1e9
-    )(model)
+    optimizer = ppsci.optimizer.LBFGS(max_iter=max_iter, tolerance_grad=1e9)(model)
     constraint = _make_interior_constraint(iters_per_epoch=1, batch_size=8)
     solver = ppsci.solver.Solver(
         model,
@@ -1650,7 +1696,7 @@ def test_solver_resume_restores_data_sequence(tmp_path, device):
     """
     script = tmp_path / "run.py"
     script.write_text(
-        '''
+        """
 import sys
 
 import numpy as np
@@ -1717,7 +1763,7 @@ def main(mode, output_dir, seen_path, device="cpu"):
 
 if __name__ == "__main__":
     main(*sys.argv[1:])
-        '''
+        """
     )
 
     def run(mode, output_dir, seen_path):
@@ -1836,6 +1882,1098 @@ def test_solver_to_static_with_symbolic_equation(tmp_path):
         assert core._is_all_prim_enabled()
     finally:
         core._set_prim_all_enabled(prev_prim)
+        if hasattr(core, "set_prim_eager_enabled"):
+            core.set_prim_eager_enabled(prev_prim)
+        paddle.jit.enable_to_static(False)
+
+
+def test_eval_by_batch_multi_batch_and_multi_validator(tmp_path):
+    """_eval_by_batch must accumulate across batches and keep multi-validator metrics intact."""
+
+    class _ZeroModel(paddle.nn.Layer):
+        def __init__(self):
+            super().__init__()
+            self.input_keys = ("x",)
+            self.output_keys = ("u",)
+            self.p = self.create_parameter([1])
+
+        def forward(self, x):
+            return {"u": paddle.zeros_like(x["x"])}
+
+    def _sup_val(labels, name, metric_key):
+        return ppsci.validate.SupervisedValidator(
+            {
+                "dataset": {
+                    "name": "NamedArrayDataset",
+                    "input": {"x": np.zeros((4, 1), dtype="float32")},
+                    "label": {"u": np.asarray(labels, dtype="float32").reshape(4, 1)},
+                },
+                "batch_size": 2,
+                "sampler": {
+                    "name": "BatchSampler",
+                    "drop_last": False,
+                    "shuffle": False,
+                },
+            },
+            ppsci.loss.MSELoss("mean"),
+            {"u": lambda out: out["u"]},
+            metric={metric_key: ppsci.metric.MSE(keep_batch=True)},
+            name=name,
+        )
+
+    # Batch 1 squared errors: [1, 1]; Batch 2 squared errors: [9, 9] -> overall mean 5.0
+    # (old bug reset metric dict per batch and only reported batch 2 = 9.0, and crashed on v2)
+    v1 = _sup_val([1.0, 1.0, 3.0, 3.0], "v1", "MSE1")
+    v2 = _sup_val([2.0, 2.0, 4.0, 4.0], "v2", "MSE2")
+    solver = ppsci.solver.Solver(
+        _ZeroModel(),
+        output_dir=str(tmp_path),
+        validator={"v1": v1, "v2": v2},
+        compute_metric_by_batch=True,
+        device="cpu",
+    )
+    target_metric, metric_group = solver.eval()
+    assert metric_group["MSE1"]["u"] == pytest.approx(5.0, rel=1e-5)
+    assert metric_group["MSE2"]["u"] == pytest.approx(10.0, rel=1e-5)
+    assert target_metric == pytest.approx(5.0, rel=1e-5)
+
+
+@pytest.mark.parametrize("agg_cls", [ppsci.loss.mtl.AGDA, ppsci.loss.mtl.PCGrad])
+def test_solver_rejects_agda_and_pcgrad_with_update_freq_gt_1(agg_cls, tmp_path):
+    model = _make_model()
+    with pytest.raises(ValueError, match="update_freq"):
+        ppsci.solver.Solver(
+            model,
+            {"EQ": _make_interior_constraint()},
+            output_dir=str(tmp_path),
+            optimizer=_make_optimizer(model),
+            update_freq=2,
+            loss_aggregator=agg_cls(model),
+            device="cpu",
+        )
+
+
+@pytest.mark.parametrize("compute_by_batch", [False, True])
+@pytest.mark.parametrize("metric_arg", [None, {}])
+def test_solver_eval_with_none_and_empty_metrics(
+    compute_by_batch, metric_arg, tmp_path
+):
+    val = ppsci.validate.SupervisedValidator(
+        {
+            "dataset": {
+                "name": "NamedArrayDataset",
+                "input": {
+                    "x": np.zeros((4, 1), dtype="float32"),
+                    "y": np.zeros((4, 1), dtype="float32"),
+                },
+                "label": {"u": np.zeros((4, 1), dtype="float32")},
+            },
+            "batch_size": 2,
+            "sampler": {"name": "BatchSampler", "drop_last": False, "shuffle": False},
+        },
+        ppsci.loss.MSELoss("mean"),
+        {"u": lambda out: out["u"]},
+        metric=metric_arg,
+        name="no_metric_val",
+    )
+    solver = ppsci.solver.Solver(
+        _make_model(),
+        output_dir=str(tmp_path),
+        validator={"v": val},
+        compute_metric_by_batch=compute_by_batch,
+        device="cpu",
+    )
+    target_metric, metric_group = solver.eval()
+    assert target_metric == float("inf")
+    assert metric_group == {}
+
+
+def test_solver_ema_clones_pretrained(tmp_path):
+    # EMA must initialize from pretrained weights, not random init
+    src_model = _make_model()
+    with paddle.no_grad():
+        for p in src_model.parameters():
+            p.set_value(paddle.full_like(p, 0.25))
+    pretrain_prefix = str(tmp_path / "pretrain")
+    paddle.save(src_model.state_dict(), f"{pretrain_prefix}.pdparams")
+
+    cfg = _make_solver_cfg(str(tmp_path), device="cpu")
+    cfg.TRAIN.ema.use_ema = True
+    cfg.TRAIN.ema.decay = 0.99
+    cfg.TRAIN.pretrained_model_path = pretrain_prefix
+    dst_model = _make_model()
+    solver = ppsci.solver.Solver(
+        dst_model,
+        {"EQ": _make_interior_constraint()},
+        optimizer=_make_optimizer(dst_model),
+        cfg=cfg,
+    )
+    for name, param in dst_model.named_parameters():
+        np.testing.assert_allclose(
+            solver.ema_model.params_shadow[name].numpy(),
+            param.numpy(),
+            atol=1e-6,
+        )
+        np.testing.assert_allclose(
+            solver.ema_model.params_shadow[name].numpy(), 0.25, atol=1e-6
+        )
+
+
+def test_solver_scheduler_list_steps_by_epoch_independently(tmp_path):
+    model1 = _make_model()
+    model2 = _make_model()
+    sch_iter = ppsci.optimizer.lr_scheduler.Linear(2, 3, 1e-2, by_epoch=False)()
+    sch_epoch = ppsci.optimizer.lr_scheduler.Linear(2, 3, 1e-2, by_epoch=True)()
+    opt1 = ppsci.optimizer.Adam(sch_iter)(model1)
+    opt2 = ppsci.optimizer.Adam(sch_epoch)(model2)
+    solver = ppsci.solver.Solver(
+        model1,
+        {"EQ": _make_interior_constraint(iters_per_epoch=3)},
+        output_dir=str(tmp_path),
+        optimizer=ppsci.optimizer.OptimizerList((opt1, opt2)),
+        epochs=2,
+        iters_per_epoch=3,
+        log_freq=10,
+        device="cpu",
+    )
+    solver.train()
+    # 2 epochs * 3 iters = 6 iter steps for sch_iter, 2 epoch steps for sch_epoch
+    assert sch_iter.last_epoch == 6
+    assert sch_epoch.last_epoch == 2
+
+
+def test_solver_preserves_wandb_config_without_cfg(tmp_path):
+    solver = ppsci.solver.Solver(
+        _make_model(),
+        output_dir=str(tmp_path),
+        use_wandb=False,
+        wandb_config={"project": "my-proj", "name": "run-1"},
+        device="cpu",
+    )
+    assert solver.wandb_config == {"project": "my-proj", "name": "run-1"}
+
+
+@pytest.mark.skipif(
+    not (paddle.is_compiled_with_cuda() and paddle.device.cuda.device_count() > 0),
+    reason="CUDA is required for AMP O2 EMA solver test",
+)
+def test_solver_amp_o2_with_ema_keeps_fp32_master_shadow(tmp_path):
+    with paddle.device.device_guard("gpu:0"):
+        model = _make_model()
+        cfg = _make_solver_cfg(str(tmp_path), epochs=2, device="gpu")
+        cfg.use_amp = True
+        cfg.amp_level = "O2"
+        cfg.TRAIN.ema.use_ema = True
+        cfg.TRAIN.ema.decay = 0.999
+        cfg.TRAIN.ema.avg_freq = 1
+        cfg.TRAIN.eval_during_train = True
+        cfg.TRAIN.eval_freq = 1
+
+        solver = ppsci.solver.Solver(
+            model,
+            {"EQ": _make_interior_constraint()},
+            optimizer=_make_optimizer(model),
+            validator={"sup": _make_supervised_validator()},
+            cfg=cfg,
+        )
+        assert solver.ema_model.model is solver.model
+        assert any(p.dtype == paddle.float16 for p in solver.model.parameters())
+        for shadow in solver.ema_model.params_shadow.values():
+            assert shadow.dtype == paddle.float32
+
+        shadow_before = {
+            k: v.numpy().copy() for k, v in solver.ema_model.params_shadow.items()
+        }
+
+        # Shift FP16 weight measurably and confirm EMA updates without FP16 stalling
+        first_name, first_param = next(
+            (n, p)
+            for n, p in solver.model.named_parameters()
+            if p.dtype == paddle.float16
+        )
+        with paddle.no_grad():
+            first_param.set_value(first_param + paddle.full_like(first_param, 0.1))
+
+        solver.train()
+
+        assert solver.global_step == 2
+        assert first_param.dtype == paddle.float16
+        for shadow in solver.ema_model.params_shadow.values():
+            assert shadow.dtype == paddle.float32
+        assert (
+            np.max(
+                np.abs(
+                    solver.ema_model.params_shadow[first_name].numpy()
+                    - shadow_before[first_name]
+                )
+            )
+            > 5e-5
+        )
+        for name, tensor in solver.ema_model.state_dict().items():
+            if name != "n_avg":
+                assert tensor.dtype == paddle.float32
+        ema_ckpt = paddle.load(str(tmp_path / "checkpoints" / "latest_ema.pdparams"))
+        for name, tensor in ema_ckpt.items():
+            if name != "n_avg":
+                assert tensor.dtype == paddle.float32
+
+
+def test_no_grad_context_manager_does_not_leak_solver_and_allows_nesting(tmp_path):
+    """no_grad_context_manager must not retain Solver via lru_cache or corrupt nesting."""
+    import gc
+    import weakref
+
+    model = _make_model()
+    solver = ppsci.solver.Solver(
+        model,
+        {"EQ": _make_interior_constraint()},
+        output_dir=str(tmp_path / "no_grad_gc"),
+        optimizer=_make_optimizer(model),
+        epochs=1,
+        iters_per_epoch=1,
+        device="cpu",
+    )
+    assert paddle.is_grad_enabled() is True
+    with solver.no_grad_context_manager(True):
+        assert paddle.is_grad_enabled() is False
+        with solver.no_grad_context_manager(True):
+            assert paddle.is_grad_enabled() is False
+        assert paddle.is_grad_enabled() is False
+    assert paddle.is_grad_enabled() is True
+
+    with solver.no_grad_context_manager(False):
+        assert paddle.is_grad_enabled() is True
+
+    ref = weakref.ref(solver)
+    del solver
+    gc.collect()
+    assert ref() is None
+
+
+def test_eval_by_dataset_unpermutes_iterable_and_rejects_ddp_nontensor(
+    tmp_path, monkeypatch
+):
+    """solver.eval restores IterableNamedArrayDataset order and fails fast on DDP non-tensors."""
+    model = _make_model()
+    expected = np.arange(6, dtype="float32").reshape(6, 1)
+    val_ds = ppsci.data.dataset.IterableNamedArrayDataset(
+        {"x": expected.copy(), "y": np.zeros((6, 1), dtype="float32")},
+        {"u": expected.copy()},
+    )
+    val_ds.world_size_ = 2
+    val_ds.rank_ = 0
+
+    observed = {}
+
+    class _OrderCheckingMetric(ppsci.metric.Metric):
+        def __init__(self):
+            super().__init__(keep_batch=False)
+
+        def forward(self, output_dict, label_dict):
+            observed["u"] = output_dict["u"].numpy().copy()
+            observed["label_u"] = label_dict["u"].numpy().copy()
+            return {"u": paddle.mean((output_dict["u"] - label_dict["u"]) ** 2)}
+
+    validator = ppsci.validate.SupervisedValidator(
+        {"dataset": val_ds},
+        ppsci.loss.FunctionalLoss(
+            lambda out, lbl, w: {"u": paddle.mean((out["u"] - lbl["u"]) ** 2)}
+        ),
+        {"u": lambda out: out["x"]},
+        metric={"order": _OrderCheckingMetric()},
+        name="iter_val",
+    )
+    solver = ppsci.solver.Solver(
+        model,
+        validator={"iter_val": validator},
+        output_dir=str(tmp_path / "eval_iterable_ddp"),
+        device="cpu",
+    )
+
+    monkeypatch.setattr(solver, "world_size", 2)
+    monkeypatch.setattr(
+        ppsci.utils.misc,
+        "all_gather",
+        lambda tensor: paddle.concat([tensor, tensor + 1.0], axis=0),
+    )
+
+    target_metric, _ = solver.eval()
+    assert target_metric == 0.0
+    np.testing.assert_allclose(observed["u"], expected, rtol=0.0, atol=0.0)
+    np.testing.assert_allclose(observed["label_u"], expected, rtol=0.0, atol=0.0)
+
+    # Single-rank passes non-tensor output through; DDP routes it to misc.all_gather and fails fast.
+    meta_validator = ppsci.validate.SupervisedValidator(
+        {"dataset": val_ds},
+        ppsci.loss.FunctionalLoss(
+            lambda out, lbl, w: {"u": paddle.mean((out["u"] - lbl["u"]) ** 2)}
+        ),
+        {"u": lambda out: out["x"], "meta": lambda out: {"tag": "ok"}},
+        name="meta_val",
+    )
+    meta_solver = ppsci.solver.Solver(
+        model,
+        validator={"meta_val": meta_validator},
+        output_dir=str(tmp_path / "eval_meta"),
+        device="cpu",
+    )
+    meta_solver.eval()
+    monkeypatch.setattr(meta_solver, "world_size", 2)
+    with pytest.raises(TypeError):
+        meta_solver.eval()
+
+
+def test_eval_by_batch_detaches_metric_tensors(tmp_path, monkeypatch):
+    """solver.eval with compute_metric_by_batch detaches metrics when grad is enabled."""
+    model = _make_model()
+    captured = []
+
+    class _RecordingMetric(ppsci.metric.Metric):
+        def __init__(self):
+            super().__init__(keep_batch=True)
+
+        def forward(self, output_dict, label_dict):
+            val = (output_dict["u"] - label_dict["u"]).abs().mean(axis=-1)
+            assert val.stop_gradient is False
+            captured.append(val)
+            return {"u": val}
+
+    val_ds = ppsci.data.dataset.NamedArrayDataset(
+        {"x": np.ones((8, 1), "float32"), "y": np.ones((8, 1), "float32")},
+        {"u": np.zeros((8, 1), "float32")},
+    )
+    validator = ppsci.validate.SupervisedValidator(
+        {"dataset": val_ds, "batch_size": 4},
+        ppsci.loss.MSELoss("mean"),
+        {"u": lambda out: out["u"]},
+        metric={"rec": _RecordingMetric()},
+        name="rec_val",
+    )
+    solver = ppsci.solver.Solver(
+        model,
+        validator={"rec_val": validator},
+        output_dir=str(tmp_path / "eval_detach"),
+        compute_metric_by_batch=True,
+        eval_with_no_grad=False,
+        device="cpu",
+    )
+
+    orig_concat = paddle.concat
+    detached_flags = []
+
+    def _spy_concat(x, *args, **kwargs):
+        if (
+            not args
+            and not kwargs
+            and all(paddle.is_tensor(t) and t.ndim == 1 for t in x)
+        ):
+            detached_flags.extend(t.stop_gradient for t in x)
+        return orig_concat(x, *args, **kwargs)
+
+    monkeypatch.setattr(paddle, "concat", _spy_concat)
+    solver.eval()
+
+    assert len(captured) == 2
+    assert len(detached_flags) == 2
+    assert all(detached_flags)
+
+
+def test_solver_handles_none_ema_and_swa_in_cfg(tmp_path):
+    """cfg.TRAIN.ema=None and cfg.TRAIN.swa=None must not raise AttributeError."""
+    from omegaconf import OmegaConf
+
+    from ppsci.utils import ema as ema_module
+    from ppsci.utils.config import EvalConfig
+    from ppsci.utils.config import InferConfig
+    from ppsci.utils.config import SolverConfig
+    from ppsci.utils.config import TrainConfig
+
+    cfg_none = OmegaConf.create(
+        SolverConfig(
+            mode="train",
+            output_dir=str(tmp_path / "none"),
+            device="cpu",
+            TRAIN=TrainConfig(epochs=1, iters_per_epoch=1, ema=None, swa=None),
+            EVAL=EvalConfig(),
+            INFER=InferConfig(),
+        ).model_dump()
+    )
+    assert cfg_none.TRAIN.ema is None
+    assert cfg_none.TRAIN.swa is None
+    solver_none = ppsci.solver.Solver(_make_model(), cfg=cfg_none)
+    assert solver_none.ema_model is None
+    assert solver_none.avg_range is None
+
+    cfg_swa = OmegaConf.create(
+        SolverConfig(
+            mode="train",
+            output_dir=str(tmp_path / "swa"),
+            device="cpu",
+            TRAIN=TrainConfig(
+                epochs=4,
+                iters_per_epoch=1,
+                ema=None,
+                swa={"use_swa": True, "avg_freq": 1, "avg_range": (2, 4)},
+            ),
+            EVAL=EvalConfig(),
+            INFER=InferConfig(),
+        ).model_dump()
+    )
+    solver_swa = ppsci.solver.Solver(_make_model(), cfg=cfg_swa)
+    assert isinstance(solver_swa.ema_model, ema_module.StochasticWeightAverage)
+    assert solver_swa.avg_range == (2, 4)
+
+    cfg_ema = OmegaConf.create(
+        SolverConfig(
+            mode="train",
+            output_dir=str(tmp_path / "ema"),
+            device="cpu",
+            TRAIN=TrainConfig(
+                epochs=2,
+                iters_per_epoch=1,
+                ema={"use_ema": True, "decay": 0.9, "avg_freq": 1},
+                swa=None,
+            ),
+            EVAL=EvalConfig(),
+            INFER=InferConfig(),
+        ).model_dump()
+    )
+    solver_ema = ppsci.solver.Solver(_make_model(), cfg=cfg_ema)
+    assert isinstance(solver_ema.ema_model, ema_module.ExponentialMovingAverage)
+    assert solver_ema.avg_range is None
+
+
+class _ConstantParamModel(paddle.nn.Layer):
+    """Single-parameter model outputting `u = w` for exact SWA/EMA assertions."""
+
+    def __init__(self, init_val: float):
+        super().__init__()
+        self.input_keys = ("x", "y")
+        self.output_keys = ("u",)
+        self.w = self.create_parameter(
+            shape=[1],
+            dtype="float32",
+            default_initializer=paddle.nn.initializer.Constant(init_val),
+        )
+
+    def forward(self, x):
+        return {"u": x["x"] * 0.0 + self.w}
+
+
+def _make_zero_target_validator():
+    dataset = ppsci.data.dataset.NamedArrayDataset(
+        {
+            "x": np.zeros((4, 1), dtype="float32"),
+            "y": np.zeros((4, 1), dtype="float32"),
+        },
+        {"u": np.zeros((4, 1), dtype="float32")},
+    )
+    return ppsci.validate.SupervisedValidator(
+        {
+            "dataset": dataset,
+            "batch_size": 2,
+            "sampler": {
+                "name": "BatchSampler",
+                "drop_last": False,
+                "shuffle": False,
+            },
+        },
+        ppsci.loss.MSELoss("mean"),
+        {"u": lambda out: out["u"]},
+        metric={"MSE": ppsci.metric.MSE(keep_batch=False)},
+        name="val",
+    )
+
+
+def test_solver_swa_avg_range_gates_update_and_eval_without_epoch0_contamination(
+    tmp_path, monkeypatch
+):
+    """SWA updates and evaluates only within inclusive avg_range, ignoring epoch-0 init."""
+    model = _ConstantParamModel(init_val=100.0)
+    cfg = _make_solver_cfg(str(tmp_path), epochs=5, device="cpu")
+    cfg.TRAIN.eval_during_train = True
+    cfg.TRAIN.eval_freq = 1
+    cfg.TRAIN.swa.use_swa = True
+    cfg.TRAIN.swa.avg_freq = 1
+    cfg.TRAIN.swa.avg_range = [3, 4]
+
+    solver = ppsci.solver.Solver(
+        model,
+        {"EQ": _make_interior_constraint(iters_per_epoch=1, batch_size=4)},
+        optimizer=ppsci.optimizer.SGD(0.0)(model),
+        validator={"val": _make_zero_target_validator()},
+        cfg=cfg,
+    )
+    assert solver.avg_range == (3, 4)
+
+    epoch_weights = {1: 10.0, 2: 20.0, 3: 2.0, 4: 4.0, 5: 50.0}
+    current_epoch = [0]
+    update_epochs = []
+    eval_ema_epochs = []
+
+    def _on_epoch_end(s):
+        current_epoch[0] += 1
+        with paddle.no_grad():
+            s.model.w.set_value(
+                paddle.to_tensor([epoch_weights[current_epoch[0]]], dtype="float32")
+            )
+
+    solver.register_callback_on_epoch_end(_on_epoch_end)
+
+    orig_update = solver.ema_model.update
+    orig_apply = solver.ema_model.apply_shadow
+
+    def _spy_update():
+        update_epochs.append(current_epoch[0])
+        orig_update()
+
+    def _spy_apply():
+        eval_ema_epochs.append(current_epoch[0])
+        orig_apply()
+
+    monkeypatch.setattr(solver.ema_model, "update", _spy_update)
+    monkeypatch.setattr(solver.ema_model, "apply_shadow", _spy_apply)
+
+    solver.train()
+
+    assert update_epochs == [3, 4]
+    assert eval_ema_epochs == [3, 4]
+    assert int(solver.ema_model.n_avg.item()) == 2
+    np.testing.assert_allclose(
+        solver.ema_model.params_shadow["w"].numpy(),
+        np.array([3.0], dtype="float32"),
+        rtol=0.0,
+        atol=0.0,
+    )
+
+
+def test_solver_best_ema_model_does_not_clobber_best_model_ema_sidecar(tmp_path):
+    """EMA-best writes best_ema_model.* without overwriting best_model_ema.pdparams."""
+    model = _ConstantParamModel(init_val=4.0)
+    cfg = _make_solver_cfg(str(tmp_path), epochs=2, device="cpu")
+    cfg.TRAIN.eval_during_train = True
+    cfg.TRAIN.eval_freq = 1
+    cfg.TRAIN.ema.use_ema = True
+    cfg.TRAIN.ema.decay = 0.5
+    cfg.TRAIN.ema.avg_freq = 1
+
+    solver = ppsci.solver.Solver(
+        model,
+        {"EQ": _make_interior_constraint(iters_per_epoch=1, batch_size=4)},
+        optimizer=ppsci.optimizer.SGD(0.0)(model),
+        validator={"val": _make_zero_target_validator()},
+        cfg=cfg,
+    )
+
+    # Epoch 1: online w=2.0 (MSE=4.0 -> best_model), EMA shadow=0.5*4+0.5*2=3.0 (MSE=9.0).
+    # Epoch 2: online w=-2.5 (MSE=6.25), EMA shadow=0.5*3+0.5*(-2.5)=0.25 (MSE=0.0625 -> best_ema_model).
+    epoch_weights = [2.0, -2.5]
+    idx = [0]
+
+    def _set_weight(s):
+        with paddle.no_grad():
+            s.model.w.set_value(paddle.to_tensor([epoch_weights[idx[0]]], "float32"))
+        idx[0] += 1
+
+    solver.register_callback_on_epoch_end(_set_weight)
+    solver.train()
+
+    ckpt_dir = tmp_path / "checkpoints"
+    best_online = paddle.load(str(ckpt_dir / "best_model.pdparams"))
+    best_online_sidecar = paddle.load(str(ckpt_dir / "best_model_ema.pdparams"))
+    best_ema = paddle.load(str(ckpt_dir / "best_ema_model.pdparams"))
+    best_ema_states = paddle.load(str(ckpt_dir / "best_ema_model.pdstates"))
+
+    np.testing.assert_allclose(
+        best_online["w"].numpy(), np.array([2.0], "float32"), rtol=0.0, atol=0.0
+    )
+    np.testing.assert_allclose(
+        best_online_sidecar["w"].numpy(), np.array([3.0], "float32"), rtol=0.0, atol=0.0
+    )
+    np.testing.assert_allclose(
+        best_ema["w"].numpy(), np.array([0.25], "float32"), rtol=0.0, atol=0.0
+    )
+    assert best_ema_states["epoch"] == 2
+    assert best_ema_states["metric"] == pytest.approx(0.0625, abs=0.0)
+
+    # Resuming from best_model still restores epoch-1 online + epoch-1 EMA sidecar.
+    resume_cfg = _make_solver_cfg(str(tmp_path), epochs=3, device="cpu")
+    resume_cfg.TRAIN.ema.use_ema = True
+    resume_cfg.TRAIN.ema.decay = 0.5
+    resume_cfg.TRAIN.ema.avg_freq = 1
+    resume_cfg.TRAIN.checkpoint_path = str(ckpt_dir / "best_model")
+    resumed_model = _ConstantParamModel(init_val=0.0)
+    resumed = ppsci.solver.Solver(
+        resumed_model,
+        {"EQ": _make_interior_constraint(iters_per_epoch=1, batch_size=4)},
+        optimizer=ppsci.optimizer.SGD(0.0)(resumed_model),
+        validator={"val": _make_zero_target_validator()},
+        cfg=resume_cfg,
+    )
+    np.testing.assert_allclose(
+        resumed.model.w.numpy(), np.array([2.0], "float32"), rtol=0.0, atol=0.0
+    )
+    np.testing.assert_allclose(
+        resumed.ema_model.params_shadow["w"].numpy(),
+        np.array([3.0], "float32"),
+        rtol=0.0,
+        atol=0.0,
+    )
+
+
+def test_solver_ema_eval_restores_online_weights_on_exception(tmp_path, monkeypatch):
+    """If EMA eval raises, try/finally still restores the online weights."""
+    model = _ConstantParamModel(init_val=5.0)
+    cfg = _make_solver_cfg(str(tmp_path), epochs=1, device="cpu")
+    cfg.TRAIN.eval_during_train = True
+    cfg.TRAIN.eval_freq = 1
+    cfg.TRAIN.ema.use_ema = True
+    cfg.TRAIN.ema.decay = 0.5
+    cfg.TRAIN.ema.avg_freq = 1
+
+    solver = ppsci.solver.Solver(
+        model,
+        {"EQ": _make_interior_constraint(iters_per_epoch=1, batch_size=4)},
+        optimizer=ppsci.optimizer.SGD(0.0)(model),
+        validator={"val": _make_zero_target_validator()},
+        cfg=cfg,
+    )
+
+    def _set_online(s):
+        with paddle.no_grad():
+            s.model.w.set_value(paddle.to_tensor([1.0], dtype="float32"))
+
+    solver.register_callback_on_epoch_end(_set_online)
+
+    eval_calls = [0]
+
+    def _failing_eval(epoch_id=None):
+        eval_calls[0] += 1
+        if eval_calls[0] == 1:
+            return 1.0, {}
+        # Second eval is the EMA eval: shadow = 0.5*5.0 + 0.5*1.0 = 3.0.
+        np.testing.assert_allclose(
+            solver.model.w.numpy(), np.array([3.0], "float32"), rtol=0.0, atol=0.0
+        )
+        raise RuntimeError("ema eval failed")
+
+    monkeypatch.setattr(solver, "eval", _failing_eval)
+
+    with pytest.raises(RuntimeError, match="ema eval failed"):
+        solver.train()
+
+    np.testing.assert_allclose(
+        solver.model.w.numpy(), np.array([1.0], "float32"), rtol=0.0, atol=0.0
+    )
+    assert solver.ema_model.params_backup == {}
+
+
+def test_no_sync_context_manager_uses_ddp_model_arg_and_is_lazy_for_model_list(
+    tmp_path, monkeypatch
+):
+    """no_sync_context_manager validates ddp_model (not self.model) and enters lazily."""
+    plain_solver_model = _make_model()
+    solver = ppsci.solver.Solver(
+        plain_solver_model, output_dir=str(tmp_path), device="cpu"
+    )
+
+    # Works when passing a DataParallel ddp_model even though solver.model is plain MLP.
+    dp_single = paddle.DataParallel(paddle.nn.Linear(2, 4))
+    with solver.no_sync_context_manager(True, dp_single):
+        pass
+
+    # ModelList of DataParallel models enters lazily on __enter__, not on call.
+    inner1 = ppsci.arch.MLP(("x",), ("u",), 1, 4)
+    inner2 = ppsci.arch.MLP(("x",), ("v",), 1, 4)
+    dp1 = paddle.DataParallel(inner1)
+    dp2 = paddle.DataParallel(inner2)
+    dp1.input_keys, dp1.output_keys = inner1.input_keys, inner1.output_keys
+    dp2.input_keys, dp2.output_keys = inner2.input_keys, inner2.output_keys
+    ml = ppsci.arch.ModelList((dp1, dp2))
+
+    events = []
+
+    def _make_spy_no_sync(tag):
+        @contextmanager
+        def _cm():
+            events.append(("enter", tag))
+            try:
+                yield
+            finally:
+                events.append(("exit", tag))
+
+        return _cm
+
+    monkeypatch.setattr(dp1, "no_sync", _make_spy_no_sync(0))
+    monkeypatch.setattr(dp2, "no_sync", _make_spy_no_sync(1))
+
+    cm = solver.no_sync_context_manager(True, ml)
+    assert events == []
+
+    with cm:
+        assert events == [("enter", 0), ("enter", 1)]
+    assert events == [("enter", 0), ("enter", 1), ("exit", 1), ("exit", 0)]
+
+    # Exception inside the with-block still exits every child context.
+    events.clear()
+    with pytest.raises(RuntimeError, match="inner error"):
+        with solver.no_sync_context_manager(True, ml):
+            assert events == [("enter", 0), ("enter", 1)]
+            raise RuntimeError("inner error")
+    assert events == [("enter", 0), ("enter", 1), ("exit", 1), ("exit", 0)]
+
+    # Eager TypeError validates ddp_model even when solver.model IS DataParallel.
+    solver.model = dp_single
+    with pytest.raises(TypeError, match="no_sync interface is only for model"):
+        solver.no_sync_context_manager(True, plain_solver_model)
+    bad_ml = ppsci.arch.ModelList((dp1, inner2))
+    with pytest.raises(TypeError, match="no_sync interface is only for model"):
+        solver.no_sync_context_manager(True, bad_ml)
+
+
+@pytest.mark.parametrize("compute_metric_by_batch", [False, True])
+def test_eval_duplicate_validator_metric_warns_and_locks_first_target(
+    tmp_path, compute_metric_by_batch
+):
+    """Duplicate metric names warn in Solver.__init__ while target_metric stays locked on first validator."""
+
+    class _ZeroModel(paddle.nn.Layer):
+        def __init__(self):
+            super().__init__()
+            self.input_keys = ("x",)
+            self.output_keys = ("u",)
+            self.p = self.create_parameter([1])
+
+        def forward(self, x):
+            return {"u": paddle.zeros_like(x["x"])}
+
+    def _make_val(label_val, name, metric_dict):
+        return ppsci.validate.SupervisedValidator(
+            {
+                "dataset": {
+                    "name": "NamedArrayDataset",
+                    "input": {"x": np.zeros((4, 1), dtype="float32")},
+                    "label": {"u": np.full((4, 1), label_val, dtype="float32")},
+                },
+                "batch_size": 2,
+                "sampler": {
+                    "name": "BatchSampler",
+                    "drop_last": False,
+                    "shuffle": False,
+                },
+            },
+            ppsci.loss.MSELoss("mean"),
+            {"u": lambda out: out["u"]},
+            metric=metric_dict,
+            name=name,
+        )
+
+    v_val = _make_val(
+        1.0,
+        "Val",
+        {
+            "MSE": ppsci.metric.MSE(keep_batch=compute_metric_by_batch),
+            "ValOnlyMAE": ppsci.metric.MAE(keep_batch=compute_metric_by_batch),
+        },
+    )
+    v_test = _make_val(
+        3.0,
+        "Test",
+        {
+            "MSE": ppsci.metric.MSE(keep_batch=compute_metric_by_batch),
+            "TestOnlyMAE": ppsci.metric.MAE(keep_batch=compute_metric_by_batch),
+        },
+    )
+    with _capture_ppsci_log(
+        tmp_path / f"dup_{compute_metric_by_batch}.log"
+    ) as log_file:
+        solver = ppsci.solver.Solver(
+            _ZeroModel(),
+            output_dir=str(tmp_path / "duplicate"),
+            validator={"Val": v_val, "Test": v_test},
+            compute_metric_by_batch=compute_metric_by_batch,
+            device="cpu",
+        )
+        target_metric, metric_group = solver.eval()
+
+    log_text = log_file.read_text()
+    assert "Metric name(MSE) is duplicated" in log_text
+    assert set(metric_group.keys()) == {"MSE", "ValOnlyMAE", "TestOnlyMAE"}
+    assert metric_group["ValOnlyMAE"]["u"] == pytest.approx(1.0, abs=0.0)
+    assert metric_group["TestOnlyMAE"]["u"] == pytest.approx(3.0, abs=0.0)
+    # target_metric stays locked on the first validator's MSE (1.0), not Test's (9.0).
+    assert target_metric == pytest.approx(1.0, abs=0.0)
+
+    # First validator without metrics is skipped; target_metric locks on second validator.
+    v_empty = _make_val(5.0, "Empty", None)
+    v_second = _make_val(
+        2.0, "V2", {"MSE": ppsci.metric.MSE(keep_batch=compute_metric_by_batch)}
+    )
+    v_third = _make_val(
+        4.0, "V3", {"MSE": ppsci.metric.MSE(keep_batch=compute_metric_by_batch)}
+    )
+    solver2 = ppsci.solver.Solver(
+        _ZeroModel(),
+        output_dir=str(tmp_path / "leading_empty"),
+        validator={"Empty": v_empty, "V2": v_second, "V3": v_third},
+        compute_metric_by_batch=compute_metric_by_batch,
+        device="cpu",
+    )
+    target_metric2, metric_group2 = solver2.eval()
+    assert target_metric2 == pytest.approx(4.0, abs=0.0)
+    assert metric_group2["MSE"]["u"] == pytest.approx(16.0, abs=0.0)
+
+
+@pytest.mark.parametrize(
+    "aggregator_factory",
+    [
+        lambda m: ppsci.loss.mtl.AGDA(m),
+        lambda m: ppsci.loss.mtl.PCGrad(m),
+        lambda m: ppsci.loss.mtl.NTK(m, num_losses=1),
+        lambda m: ppsci.loss.mtl.GradNorm(m, num_losses=1),
+        lambda m: ppsci.loss.mtl.Relobralo(num_losses=1),
+        lambda m: _DummyAggregator(m),
+    ],
+)
+def test_solver_lbfgs_rejects_non_sum_loss_aggregators(tmp_path, aggregator_factory):
+    """L-BFGS must reject any loss aggregator other than mtl.Sum."""
+    model = _make_model()
+    lbfgs_opt = ppsci.optimizer.LBFGS()(model)
+    with pytest.raises(
+        ValueError, match="L-BFGS optimizer only supports 'Sum' loss aggregator"
+    ):
+        ppsci.solver.Solver(
+            model,
+            {"EQ": _make_interior_constraint()},
+            output_dir=str(tmp_path),
+            optimizer=lbfgs_opt,
+            loss_aggregator=aggregator_factory(model),
+            device="cpu",
+        )
+
+
+def test_solver_lbfgs_accepts_sum_and_rejects_raw_paddle_lbfgs_non_sum(tmp_path):
+    """L-BFGS accepts default/Sum aggregators and rejects raw Paddle LBFGS + non-Sum."""
+    model = _make_model()
+    for agg in (None, ppsci.loss.mtl.Sum()):
+        solver = ppsci.solver.Solver(
+            model,
+            {"EQ": _make_interior_constraint()},
+            output_dir=str(tmp_path),
+            optimizer=ppsci.optimizer.LBFGS()(model),
+            loss_aggregator=agg,
+            device="cpu",
+        )
+        assert isinstance(solver.loss_aggregator, ppsci.loss.mtl.Sum)
+
+    raw_lbfgs_factories = [
+        lambda params: paddle.optimizer.LBFGS(parameters=params),
+    ]
+    if hasattr(paddle.incubate.optimizer, "LBFGS"):
+        raw_lbfgs_factories.append(
+            lambda params: paddle.incubate.optimizer.LBFGS(parameters=params)
+        )
+    for factory in raw_lbfgs_factories:
+        with pytest.raises(
+            ValueError, match="L-BFGS optimizer only supports 'Sum' loss aggregator"
+        ):
+            ppsci.solver.Solver(
+                model,
+                {"EQ": _make_interior_constraint()},
+                output_dir=str(tmp_path),
+                optimizer=factory(model.parameters()),
+                loss_aggregator=ppsci.loss.mtl.NTK(model, num_losses=1),
+                device="cpu",
+            )
+
+
+def test_solver_predict_no_grad_false_computes_tensor_derivatives(tmp_path, device):
+    """Solver.predict(no_grad=False) must differentiate stop_gradient=True tensors without mutating them."""
+
+    class _LinearArch(ppsci.arch.base.Arch):
+        def __init__(self):
+            super().__init__()
+            self.input_keys = ("x", "y")
+            self.output_keys = ("u",)
+            self.w_x = paddle.to_tensor(3.0, dtype="float32")
+            self.w_y = paddle.to_tensor(2.0, dtype="float32")
+
+        def forward(self, x):
+            return {"u": self.w_x * x["x"] + self.w_y * x["y"] + 1.0}
+
+    model = _LinearArch()
+    solver = ppsci.solver.Solver(model, output_dir=str(tmp_path), device=device)
+    expr_dict = {
+        "u": lambda out: out["u"],
+        "du_dx": lambda out: ppsci.autodiff.jacobian(out["u"], out["x"]),
+    }
+    expected_grad = np.full((6, 1), 3.0, dtype=np.float32)
+
+    for batch_size in (None, 4):
+        x = paddle.randn([6, 1], dtype="float32")
+        y = paddle.randn([6, 1], dtype="float32")
+        assert x.stop_gradient is True
+        assert y.stop_gradient is True
+        ppsci.autodiff.clear()
+        pred = solver.predict(
+            {"x": x, "y": y},
+            expr_dict=expr_dict,
+            batch_size=batch_size,
+            no_grad=False,
+            return_numpy=True,
+        )
+        np.testing.assert_allclose(pred["du_dx"], expected_grad, rtol=0.0, atol=0.0)
+        assert x.stop_gradient is True
+        assert y.stop_gradient is True
+
+    # Callers passing stop_gradient=False tensors keep their autograd graph intact.
+    x_grad = paddle.randn([6, 1], dtype="float32")
+    x_grad.stop_gradient = False
+    y_const = paddle.randn([6, 1], dtype="float32")
+    ppsci.autodiff.clear()
+    pred_tensor = solver.predict(
+        {"x": x_grad, "y": y_const},
+        expr_dict=expr_dict,
+        batch_size=None,
+        no_grad=False,
+        return_numpy=False,
+    )
+    np.testing.assert_allclose(
+        pred_tensor["du_dx"].numpy(), expected_grad, rtol=0.0, atol=0.0
+    )
+    pred_tensor["u"].sum().backward()
+    assert x_grad.grad is not None
+    np.testing.assert_allclose(x_grad.grad.numpy(), expected_grad, rtol=0.0, atol=0.0)
+    ppsci.autodiff.clear()
+
+
+def test_solver_vdl_tbd_output_dir_rank_zero_and_import_chain(tmp_path, monkeypatch):
+    import ppsci.solver.solver as solver_module
+
+    model = _make_model()
+    with pytest.raises(ValueError, match="output_dir"):
+        ppsci.solver.Solver(model, output_dir=None, use_vdl=True, device="cpu")
+    with pytest.raises(ValueError, match="output_dir"):
+        ppsci.solver.Solver(model, output_dir="", use_tbd=True, device="cpu")
+
+    created_dirs = []
+
+    class _FakeLogWriter:
+        def __init__(self, logdir):
+            self._logdir = logdir
+            created_dirs.append(logdir)
+
+    fake_vdl = SimpleNamespace(LogWriter=_FakeLogWriter)
+    monkeypatch.setitem(sys.modules, "visualdl", fake_vdl)
+
+    monkeypatch.setattr(solver_module.dist, "get_rank", lambda: 1)
+    solver_r1 = ppsci.solver.Solver(
+        model, output_dir=str(tmp_path), use_vdl=True, device="cpu"
+    )
+    assert solver_r1.vdl_writer is None
+    assert created_dirs == []
+
+    monkeypatch.setattr(solver_module.dist, "get_rank", lambda: 0)
+    solver_r0 = ppsci.solver.Solver(
+        model, output_dir=str(tmp_path), use_vdl=True, device="cpu"
+    )
+    assert solver_r0.vdl_writer is not None
+    assert created_dirs == [str(tmp_path / "vdl")]
+
+    for mod_name, flag_name in (
+        ("visualdl", "use_vdl"),
+        ("wandb", "use_wandb"),
+        ("tensorboardX", "use_tbd"),
+    ):
+        monkeypatch.setitem(sys.modules, mod_name, None)
+        with pytest.raises(ModuleNotFoundError) as exc_info:
+            ppsci.solver.Solver(
+                model,
+                output_dir=str(tmp_path),
+                device="cpu",
+                **{flag_name: True},
+            )
+        assert isinstance(exc_info.value.__cause__, ModuleNotFoundError)
+
+
+def test_solver_callback_type_hints_resolve():
+    for method_name in (
+        "register_callback_on_epoch_begin",
+        "register_callback_on_epoch_end",
+        "register_callback_on_iter_begin",
+        "register_callback_on_iter_end",
+    ):
+        hints = typing.get_type_hints(getattr(ppsci.solver.Solver, method_name))
+        assert (
+            hints["callback_fn"] == typing.Callable[[ppsci.solver.Solver], typing.Any]
+        )
+
+
+def test_solver_plot_loss_history_by_epoch_partial_and_empty_raises(
+    tmp_path, monkeypatch
+):
+    model = _make_model()
+    solver = ppsci.solver.Solver(
+        model, output_dir=str(tmp_path), iters_per_epoch=4, device="cpu"
+    )
+
+    # Empty history fails fast via misc.plot_curve instead of silently skipping.
+    with pytest.raises(ValueError):
+        solver.plot_loss_history(by_epoch=True)
+
+    recorded = []
+    monkeypatch.setattr(
+        ppsci.utils.misc, "plot_curve", lambda **kwargs: recorded.append(kwargs)
+    )
+
+    # Partial trailing epoch (6 steps with iters_per_epoch=4 -> 2 epoch points).
+    solver.train_loss_info["loss"] = ppsci.utils.misc.AverageMeter("loss")
+    solver.train_loss_info["empty"] = ppsci.utils.misc.AverageMeter("empty")
+    for val in (1.0, 3.0, 5.0, 7.0, 10.0, 14.0):
+        solver.train_loss_info["loss"].update(val)
+    solver.plot_loss_history(by_epoch=True)
+    assert len(recorded) == 1
+    assert "empty" not in recorded[0]["data"]
+    np.testing.assert_allclose(
+        recorded[0]["data"]["loss"], [4.0, 12.0], rtol=0.0, atol=0.0
+    )
+
+    for bad_iters in (-1, 0):
+        solver_bad = ppsci.solver.Solver(
+            model, output_dir=str(tmp_path), iters_per_epoch=bad_iters, device="cpu"
+        )
+        solver_bad.train_loss_info["loss"] = ppsci.utils.misc.AverageMeter("loss")
+        solver_bad.train_loss_info["loss"].update(1.0)
+        with pytest.raises(ValueError, match="iters_per_epoch"):
+            solver_bad.plot_loss_history(by_epoch=True)
+
+
+def test_solver_visualize_epoch_id_zero_writes_epoch_0_dir(tmp_path):
+    saved_paths = []
+
+    class _FakeVisualizer:
+        def __init__(self):
+            self.input_dict = {
+                "x": np.zeros((2, 1), dtype=np.float32),
+                "y": np.zeros((2, 1), dtype=np.float32),
+            }
+            self.output_expr = {"u": lambda out: out["u"]}
+            self.batch_size = 2
+            self.num_timestamps = 1
+            self.prefix = "visu"
+
+        def save(self, path, data_dict):
+            saved_paths.append(path)
+
+    model = _make_model()
+    solver = ppsci.solver.Solver(
+        model,
+        output_dir=str(tmp_path),
+        visualizer={"v0": _FakeVisualizer()},
+        device="cpu",
+    )
+    solver.visualize(epoch_id=0)
+    assert saved_paths == [str(tmp_path / "visual" / "epoch_0" / "visu")]
 
 
 if __name__ == "__main__":

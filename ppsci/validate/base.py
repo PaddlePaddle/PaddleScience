@@ -48,7 +48,6 @@ class Validator:
         name: str = "validator",
     ):
         self.data_loader = data.build_dataloader(dataset, dataloader_cfg)
-        self.data_iter = iter(self.data_loader)
         self.loss = loss
         self.metric = metric
         self.name = name

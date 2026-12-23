@@ -81,35 +81,36 @@ def _save_plot_from_1d_array(filename, coord, value, value_keys, num_timestamps=
     """
     if len(os.path.dirname(filename)):
         os.makedirs(os.path.dirname(filename), exist_ok=True)
-    fig, a = plt.subplots(len(value_keys), num_timestamps, squeeze=False)
-    fig.subplots_adjust(hspace=0.8)
-
     len_ts = len(coord) // num_timestamps
     for t in range(num_timestamps):
+        fig, a = plt.subplots(len(value_keys), 1, squeeze=False)
+        fig.subplots_adjust(hspace=0.8)
+
         st = t * len_ts
         ed = (t + 1) * len_ts
         coord_t = coord[st:ed]
 
         for i, key in enumerate(value_keys):
             _value_t: np.ndarray = value[st:ed, i]
-            a[i][t].scatter(
+            a[i][0].scatter(
                 coord_t,
                 _value_t,
-                color=cnames[i],
+                color=cnames[i % len(cnames)],
                 label=key,
                 s=2,
             )
             if num_timestamps > 1:
-                a[i][t].set_title(f"{key}(t={t})")
+                a[i][0].set_title(f"{key}(t={t})")
             else:
-                a[i][t].set_title(f"{key}")
-            a[i][t].grid(color="#c2ccd0", linestyle="--", linewidth=0.5)
-            a[i][t].legend()
+                a[i][0].set_title(f"{key}")
+            a[i][0].grid(color="#c2ccd0", linestyle="--", linewidth=0.5)
+            a[i][0].legend()
 
         if num_timestamps == 1:
             fig.savefig(filename, dpi=300)
         else:
             fig.savefig(f"{filename}_{t}", dpi=300)
+        plt.close(fig)
 
     if num_timestamps == 1:
         logger.message(f"1D result is saved to: {filename}.png")
@@ -128,7 +129,7 @@ def save_plot_from_1d_dict(
     Args:
         filename (str): Output filename.
         data_dict (Dict[str, Union[np.ndarray, paddle.Tensor]]): Data in dict.
-        coord_keys (Tuple[str, ...]): Tuple of coord key. such as ("x", "y").
+        coord_keys (Tuple[str, ...]): Tuple of coord key. such as ("x",).
         value_keys (Tuple[str, ...]): Tuple of value key. such as ("u", "v").
         num_timestamps (int, optional): Number of timestamp in data_dict. Defaults to 1.
 
@@ -145,23 +146,17 @@ def save_plot_from_1d_dict(
         >>> ppsci.visualize.save_plot_from_1d_dict(filename, data_dict, coord_keys, value_keys) # doctest: +SKIP
     """
     space_ndim = len(coord_keys) - int("t" in coord_keys)
-    if space_ndim not in [1, 2, 3]:
-        raise ValueError(f"ndim of space coord ({space_ndim}) should be 1, 2 or 3")
+    if space_ndim != 1:
+        raise ValueError(f"ndim of space coord ({space_ndim}) should be 1")
 
     coord = [data_dict[k] for k in coord_keys if k != "t"]
     value = [data_dict[k] for k in value_keys] if value_keys else None
 
-    if isinstance(coord[0], paddle.Tensor):
-        coord = [x.numpy() for x in coord]
-    else:
-        coord = [x for x in coord]
+    coord = [x.numpy() if isinstance(x, paddle.Tensor) else x for x in coord]
     coord = np.concatenate(coord, axis=1)
 
     if value is not None:
-        if isinstance(value[0], paddle.Tensor):
-            value = [x.numpy() for x in value]
-        else:
-            value = [x for x in value]
+        value = [x.numpy() if isinstance(x, paddle.Tensor) else x for x in value]
         value = np.concatenate(value, axis=1)
 
     _save_plot_from_1d_array(filename, coord, value, value_keys, num_timestamps)
@@ -190,10 +185,6 @@ def _save_plot_from_2d_array(
     if len(os.path.dirname(filename)):
         os.makedirs(os.path.dirname(filename), exist_ok=True)
 
-    plt.close("all")
-    matplotlib.rcParams["xtick.labelsize"] = 5
-    matplotlib.rcParams["ytick.labelsize"] = 5
-
     fig, ax = plt.subplots(
         len(visu_keys),
         num_timestamps,
@@ -203,6 +194,18 @@ def _save_plot_from_2d_array(
     )
     fig.subplots_adjust(hspace=0.3)
     target_flag = any("target" in key for key in visu_keys)
+    c_min, c_max = None, None
+    if target_flag:
+        for i, data in enumerate(visu_data):
+            if "target" in visu_keys[i]:
+                c_max = np.amax(data)
+                c_min = np.amin(data)
+                break
+    extent = (
+        [min(xticks), max(xticks), min(yticks), max(yticks)]
+        if (xticks is not None and yticks is not None)
+        else None
+    )
     for i, data in enumerate(visu_data):
         if target_flag is False or "target" in visu_keys[i]:
             c_max = np.amax(data)
@@ -212,7 +215,7 @@ def _save_plot_from_2d_array(
             t = t_idx * stride
             ax[i, t_idx].imshow(
                 data[t, :, :],
-                extent=[xticks.min(), xticks.max(), yticks.min(), yticks.max()],
+                extent=extent,
                 cmap="inferno",
                 origin="lower",
                 vmax=c_max,
@@ -222,6 +225,7 @@ def _save_plot_from_2d_array(
                 ax[i, t_idx].set_xticks(xticks)
             if yticks is not None:
                 ax[i, t_idx].set_yticks(yticks)
+            ax[i, t_idx].tick_params(axis="both", labelsize=5)
 
             ax[i, t_idx].set_title(f"t={t}", fontsize=8)
             if t_idx == 0:
@@ -236,7 +240,8 @@ def _save_plot_from_2d_array(
             ax_cbar, cmap=plt.get_cmap("inferno"), orientation="vertical", ticks=ticks
         )
         cbar.set_ticklabels(tickLabels, fontsize=5)
-    plt.savefig(f"{filename}", dpi=300)
+    fig.savefig(f"{filename}", dpi=300)
+    plt.close(fig)
 
 
 def save_plot_from_2d_dict(
@@ -260,17 +265,14 @@ def save_plot_from_2d_dict(
         yticks (Optional[Tuple[float, ...]]): The list of ytick locations. Defaults to None.
     """
     visu_data = [data_dict[k] for k in visu_keys]
-    if isinstance(visu_data[0], paddle.Tensor):
-        visu_data = [x.numpy() for x in visu_data]
+    visu_data = [x.numpy() if isinstance(x, paddle.Tensor) else x for x in visu_data]
     _save_plot_from_2d_array(
         filename, visu_data, visu_keys, num_timestamps, stride, xticks, yticks
     )
 
 
 # Interface to LineCollection:
-def _colorline3d(
-    x, y, z, t=None, cmap=plt.get_cmap("viridis"), linewidth=1, alpha=1.0, ax=None
-):
+def _colorline3d(x, y, z, t=None, cmap=None, linewidth=1, alpha=1.0, ax=None):
     """
     Plot a colored line with coordinates x and y
     Optionally specify colors in the array z
@@ -280,6 +282,8 @@ def _colorline3d(
     # Default colors equally spaced on [0, 1]:
     if t is None:
         t = np.linspace(0.25, 1.0, len(x))
+    if cmap is None:
+        cmap = plt.get_cmap("viridis")
     if ax is None:
         ax = plt.gca()
 
@@ -338,10 +342,10 @@ def _save_plot_from_3d_array(
     if len(os.path.dirname(filename)):
         os.makedirs(os.path.dirname(filename), exist_ok=True)
 
-    fig = plt.figure(figsize=(10, 10))
     len_ts = len(visu_data[0]) // num_timestamps
     for t in range(num_timestamps):
-        ax = fig.add_subplot(1, num_timestamps, t + 1, projection="3d")
+        fig = plt.figure(figsize=(10, 10))
+        ax = fig.add_subplot(1, 1, 1, projection="3d")
         st = t * len_ts
         ed = (t + 1) * len_ts
         visu_data_t = [data[st:ed] for data in visu_data]
@@ -366,6 +370,7 @@ def _save_plot_from_3d_array(
             fig.savefig(filename, dpi=300)
         else:
             fig.savefig(f"{filename}_{t}", dpi=300)
+        plt.close(fig)
 
     if num_timestamps == 1:
         logger.message(f"3D result is saved to: {filename}.png")
@@ -407,8 +412,7 @@ def save_plot_from_3d_dict(
         ... ) # doctest: +SKIP
     """
     visu_data = [data_dict[k] for k in visu_keys]
-    if isinstance(visu_data[0], paddle.Tensor):
-        visu_data = [x.numpy() for x in visu_data]
+    visu_data = [x.numpy() if isinstance(x, paddle.Tensor) else x for x in visu_data]
 
     _save_plot_from_3d_array(filename, visu_data, visu_keys, num_timestamps)
 
@@ -457,8 +461,10 @@ def _save_plot_weather_from_array(
         vmin,
         vmax,
         log_norm,
-        cmap=plt.get_cmap("turbo", 1000),
+        cmap=None,
     ):
+        if cmap is None:
+            cmap = plt.get_cmap("turbo", 1000)
         ax.title.set_text(title_text)
         ax.set_yticks(yticks)
         ax.set_yticklabels(yticklabels)
@@ -510,7 +516,7 @@ def _save_plot_weather_from_array(
         log_norm,
     )
     fig.savefig(filename, dpi=300)
-    plt.close()
+    plt.close(fig)
 
 
 def save_plot_weather_from_dict(
@@ -546,8 +552,7 @@ def save_plot_weather_from_dict(
     os.makedirs(foldername, exist_ok=True)
 
     visu_data = [data_dict[k] for k in visu_keys]
-    if isinstance(visu_data[0], paddle.Tensor):
-        visu_data = [x.numpy() for x in visu_data]
+    visu_data = [x.numpy() if isinstance(x, paddle.Tensor) else x for x in visu_data]
 
     frames = []
     for t in range(num_timestamps):

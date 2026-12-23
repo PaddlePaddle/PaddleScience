@@ -89,7 +89,7 @@ def visualize_func(solver: "solver.Solver", epoch_id: Optional[int]):
         with misc.RankZeroOnly(solver.rank) as is_master:
             if is_master:
                 visual_dir = osp.join(solver.output_dir, "visual")
-                if epoch_id:
+                if epoch_id is not None:
                     visual_dir = osp.join(visual_dir, f"epoch_{epoch_id}")
                 os.makedirs(visual_dir, exist_ok=True)
                 _visualizer.save(

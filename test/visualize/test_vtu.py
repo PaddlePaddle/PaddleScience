@@ -18,6 +18,7 @@ import os
 
 import meshio
 import numpy as np
+import paddle
 import pytest
 
 from ppsci.visualize import vtu
@@ -86,10 +87,25 @@ def test_save_vtu_from_dict_rejects_bad_coord_ndim(tmp_path):
     [
         ([(0.0, 0.0)], None, ("u",), "should be ndarray"),
         (np.zeros((4, 2), "float32"), [[0.0]], ("u",), "should be ndarray"),
-        (np.zeros((4, 2), "float32"), np.zeros((3, 1), "float32"), ("u",), "equal to value length"),
+        (
+            np.zeros((4, 2), "float32"),
+            np.zeros((3, 1), "float32"),
+            ("u",),
+            "equal to value length",
+        ),
         # length 5 with num_timestamps=2 is not divisible
-        (np.zeros((5, 2), "float32"), np.zeros((5, 1), "float32"), ("u",), "integer multiple"),
-        (np.zeros((4, 4), "float32"), np.zeros((4, 1), "float32"), ("u",), "should be 2 or 3"),
+        (
+            np.zeros((5, 2), "float32"),
+            np.zeros((5, 1), "float32"),
+            ("u",),
+            "integer multiple",
+        ),
+        (
+            np.zeros((4, 4), "float32"),
+            np.zeros((4, 1), "float32"),
+            ("u",),
+            "should be 1, 2, or 3",
+        ),
     ],
 )
 def test_save_vtu_from_array_validations(tmp_path, coord, value, keys, message):
@@ -123,6 +139,71 @@ def test_save_vtu_to_mesh_roundtrip(tmp_path):
     assert mesh.points.shape == (len(data["x"]), 3)
     np.testing.assert_allclose(
         mesh.point_data["u"].ravel(), data["u"].ravel(), rtol=1e-5
+    )
+
+
+@pytest.mark.parametrize(
+    "default_dtype,coord_dtype",
+    [("float64", "float32"), ("float32", "float64")],
+)
+def test_save_vtu_2d_respects_coord_dtype_over_default_dtype(
+    tmp_path, default_dtype, coord_dtype
+):
+    prev_dtype = paddle.get_default_dtype()
+    try:
+        paddle.set_default_dtype(default_dtype)
+        rng = np.random.default_rng(0)
+        data = {
+            "x": rng.random((8, 1)).astype(coord_dtype),
+            "y": rng.random((8, 1)).astype(coord_dtype),
+            "u": rng.random((8, 1)).astype(coord_dtype),
+        }
+        path = str(tmp_path / f"field_{default_dtype}_{coord_dtype}.vtu")
+        vtu.save_vtu_from_dict(path, data, ("x", "y"), ("u",))
+
+        assert os.path.exists(path)
+        mesh = meshio.read(path)
+        assert mesh.points.shape == (8, 3)
+        assert mesh.points.dtype == np.dtype(coord_dtype)
+        np.testing.assert_allclose(
+            mesh.points[:, 0], data["x"].ravel(), rtol=0.0, atol=0.0
+        )
+        np.testing.assert_allclose(
+            mesh.points[:, 1], data["y"].ravel(), rtol=0.0, atol=0.0
+        )
+        np.testing.assert_allclose(
+            mesh.points[:, 2], np.zeros(8, dtype=coord_dtype), rtol=0.0, atol=0.0
+        )
+        np.testing.assert_allclose(
+            mesh.point_data["u"].ravel(), data["u"].ravel(), rtol=0.0, atol=0.0
+        )
+    finally:
+        paddle.set_default_dtype(prev_dtype)
+
+
+def test_save_vtu_from_dict_1d_writes_and_reads_back(tmp_path):
+    rng = np.random.default_rng(0)
+    data = {
+        "x": rng.random((8, 1)).astype("float32"),
+        "u": rng.random((8, 1)).astype("float32"),
+    }
+    path = str(tmp_path / "field_1d.vtu")
+
+    vtu.save_vtu_from_dict(path, data, ("x",), ("u",))
+
+    assert os.path.exists(path)
+    mesh = meshio.read(path)
+    assert mesh.points.shape == (8, 3)
+    assert mesh.points.dtype == np.dtype("float32")
+    np.testing.assert_allclose(mesh.points[:, 0], data["x"].ravel(), rtol=0.0, atol=0.0)
+    np.testing.assert_allclose(
+        mesh.points[:, 1], np.zeros(8, dtype="float32"), rtol=0.0, atol=0.0
+    )
+    np.testing.assert_allclose(
+        mesh.points[:, 2], np.zeros(8, dtype="float32"), rtol=0.0, atol=0.0
+    )
+    np.testing.assert_allclose(
+        mesh.point_data["u"].ravel(), data["u"].ravel(), rtol=0.0, atol=0.0
     )
 
 

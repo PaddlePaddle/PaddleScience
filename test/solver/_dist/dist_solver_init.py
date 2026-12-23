@@ -2,7 +2,6 @@
 
 import sys
 
-import numpy as np
 import paddle
 import paddle.distributed as dist
 
@@ -25,7 +24,7 @@ def main():
     solver = ppsci.solver.Solver(
         model,
         {"EQ": constraint},
-        output_dir="/tmp/dist_solver_init",
+        output_dir=sys.argv[1],
         optimizer=optimizer,
         epochs=1,
         iters_per_epoch=1,

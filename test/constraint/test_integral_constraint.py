@@ -96,5 +96,13 @@ def test_integral_no_area_scaling():
     assert tuple(label_dict["u"].shape) == (8, 1)
 
 
+def test_integral_callable_scalar_weight_matches_label_shape():
+    np.random.seed(0)
+    igc = _build(weight_dict={"u": lambda d: 2.5})
+    _, label_dict, weight_dict = next(iter(igc.data_iter))
+    assert tuple(weight_dict["u"].shape) == tuple(label_dict["u"].shape) == (8, 1)
+    np.testing.assert_allclose(np.asarray(weight_dict["u"]), 2.5)
+
+
 if __name__ == "__main__":
     pytest.main()

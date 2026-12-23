@@ -15,13 +15,13 @@
 from __future__ import annotations
 
 import contextlib
-import functools
 import importlib
 import itertools
 import os
 import sys
 from os import path as osp
 from typing import TYPE_CHECKING
+from typing import Any
 from typing import Callable
 from typing import Dict
 from typing import Iterator
@@ -292,7 +292,7 @@ class Solver:
             self.compute_metric_by_batch = compute_metric_by_batch
         if validator is not None:
             for metric in itertools.chain(
-                *[_v.metric.values() for _v in self.validator.values()]
+                *[_v.metric.values() for _v in self.validator.values() if _v.metric]
             ):
                 if metric.keep_batch ^ self.compute_metric_by_batch:
                     """
@@ -319,13 +319,14 @@ class Solver:
             # check metric name uniqueness over all validators
             _count = {}
             for _validator in validator.values():
-                for metric_name in _validator.metric:
-                    if metric_name in _count:
-                        logger.warning(
-                            f"Metric name({metric_name}) is duplicated, please ensure "
-                            "all metric names are unique over all given validators."
-                        )
-                    _count[metric_name] = 1
+                if _validator.metric:
+                    for metric_name in _validator.metric:
+                        if metric_name in _count:
+                            logger.warning(
+                                f"Metric name({metric_name}) is duplicated, please ensure "
+                                "all metric names are unique over all given validators."
+                            )
+                        _count[metric_name] = 1
             del _count
 
         # whether set `stop_gradient=True` for every Tensor if no differentiation involved during evaluation
@@ -346,16 +347,6 @@ class Solver:
                 "are training model."
             )
 
-        # set moving average model(optional)
-        self.ema_model = None
-        if self.cfg and any(key in self.cfg.TRAIN for key in ["ema", "swa"]):
-            if "ema" in self.cfg.TRAIN and cfg.TRAIN.ema.get("use_ema", False):
-                self.ema_model = ema.ExponentialMovingAverage(
-                    self.model, self.cfg.TRAIN.ema.decay
-                )
-            elif "swa" in self.cfg.TRAIN and cfg.TRAIN.swa.get("use_swa", False):
-                self.ema_model = ema.StochasticWeightAverage(self.model)
-
         # load pretrained model, usually used for transfer learning
         if not cfg:
             self.pretrained_model_path = pretrained_model_path
@@ -363,6 +354,16 @@ class Solver:
             save_load.load_pretrain(
                 self.model, self.pretrained_model_path, self.equation
             )
+
+        # set moving average model(optional)
+        self.ema_model = None
+        if self.cfg and "TRAIN" in self.cfg and self.cfg.TRAIN is not None:
+            ema_cfg = self.cfg.TRAIN.get("ema", None)
+            swa_cfg = self.cfg.TRAIN.get("swa", None)
+            if ema_cfg is not None and ema_cfg.get("use_ema", False):
+                self.ema_model = ema.ExponentialMovingAverage(self.model, ema_cfg.decay)
+            elif swa_cfg is not None and swa_cfg.get("use_swa", False):
+                self.ema_model = ema.StochasticWeightAverage(self.model)
 
         self.cur_metric = float("inf")
         # initialize an dict for tracking best metric during training
@@ -372,11 +373,17 @@ class Solver:
         }
 
         # use loss aggregator, use Sum if None
-        if isinstance(loss_aggregator, (mtl.AGDA, mtl.PCGrad)) and self.use_amp:
-            raise ValueError(
-                "Auto Mix Precision do not support AGDA, PCGrad loss aggregator yet, "
-                "please set use_amp=False."
-            )
+        if isinstance(loss_aggregator, (mtl.AGDA, mtl.PCGrad)):
+            if self.use_amp:
+                raise ValueError(
+                    "Auto Mix Precision do not support AGDA, PCGrad loss aggregator yet, "
+                    "please set use_amp=False."
+                )
+            if self.update_freq > 1:
+                raise ValueError(
+                    f"Gradient accumulation (update_freq={self.update_freq} > 1) is not "
+                    "supported for AGDA, PCGrad loss aggregator, please set update_freq=1."
+                )
         self.loss_aggregator = loss_aggregator or mtl.Sum()
 
         # 'cuda_graph' is only configurable through cfg
@@ -437,12 +444,19 @@ class Solver:
                 self.amp_level,
                 save_dtype="float32",
             )
+            if self.ema_model is not None:
+                self.ema_model.model = self.model
 
         # choosing an appropriate training function for different optimizers
         if misc.typename(self.optimizer) == "LBFGS":
             if self.use_amp:
                 raise ValueError(
                     "Auto Mix Precision is not supported for L-BFGS optimizer."
+                )
+            if not isinstance(self.loss_aggregator, mtl.Sum):
+                raise ValueError(
+                    "L-BFGS optimizer only supports 'Sum' loss aggregator, "
+                    f"but got '{misc.typename(self.loss_aggregator)}'."
                 )
             self.train_epoch_func = ppsci.solver.train.train_LBFGS_epoch_func
             if self.update_freq != 1:
@@ -486,30 +500,36 @@ class Solver:
         if not cfg:
             self.use_vdl = use_vdl
         if self.use_vdl:
+            if not self.output_dir:
+                raise ValueError(
+                    "'output_dir' must be a non-empty path when 'use_vdl' is True."
+                )
             try:
                 import visualdl as vdl
-            except ModuleNotFoundError:
+            except ModuleNotFoundError as e:
                 raise ModuleNotFoundError(
                     "Please install 'visualdl' with `pip install visualdl` first."
-                )
-            self.vdl_writer = vdl.LogWriter(osp.join(self.output_dir, "vdl"))
-            logger.info(
-                "VisualDL is enabled for logging, you can view it by "
-                f"running:\nvisualdl --logdir {self.vdl_writer._logdir} --port 8080"
-            )
+                ) from e
+            with misc.RankZeroOnly(self.rank) as is_master:
+                if is_master:
+                    self.vdl_writer = vdl.LogWriter(osp.join(self.output_dir, "vdl"))
+                    logger.info(
+                        "VisualDL is enabled for logging, you can view it by "
+                        f"running:\nvisualdl --logdir {self.vdl_writer._logdir} --port 8080"
+                    )
 
         # set WandB tool
         self.wandb_writer = None
         if not cfg:
             self.use_wandb = use_wandb
-            self.wandb_config = {}
+            self.wandb_config = wandb_config or {}
         if self.use_wandb:
             try:
                 import wandb
-            except ModuleNotFoundError:
+            except ModuleNotFoundError as e:
                 raise ModuleNotFoundError(
                     "Please install 'wandb' with `pip install wandb` first."
-                )
+                ) from e
             with misc.RankZeroOnly(self.rank) as is_master:
                 for key in ("http_proxy", "https_proxy"):
                     if f"{key}_original" in os.environ and os.environ.get(
@@ -528,12 +548,16 @@ class Solver:
         if not cfg:
             self.use_tbd = use_tbd
         if self.use_tbd:
+            if not self.output_dir:
+                raise ValueError(
+                    "'output_dir' must be a non-empty path when 'use_tbd' is True."
+                )
             try:
                 import tensorboardX
-            except ModuleNotFoundError:
+            except ModuleNotFoundError as e:
                 raise ModuleNotFoundError(
                     "Please install 'tensorboardX' with `pip install tensorboardX` first."
-                )
+                ) from e
             # NOTE: To prevent program hangs, initialize the tensorboardX writer across all processes,
             # but it will only be used in rank 0
             self.tbd_writer = tensorboardX.SummaryWriter(
@@ -586,10 +610,7 @@ class Solver:
             # current Paddle builds (e.g. "linear_v2_grad has no grad op").
             core.set_prim_eager_enabled(True)
             core._set_prim_all_enabled(True)
-            if (
-                self.full_graph
-                and hasattr(core, "_clear_prim_vjp_skip_default_ops")
-            ):
+            if self.full_graph and hasattr(core, "_clear_prim_vjp_skip_default_ops"):
                 # Paddle skips matmul_grad VJP decomposition by default for
                 # CINN performance. Full-graph higher-order derivatives need
                 # it to avoid unsupported matmul_triple_grad in the outer
@@ -670,10 +691,10 @@ class Solver:
         self._profiler: Optional[paddle_profiler.Profiler] = None
 
         # for callbacks
-        self.callbacks_on_epoch_begin: List[Callable[[Solver]]] = []
-        self.callbacks_on_epoch_end: List[Callable[[Solver]]] = []
-        self.callbacks_on_iter_begin: List[Callable[[Solver]]] = []
-        self.callbacks_on_iter_end: List[Callable[[Solver]]] = []
+        self.callbacks_on_epoch_begin: List[Callable[[Solver], Any]] = []
+        self.callbacks_on_epoch_end: List[Callable[[Solver], Any]] = []
+        self.callbacks_on_iter_begin: List[Callable[[Solver], Any]] = []
+        self.callbacks_on_iter_end: List[Callable[[Solver], Any]] = []
 
     def train(self) -> None:
         """Training."""
@@ -727,7 +748,14 @@ class Solver:
                 self.train_output_info.clear()
 
                 # update average model if exist
-                if self.ema_model and epoch_id % self.avg_freq == 0:
+                if (
+                    self.ema_model
+                    and epoch_id % self.avg_freq == 0
+                    and (
+                        self.avg_range is None
+                        or self.avg_range[0] <= epoch_id <= self.avg_range[1]
+                    )
+                ):
                     self.ema_model.update()
 
                 # evaluate during training
@@ -759,7 +787,10 @@ class Solver:
                         )
                         for metric_name, metric_dict in metric_dict_group.items():
                             logger.scalar(
-                                {f"eval/{metric_name}/{k}": v for k, v in metric_dict.items()},
+                                {
+                                    f"eval/{metric_name}/{k}": v
+                                    for k, v in metric_dict.items()
+                                },
                                 epoch_id,
                                 self.vdl_writer,
                                 self.wandb_writer,
@@ -771,11 +802,22 @@ class Solver:
                             self.visualize(epoch_id)
 
                         # evaluation for moving average evaluation(almost same procedure)
-                        if self.ema_model and epoch_id % self.avg_freq == 0:
+                        if (
+                            self.ema_model
+                            and epoch_id % self.avg_freq == 0
+                            and (
+                                self.avg_range is None
+                                or self.avg_range[0] <= epoch_id <= self.avg_range[1]
+                            )
+                        ):
                             self.ema_model.apply_shadow()
-                            logger.info("Evaluating metric of averaging model...")
-                            cur_metric_ema, metric_dict_group_ema = self.eval(epoch_id)
-                            self.ema_model.restore()
+                            try:
+                                logger.info("Evaluating metric of averaging model...")
+                                cur_metric_ema, metric_dict_group_ema = self.eval(
+                                    epoch_id
+                                )
+                            finally:
+                                self.ema_model.restore()
 
                             if cur_metric_ema < self.best_metric["metric"]:
                                 self.best_metric["metric"] = cur_metric_ema
@@ -785,13 +827,16 @@ class Solver:
                                     None,
                                     metric=self.best_metric,
                                     output_dir=self.output_dir,
-                                    prefix="best_model_ema",
+                                    prefix="best_ema_model",
                                 )
                             logger.info(
                                 f"[Eval][Epoch {epoch_id}]"
                                 f"[best metric: {self.best_metric['metric']}]"
                             )
-                            for metric_name, metric_dict in metric_dict_group_ema.items():
+                            for (
+                                metric_name,
+                                metric_dict,
+                            ) in metric_dict_group_ema.items():
                                 logger.scalar(
                                     {
                                         f"eval_ema/{metric_name}/{k}": v
@@ -806,12 +851,13 @@ class Solver:
                     self.train_time_info["eval_cost"].update(t_eval.interval)
 
                 # update learning rate by epoch
-                # only ppsci-wrapped schedulers carry `by_epoch`; plain paddle ones
-                # are step-based and must not be stepped here
-                if self.lr_scheduler is not None and getattr(
-                    self.lr_scheduler, "by_epoch", False
-                ):
-                    self.lr_scheduler.step()
+                if self.lr_scheduler is not None:
+                    if isinstance(
+                        self.lr_scheduler, ppsci.optimizer.lr_scheduler.SchedulerList
+                    ):
+                        self.lr_scheduler.step(by_epoch=True)
+                    elif getattr(self.lr_scheduler, "by_epoch", False):
+                        self.lr_scheduler.step()
 
                 # save epoch model every save_freq epochs
                 if self.save_freq > 0 and epoch_id % self.save_freq == 0:
@@ -1005,10 +1051,15 @@ class Solver:
                     batch_input_dict = {**local_input_dict}
                 # Keep dtype unchanged as all dtype be correct when given into predict function
                 for key in batch_input_dict:
-                    if not paddle.is_tensor(batch_input_dict[key]):
+                    value = batch_input_dict[key]
+                    if not paddle.is_tensor(value):
                         batch_input_dict[key] = paddle.to_tensor(
-                            batch_input_dict[key], stop_gradient=no_grad
+                            value, stop_gradient=no_grad
                         )
+                    elif not no_grad and value.stop_gradient:
+                        value = value.detach()
+                        value.stop_gradient = False
+                        batch_input_dict[key] = value
 
                 # forward
                 with self.autocast_context_manager(self.use_amp, self.amp_level):
@@ -1140,9 +1191,8 @@ class Solver:
             DEFAULT_OPSET_VERSION = 19
 
             paddle2onnx.export(
-                model_filename=export_path + ".json"
-                if paddle.framework.use_pir_api()
-                else ".pdmodel",
+                model_filename=export_path
+                + (".json" if paddle.framework.use_pir_api() else ".pdmodel"),
                 params_filename=export_path + ".pdiparams",
                 save_file=export_path + ".onnx",
                 opset_version=DEFAULT_OPSET_VERSION,
@@ -1172,7 +1222,6 @@ class Solver:
             )
         return ctx_manager
 
-    @functools.lru_cache()
     def no_grad_context_manager(
         self, enable: bool
     ) -> contextlib.AbstractContextManager:
@@ -1197,32 +1246,39 @@ class Solver:
     def no_sync_context_manager(
         self,
         enable: bool,
-        ddp_model: paddle.DataParallel,
+        ddp_model: Union[paddle.DataParallel, ppsci.arch.ModelList],
     ) -> contextlib.AbstractContextManager:
         """Smart no_sync context manager for given model.
         NOTE: Only `paddle.DataParallel` object has `no_sync` interface.
 
         Args:
             enable (bool): Enable no_sync.
-            ddp_model (paddle.DataParallel): Model to apply `no_sync` on.
+            ddp_model (Union[paddle.DataParallel, ppsci.arch.ModelList]): Model to
+                apply `no_sync` on.
 
         Returns:
             contextlib.AbstractContextManager: Smart no_sync context manager.
         """
         if enable:
-            if isinstance(self.model, ppsci.arch.ModelList):
-                for model in self.model.model_list:
+            if isinstance(ddp_model, ppsci.arch.ModelList):
+                for model in ddp_model.model_list:
                     if not isinstance(model, paddle.DataParallel):
                         raise TypeError(
                             "no_sync interface is only for model with type "
                             "paddle.DataParallel, but got type "
                             f"{misc.typename(model)}"
                         )
-                ctx_manager = contextlib.ExitStack()
-                for model in self.model.model_list:
-                    ctx_manager.enter_context(model.no_sync())
+
+                @contextlib.contextmanager
+                def _model_list_no_sync() -> Iterator[None]:
+                    with contextlib.ExitStack() as stack:
+                        for model in ddp_model.model_list:
+                            stack.enter_context(model.no_sync())
+                        yield
+
+                ctx_manager = _model_list_no_sync()
             else:
-                if not isinstance(self.model, paddle.DataParallel):
+                if not isinstance(ddp_model, paddle.DataParallel):
                     raise TypeError(
                         "no_sync interface is only for model with type "
                         f"paddle.DataParallel, but got type {misc.typename(ddp_model)}"
@@ -1309,15 +1365,24 @@ class Solver:
             smooth_step (int, optional): How many steps of loss are squeezed to one point to smooth the curve. Defaults to 1.
             use_semilogy (bool, optional): Whether to set non-uniform coordinates for the y-axis. Defaults to True.
         """
+        if by_epoch and self.iters_per_epoch <= 0:
+            raise ValueError(
+                f"'iters_per_epoch' must be a positive integer when 'by_epoch' is True, "
+                f"but got {self.iters_per_epoch}."
+            )
+
         loss_dict = {}
         for key in self.train_loss_info:
             loss_arr = np.asarray(self.train_loss_info[key].history)
+            if len(loss_arr) == 0:
+                continue
             if by_epoch:
-                loss_arr = np.mean(
-                    np.reshape(loss_arr, (-1, self.iters_per_epoch)),
-                    axis=1,
-                )
-            loss_dict[key] = list(loss_arr)
+                loss_dict[key] = [
+                    np.mean(loss_arr[i : i + self.iters_per_epoch])
+                    for i in range(0, len(loss_arr), self.iters_per_epoch)
+                ]
+            else:
+                loss_dict[key] = list(loss_arr)
 
         misc.plot_curve(
             data=loss_dict,
@@ -1359,10 +1424,15 @@ class Solver:
         self.checkpoint_path = cfg.TRAIN.checkpoint_path
         self.find_unused_parameters = cfg.TRAIN.get("find_unused_parameters", False)
 
-        if "ema" in cfg.TRAIN and cfg.TRAIN.ema.get("use_ema", False):
-            self.avg_freq = cfg.TRAIN.ema.avg_freq
-        elif "swa" in cfg.TRAIN and cfg.TRAIN.swa.get("use_swa", False):
-            self.avg_freq = cfg.TRAIN.swa.avg_freq
+        self.avg_range = None
+        ema_cfg = cfg.TRAIN.get("ema", None)
+        swa_cfg = cfg.TRAIN.get("swa", None)
+        if ema_cfg is not None and ema_cfg.get("use_ema", False):
+            self.avg_freq = ema_cfg.avg_freq
+        elif swa_cfg is not None and swa_cfg.get("use_swa", False):
+            self.avg_freq = swa_cfg.avg_freq
+            avg_range = swa_cfg.get("avg_range", None)
+            self.avg_range = tuple(avg_range) if avg_range is not None else None
 
         self.compute_metric_by_batch = cfg.EVAL.compute_metric_by_batch
         self.eval_with_no_grad = cfg.EVAL.eval_with_no_grad
@@ -1375,52 +1445,52 @@ class Solver:
             self.pretrained_model_path = cfg.INFER.pretrained_model_path
 
     def register_callback_on_epoch_begin(
-        self: Solver, callback_fn: Callable[[Solver]]
+        self: Solver, callback_fn: Callable[[Solver], Any]
     ) -> None:
         """
         Registers a callback function to be executed at the beginning of each training epoch.
 
         Args:
-            callback_fn (Callable[[Solver]]):
+            callback_fn (Callable[[Solver], Any]):
                 A function that takes a Solver instance as an argument. This function
                 will be called at the start of every epoch.
         """
         self.callbacks_on_epoch_begin.append(callback_fn)
 
     def register_callback_on_epoch_end(
-        self: Solver, callback_fn: Callable[[Solver]]
+        self: Solver, callback_fn: Callable[[Solver], Any]
     ) -> None:
         """
         Registers a callback function to be executed at the end of each training epoch.
 
         Args:
-            callback_fn (Callable[[Solver]]):
+            callback_fn (Callable[[Solver], Any]):
                 A function that takes a Solver instance as an argument. This function
                 will be called at the end of every epoch.
         """
         self.callbacks_on_epoch_end.append(callback_fn)
 
     def register_callback_on_iter_begin(
-        self: Solver, callback_fn: Callable[[Solver]]
+        self: Solver, callback_fn: Callable[[Solver], Any]
     ) -> None:
         """
         Registers a callback function to be executed at the beginning of each training iteration.
 
         Args:
-            callback_fn (Callable[[Solver]]):
+            callback_fn (Callable[[Solver], Any]):
                 A function that takes a Solver instance as an argument. This function
                 will be called at the start of every iteration.
         """
         self.callbacks_on_iter_begin.append(callback_fn)
 
     def register_callback_on_iter_end(
-        self: Solver, callback_fn: Callable[[Solver]]
+        self: Solver, callback_fn: Callable[[Solver], Any]
     ) -> None:
         """
         Registers a callback function to be executed at the end of each training iteration.
 
         Args:
-            callback_fn (Callable[[Solver]]):
+            callback_fn (Callable[[Solver], Any]):
                 A function that takes a Solver instance as an argument. This function
                 will be called at the start of every iteration.
         """

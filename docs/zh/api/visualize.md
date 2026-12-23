@@ -5,7 +5,6 @@
     options:
       members:
         - Visualizer
-        - Visualizer2D
         - Visualizer2DPlot
         - Visualizer3D
         - VisualizerRadar

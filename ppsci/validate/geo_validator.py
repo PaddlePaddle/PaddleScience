@@ -114,13 +114,15 @@ class GeometryValidator(base.Validator):
                     }
                 else:
                     # exclude t0
-                    self.num_timestamps = geom.timedomain.num_timestamps - 1
+                    self.num_timestamps = len(
+                        geom._active_timestamps(exclude_initial=True)
+                    )
                     assert (
                         nx % self.num_timestamps == 0
                     ), f"{nx} % {self.num_timestamps} != 0"
                     nx //= self.num_timestamps
                     input = geom.sample_interior(
-                        nx * (geom.timedomain.num_timestamps - 1),
+                        nx * self.num_timestamps,
                         random,
                         criteria,
                         evenly,
@@ -159,5 +161,10 @@ class GeometryValidator(base.Validator):
 
         weight = {key: np.ones_like(next(iter(label.values()))) for key in label}
 
-        _dataset = getattr(dataset, dataloader_cfg["dataset"])(input, label, weight)
+        raw_dataset = dataloader_cfg["dataset"]
+        dataset_cfg = (
+            {"name": raw_dataset} if isinstance(raw_dataset, str) else dict(raw_dataset)
+        )
+        dataset_cfg.update({"input": input, "label": label, "weight": weight})
+        _dataset = dataset.build_dataset(dataset_cfg)
         super().__init__(_dataset, dataloader_cfg, loss, metric, name)

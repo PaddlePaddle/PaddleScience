@@ -93,7 +93,12 @@ def _run_dist_script(
 
 
 def test_solver_init_and_train_under_ddp(tmp_path):
-    _run_dist_script(_INIT_SCRIPT, tmp_path / "logs", "OK")
+    _run_dist_script(
+        _INIT_SCRIPT,
+        tmp_path / "logs",
+        "OK",
+        extra_args=(str(tmp_path / "outputs_init"),),
+    )
 
 
 def test_solver_ddp_deferred_sync(tmp_path):

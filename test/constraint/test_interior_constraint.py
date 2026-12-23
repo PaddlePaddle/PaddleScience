@@ -80,13 +80,14 @@ def test_interior_compute_sdf_derivatives_keys():
 
 
 def test_interior_missing_sdf_raises_value_error():
-    # Hypercube does not implement sdf_func, so sample_interior returns no sdf.
-    geom = geometry.Hypercube((0, 0), (1, 1))
+    # PointCloud does not implement sdf_func, so sample_interior returns no sdf.
+    pts = np.linspace(0.0, 1.0, 8, dtype="float32").reshape(-1, 1)
+    geom = geometry.PointCloud({"x": pts, "y": pts}, ("x", "y"))
     with pytest.raises(ValueError) as excinfo:
         _build(geom=geom, weight_dict={"u": "sdf"})
     message = str(excinfo.value)
     assert "Missing 'sdf' field in input" in message
-    assert "geometry (Hypercube)" in message
+    assert "geometry (PointCloud)" in message
     assert "sdf_func" in message
 
 
