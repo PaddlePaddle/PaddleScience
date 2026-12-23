@@ -27,6 +27,8 @@ from paddle import io
 from ppsci.data import dataloader
 from ppsci.data import dataset
 from ppsci.data import process
+from ppsci.data import sampler
+from ppsci.data import stateful
 from ppsci.data.dataset import register_to_dataset
 from ppsci.data.process import batch_transform
 from ppsci.data.process import transform
@@ -36,6 +38,8 @@ __all__ = [
     "dataset",
     "process",
     "dataloader",
+    "sampler",
+    "stateful",
     "build_dataloader",
     "transform",
     "batch_transform",
@@ -83,27 +87,35 @@ def build_dataloader(_dataset, cfg, *, stage_on_host: bool = False):
     # build sampler
     sampler_cfg = cfg.pop("sampler", None)
     if sampler_cfg is not None:
-        batch_sampler_cls = sampler_cfg.pop("name")
+        batch_sampler_name = sampler_cfg.pop("name")
 
-        if batch_sampler_cls == "BatchSampler":
+        if batch_sampler_name == "BatchSampler":
             if world_size > 1:
-                batch_sampler_cls = "DistributedBatchSampler"
+                batch_sampler_name = "DistributedBatchSampler"
                 logger.warning(
                     f"Automatically use 'DistributedBatchSampler' instead of "
                     f"'BatchSampler' when world_size({world_size}) > 1."
                 )
 
         sampler_cfg["batch_size"] = cfg["batch_size"]
-        batch_sampler = getattr(io, batch_sampler_cls)(_dataset, **sampler_cfg)
+        batch_sampler_cls = getattr(
+            sampler, batch_sampler_name, getattr(io, batch_sampler_name, None)
+        )
+        if batch_sampler_cls is None:
+            raise ValueError(f"Unsupported sampler: '{batch_sampler_name}'.")
+        batch_sampler = batch_sampler_cls(_dataset, **sampler_cfg)
     else:
-        batch_sampler_cls = "BatchSampler"
+        batch_sampler_name = "BatchSampler"
         if world_size > 1:
-            batch_sampler_cls = "DistributedBatchSampler"
+            batch_sampler_name = "DistributedBatchSampler"
             logger.warning(
                 f"Automatically use 'DistributedBatchSampler' instead of "
                 f"'BatchSampler' when world_size({world_size}) > 1."
             )
-        batch_sampler = getattr(io, batch_sampler_cls)(
+        batch_sampler_cls = getattr(
+            sampler, batch_sampler_name, getattr(io, batch_sampler_name, None)
+        )
+        batch_sampler = batch_sampler_cls(
             _dataset,
             batch_size=cfg["batch_size"],
             shuffle=False,

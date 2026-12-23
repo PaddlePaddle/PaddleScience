@@ -605,13 +605,24 @@ PaddleScience 提供了多种推理配置组合，可通过命令行进行组合
 
 ### 1.4 断点继续训练
 
-在模型的日常训练中，可能存在机器故障或者用户手动操作而中断训练的情况，针对这种情况 PaddleScience 提供了断点继续训练的功能，即在训练时默认会保存**最近一个训练完毕的 epoch** 对应的各种参数到以下 5 个文件中：
+在模型的日常训练中，可能存在机器故障或者用户手动操作而中断训练的情况，针对这种情况 PaddleScience 提供了断点继续训练的功能，即在训练时默认会保存**最近一个训练完毕的 epoch** 对应的各种参数到以下 6 个文件中：
 
 1. `latest.pdparams`，该文件保存了神经网络模型的所有权重参数。
 2. `latest.pdopt`，该文件保存了优化器（如 Adam 等一些带有动量记录功能的优化器）的所有参数。
 3. `latest.pdeqn`，该文件保存了所有方程的参数，在一些逆问题中如果方程本身含有待估计（可学习）的参数，那么该文件就会保存这些参数。
 4. `latest.pdstates`，该文件保存了 latest 对应 epoch 的所有评估指标以及 epoch 数。
 5. `latest.pdscaler`（可选），在开启自动混合精度（AMP）功能时，该文件保存了 `GradScaler` 梯度缩放器内部的参数。
+6. `latest.pddata`，该文件保存了数据读取状态：各训练 dataloader 的 pass 位置、采样器状态，以及未实现 `state_dict` 的数据集使用的全局 NumPy、random 随机数状态。续训时会先恢复这些状态，再从对应的数据位置继续读取。
+
+!!! Note "数据状态恢复范围"
+
+    `latest.pddata` 让续训从与不中断训练相同的数据位置继续，包括使用 `np.random` 生成每个 batch 的 PINN 数据集。`shuffle=True` 的采样器使用独立的随机数生成器，其状态会被保存和恢复。
+
+    若 checkpoint 落在某个 dataloader 的 pass 中途（`TRAIN.iters_per_epoch` 小于 dataloader 长度时会出现），续训会重放该 pass 并跳过已读的 batch，batch 顺序与不中断训练一致。跳过时不会真正读取 map-style 数据集的 batch，因此这些 batch 内 `Dataset.__getitem__` 或 transform 中的随机操作不会被重放。若 iterable 数据集需要恢复自身状态，可实现 `state_dict` 和 `load_state_dict`。
+
+    `num_workers > 0` 时，worker 进程中的数据集状态和随机性不会被保存。若数据读取依赖这些状态，续训后可能不一致。
+
+    旧版本保存的 checkpoint 没有 `latest.pddata`，此时续训只恢复模型和优化器，数据仍从第一个 epoch 开始读取，与旧行为一致。
 
 === "方式1: 命令行指定[推荐]"
 

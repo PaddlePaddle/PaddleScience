@@ -19,7 +19,6 @@ from typing import Callable
 from typing import Dict
 from typing import Optional
 from typing import Tuple
-from typing import Union
 
 import paddle
 from paddle import nn
@@ -107,7 +106,7 @@ class ExpressionSolver(nn.Layer):
         constraint: Dict[str, "constraint.Constraint"],
         label_dicts: Tuple[Dict[str, "paddle.Tensor"], ...],
         weight_dicts: Tuple[Dict[str, "paddle.Tensor"], ...],
-    ) -> Tuple[Dict[str, "paddle.Tensor"], Dict[str, Union["paddle.Tensor", float]]]:
+    ) -> Tuple[Dict[str, "paddle.Tensor"], Dict[str, "paddle.Tensor"]]:
         """Forward computation for training, including model forward and equation
         forward.
 
@@ -120,7 +119,7 @@ class ExpressionSolver(nn.Layer):
             weight_dicts (Tuple[Dict[str, paddle.Tensor], ...]): Tuple of weight dicts.
 
         Returns:
-            Tuple[Dict[str, "paddle.Tensor"], Dict[str, Union["paddle.Tensor", float]]]:
+            Tuple[Dict[str, "paddle.Tensor"], Dict[str, "paddle.Tensor"]]:
                 losses_all: A flat dictionary of all individual loss components.
                     This will be sent to the loss aggregator for computing the final scalar loss.
                 losses_constraint: A grouped dictionary of detached scalar tensors (or 0.0 when
@@ -128,7 +127,7 @@ class ExpressionSolver(nn.Layer):
                     avoiding mid-step D2H synchronization before backward.
         """
         losses_all: Dict[str, "paddle.Tensor"] = {}
-        losses_constraint: Dict[str, Union["paddle.Tensor", float]] = {}
+        losses_constraint: Dict[str, "paddle.Tensor"] = {}
 
         for i, cst_name in enumerate(constraint):
             cst_obj = constraint[cst_name]

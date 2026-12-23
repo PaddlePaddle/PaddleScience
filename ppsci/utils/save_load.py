@@ -32,6 +32,7 @@ if TYPE_CHECKING:
     from paddle import optimizer
 
     from ppsci import equation
+    from ppsci.constraint import Constraint
     from ppsci.loss import mtl
     from ppsci.utils import ema
 
@@ -138,6 +139,7 @@ def load_checkpoint(
     equation: Optional[Dict[str, equation.PDE]] = None,
     ema_model: Optional[ema.AveragedModel] = None,
     aggregator: Optional[mtl.LossAggregator] = None,
+    constraint: Optional[Dict[str, Constraint]] = None,
 ) -> Dict[str, Any]:
     """Load from checkpoint.
 
@@ -149,6 +151,9 @@ def load_checkpoint(
         equation (Optional[Dict[str, equation.PDE]]): Equations. Defaults to None.
         ema_model (Optional[ema.AveragedModel]): Average model. Defaults to None.
         aggregator (Optional[mtl.LossAggregator]): Loss aggregator. Defaults to None.
+        constraint (Optional[Dict[str, Constraint]]): Named training constraints.
+            When given, also restore the data state saved next to the checkpoint.
+            Defaults to None.
 
     Returns:
         Dict[str, Any]: Loaded metric information.
@@ -220,6 +225,11 @@ def load_checkpoint(
         aggregator_dict = paddle.load(f"{path}.pdagg")
         aggregator.set_state_dict(aggregator_dict)
 
+    if constraint is not None:
+        from ppsci.data import dataloader
+
+        dataloader.load_data_state(path, constraint)
+
     logger.message(f"Finish loading checkpoint from {path}")
     return metric_dict
 
@@ -235,6 +245,7 @@ def save_checkpoint(
     print_log: bool = True,
     ema_model: Optional[ema.AveragedModel] = None,
     aggregator: Optional[mtl.LossAggregator] = None,
+    constraint: Optional[Dict[str, Constraint]] = None,
 ):
     """
     Save checkpoint, including model params, optimizer params, metric information.
@@ -252,6 +263,8 @@ def save_checkpoint(
             Defaults to True.
         ema_model (Optional[ema.AveragedModel]): Average model. Defaults to None.
         aggregator (Optional[mtl.LossAggregator]): Loss aggregator. Defaults to None.
+        constraint (Optional[Dict[str, Constraint]]): Named training constraints.
+            When given, also save the data-reading state. Defaults to None.
 
     Examples:
         >>> import ppsci
@@ -298,6 +311,13 @@ def save_checkpoint(
 
     if aggregator is not None and aggregator.should_persist:
         paddle.save(aggregator.state_dict(), f"{ckpt_path}.pdagg")
+
+    if constraint is not None:
+        from ppsci.data import dataloader
+
+        paddle.save(
+            dataloader.capture_data_state(constraint), f"{ckpt_path}.pddata"
+        )
 
     if print_log:
         log_str = f"Finish saving checkpoint to: {ckpt_path}"

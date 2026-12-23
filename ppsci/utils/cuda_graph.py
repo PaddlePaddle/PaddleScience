@@ -24,7 +24,6 @@ from typing import Dict
 from typing import Optional
 from typing import Sequence
 from typing import Tuple
-from typing import Union
 
 import numpy as np
 import paddle
@@ -183,7 +182,7 @@ class _CudaGraphStepRunner:
         self.losses: Optional[
             Tuple[
                 paddle.Tensor,
-                Dict[str, Union[paddle.Tensor, float]],
+                Dict[str, paddle.Tensor],
                 Optional[paddle.Tensor],
             ]
         ] = None
@@ -283,7 +282,7 @@ class _CudaGraphStepRunner:
         weight_dicts: Sequence[Optional[Dict[str, Any]]],
         timer: _StepTimer,
     ) -> Tuple[
-        paddle.Tensor, Dict[str, Union[paddle.Tensor, float]], Optional[paddle.Tensor]
+        paddle.Tensor, Dict[str, paddle.Tensor], Optional[paddle.Tensor]
     ]:
         """Warm up, capture, or replay the Solver's forward-backward graph.
 

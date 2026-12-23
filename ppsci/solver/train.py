@@ -147,7 +147,7 @@ def _forward_backward(
     timer: _StepTimer,
     retain_graph: bool = False,
 ) -> Tuple[
-    paddle.Tensor, Dict[str, Union[paddle.Tensor, float]], Optional[paddle.Tensor]
+    paddle.Tensor, Dict[str, paddle.Tensor], Optional[paddle.Tensor]
 ]:
     """Run all computation between batch fetching and parameter updating.
 

@@ -605,13 +605,24 @@ Next, taking the aneurysm case and Linux x86_64 + TensorRT 8.6 GA + CUDA 11.6 so
 
 ### 1.4 Resume Training from Breakpoint
 
-In the daily training of models, there may be cases where training is interrupted due to machine failure or user manual operation. For this situation, PaddleScience provides the function of resuming training from a breakpoint, that is, various parameters corresponding to the **last trained epoch** will be saved to the following 5 files by default during training:
+In the daily training of models, there may be cases where training is interrupted due to machine failure or user manual operation. For this situation, PaddleScience provides the function of resuming training from a breakpoint, that is, various parameters corresponding to the **last trained epoch** will be saved to the following 6 files by default during training:
 
 1. `latest.pdparams`, this file saves all weight parameters of the neural network model.
 2. `latest.pdopt`, this file saves all parameters of the optimizer (such as Adam and other optimizers with momentum recording functions).
 3. `latest.pdeqn`, this file saves the parameters of all equations. In some inverse problems, if the equation itself contains parameters to be estimated (learnable), then this file will save these parameters.
 4. `latest.pdstates`, this file saves all evaluation metrics and epoch numbers corresponding to latest.
 5. `latest.pdscaler` (optional), when the Automatic Mixed Precision (AMP) function is enabled, this file saves the parameters inside the `GradScaler` gradient scaler.
+6. `latest.pddata`, this file saves the data-reading state: the pass position and sampler state of each training dataloader, and the global NumPy and random RNG states used by datasets that do not implement `state_dict`. A resumed run restores these states and continues from the corresponding data position.
+
+!!! Note "Scope of the data state"
+
+    `latest.pddata` makes a resumed run continue from the same data position as an uninterrupted run. This includes PINN datasets that generate each batch from `np.random`. A `shuffle=True` sampler uses its own random number generator, whose state is saved and restored.
+
+    If the checkpoint falls in the middle of a dataloader pass, which happens when `TRAIN.iters_per_epoch` is smaller than the dataloader length, the resumed run replays that pass and skips the batches already read, so the batch order matches an uninterrupted run. Skipped batches are not fetched for map-style datasets, so random operations inside their `Dataset.__getitem__` or transforms are not replayed. An iterable dataset can implement `state_dict` and `load_state_dict` to restore its own state.
+
+    When `num_workers > 0`, dataset state and randomness inside worker processes are not saved. If data reading depends on them, a resumed run may differ.
+
+    Checkpoints from older versions have no `latest.pddata`. Resuming then restores only the model and optimizer, and data restarts from the first epoch, as before.
 
 === "Method 1: Command Line Specification [Recommended]"
 
