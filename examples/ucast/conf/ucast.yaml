@@ -45,7 +45,7 @@ DATA:
   data_dir: gs://weatherbench2/datasets/era5
   dataset: 1959-2023_01_10-6h-240x121_equiangular_with_poles_conservative.zarr
   cache_dir: null
-  stats_dir: ../../../u-cast/data/stats
+  stats_dir: ./data/stats
   window: 2
   horizon: 1
   hourly_resolution: 12

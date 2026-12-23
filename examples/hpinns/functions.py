@@ -254,8 +254,15 @@ def pde_loss_fun(output_dict: Dict[str, paddle.Tensor], *args) -> paddle.Tensor:
     # augmented_Lagrangian
     if lambda_im is None:
         init_lambda(output_dict, bound)
-    loss_lag1 = paddle.mean(loss_re * lambda_re)
-    loss_lag2 = paddle.mean(loss_im * lambda_im)
+    # lambda_re/lambda_im are numpy arrays updated in place between steps. Using
+    # them directly as a tensor operand makes the static converter treat the
+    # non-scalar array as a fill_value, which crashes `paddle.full` under
+    # to_static/CINN. Convert to tensors first so they participate as regular
+    # operands.
+    lambda_re_t = paddle.to_tensor(lambda_re, place=loss_re.place)
+    lambda_im_t = paddle.to_tensor(lambda_im, place=loss_im.place)
+    loss_lag1 = paddle.mean(loss_re * lambda_re_t)
+    loss_lag2 = paddle.mean(loss_im * lambda_im_t)
 
     losses = (
         loss_weight[0] * loss_eqs1

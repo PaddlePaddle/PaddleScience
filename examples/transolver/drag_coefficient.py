@@ -168,16 +168,16 @@ def get_normal(unstructured_grid_data):
 
 
 ############## calculate coefficient ##############
-def cal_coefficient(file_name, press_surf=None, velo_surf=None):
-    root = "./mlcfd_data/training_data"
-    # save_path = (
-    #     "./mlcfd_data/preprocessed_data/param0/"
-    #     + file_name
-    # )
-    file_name_press = "param0/" + file_name + "/quadpress_smpl.vtk"
-    file_name_velo = "param0/" + file_name + "/hexvelo_smpl.vtk"
-    file_name_press = os.path.join(root, file_name_press)
-    file_name_velo = os.path.join(root, file_name_velo)
+def cal_coefficient(
+    file_name,
+    press_surf=None,
+    velo_surf=None,
+    data_dir="./mlcfd_data/training_data",
+):
+    if "/" not in file_name and os.sep not in file_name:
+        file_name = os.path.join("param0", file_name)
+    file_name_press = os.path.join(data_dir, file_name, "quadpress_smpl.vtk")
+    file_name_velo = os.path.join(data_dir, file_name, "hexvelo_smpl.vtk")
     unstructured_grid_data_press = load_unstructured_grid_data(file_name_press)
     unstructured_grid_data_velo = load_unstructured_grid_data(file_name_velo)
 

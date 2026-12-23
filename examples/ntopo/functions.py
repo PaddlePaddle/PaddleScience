@@ -218,7 +218,7 @@ class Trainer:
                 and epoch_id % self.solver.eval_freq == 0
                 and epoch_id >= self.solver.start_eval_epoch
             ):
-                cur_metric, metric_dict_group = self.eval(epoch_id)
+                cur_metric, metric_dict_group = self.solver.eval(epoch_id)
                 if cur_metric < self.solver.best_metric["metric"]:
                     self.solver.best_metric["metric"] = cur_metric
                     self.solver.best_metric["epoch"] = epoch_id
@@ -238,11 +238,11 @@ class Trainer:
                     f"[current metric: {cur_metric}]"
                 )
                 for metric_dict in metric_dict_group.values():
-                    logger.scaler(
+                    logger.scalar(
                         {f"eval/{k}": v for k, v in metric_dict.items()},
                         epoch_id,
-                        self.vdl_writer,
-                        self.wandb_writer,
+                        self.solver.vdl_writer,
+                        self.solver.wandb_writer,
                     )
 
                 # visualize after evaluation

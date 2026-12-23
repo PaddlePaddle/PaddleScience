@@ -306,7 +306,7 @@ def export(cfg: DictConfig):
                     cfg.NUM_T,
                     cfg.NUM_X // cfg.RESOLUTION,
                     cfg.NUM_Y // cfg.RESOLUTION,
-                    1,
+                    1 if cfg.MODEL.use_grid else cfg.MODEL.in_features,
                 ],
                 "float32",
                 name=key,

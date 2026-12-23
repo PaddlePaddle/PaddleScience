@@ -26,7 +26,7 @@ def evaluate(cfg: DictConfig):
         output_dir = osp.join(cfg.output_dir, "normal")
     else:
         raise ValueError(
-            f"cfg.CASE_TYPE should in ['normal', 'large'], but got '{cfg.mode}'"
+            f"cfg.CASE_TYPE should in ['normal', 'large'], but got '{cfg.CASE_TYPE}'"
         )
     model = ppsci.arch.NowcastNet(**model_cfg)
 
@@ -87,7 +87,7 @@ def export(cfg: DictConfig):
         model_cfg = cfg.MODEL.normal
     else:
         raise ValueError(
-            f"cfg.CASE_TYPE should in ['normal', 'large'], but got '{cfg.mode}'"
+            f"cfg.CASE_TYPE should in ['normal', 'large'], but got '{cfg.CASE_TYPE}'"
         )
     model = ppsci.arch.NowcastNet(**model_cfg)
 
@@ -128,7 +128,7 @@ def inference(cfg: DictConfig):
         output_dir = osp.join(cfg.output_dir, "normal")
     else:
         raise ValueError(
-            f"cfg.CASE_TYPE should in ['normal', 'large'], but got '{cfg.mode}'"
+            f"cfg.CASE_TYPE should in ['normal', 'large'], but got '{cfg.CASE_TYPE}'"
         )
 
     input_keys = ("radar_frames",)

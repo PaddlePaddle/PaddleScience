@@ -138,7 +138,7 @@ def train(cfg: DictConfig):
                 truefield,
                 rmse_validator.data_loader.dataset.elems_list,
                 index,
-                "cylinder",
+                "airfoil",
             )
 
 
@@ -227,7 +227,7 @@ def evaluate(cfg: DictConfig):
                 truefield,
                 rmse_validator.data_loader.dataset.elems_list,
                 index,
-                "cylinder",
+                "airfoil",
             )
 
 

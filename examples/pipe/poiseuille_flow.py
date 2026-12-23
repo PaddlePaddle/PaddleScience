@@ -29,7 +29,7 @@ from omegaconf import DictConfig
 import ppsci
 from ppsci.utils import checker
 
-if not checker.dynamic_import_to_globals("seaborn"):
+if not checker.is_installed("seaborn"):
     raise ModuleNotFoundError("Please install seaborn with `pip install seaborn>=0.13.0`.")  # fmt: skip
 
 import seaborn as sns

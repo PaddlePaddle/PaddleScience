@@ -268,12 +268,11 @@ def inference(cfg: DictConfig):
 
     predictor = GeneralPredictor(cfg)
     data = sio.loadmat(cfg.EVAL_DATA_PATH)
-    t_star = data["t"].flatten().astype(dtype)  # [nt, ]
     x_star = data["x"].flatten().astype(dtype)  # [nx, ]
     y_star = data["y"].flatten().astype(dtype)  # [ny, ]
-    tx_star = misc.cartesian_product(t_star, x_star).astype(dtype)
+    xy_star = misc.cartesian_product(x_star, y_star).astype(dtype)
 
-    input_dict = {"t": tx_star[:, 0:1], "x": tx_star[:, 1:2]}
+    input_dict = {"x": xy_star[:, 0:1], "y": xy_star[:, 1:2]}
     output_dict = predictor.predict(input_dict, cfg.INFER.batch_size)
     # mapping data to cfg.INFER.output_keys
     output_dict = {

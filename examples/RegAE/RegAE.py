@@ -83,6 +83,7 @@ def train(cfg: DictConfig):
     sup_validator = ppsci.validate.SupervisedValidator(
         eval_dataloader_cfg,
         loss=ppsci.loss.FunctionalLoss(loss_expr),
+        output_expr={"p_train": lambda out: out["decoder_z"]},
         metric={"L2Rel": ppsci.metric.L2Rel()},
     )
     validator = {sup_validator.name: sup_validator}
@@ -123,7 +124,7 @@ def evaluate(cfg: DictConfig):
     sup_validator = ppsci.validate.SupervisedValidator(
         eval_dataloader_cfg,
         loss=ppsci.loss.MSELoss(),
-        output_expr={"p_hat": lambda out: out["p_hat"]},
+        output_expr={"p_train": lambda out: out["decoder_z"]},
         metric={"L2Rel": ppsci.metric.L2Rel()},
     )
     validator = {sup_validator.name: sup_validator}

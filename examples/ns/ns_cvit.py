@@ -393,7 +393,7 @@ def inference(cfg: DictConfig):
 
         # plot reference
         for t in range(cfg.INFER.rollout_steps):
-            res = pred[t]
+            res = ref[t]
             im = axes[0, t].imshow(
                 res, cmap="turbo", vmin=res.min(), vmax=res.max(), aspect="auto"
             )
@@ -405,7 +405,7 @@ def inference(cfg: DictConfig):
         fig.colorbar(im, cax=cax)
         # plot prediction
         for t in range(cfg.INFER.rollout_steps):
-            res = ref[t]
+            res = pred[t]
             im = axes[1, t].imshow(
                 res, cmap="turbo", vmin=res.min(), vmax=res.max(), aspect="auto"
             )
@@ -417,7 +417,7 @@ def inference(cfg: DictConfig):
         fig.colorbar(im, cax=cax)
         # plot abs error
         for t in range(cfg.INFER.rollout_steps):
-            res = pred[t] - ref[t]
+            res = np.abs(pred[t] - ref[t])
             im = axes[2, t].imshow(
                 res, cmap="turbo", vmin=res.min(), vmax=res.max(), aspect="auto"
             )

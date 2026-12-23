@@ -176,7 +176,7 @@ class SEVIRSkillScore:
             self.misses[i] += misses
             self.fas[i] += fas
 
-    def compute(self, pred: paddle.Tensor, target: paddle.Tensor):
+    def compute(self):
         metrics_dict = {
             "pod": self.pod,
             "csi": self.csi,

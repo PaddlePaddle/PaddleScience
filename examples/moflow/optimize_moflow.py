@@ -235,12 +235,13 @@ def fit_model(
     else:
         raise ValueError("Wrong property_name{}".format(property_name))
     for epoch in range(max_epochs):
+        ps = 0
         for i, batch in enumerate(data):
             x = batch[0]["nodes"]
             bs = tuple(x.shape)[0]
-            ps = i * bs
-            pe = min((i + 1) * bs, N)
+            pe = min(ps + bs, N)
             true_y = [[tt[col]] for tt in data_prop[ps:pe]]
+            ps += bs
             true_y = (
                 paddle.to_tensor(data=true_y)
                 .astype(dtype="float32")
@@ -483,7 +484,7 @@ def optimize(cfg: DictConfig):
         "sampler": {
             "name": "BatchSampler",
             "drop_last": False,
-            "shuffle": True,
+            "shuffle": False,
         },
         "batch_size": cfg.OPTIMIZE.batch_size,
         "num_workers": 0,

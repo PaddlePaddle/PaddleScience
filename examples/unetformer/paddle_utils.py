@@ -29,7 +29,7 @@ setattr(paddle.Tensor, "reshape", _Tensor_reshape)
 
 
 def device2int(device):
-    if isinstance(device, paddle.fluid.libpaddle.Place):
+    if isinstance(device, paddle.base.libpaddle.Place):
         if device.is_gpu_place():
             return device.gpu_device_id()
         else:

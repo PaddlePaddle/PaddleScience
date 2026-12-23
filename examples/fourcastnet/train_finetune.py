@@ -294,7 +294,7 @@ def evaluate(cfg: DictConfig):
             yticklabels=[str(i) for i in range(90, -91, -30)],
             vmin=0,
             vmax=25,
-            colorbar_label="m\s",
+            colorbar_label="m/s",
             batch_size=cfg.EVAL.batch_size,
             num_timestamps=cfg.EVAL.num_timestamps,
             prefix="wind",
@@ -382,7 +382,7 @@ def inference(cfg: DictConfig):
     target_dict = {}
     for i in range(cfg.INFER.num_timestamps):
         hour = (i + 1) * 6
-        wind_ = [(data[0][i][0] ** 2 + data[0][i][1] ** 2) ** 0.5]
+        wind_ = [(data[0][i + 1][0] ** 2 + data[0][i + 1][1] ** 2) ** 0.5]
         target_dict[f"target_{hour}h"] = np.asarray(wind_)
 
     vis_dict = {**pred_dict, **target_dict}
@@ -405,7 +405,7 @@ def inference(cfg: DictConfig):
         yticklabels=[str(i) for i in range(90, -91, -30)],
         vmin=0,
         vmax=25,
-        colorbar_label="m\s",
+        colorbar_label="m/s",
         batch_size=1,
         num_timestamps=cfg.INFER.num_timestamps,
         prefix="wind",

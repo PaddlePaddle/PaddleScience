@@ -40,7 +40,7 @@ def plot(x, y, input_data, output_data, label_data):
     ax1.set_xlabel(r"$x$")
     ax1.set_ylabel(r"$y$")
     ax1.set_zlabel(r"$z$")
-    ax1.set_title(r"$u(x,y), label$")
+    ax1.set_title(r"$u(x,y), prediction$")
     fig.colorbar(surf1, ax=ax1, aspect=5, orientation="horizontal")
 
     # plot label
@@ -52,7 +52,7 @@ def plot(x, y, input_data, output_data, label_data):
     ax2.set_xlabel("x")
     ax2.set_ylabel("y")
     ax2.set_zlabel("z")
-    ax2.set_title(r"$u(x,y), prediction$")
+    ax2.set_title(r"$u(x,y), label$")
 
     # Add a color bar which maps values to colors.
     fig.colorbar(surf2, ax=ax2, aspect=5, orientation="horizontal")
@@ -207,12 +207,16 @@ def train(cfg: DictConfig):
 
 
 def evaluate(cfg: DictConfig):
-    # load model
-    model = ppsci.load_model(cfg.pretrained_model_path)
+    # set model
+    model = ppsci.arch.MLP(**cfg.MODEL)
+
+    def output_transform(in_, out):
+        return {"u": (1 - (in_["x"] ** 2 + in_["y"] ** 2)) * out["u"]}
+
+    model.register_output_transform(output_transform)
+
     # set geometry
-    geom = {
-        "disk": ppsci.geometry.Disk(np.array([0, 0]), np.array([1]), np.array([[0]])),
-    }
+    geom = {"disk": ppsci.geometry.Disk((0, 0), 1)}
 
     def u_solution_func(
         out: Dict[str, Union[paddle.Tensor, np.ndarray]]
@@ -244,8 +248,8 @@ def evaluate(cfg: DictConfig):
         validator=validator,
         cfg=cfg,
     )
-    # train model
-    solver.train()
+    # evaluate model
+    solver.eval()
 
     # visualize prediction after finished training
     theta = np.arange(0, 2 * math.pi, 0.04, dtype=paddle.get_default_dtype())

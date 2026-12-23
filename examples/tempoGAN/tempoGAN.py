@@ -27,7 +27,7 @@ from ppsci.utils import checker
 from ppsci.utils import logger
 from ppsci.utils import save_load
 
-if not checker.dynamic_import_to_globals("hdf5storage"):
+if not checker.is_installed("hdf5storage"):
     raise ImportError(
         "Could not import hdf5storage python package. "
         "Please install it with `pip install hdf5storage`."

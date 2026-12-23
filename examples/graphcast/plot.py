@@ -25,14 +25,14 @@ import numpy as np
 
 from ppsci.utils import checker
 
-if not checker.dynamic_import_to_globals("IPython"):
+if not checker.is_installed("IPython"):
     raise ImportError(
         "Could not import IPython python package. "
         "Please install it with pip install IPython."
     )
 import IPython
 
-if not checker.dynamic_import_to_globals("xarray"):
+if not checker.is_installed("xarray"):
     raise ImportError(
         "Could not import xarray python package. "
         "Please install it with pip install xarray."

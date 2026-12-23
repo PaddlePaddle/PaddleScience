@@ -25,7 +25,7 @@ def to_tensor(x, dtype=None) -> paddle.Tensor:
             x = x.astype(dtype)
         return x
     if isinstance(x, (list, tuple)):
-        x = np.ndarray(x)
+        x = np.array(x)
         x = paddle.to_tensor(data=x)
         if dtype is not None:
             x = x.astype(dtype)

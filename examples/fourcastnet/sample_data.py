@@ -92,7 +92,7 @@ def sample_data_epoch(epoch: int):
         "file_path": TRAIN_FILE_PATH,
         "input_keys": input_keys,
         "label_keys": output_keys,
-        "PRECIP_FILE_PATH": PRECIP_FILE_PATH,
+        "precip_file_path": PRECIP_FILE_PATH,
         "vars_channel": VARS_CHANNEL,
         "transforms": transforms,
     }

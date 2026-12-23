@@ -30,7 +30,7 @@ def load_data(cfg):
             data.append(num)
     smis = []
     with open(smis_txt_path) as f:
-        for line in open("./smis.txt"):
+        for line in f:
             smis.append(line.strip())
 
     return data, smis

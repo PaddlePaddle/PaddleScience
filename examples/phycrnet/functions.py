@@ -104,7 +104,7 @@ def tranform_output_val(input, out, name="results.npz"):
     # post-process
     ten_true = []
     ten_pred = []
-    for i in range(0, 1001):
+    for i in range(0, truth.shape[0]):
         u_star, u_pred, v_star, v_pred = post_process(
             output,
             truth,
@@ -260,7 +260,7 @@ class GaussianRF(object):
         if self.dim == 2:
             u = paddle.as_real(paddle.fft.ifft2(paddle.as_complex(coeff)))
         else:
-            raise f"self.dim not in (2): {self.dim}"
+            raise ValueError(f"self.dim not in (2): {self.dim}")
 
         u = u[..., 0]
 

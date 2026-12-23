@@ -105,7 +105,7 @@ class LpLoss(object):
     def uniform_h(self, x):
         h = [0.0] * self.d
         for j in range(self.d, 0, -1):
-            h[-j] = self.L[-j] / x.size(-j)
+            h[-j] = self.L[-j] / x.shape[-j]
 
         return h
 

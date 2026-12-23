@@ -255,7 +255,12 @@ def main(config):
         print(f"Test samples: {len(dt_test)}")
 
         # Load weights
-        weight_path = config.weight_folder
+        if os.path.isfile(config.weight_folder):
+            weight_path = config.weight_folder
+        else:
+            weight_path = os.path.join(
+                config.weight_folder, f"Fold_{fold + 1}", "model.pdparams"
+            )
 
         if not os.path.exists(weight_path):
             print(f"Warning: Weight file not found at {weight_path}")

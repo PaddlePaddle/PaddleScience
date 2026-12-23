@@ -60,7 +60,7 @@ class DDPM(BaseModel):
         self.netG.eval()
         with paddle.no_grad():
             if isinstance(self.netG, paddle.DataParallel):
-                self.SR = self.netG.module.super_resolution(self.data, continous)
+                self.SR = self.netG._layers.super_resolution(self.data, continous)
             else:
                 self.SR = self.netG.super_resolution(self.data, continous)
         self.netG.train()
@@ -69,14 +69,14 @@ class DDPM(BaseModel):
         self.netG.eval()
         with paddle.no_grad():
             if isinstance(self.netG, paddle.DataParallel):
-                self.SR = self.netG.module.sample(batch_size, continous)
+                self.SR = self.netG._layers.sample(batch_size, continous)
             else:
                 self.SR = self.netG.sample(batch_size, continous)
         self.netG.train()
 
     def set_loss(self):
         if isinstance(self.netG, paddle.DataParallel):
-            self.netG.module.set_loss(self.device)
+            self.netG._layers.set_loss(self.device)
         else:
             self.netG.set_loss(self.device)
 
@@ -84,7 +84,7 @@ class DDPM(BaseModel):
         if self.schedule_phase is None or self.schedule_phase != schedule_phase:
             self.schedule_phase = schedule_phase
             if isinstance(self.netG, paddle.DataParallel):
-                self.netG.module.set_new_noise_schedule(schedule_opt, self.device)
+                self.netG._layers.set_new_noise_schedule(schedule_opt, self.device)
             else:
                 self.netG.set_new_noise_schedule(schedule_opt, self.device)
 
@@ -105,7 +105,7 @@ class DDPM(BaseModel):
         s, n = self.get_network_description(self.netG)
         if isinstance(self.netG, paddle.DataParallel):
             net_struc_str = "{} - {}".format(
-                self.netG.__class__.__name__, self.netG.module.__class__.__name__
+                self.netG.__class__.__name__, self.netG._layers.__class__.__name__
             )
         else:
             net_struc_str = "{}".format(self.netG.__class__.__name__)
@@ -124,7 +124,7 @@ class DDPM(BaseModel):
         )
         network = self.netG
         if isinstance(self.netG, paddle.DataParallel):
-            network = network.module
+            network = network._layers
         state_dict = network.state_dict()
         for key, param in state_dict.items():
             state_dict[key] = param.cpu()
@@ -147,7 +147,7 @@ class DDPM(BaseModel):
             opt_path = "{}_opt.pdparams".format(load_path)
             network = self.netG
             if isinstance(self.netG, paddle.DataParallel):
-                network = network.module
+                network = network._layers
 
             network.set_state_dict(state_dict=paddle.load(path=str(gen_path)))
             if self.opt["mode"] == "train":

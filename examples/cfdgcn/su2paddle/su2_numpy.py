@@ -106,10 +106,21 @@ class SU2Numpy:
             )
         procs_per_example = math.ceil(self.workers / self.batch_size)
 
+        su2_function_mpi.non_busy_post(self.comm)
         self.comm.bcast(su2_function_mpi.RunCode.RUN_FORWARD, root=0)
         self.comm.bcast(
-            [self.num_zones, self.dims, self.forward_config, inputs], root=0
+            [
+                self.num_zones,
+                self.dims,
+                self.forward_config,
+                None,
+                procs_per_example,
+                inputs,
+            ],
+            root=0,
         )
+        self.comm.recv(source=1)
+        su2_function_mpi.non_busy_wait(self.comm)
         outputs = []
         for i in range(self.batch_size):
             output = self.comm.recv(source=1 + i * procs_per_example)
@@ -148,8 +159,10 @@ class SU2Numpy:
             )
 
         procs_per_example = math.ceil(self.workers / self.batch_size)
+        su2_function_mpi.non_busy_post(self.comm)
         self.comm.bcast(su2_function_mpi.RunCode.RUN_ADJOINT, root=0)
         self.comm.bcast(grad_outputs, root=0)
+        su2_function_mpi.non_busy_wait(self.comm)
         grads = []
         for i in range(self.batch_size):
             grad = self.comm.recv(source=1 + i * procs_per_example)

@@ -160,6 +160,7 @@ class ModelCheckpoint:
         self.save_last = save_last
         self.monitor_mode = mode
         self.dirpath = dirpath
+        os.makedirs(self.dirpath, exist_ok=True)
         self.filename = filename
         self.best_metric = -float("inf") if mode == "max" else float("inf")
         self.best_path = ""
@@ -257,7 +258,20 @@ def main():
     train_loader = model.train_dataloader()
     val_loader = model.val_dataloader()
 
+    if config.resume_ckpt_path:
+        state = paddle.load(config.resume_ckpt_path)
+        if isinstance(state, dict) and "model_state_dict" in state:
+            model.set_state_dict(state["model_state_dict"])
+            if "optimizer_state_dict" in state:
+                optimizer.set_state_dict(state["optimizer_state_dict"])
+            if lr_scheduler and "lr_scheduler_state_dict" in state:
+                lr_scheduler.set_state_dict(state["lr_scheduler_state_dict"])
+        else:
+            model.set_state_dict(state)
+        print(f"Resumed training from checkpoint: {config.resume_ckpt_path}")
+
     for epoch in range(config.max_epoch):
+        checkpoint_callback.set_current_epoch(epoch)
         print(f"Epoch {epoch+1}/{config.max_epoch}")
         model.train()
         train_losses = []
@@ -287,13 +301,6 @@ def main():
             logger.log_metrics(epoch, train_log, val_log)
         if lr_scheduler:
             lr_scheduler.step()
-        if config.resume_ckpt_path and epoch == 0:
-            state = paddle.load(config.resume_ckpt_path)
-            model.set_state_dict(state["model_state_dict"])
-            optimizer.set_state_dict(state["optimizer_state_dict"])
-            if lr_scheduler and "lr_scheduler_state_dict" in state:
-                lr_scheduler.set_state_dict(state["lr_scheduler_state_dict"])
-            print(f"Resumed training from checkpoint: {config.resume_ckpt_path}")
 
 
 if __name__ == "__main__":

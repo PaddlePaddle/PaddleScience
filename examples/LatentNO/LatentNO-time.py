@@ -51,7 +51,7 @@ def train(cfg: DictConfig):
     )
 
     if cfg.data_normalize:
-        normalizer = sup_constraint.dataloader.dataset.normalizer
+        normalizer = sup_constraint.data_loader.dataset.normalizer
     else:
         normalizer = None
     constraint = {sup_constraint.name: sup_constraint}

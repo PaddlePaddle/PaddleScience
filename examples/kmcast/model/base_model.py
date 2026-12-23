@@ -39,7 +39,7 @@ class BaseModel:
     def get_network_description(self, network):
         """Get the string and total parameters of the network"""
         if isinstance(network, paddle.DataParallel):
-            network = network.module
+            network = network._layers
         s = str(network)
         n = sum(map(lambda x: x.size, network.parameters()))
         return s, n

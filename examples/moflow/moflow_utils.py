@@ -422,6 +422,7 @@ def check_validity(
 def check_novelty(gen_smiles, train_smiles, n_generated_mols):
     if len(gen_smiles) == 0:
         novel_ratio = 0.0
+        abs_novel_ratio = 0.0
     else:
         duplicates = [(1) for mol in gen_smiles if mol in train_smiles]
         novel = len(gen_smiles) - sum(duplicates)
@@ -451,10 +452,10 @@ def readFragmentScores(name="fpscores"):
     global _fscores
     if name == "fpscores":
         name = os.path.join(os.path.dirname(__file__), name)
-    if not os.path.exists(name):
+    if not os.path.exists(f"{name}.pkl.gz"):
         download._download(
             "https://paddle-org.bj.bcebos.com/paddlescience/models/MoFlow/fpscores.pkl.gz",
-            "./",
+            os.path.dirname(name) or ".",
         )
     _fscores = cPickle.load(gzip.open("%s.pkl.gz" % name))
     outDict = {}

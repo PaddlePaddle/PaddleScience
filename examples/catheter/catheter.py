@@ -267,14 +267,12 @@ def inference(cfg: DictConfig):
     # mapping data to cfg.INFER.output_keys
     output_keys = ["output"]
     output_dict = {
-        store_key: paddle.exp(paddle.to_tensor(output_dict[infer_key]))
-        .numpy()
-        .flatten()
+        store_key: paddle.exp(paddle.to_tensor(output_dict[infer_key])).numpy()
         for store_key, infer_key in zip(output_keys, output_dict.keys())
     }
 
     mesh = input_dict["input"][5, :, :]
-    yy = output_dict["output"][5]
+    yy = output_dict["output"][5].flatten()
     plot(mesh, yy, cfg.output_dir)
 
 

@@ -133,7 +133,7 @@ def export(cfg: DictConfig):
     input_spec = [
         {
             model.input_keys[0]: InputSpec(
-                [None, 1000], "float32", name=model.input_keys[0]
+                [None, cfg.MODEL.num_loc], "float32", name=model.input_keys[0]
             ),
             model.input_keys[1]: InputSpec(
                 [None, 1], "float32", name=model.input_keys[1]
@@ -201,7 +201,7 @@ def plot(cfg: DictConfig, predict_func: Callable):
         (r"$u=3x^2, G(u)=x^3$", lambda x: 3 * x**2, lambda y: y**3),  # 5
         (r"$u=4x^3, G(u)=x^4$", lambda x: 4 * x**3, lambda y: y**4),  # 6
         (r"$u=5x^4, G(u)=x^5$", lambda x: 5 * x**4, lambda y: y**5),  # 7
-        (r"$u=6x^5, G(u)=x^6$", lambda x: 5 * x**4, lambda y: y**5),  # 8
+        (r"$u=6x^5, G(u)=x^6$", lambda x: 6 * x**5, lambda y: y**6),  # 8
         (r"$u=e^x, G(u)=e^x-1$", lambda x: np.exp(x), lambda y: np.exp(y) - 1),  # 9
     ]
 
@@ -209,8 +209,8 @@ def plot(cfg: DictConfig, predict_func: Callable):
     for i, (title, u_func, G_func) in enumerate(func_u_G_pair):
         u, y, G_ref = generate_y_u_G_ref(u_func, G_func)
         G_pred = predict_func({"u": u, "y": y})
-        plt.plot(y, G_pred, label=r"$G(u)(y)_{ref}$")
-        plt.plot(y, G_ref, label=r"$G(u)(y)_{pred}$")
+        plt.plot(y, G_pred, label=r"$G(u)(y)_{pred}$")
+        plt.plot(y, G_ref, label=r"$G(u)(y)_{ref}$")
         plt.legend()
         plt.title(title)
         plt.savefig(os.path.join(cfg.output_dir, "visual", f"func_{i}_result.png"))

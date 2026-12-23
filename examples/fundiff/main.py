@@ -35,8 +35,8 @@ from tqdm import tqdm
 
 import ppsci
 from ppsci.data.dataset.tmtdataset import BatchParser
-from ppsci.utils import save_load
 from ppsci.utils import logger
+from ppsci.utils import save_load
 
 dtype = paddle.get_default_dtype()
 
@@ -74,7 +74,9 @@ class ModelWrapper(nn.Layer):
                 z_t = t * (z_1 - z_0) + z_0
                 v_t = z_1 - z_0
             else:
-                raise
+                raise NotImplementedError(
+                    "ModelWrapper.forward is only implemented for training mode."
+                )
 
         # only training dit
         v_t_pred = self.dit(z_t, t.flatten(), z_c)
@@ -84,7 +86,9 @@ class ModelWrapper(nn.Layer):
                 "v_t_err": v_t - v_t_pred,
             }
         else:
-            raise
+            raise NotImplementedError(
+                "ModelWrapper.forward is only implemented for training mode."
+            )
 
 
 def train_fae(cfg: DictConfig):

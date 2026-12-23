@@ -64,7 +64,7 @@ def train(cfg: DictConfig):
     model = ppsci.arch.ModifiedMLP(**cfg.MODEL)
 
     # set equation
-    equation = {"AllenCahn": ppsci.equation.AllenCahn(0.01**2)}
+    equation = {"AllenCahn": ppsci.equation.AllenCahn(eps=0.01)}
 
     # set constraint
     data = sio.loadmat(cfg.DATA_PATH)
@@ -185,7 +185,7 @@ def train(cfg: DictConfig):
 
 def evaluate(cfg: DictConfig):
     # set model
-    model = ppsci.arch.MLP(**cfg.MODEL)
+    model = ppsci.arch.ModifiedMLP(**cfg.MODEL)
 
     data = sio.loadmat(cfg.DATA_PATH)
     u_ref = data["usol"].astype(dtype)  # (nt, nx)
@@ -233,7 +233,7 @@ def evaluate(cfg: DictConfig):
 
 def export(cfg: DictConfig):
     # set model
-    model = ppsci.arch.MLP(**cfg.MODEL)
+    model = ppsci.arch.ModifiedMLP(**cfg.MODEL)
 
     # initialize solver
     solver = ppsci.solver.Solver(

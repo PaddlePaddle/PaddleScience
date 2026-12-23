@@ -279,7 +279,7 @@ def evaluate(cfg: DictConfig):
     ):
         xt = paddle.to_tensor(x)
         yt = paddle.to_tensor(y)
-        scalet = paddle.full_like(xt, scale)
+        scalet = paddle.to_tensor(scale)
         input_dict = {"x": xt, "y": yt, "scale": scalet}
         output_dict = solver.predict(input_dict, batch_size=100, return_numpy=True)
         return output_dict

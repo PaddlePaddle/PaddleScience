@@ -290,7 +290,7 @@ def iterate(
         batch_count += 1
 
         # Add to panoptic meter (if not warmup)
-        if not heatmap_only and not config.val_metrics_only:
+        if not heatmap_only and (mode != "train" or not config.val_metrics_only):
             # Check if we have panoptic predictions (minimal debug)
             if predictions["pano_semantic"] is not None:
                 panoptic_meter.add(predictions, targets)

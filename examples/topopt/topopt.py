@@ -431,7 +431,7 @@ def save_topopt_img(
         plt.savefig(osp.join(save_dir, f"Prediction_{i}.png"))
         plt.close()
         if save_npy:
-            with open(osp(save_dir, f"Prediction_{i}.npy"), "wb") as f:
+            with open(osp.join(save_dir, f"Prediction_{i}.npy"), "wb") as f:
                 np.save(f, output[i])
 
 

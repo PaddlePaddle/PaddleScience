@@ -424,7 +424,7 @@ def train(cfg: DictConfig):
             "mean",
             weight={
                 "fr_label": 2.0,
-                "fi_lable": 2.0,
+                "fi_label": 2.0,
                 "gr_label": 1.0,
                 "gi_label": 1.0,
             },
@@ -521,10 +521,10 @@ def train(cfg: DictConfig):
         loss=ppsci.loss.MAELoss(
             "mean",
             weight={
-                "ode1": 10.0,
-                "ode2": 10.0,
-                "ode3": 1.0,
-                "ode4": 1.0,
+                "QNM1": 10.0,
+                "QNM2": 10.0,
+                "QNM3": 1.0,
+                "QNM4": 1.0,
             },
         ),
         name="PDE",
@@ -579,7 +579,10 @@ def train(cfg: DictConfig):
         return paddle_dict
 
     def plot_solutions_per_epoch(slv: ppsci.solver.Solver):
-        if (slv.epoch_id == 1) or (slv.epoch_id % 100 == 0):
+        # Callbacks receive only the solver, and it exposes no epoch id. At the
+        # end of epoch e, global_step equals e * iters_per_epoch.
+        epoch = slv.global_step // slv.iters_per_epoch
+        if (epoch == 1) or (epoch % 100 == 0):
             in_dict = gen_pde_input_batch()
             paddle_dict = convert_to_paddle_tensor(in_dict)
             pred_dict = model(paddle_dict)
@@ -626,7 +629,7 @@ def train(cfg: DictConfig):
             plt.savefig(
                 osp.join(
                     cfg.output_dir,
-                    f"epoch{slv.epoch_id}_a={a[0,0]:.4f}_w={w_r[0,0]:.4f}+{w_i[0,0]:.4f}*i_f(x)g(u).png",
+                    f"epoch{epoch}_a={a[0,0]:.4f}_w={w_r[0,0]:.4f}+{w_i[0,0]:.4f}*i_f(x)g(u).png",
                 ),
                 dpi=300,
                 bbox_inches="tight",
@@ -873,20 +876,22 @@ def evaluate(cfg: DictConfig):
             # x = paddle.uniform([N_x, 1], min=x_0, max=x_1)
             x = np.linspace(x_0, x_1, N_x, dtype=dtype).reshape([-1, 1])
 
-            a = np.tile(a, (cfg_t.TRAIN.pde_batch_size, cfg_t.EVAL.num_sensors))
+            a = np.tile(a, (cfg_t.EVAL.pde_batch_size, cfg_t.EVAL.num_sensors))
+            n = np.full_like(a, float(cfg_t.get("n", 0)))
 
             return {
                 "x": x,
                 "u": u,
                 "a": a,
+                "n": n,
             }
 
         def gen_label_batch(input_batch):
             return {
-                "QNM1": np.zeros([cfg_t.TRAIN.pde_batch_size, 1], dtype=dtype),
-                "QNM2": np.zeros([cfg_t.TRAIN.pde_batch_size, 1], dtype=dtype),
-                "QNM3": np.zeros([cfg_t.TRAIN.pde_batch_size, 1], dtype=dtype),
-                "QNM4": np.zeros([cfg_t.TRAIN.pde_batch_size, 1], dtype=dtype),
+                "QNM1": np.zeros([cfg_t.EVAL.pde_batch_size, 1], dtype=dtype),
+                "QNM2": np.zeros([cfg_t.EVAL.pde_batch_size, 1], dtype=dtype),
+                "QNM3": np.zeros([cfg_t.EVAL.pde_batch_size, 1], dtype=dtype),
+                "QNM4": np.zeros([cfg_t.EVAL.pde_batch_size, 1], dtype=dtype),
                 # "f_panal": np.zeros([], dtype=dtype),
             }
 
@@ -958,10 +963,10 @@ def evaluate(cfg: DictConfig):
             loss=ppsci.loss.MAELoss(
                 "mean",
                 weight={
-                    "ode1": 10.0,
-                    "ode2": 10.0,
-                    "ode3": 1.0,
-                    "ode4": 1.0,
+                    "QNM1": 10.0,
+                    "QNM2": 10.0,
+                    "QNM3": 1.0,
+                    "QNM4": 1.0,
                 },
             ),
             name="PDE",
@@ -1029,7 +1034,9 @@ def evaluate(cfg: DictConfig):
         A_img_pred_last_epoch = []
 
         def save_params_per_iter(slv: ppsci.solver.Solver):
-            if slv.epoch_id == slv.epochs:
+            # At iteration i of epoch e, global_step equals
+            # (e - 1) * iters_per_epoch + (i - 1).
+            if slv.global_step >= (slv.epochs - 1) * slv.iters_per_epoch:
                 w_real_pred_last_epoch.append(w_real_param.item())
                 w_img_pred_last_epoch.append(w_img_param.item())
                 A_real_pred_last_epoch.append(A_real_param.item())
@@ -1044,7 +1051,8 @@ def evaluate(cfg: DictConfig):
             return paddle_dict
 
         def plot_solutions_per_epoch(slv: ppsci.solver.Solver):
-            if slv.epoch_id == slv.epochs:
+            epoch = slv.global_step // slv.iters_per_epoch
+            if epoch == slv.epochs:
                 in_dict = gen_input_batch()
                 paddle_dict = convert_to_paddle_tensor(in_dict)
                 pred_dict = model(paddle_dict)
@@ -1089,7 +1097,7 @@ def evaluate(cfg: DictConfig):
                 axs[1, 1].grid(True)
 
                 plt.savefig(
-                    f"{cfg_t.output_dir}/epoch{slv.epoch_id}_a={a}_w={w_real_param.item():.5f}+{w_img_param.item():.5f}*i_f(x)g(u).png",
+                    f"{cfg_t.output_dir}/epoch{epoch}_a={a}_w={w_real_param.item():.5f}+{w_img_param.item():.5f}*i_f(x)g(u).png",
                     dpi=300,
                     bbox_inches="tight",
                 )

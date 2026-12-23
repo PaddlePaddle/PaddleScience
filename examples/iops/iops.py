@@ -100,6 +100,8 @@ def train_model(
             optimizer.step()
             optimizer.clear_gradients()
 
+        scheduler.step()
+
         # 验证阶段
         model.eval()
         with paddle.no_grad():

@@ -117,7 +117,7 @@ def train(cfg: DictConfig):
         lr_scheduler = paddle.optimizer.lr.CosineAnnealingDecay(
             learning_rate=cfg.TRAIN.lr_scheduler.learning_rate,
             T_max=cfg.TRAIN.lr_scheduler.scheduler_T_max,
-        )()
+        )
     elif cfg.TRAIN.lr_scheduler.type == "StepDecay":
         lr_scheduler = ppsci.optimizer.lr_scheduler.Step(
             epochs=cfg.TRAIN.lr_scheduler.epochs,

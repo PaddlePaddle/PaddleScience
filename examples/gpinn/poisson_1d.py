@@ -246,7 +246,7 @@ def evaluate(cfg: DictConfig):
         geom["line"],
         {
             "dataset": "NamedArrayDataset",
-            "total_size": cfg.NPOINT_PDE,
+            "total_size": cfg.NPOINT_PDE_EVAL,
             "batch_size": cfg.EVAL.batch_size,
             "sampler": {"name": "BatchSampler"},
         },

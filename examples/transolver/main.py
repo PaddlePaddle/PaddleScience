@@ -22,6 +22,22 @@ from ppsci.utils import save_load
 dtype = paddle.get_default_dtype()
 
 
+def masked_mse(
+    pred: paddle.Tensor, target: paddle.Tensor, mask: paddle.Tensor
+) -> paddle.Tensor:
+    """Mean squared error restricted to the True entries of a boolean mask.
+
+    Boolean-mask indexing (``pred[mask]``) lowers to ``paddle.nonzero``, whose
+    output shape depends on the data and therefore synchronizes the device.
+    That is not allowed while a CUDA Graph is capturing, so the same result is
+    computed here by weighting instead of gathering.
+    """
+    # pred/target are [B, N, C]; mask is [B, N], broadcast over the feature axis
+    weight = mask[..., None].astype(pred.dtype)
+    squared = (pred - target) ** 2
+    return (squared * weight).sum() / (weight.sum() * pred.shape[-1])
+
+
 def train(cfg: DictConfig):
     # set model
     model = ppsci.arch.Transolver(**cfg.MODEL)
@@ -47,9 +63,7 @@ def train(cfg: DictConfig):
         press_label = label[cfg.DATA.label_keys[1]]
         surf_mask = label["surf"]
         mse_velo = F.mse_loss(output[cfg.DATA.label_keys[0]], velo_label)
-        mse_press = F.mse_loss(
-            output[cfg.MODEL.output_keys[1]][surf_mask], press_label[surf_mask]
-        )
+        mse_press = masked_mse(output[cfg.MODEL.output_keys[1]], press_label, surf_mask)
 
         return {
             "mse_velo_press": mse_velo + cfg.TRAIN.press_weight * mse_press,
@@ -142,7 +156,13 @@ def train(cfg: DictConfig):
     solver.train()
 
 
-def eval_on_dataloadr(model_forward, dataloader, coef_norm, val_list):
+def eval_on_dataloadr(
+    model_forward,
+    dataloader,
+    coef_norm,
+    val_list,
+    data_dir="./mlcfd_data/training_data",
+):
     with paddle.no_grad():
         l2errs_press = []
         l2errs_velo = []
@@ -186,14 +206,16 @@ def eval_on_dataloadr(model_forward, dataloader, coef_norm, val_list):
                 # np.save('./results/' + args.cfd_model + '/' + str(index) + '_gt.npy', y_denorm.numpy())
 
             pred_coef = cal_coefficient(
-                val_list[index].split("/")[1],
+                val_list[index],
                 pred_press[:, None].numpy(),
                 pred_surf_velo.numpy(),
+                data_dir=data_dir,
             )
             gt_coef = cal_coefficient(
-                val_list[index].split("/")[1],
+                val_list[index],
                 gt_press[:, None].numpy(),
                 gt_surf_velo.numpy(),
+                data_dir=data_dir,
             )
 
             gt_coef_list.append(gt_coef)
@@ -272,7 +294,9 @@ def evaluate(cfg: DictConfig):
         },
     )
 
-    eval_on_dataloadr(model, test_dataloader, coef_norm, val_list)
+    eval_on_dataloadr(
+        model, test_dataloader, coef_norm, val_list, data_dir=cfg.DATA.data_dir
+    )
 
 
 def export(cfg: DictConfig):
@@ -335,7 +359,9 @@ def inference(cfg: DictConfig):
             for store_key, infer_key in zip(cfg.MODEL.output_keys[::-1], raw_out.keys())
         }
 
-    eval_on_dataloadr(wrap_predict, test_dataloader, coef_norm, val_list)
+    eval_on_dataloadr(
+        wrap_predict, test_dataloader, coef_norm, val_list, data_dir=cfg.DATA.data_dir
+    )
 
 
 @hydra.main(version_base=None, config_path="./conf", config_name="shapenet_car.yaml")

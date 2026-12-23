@@ -49,11 +49,11 @@ TRAIN:
   iters_per_epoch : -1
   epochs : 500
   log_epoch : 1
-  checkpoint_epcoh : 50
+  checkpoint_epoch: 50
   exp_name : "LatentNO_Darcy"
   eval_during_train : True
   eval_freq : 10
-  self.start_eval_epoch : 1
+  start_eval_epoch: 1
   # optimizer setting
   beta0 : 0.9
   beta1 : 0.99
@@ -65,5 +65,5 @@ TRAIN:
   pct_start : 0.2
 
 EVAL:
-  pretrained_model_path : None
+  pretrained_model_path: null
 log_freq: 20

@@ -359,8 +359,8 @@ def train(cfg: DictConfig):
     solver.plot_loss_history()
 
     # visualize prediction after finished training
-    visu_input["qm_c"] = np.full_like(visu_input["qm_c"], cfg.qm_h)
-    visu_input["qm_h"] = np.full_like(visu_input["qm_c"], cfg.qm_c)
+    visu_input["qm_c"] = np.full_like(visu_input["qm_c"], cfg.qm_c)
+    visu_input["qm_h"] = np.full_like(visu_input["qm_h"], cfg.qm_h)
     pred = solver.predict(visu_input, return_numpy=True)
     plot(visu_input, pred, cfg)
 
@@ -516,8 +516,8 @@ def evaluate(cfg: DictConfig):
     solver.eval()
 
     # visualize prediction after finished training
-    visu_input["qm_c"] = np.full_like(visu_input["qm_c"], cfg.qm_h)
-    visu_input["qm_h"] = np.full_like(visu_input["qm_c"], cfg.qm_c)
+    visu_input["qm_c"] = np.full_like(visu_input["qm_c"], cfg.qm_c)
+    visu_input["qm_h"] = np.full_like(visu_input["qm_h"], cfg.qm_h)
     pred = solver.predict(visu_input, return_numpy=True)
     plot(visu_input, pred, cfg)
 
@@ -559,8 +559,8 @@ def inference(cfg: DictConfig):
     # rearrange train data and eval data
     input_dict["qm_h"] = np.tile(test_h, (cfg.NPOINT * cfg.NTIME, 1))
     input_dict["qm_c"] = np.tile(test_c, (cfg.NPOINT * cfg.NTIME, 1))
-    input_dict["qm_c"] = np.full_like(input_dict["qm_c"], cfg.qm_h)
-    input_dict["qm_h"] = np.full_like(input_dict["qm_c"], cfg.qm_c)
+    input_dict["qm_c"] = np.full_like(input_dict["qm_c"], cfg.qm_c)
+    input_dict["qm_h"] = np.full_like(input_dict["qm_h"], cfg.qm_h)
     output_dict = predictor.predict(
         {key: input_dict[key] for key in cfg.INFER.input_keys}, cfg.INFER.batch_size
     )

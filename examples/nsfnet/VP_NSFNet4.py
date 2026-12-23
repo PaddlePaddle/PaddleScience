@@ -120,18 +120,6 @@ def generate_data(data_dir):
     )
 
 
-class Transform:
-    def __init__(self, lowb, upb) -> None:
-        self.lowb = {"x": lowb[0], "y": lowb[1], "z": lowb[2], "t": lowb[3]}
-        self.upb = {"x": upb[0], "y": upb[1], "z": upb[2], "t": upb[3]}
-
-    def input_trans(self, input_dict):
-        for key, v in input_dict.items():
-            v = 2.0 * (v - self.lowb[key]) / (self.upb[key] - self.lowb[key]) - 1.0
-            input_dict[key] = v
-        return input_dict
-
-
 def train(cfg: DictConfig):
     # set model
     model = ppsci.arch.MLP(**cfg.MODEL)
@@ -165,13 +153,6 @@ def train(cfg: DictConfig):
         w_star,
         p_star,
     ) = generate_data(cfg.data_dir)
-
-    # normalization
-    Xb = np.concatenate([xb_train, yb_train, zb_train, tb_train], 1)
-    lowb = Xb.min(0)  # minimal number in each column
-    upb = Xb.max(0)
-    trans = Transform(paddle.to_tensor(lowb), paddle.to_tensor(upb))
-    model.register_input_transform(trans.input_trans)
 
     # set dataloader config
     train_dataloader_cfg_b = {
@@ -357,7 +338,7 @@ def evaluate(cfg: DictConfig):
         w_star, axis=1
     )
     p_error = paddle.linalg.norm(p_pred - p_star, axis=1) / np.linalg.norm(
-        w_star, axis=1
+        p_star, axis=1
     )
     t = np.array([0.0065, 4 * 0.0065, 7 * 0.0065, 10 * 0.0065, 13 * 0.0065])
     plt.plot(t, np.array(u_error))
@@ -510,7 +491,7 @@ def inference(cfg: DictConfig):
     u_error = np.linalg.norm(u_pred - u_star, axis=1) / np.linalg.norm(u_star, axis=1)
     v_error = np.linalg.norm(v_pred - v_star, axis=1) / np.linalg.norm(v_star, axis=1)
     w_error = np.linalg.norm(w_pred - w_star, axis=1) / np.linalg.norm(w_star, axis=1)
-    p_error = np.linalg.norm(p_pred - p_star, axis=1) / np.linalg.norm(w_star, axis=1)
+    p_error = np.linalg.norm(p_pred - p_star, axis=1) / np.linalg.norm(p_star, axis=1)
     t = np.array([0.0065, 4 * 0.0065, 7 * 0.0065, 10 * 0.0065, 13 * 0.0065])
     plt.plot(t, np.array(u_error))
     plt.plot(t, np.array(v_error))

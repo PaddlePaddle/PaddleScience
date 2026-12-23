@@ -14,7 +14,6 @@
 
 
 import warnings
-from functools import partial
 
 import hydra
 import paddle
@@ -115,9 +114,6 @@ def train(cfg: DictConfig):
         validator=validator,
         cfg=cfg,
     )
-
-    lr_scheduler.step = partial(lr_scheduler.step, metrics=solver.cur_metric)
-    solver.lr_scheduler = lr_scheduler
 
     # train model
     solver.train()

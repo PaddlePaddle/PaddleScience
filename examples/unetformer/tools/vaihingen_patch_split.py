@@ -269,8 +269,8 @@ if __name__ == "__main__":
         mask_paths = [(p[:-15] + ".tif") for p in mask_paths_raw]
     else:
         mask_paths = mask_paths_raw
-    paddle.sort(x=img_paths), paddle.argsort(x=img_paths)
-    paddle.sort(x=mask_paths), paddle.argsort(x=mask_paths)
+    img_paths.sort()
+    mask_paths.sort()
     if not os.path.exists(imgs_output_dir):
         os.makedirs(imgs_output_dir)
     if not os.path.exists(masks_output_dir):

@@ -311,6 +311,8 @@ def evaluate(cfg):
         else:
             device = paddle.CPUPlace()
         paddle.seed(seed=0)
+    else:
+        raise NotImplementedError(f"Unsupported model_type: {model_type}")
     m = my_chemprop_load(model, model_path=model_path, device=device)
     test_preds = chemprop_predict(
         model=m, smiles=test_data[smiles_column], fingerprints=None, num_workers=1
@@ -343,15 +345,10 @@ def pre_compute(cfg):
     smiles = list(data[smiles_column])
     if model_type != "chemprop" and fingerprint_type is None:
         raise ValueError("Must define fingerprint_type if using sklearn model.")
-    if fingerprint_type is not None:
-        # fingerprints = compute_fingerprints(smiles, fingerprint_type=
-        #    fingerprint_type)
-        pass
-    else:
-        fingerprints = None
+    fingerprints = None
     if model_path.is_dir():
         model_paths = list(
-            model_path.glob("**/*.pt" if model_type == "chemprop" else "**/*.pkl")
+            model_path.glob("**/*.pdparams" if model_type == "chemprop" else "**/*.pkl")
         )
         if len(model_paths) == 0:
             raise ValueError(f"Could not find any models in directory {model_path}.")
@@ -368,21 +365,22 @@ def pre_compute(cfg):
             my_chemprop_load(model, model_path=model_path, device=device)
             for model_path in model_paths
         ]
+    else:
+        raise NotImplementedError(f"Unsupported model_type: {model_type}")
 
     print(model_paths, models)
 
-    if model_type == "chemprop":
-        preds = np.array(
-            [
-                chemprop_predict(
-                    model=m,
-                    smiles=smiles,
-                    fingerprints=fingerprints,
-                    num_workers=num_workers,
-                )
-                for m in tqdm(models, desc="models")
-            ]
-        )
+    preds = np.array(
+        [
+            chemprop_predict(
+                model=m,
+                smiles=smiles,
+                fingerprints=fingerprints,
+                num_workers=num_workers,
+            )
+            for m in tqdm(models, desc="models")
+        ]
+    )
 
     if average_preds:
         preds = np.mean(preds, axis=0)

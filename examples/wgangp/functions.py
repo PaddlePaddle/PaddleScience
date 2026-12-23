@@ -8,7 +8,6 @@ import numpy as np
 import paddle
 from matplotlib import pyplot as plt
 from paddle.nn import functional as F
-from paddle.vision import transforms
 from PIL import Image
 from sklearn.datasets import make_swiss_roll
 
@@ -112,13 +111,11 @@ class InceptionScore:
         self.splits = splits
         self.softmax = paddle.nn.Softmax(axis=1)
         self.batch_size = batch_size
-        self.transform = transforms.Compose(
-            [
-                transforms.ToTensor(),
-                transforms.Normalize(
-                    mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]
-                ),
-            ]
+        self.mean = paddle.to_tensor([0.485, 0.456, 0.406], dtype="float32").reshape(
+            [1, 3, 1, 1]
+        )
+        self.std = paddle.to_tensor([0.229, 0.224, 0.225], dtype="float32").reshape(
+            [1, 3, 1, 1]
         )
 
     def inception_score(self, output_dict: Dict, label_dict, *args):
@@ -131,14 +128,14 @@ class InceptionScore:
                 image = images[i * self.batch_size : (i + 1) * self.batch_size]
                 image = F.interpolate(image, size=(299, 299), mode="bilinear")
                 image = image / 255
-                image = self.transform(image)
+                image = (image - self.mean) / self.std
                 predict.append(self.inception_v3(image))
             else:
                 image = images[(images.shape[0] // self.batch_size) * self.batch_size :]
                 if image.shape[0] != 0:
                     image = F.interpolate(image, size=(299, 299), mode="bilinear")
                     image = image / 255
-                    image = self.transform(image)
+                    image = (image - self.mean) / self.std
                     predict.append(self.inception_v3(image))
             predict = paddle.concat(predict, axis=0)
             predict = self.softmax(predict) + self.eps

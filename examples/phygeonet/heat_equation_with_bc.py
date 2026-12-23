@@ -199,7 +199,11 @@ def export(cfg: DictConfig):
 
     input_spec = [
         {
-            key: InputSpec([None, 1, 19, 84], "float32", name=key)
+            key: InputSpec(
+                [None, cfg.MODEL.nvar_in, cfg.MODEL.ny, cfg.MODEL.nx],
+                "float32",
+                name=key,
+            )
             for key in model.input_keys
         },
     ]

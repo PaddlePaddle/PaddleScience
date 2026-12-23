@@ -71,12 +71,7 @@ def create_model_scoring_fn(
     def model_scoring_fn(smiles: str) -> float:
         if smiles_to_score is not None and smiles in smiles_to_score:
             return smiles_to_score[smiles]
-        if fingerprint_type is not None:
-            # fingerprint = compute_fingerprint(smiles, fingerprint_type=
-            #    fingerprint_type)
-            pass  # hth
-        else:
-            fingerprint = None
+        fingerprint = None
         return model_scorer(smiles=smiles, fingerprint=fingerprint)
 
     return model_scoring_fn

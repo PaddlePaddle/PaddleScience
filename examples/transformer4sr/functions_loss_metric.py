@@ -58,7 +58,7 @@ def compute_zss(
     labels = label_dict["output"].reshape([-1, num_samples])
     zss_dist = []
     for i in range(labels.shape[0]):
-        zss_dist.append(compute_norm_zss_dist(preds[i][0], labels[i]))
+        zss_dist.append(compute_norm_zss_dist(preds[i], labels[i]))
     zss_dist_mean = np.nanmean(zss_dist)
     return {
         "zss_distance": paddle.to_tensor(

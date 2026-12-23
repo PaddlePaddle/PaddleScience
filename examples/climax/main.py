@@ -216,13 +216,13 @@ def train(cfg: DictConfig):
     clim = dataset_test.y_normalization
 
     # set validators (Val during training, Test for mode=eval and after train).
-    # Val comes last so the solver's best-model metric tracks Val/w_mse,
+    # Val comes first so the solver's best-model metric tracks Val/w_mse,
     # matching the original implementation's checkpoint monitor.
     sup_validator_val = _make_validator(cfg, dataset_val, lat, denorm, clim, "Val")
     sup_validator_test = _make_validator(cfg, dataset_test, lat, denorm, clim, "Test")
     validator = {
-        sup_validator_test.name: sup_validator_test,
         sup_validator_val.name: sup_validator_val,
+        sup_validator_test.name: sup_validator_test,
     }
 
     # set model

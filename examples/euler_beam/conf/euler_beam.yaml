@@ -28,7 +28,6 @@ mode: train # running mode: train/eval
 seed: 42
 output_dir: ${hydra:run.dir}
 log_freq: 20
-to_static: false
 
 # set working condition
 q: -1.0

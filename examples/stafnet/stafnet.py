@@ -35,7 +35,7 @@ def train(cfg: DictConfig):
             "seq_len": cfg.MODEL.seq_len,
             "pred_len": cfg.MODEL.pred_len,
         },
-        "batch_size": cfg.TRAIN.batch_size,
+        "batch_size": cfg.EVAL.batch_size,
         "sampler": {
             "name": "BatchSampler",
             "drop_last": False,
@@ -86,7 +86,7 @@ def evaluate(cfg: DictConfig):
             "seq_len": cfg.MODEL.seq_len,
             "pred_len": cfg.MODEL.pred_len,
         },
-        "batch_size": cfg.TRAIN.batch_size,
+        "batch_size": cfg.EVAL.batch_size,
         "num_workers": 0,
     }
     sup_validator = ppsci.validate.SupervisedValidator(

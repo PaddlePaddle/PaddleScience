@@ -35,7 +35,7 @@ def train(cfg: DictConfig):
     model = ppsci.arch.MLP(**cfg.MODEL)
 
     # set geometry
-    geom = {"timedomain": ppsci.geometry.TimeDomain(*cfg.BOUNDS)}
+    geom = {"timedomain": ppsci.geometry.Interval(*cfg.BOUNDS)}
 
     # set equation
     def kernel_func(x, s):
@@ -127,7 +127,7 @@ def train(cfg: DictConfig):
             "iters_per_epoch": cfg.TRAIN.iters_per_epoch,
         },
         ppsci.loss.MSELoss("mean"),
-        criteria=geom["timedomain"].on_initial,
+        criteria=lambda x: np.isclose(x, cfg.BOUNDS[0]),
         name="IC",
     )
     # wrap constraints together
@@ -189,7 +189,7 @@ def evaluate(cfg: DictConfig):
     model = ppsci.arch.MLP(**cfg.MODEL)
 
     # set geometry
-    geom = {"timedomain": ppsci.geometry.TimeDomain(*cfg.BOUNDS)}
+    geom = {"timedomain": ppsci.geometry.Interval(*cfg.BOUNDS)}
     # set validator
 
     def u_solution_func(in_) -> np.ndarray:
@@ -263,7 +263,7 @@ def inference(cfg: DictConfig):
     predictor = GeneralPredictor(cfg)
 
     # set geometry
-    geom = {"timedomain": ppsci.geometry.TimeDomain(*cfg.BOUNDS)}
+    geom = {"timedomain": ppsci.geometry.Interval(*cfg.BOUNDS)}
 
     input_data = geom["timedomain"].uniform_points(cfg.EVAL.npoint_eval)
     input_dict = {"x": input_data}

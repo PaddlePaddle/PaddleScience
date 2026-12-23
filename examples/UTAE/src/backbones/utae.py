@@ -417,8 +417,9 @@ class Temporal_Aggregator(nn.Layer):
                 out = (x * attn[:, :, None, :, :]).sum(axis=1)
                 return out
             elif self.mode == "mean":
-                out = x * (~pad_mask).astype("float32")[:, :, None, None, None]
-                out = out.sum(axis=1) / (~pad_mask).sum(axis=1)[:, None, None, None]
+                mask = (~pad_mask).astype("float32")
+                out = x * mask[:, :, None, None, None]
+                out = out.sum(axis=1) / mask.sum(axis=1)[:, None, None, None]
                 return out
         else:
             if self.mode == "att_group":

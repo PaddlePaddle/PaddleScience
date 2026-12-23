@@ -242,7 +242,7 @@ def export(cfg: DictConfig):
         **cfg.MODEL,
         num_var_max=num_var_max,
         vocab_size=vocab_size,
-        seq_length_max=cfg.DATA.seq_length_max,
+        seq_length=cfg.DATA.seq_length_max,
         complete_func=temporary_complete_func,
     )
     warpped_model.eval()

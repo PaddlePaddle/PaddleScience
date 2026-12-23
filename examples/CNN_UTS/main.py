@@ -703,8 +703,12 @@ def evaluate(cfg):
             )
 
             # Load model
-            model = paddle.load(
-                f"./resnet18-v5-finetune/resnet18-v5-fold{fold + 1}.pdparams"
+            model = paddle.vision.models.resnet18(pretrained=False)
+            model.fc = paddle.nn.Linear(model.fc.weight.shape[0], 1)
+            model.set_state_dict(
+                paddle.load(
+                    f"./resnet18-v5-finetune/resnet18-v5-fold{fold + 1}.pdparams"
+                )
             )
             model.eval()
             model.to(device)
@@ -753,6 +757,9 @@ def evaluate(cfg):
             preds_val = np.concatenate(preds_val)
             true_labels_test = np.concatenate(true_labels_test)
             preds_test = np.concatenate(preds_test)
+            train_samples_id = np.array(train_samples_id)
+            val_samples_id = np.array(val_samples_id)
+            test_samples_id = np.array(test_samples_id)
 
             test_preds_history.append(preds_test)
 

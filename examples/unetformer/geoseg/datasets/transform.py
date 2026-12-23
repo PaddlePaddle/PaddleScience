@@ -92,7 +92,10 @@ class PadImage(object):
 
     def __call__(self, img, mask):
         assert img.size == mask.size
-        th, tw = self.size, self.size
+        if isinstance(self.size, int):
+            th, tw = self.size, self.size
+        else:
+            th, tw = self.size
         w, h = img.size
         if w > tw or h > th:
             wpercent = tw / float(w)

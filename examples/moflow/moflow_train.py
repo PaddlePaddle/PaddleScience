@@ -50,14 +50,14 @@ def infer(model, batch_size=20, temp=0.7, z_mu=None, true_adj=None):
             sigma_diag[: model.b_size] = (
                 np.sqrt(np.exp(model.ln_var[0].item())) * sigma_diag[: model.b_size]
             )
-            sigma_diag[model.b_size + 1 :] = (
-                np.sqrt(np.exp(model.ln_var[1].item())) * sigma_diag[model.b_size + 1 :]
+            sigma_diag[model.b_size :] = (
+                np.sqrt(np.exp(model.ln_var[1].item())) * sigma_diag[model.b_size :]
             )
     sigma = temp * sigma_diag
     with paddle.no_grad():
         if z_mu is not None:
             mu = z_mu
-            sigma = 0.01 * np.eye(z_dim)
+            sigma = 0.1 * np.ones(z_dim)
         z = np.random.normal(mu, sigma, (batch_size, z_dim))
         z = paddle.to_tensor(data=z).astype(paddle.get_default_dtype())
         adj, x = model.reverse(z, true_adj=true_adj)

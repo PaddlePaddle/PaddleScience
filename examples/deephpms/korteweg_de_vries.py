@@ -67,7 +67,7 @@ def train(cfg: DictConfig):
     t_lb = paddle.to_tensor(cfg.T_LB)
     t_ub = paddle.to_tensor(cfg.T_UB)
     x_lb = paddle.to_tensor(cfg.X_LB)
-    x_ub = paddle.to_tensor(cfg.T_UB)
+    x_ub = paddle.to_tensor(cfg.X_UB)
 
     # initialize models
     model_idn = ppsci.arch.MLP(**cfg.MODEL.idn_net)
@@ -343,7 +343,7 @@ def evaluate(cfg: DictConfig):
     t_lb = paddle.to_tensor(cfg.T_LB)
     t_ub = paddle.to_tensor(cfg.T_UB)
     x_lb = paddle.to_tensor(cfg.X_LB)
-    x_ub = paddle.to_tensor(cfg.T_UB)
+    x_ub = paddle.to_tensor(cfg.X_UB)
 
     # initialize models
     model_idn = ppsci.arch.MLP(**cfg.MODEL.idn_net)

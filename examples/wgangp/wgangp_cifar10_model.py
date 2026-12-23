@@ -214,7 +214,7 @@ class Normalize(nn.Layer):
             if use_label:
                 self.normalize = ConditionalBatchNorm(label_num, channels)
             else:
-                self.normalize = nn.BatchNorm(channels)
+                self.normalize = nn.BatchNorm2D(channels)
         elif mode == "Discriminator":
             self.normalize = LayerNorm()
         else:

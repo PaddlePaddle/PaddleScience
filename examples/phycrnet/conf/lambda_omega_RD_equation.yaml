@@ -24,7 +24,7 @@ hydra:
     subdir: ./
 
 # general settings
-device: "gpu:3"
+device: "gpu"
 mode: train # running mode: train/eval
 seed: 66
 output_dir: ${hydra:run.dir}

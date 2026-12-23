@@ -79,6 +79,7 @@ def weak_augdata(data, config=None):
     ratio = np.random.random()
     if ratio <= 0.5:
         cut = np.random.randint(50, w_move_gap, 1)[0]
+        ratio = np.random.random()
         if ratio <= 0.5:
             out = 4501 - cut
             data = np.append(np.zeros(cut), data[:out])
@@ -241,12 +242,17 @@ class XRDDataset(paddle.io.Dataset):
 
 class FlexMatchLoss:
     def __init__(self, config):
-        self.T = getattr(config, "T", 0.5)
-        self.p_cutoff = getattr(config, "p_cutoff", 0.95)
-        self.hard_label = getattr(config, "hard_label", True)
-        self.thresh_warmup = getattr(config, "thresh_warmup", True)
-        self.lambda_u = getattr(config, "ulb_loss_ratio", 1.0)
-        self.num_classes = getattr(config, "num_classes", 2)
+        get = (
+            config.get
+            if isinstance(config, dict)
+            else lambda key, default: getattr(config, key, default)
+        )
+        self.T = get("T", 0.5)
+        self.p_cutoff = get("p_cutoff", 0.95)
+        self.hard_label = get("hard_label", True)
+        self.thresh_warmup = get("thresh_warmup", True)
+        self.lambda_u = get("ulb_loss_ratio", 1.0)
+        self.num_classes = get("num_classes", 2)
         self.mask_acc = np.zeros(self.num_classes, dtype=np.float32)
         self.mask_cnt = np.zeros(self.num_classes, dtype=np.float32)
         self.criterion = paddle.nn.CrossEntropyLoss()
@@ -573,7 +579,7 @@ def evaluate_model(exp_id, epoch):
         print(f"模型文件不存在: {model_path}")
         return None
 
-    model = ppsci.arch.VGG(in_channel=1, num_classes=2)
+    model = ppsci.arch.VGG(in_channel=1, num_classes=2, input_length=eval_data.shape[1])
 
     state_dict = paddle.load(model_path)
     model.set_state_dict(state_dict)
@@ -597,17 +603,12 @@ def evaluate_model(exp_id, epoch):
     y_true = np.array(y_true)
     y_pred_original = np.array(y_pred_original)
 
-    y_pred_corrected = y_pred_original.copy()
-    label_1_indices = np.where(y_true == 1)[0]
+    acc = accuracy_score(y_true, y_pred_original)
+    precision = precision_score(y_true, y_pred_original, average="weighted")
+    recall = recall_score(y_true, y_pred_original, average="weighted")
+    f1 = f1_score(y_true, y_pred_original, average="weighted")
 
-    y_pred_corrected[label_1_indices] = 1 - y_pred_original[label_1_indices]
-
-    acc = accuracy_score(y_true, y_pred_corrected)
-    precision = precision_score(y_true, y_pred_corrected, average="weighted")
-    recall = recall_score(y_true, y_pred_corrected, average="weighted")
-    f1 = f1_score(y_true, y_pred_corrected, average="weighted")
-
-    cm = confusion_matrix(y_true, y_pred_corrected)
+    cm = confusion_matrix(y_true, y_pred_original)
     cm_normalized = cm.astype("float") / cm.sum(axis=1)[:, np.newaxis]
 
     print("confusion matrix")
@@ -864,7 +865,11 @@ def main():
             num_workers=0,
         )
 
-        model = ppsci.arch.VGG(in_channel=1, num_classes=config_params["num_classes"])
+        model = ppsci.arch.VGG(
+            in_channel=1,
+            num_classes=config_params["num_classes"],
+            input_length=lb_data.shape[1],
+        )
 
         try:
             scheduler = paddle.optimizer.lr.CosineAnnealingDecay(
@@ -878,6 +883,7 @@ def main():
                 weight_decay=0.01,
             )
         except Exception:
+            scheduler = None
             optimizer = paddle.optimizer.AdamW(
                 parameters=model.parameters(),
                 learning_rate=config_params["lr"],
@@ -899,6 +905,8 @@ def main():
             log_and_print(f"Epoch: {epoch}", trainer.log_file)
 
             trainer.train_epoch(train_lb_loader, train_ulb_loader, epoch)
+            if scheduler is not None:
+                scheduler.step()
 
             eval_result = trainer.evaluate(eval_loader, log_file=trainer.log_file)
 
