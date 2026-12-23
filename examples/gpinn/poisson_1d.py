@@ -15,11 +15,9 @@
 # Reference: https://github.com/lu-group/gpinn/blob/main/src/poisson_1d.py
 
 from os import path as osp
-from typing import Dict
 
 import hydra
 import numpy as np
-import paddle
 import sympy as sp
 from matplotlib import pyplot as plt
 from omegaconf import DictConfig
@@ -29,13 +27,23 @@ from ppsci.autodiff import jacobian
 
 
 class gPINN1D(ppsci.equation.PDE):
-    def __init__(self, invar: str, outvar: str):
+    def __init__(self, invar: str, trial_solution: sp.Basic):
+        """Residuals of the 1D Poisson equation, differentiated from `trial_solution`.
+
+        Args:
+            invar (str): Name of the independent variable.
+            trial_solution (sp.Basic): Trial solution as a sympy expression of the
+                independent variable and the model output, e.g.
+                `x + sp.tanh(x) * sp.tanh(sp.pi - x) * u`, with `u` the model output.
+        """
         super().__init__()
         x = self.create_symbols(invar)
-        u = self.create_function(outvar, (x,))
 
-        dy_xx = u.diff(x, 2)
-        dy_xxx = u.diff(x, 3)
+        # The residuals differentiate the trial solution rather than the model output
+        # directly. Its derivatives of the model output stay at order <= 3, so jet can
+        # be used, and the trial solution is not needed as an output transform.
+        dy_xx = trial_solution.diff(x, 2)
+        dy_xxx = trial_solution.diff(x, 3)
 
         f = 8 * sp.sin(8 * x)
         for i in range(1, 5):
@@ -53,6 +61,18 @@ class gPINN1D(ppsci.equation.PDE):
         self.add_equation("res2", -dy_xxx - df_x)
 
 
+def trial_solution(invar: str, outvar: str) -> sp.Basic:
+    """Trial solution u = x + tanh(x) * tanh(pi - x) * N(x), with N the model output.
+
+    It makes u = 0 at both ends of [0, pi] for any N, so the boundary conditions need
+    no constraint. Written as a sympy expression it can be differentiated by
+    `gPINN1D` and evaluated by `lambdify` on its own.
+    """
+    x = sp.symbols(invar)
+    n = sp.Function(outvar)(x)
+    return x + sp.tanh(x) * sp.tanh(sp.pi - x) * n
+
+
 def train(cfg: DictConfig):
     # set model
     model = ppsci.arch.MLP(**cfg.MODEL)
@@ -60,19 +80,11 @@ def train(cfg: DictConfig):
     invar: str = cfg.MODEL.input_keys[0]
     outvar: str = cfg.MODEL.output_keys[0]
 
-    def output_transform(
-        in_: Dict[str, paddle.Tensor], out: Dict[str, paddle.Tensor]
-    ) -> Dict[str, paddle.Tensor]:
-        x = in_[invar]
-        u = out[outvar]
-        return {
-            outvar: x + paddle.tanh(x) * paddle.tanh(np.pi - x) * u,
-        }
-
-    model.register_output_transform(output_transform)
+    # set trial solution, which the model output is only one term of
+    u_trial = trial_solution(invar, outvar)
 
     # set equation
-    equation = {"gPINN": gPINN1D(invar, outvar)}
+    equation = {"gPINN": gPINN1D(invar, u_trial)}
 
     # set geometry
     geom = {"line": ppsci.geometry.Interval(0, np.pi)}
@@ -110,7 +122,7 @@ def train(cfg: DictConfig):
         return sol
 
     l2rel_validator = ppsci.validate.GeometryValidator(
-        {outvar: lambda out: out[outvar]},
+        {outvar: u_trial},
         {outvar: u_solution},
         geom["line"],
         {
@@ -142,12 +154,16 @@ def train(cfg: DictConfig):
     solver.eval()
 
     # visualize prediction for outvar
+    # `predict` calls its expressions directly, so convert the trial solution once
+    u_trial_func = ppsci.lambdify(u_trial, model)
     x = geom["line"].uniform_points(1000)
     plt.figure()
     plt.plot(x, u_solution({invar: x}), label="Exact", color="black")
     plt.plot(
         x,
-        solver.predict({invar: x}, return_numpy=True)[outvar],
+        solver.predict({invar: x}, return_numpy=True, expr_dict={outvar: u_trial_func})[
+            outvar
+        ],
         label="gPINN, w = 0.01",
         color="red",
         linestyle="dashed",
@@ -183,7 +199,9 @@ def train(cfg: DictConfig):
             {invar: x},
             return_numpy=True,
             expr_dict={
-                f"d{outvar}d{invar}": lambda out: jacobian(out[outvar], out[invar])
+                f"d{outvar}d{invar}": lambda out: jacobian(
+                    u_trial_func(out), out[invar]
+                )
             },
             no_grad=False,
         )[f"d{outvar}d{invar}"],
@@ -207,14 +225,8 @@ def evaluate(cfg: DictConfig):
     invar: str = cfg.MODEL.input_keys[0]
     outvar: str = cfg.MODEL.output_keys[0]
 
-    def output_transform(in_, out):
-        x = in_[invar]
-        u = out[outvar]
-        return {
-            outvar: x + paddle.tanh(x) * paddle.tanh(np.pi - x) * u,
-        }
-
-    model.register_output_transform(output_transform)
+    # set trial solution, which the model output is only one term of
+    u_trial = trial_solution(invar, outvar)
 
     # set geometry
     geom = {"line": ppsci.geometry.Interval(0, np.pi)}
@@ -228,7 +240,7 @@ def evaluate(cfg: DictConfig):
         return sol
 
     l2rel_validator = ppsci.validate.GeometryValidator(
-        {outvar: lambda out: out[outvar]},
+        {outvar: u_trial},
         {outvar: u_solution},
         geom["line"],
         {
@@ -255,12 +267,16 @@ def evaluate(cfg: DictConfig):
     solver.eval()
 
     # visualize prediction for outvar
+    # `predict` calls its expressions directly, so convert the trial solution once
+    u_trial_func = ppsci.lambdify(u_trial, model)
     x = geom["line"].uniform_points(1000)
     plt.figure()
     plt.plot(x, u_solution({invar: x}), label="Exact", color="black")
     plt.plot(
         x,
-        solver.predict({invar: x}, return_numpy=True)[outvar],
+        solver.predict({invar: x}, return_numpy=True, expr_dict={outvar: u_trial_func})[
+            outvar
+        ],
         label="gPINN, w = 0.01",
         color="red",
         linestyle="dashed",
@@ -296,7 +312,9 @@ def evaluate(cfg: DictConfig):
             {invar: x},
             return_numpy=True,
             expr_dict={
-                f"d{outvar}d{invar}": lambda out: jacobian(out[outvar], out[invar])
+                f"d{outvar}d{invar}": lambda out: jacobian(
+                    u_trial_func(out), out[invar]
+                )
             },
             no_grad=False,
         )[f"d{outvar}d{invar}"],

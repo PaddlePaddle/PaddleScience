@@ -306,9 +306,12 @@ class SolverConfig(BaseModel):
     device: Literal["cpu", "gpu", "xpu", "sdaa", None] = None
     use_amp: bool = False
     amp_level: Literal["O0", "O1", "O2", "OD"] = "O1"
+    cuda_graph: bool = False
+    cinn: bool = False
     to_static: bool = False
     full_graph: bool = False
     prim: bool = False
+    jet: bool = False
     log_level: Literal["debug", "info", "warning", "error"] = "info"
     trace: bool = False
 
@@ -361,6 +364,9 @@ _EXCLUDE_KEYS_DEFAULT = [
     "amp_level",
     "to_static",
     "full_graph",
+    "cinn",
+    "cuda_graph",
+    "jet",
     "prim",
     "log_level",
     "trace",
@@ -424,7 +430,12 @@ def apply_config() -> None:
     for group, name, schema in defaults:
         path = f"{group}/{name}.yaml" if group else f"{name}.yaml"
         if cs.get_type(path) == ObjectType.NOT_FOUND:
-            cs.store(group=group, name=name, node=schema().model_dump())
+            node = schema().model_dump()
+            # Let cinn enable both options unless either is explicitly overridden.
+            if schema is SolverConfig:
+                node["to_static"] = "${cinn}"
+                node["full_graph"] = "${cinn}"
+            cs.store(group=group, name=name, node=node)
 
     exclude_group = "hydra/job/config/override_dirname/exclude_keys"
     if (

@@ -18,6 +18,7 @@ import pytest
 import sympy as sp
 
 import ppsci
+from ppsci.utils.symbolic import JetNode
 
 
 def test_multi_model_and_sdf():
@@ -147,6 +148,120 @@ def test_complicated_symbolic():
             output_expected = eqs_expected[i](input_data)
             np.testing.assert_allclose(output_fuse.numpy(), output_expected.numpy())
         ppsci.autodiff.clear()
+
+
+@pytest.mark.parametrize("order", [2, 4])
+def test_lambdify_jet_from_third_order(order, monkeypatch):
+    paddle.seed(2023)
+    t, x = sp.symbols("t x")
+    u = sp.Function("u")(t, x)
+    expr = u.diff(t) + u.diff(x, order) + u
+    model = ppsci.arch.MLP(("t", "x"), ("u",), 2, 16)
+    data = {"t": paddle.rand([16, 1]), "x": paddle.rand([16, 1])}
+    for v in data.values():
+        v.stop_gradient = False
+
+    ref = ppsci.lambdify(expr, model, fuse_derivative=True)({**data})
+    ppsci.autodiff.clear()
+
+    # jet is only used when the highest derivative order is at least 3
+    jet = order >= 3
+    func = ppsci.lambdify(expr, model, fuse_derivative=True, jet=True)
+    assert any(isinstance(n, JetNode) for n in func.callable_nodes) == jet
+
+    num_grads = []
+    grad = paddle.grad
+    monkeypatch.setattr(
+        paddle,
+        "grad",
+        lambda *args, **kwargs: num_grads.append(1) or grad(*args, **kwargs),
+    )
+    out = func({**data})
+    monkeypatch.undo()
+    ppsci.autodiff.clear()
+
+    # jet computes all derivatives in the forward pass without paddle.grad
+    assert (len(num_grads) == 0) == jet
+    err = float((out - ref).abs().max())
+    assert err <= 1e-4 * (float(ref.abs().max()) + 1e-6)
+
+
+@pytest.mark.parametrize("jet", [None, True])
+def test_lambdify_jet_opt_in_and_fallback(jet):
+    """jet is off by default, and unsupported models fall back to reverse mode."""
+    paddle.seed(2023)
+    x = sp.Symbol("x")
+    expr = sp.Function("u")(x).diff(x, 4)
+    kwargs = {} if jet is None else {"jet": jet}
+    models = [
+        ppsci.arch.MLP(("x",), ("u",), 2, 16),
+        ppsci.arch.ModifiedMLP(("x",), ("u",), 2, 16),
+        ppsci.arch.MLP(("x",), ("u",), 2, 16, activation="stan"),
+    ]
+    data = {"x": paddle.rand([16, 1])}
+    data["x"].stop_gradient = False
+    for i, model in enumerate(models):
+        func = ppsci.lambdify(expr, model, **kwargs)
+        has_jet = any(isinstance(n, JetNode) for n in func.callable_nodes)
+        # only the first model(MLP with tanh) supports jet
+        assert has_jet == (jet is True and i == 0)
+        out = func({**data})
+        ppsci.autodiff.clear()
+        ref = ppsci.lambdify(expr, model)({**data})
+        ppsci.autodiff.clear()
+        assert float((out - ref).abs().max()) <= 1e-4 * (float(ref.abs().max()) + 1e-6)
+
+
+def test_lambdify_jet_to_static():
+    paddle.seed(2023)
+    x = sp.Symbol("x")
+    model = ppsci.arch.MLP(("x",), ("u",), 2, 16)
+    func = ppsci.lambdify(sp.Function("u")(x).diff(x, 4), model, jet=True)
+    data = {"x": paddle.rand([16, 1])}
+    data["x"].stop_gradient = False
+    ref = func({**data})
+    ppsci.autodiff.clear()
+
+    @paddle.jit.to_static(full_graph=True)
+    def static_func(x):
+        return func({"x": x})
+
+    out = static_func(data["x"])
+    assert float((out - ref).abs().max()) <= 1e-4 * (float(ref.abs().max()) + 1e-6)
+
+
+def test_lambdify_jet_with_mixed_derivative(monkeypatch):
+    """With jet, pure derivatives and the mixed one u__x__x__y__y are all computed
+    in the forward pass without paddle.grad, and parameter gradients still match."""
+    paddle.seed(2023)
+    model = ppsci.arch.MLP(("x", "y"), ("u",), 3, 16)
+    expr = ppsci.equation.Biharmonic(dim=2, q=1.0, D=1.0).equations["biharmonic"]
+    data = {"x": paddle.rand([32, 1]), "y": paddle.rand([32, 1])}
+    for v in data.values():
+        v.stop_gradient = False
+    params = list(model.parameters())
+
+    outs, grads = [], []
+    for jet in (False, True):
+        func = ppsci.lambdify(expr, model, fuse_derivative=True, jet=jet)
+        assert any(isinstance(n, JetNode) for n in func.callable_nodes) == jet
+        num_grads = []
+        grad = paddle.grad
+        monkeypatch.setattr(
+            paddle,
+            "grad",
+            lambda *args, **kwargs: num_grads.append(1) or grad(*args, **kwargs),
+        )
+        out = func({**data})
+        monkeypatch.undo()
+        ppsci.autodiff.clear()
+        assert (len(num_grads) == 0) == jet
+        outs.append(out)
+        grads.append(paddle.grad((out**2).mean(), params, allow_unused=True))
+    assert float((outs[1] - outs[0]).abs().max()) <= 1e-4 * float(outs[0].abs().max())
+    for a, b in zip(grads[0], grads[1]):
+        if a is not None:
+            assert float((b - a).abs().max()) <= 1e-4 * (float(a.abs().max()) + 1e-6)
 
 
 if __name__ == "__main__":

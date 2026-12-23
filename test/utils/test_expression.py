@@ -15,6 +15,7 @@
 import numpy as np
 import paddle
 import pytest
+import sympy as sp
 
 import ppsci
 from ppsci.utils import expression
@@ -161,6 +162,43 @@ def test_eval_forward_with_expr_and_callable_loss():
 
     assert set(validator_losses) == {"mse"}
     assert float(validator_losses["mse"]) == pytest.approx(0.5, abs=1e-6)
+
+
+@pytest.mark.parametrize(
+    "jet, order, num_model_calls",
+    # jet gives "u" together with its derivatives, so the plain model forward is
+    # skipped, but jet is only used for derivatives of order >= 3
+    [(False, 3, 1), (True, 3, 0), (True, 2, 1)],
+)
+def test_eval_forward_jet_skips_model_forward(jet, order, num_model_calls):
+    model = _make_model()
+    solver = _make_expr_solver()
+    validator = _FakeValidator(loss=None)
+    input_dict = _make_input()
+    for v in input_dict.values():
+        v.stop_gradient = False
+    x = sp.Symbol("x")
+    expr = sp.Function("u")(x, sp.Symbol("y")).diff(x, order)
+    key = "u" + "__x" * order
+    expr_dict = {key: ppsci.lambdify(expr, model, jet=jet)}
+
+    num_calls = []
+    handle = model.register_forward_pre_hook(lambda *args: num_calls.append(1))
+    output_dict, _ = solver.eval_forward(
+        expr_dict, input_dict, model, validator, {}, {}
+    )
+    handle.remove()
+
+    assert len(num_calls) == num_model_calls
+    assert set(output_dict) == {"u", key}
+    ref = model(input_dict)["u"]
+    ref_d = ref
+    for _ in range(order):
+        ref_d = paddle.grad(ref_d, input_dict["x"], create_graph=True)[0]
+    np.testing.assert_allclose(output_dict["u"].numpy(), ref.numpy(), atol=1e-6)
+    np.testing.assert_allclose(
+        output_dict[key].numpy(), ref_d.numpy(), rtol=1e-4, atol=1e-5
+    )
 
 
 def test_eval_forward_non_callable_loss_returns_empty_dict():

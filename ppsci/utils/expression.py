@@ -21,20 +21,61 @@ from typing import Optional
 from typing import Tuple
 from typing import Union
 
+import paddle
 from paddle import nn
 from paddle.framework import core
 
 if TYPE_CHECKING:
-    import paddle
     from ppsci import constraint
     from ppsci import validate
     from ppsci import arch
 
 from ppsci.autodiff import clear
+from ppsci.utils import symbolic
 
 __all__ = [
     "ExpressionSolver",
 ]
+
+
+@paddle.jit.not_to_static
+def _find_jet_node(
+    expr_dict: Optional[Dict[str, Callable]], model: "arch.Arch"
+) -> Optional[symbolic.JetNode]:
+    """Find the JetNode of `model` in expressions converted by `lambdify`."""
+    if not expr_dict:
+        return None
+    for expr in expr_dict.values():
+        if isinstance(expr, symbolic.ComposedNode):
+            for node in expr.callable_nodes:
+                if isinstance(node, symbolic.JetNode) and node.model is model:
+                    return node
+    return None
+
+
+def _model_forward(
+    model: "arch.Arch",
+    input_dict: Dict[str, "paddle.Tensor"],
+    expr_dict: Optional[Dict[str, Callable]],
+) -> Tuple[Dict[str, "paddle.Tensor"], Dict[str, "paddle.Tensor"]]:
+    """Run model forward, return output dict and data dict for equation forward.
+
+    If expressions contain a JetNode of `model`(`lambdify` with `jet=True`),
+    the jet forward already gives model outputs together with their derivatives,
+    so the plain model forward is skipped.
+    """
+    data_dict = dict(input_dict)
+    jet_node = _find_jet_node(expr_dict, model)
+    if jet_node is None:
+        output_dict = model(input_dict)
+        data_dict.update(output_dict)
+    else:
+        data_dict = jet_node(data_dict)
+        # NOTE: avoid comprehensions here, see FusedDerivativeNode.forward
+        output_dict = {}
+        for key in model.output_keys:
+            output_dict[key] = data_dict[key]
+    return output_dict, data_dict
 
 
 class ExpressionSolver(nn.Layer):
@@ -96,11 +137,11 @@ class ExpressionSolver(nn.Layer):
             if self.nvtx_flag:  # only for nsight analysis
                 core.nvprof_nvtx_push(f"Constraint {cst_name}")
 
-            output_dict = model(input_dicts[i])
+            output_dict, data_dict = _model_forward(
+                model, input_dicts[i], expr_dicts[i]
+            )
 
             # equation forward
-            data_dict = {k: v for k, v in input_dicts[i].items()}
-            data_dict.update(output_dict)
             for name, expr in expr_dicts[i].items():
                 output_dict[name] = expr(data_dict)
 
@@ -173,11 +214,9 @@ class ExpressionSolver(nn.Layer):
                 given validator.
         """
         # model forward
-        output_dict = model(input_dict)
+        output_dict, data_dict = _model_forward(model, input_dict, expr_dict)
 
         # equation forward
-        data_dict = {k: v for k, v in input_dict.items()}
-        data_dict.update(output_dict)
         for name, expr in expr_dict.items():
             output_dict[name] = expr(data_dict)
 
@@ -216,12 +255,10 @@ class ExpressionSolver(nn.Layer):
             Dict[str, paddle.Tensor]: Result dict for given expression dict.
         """
         # model forward
-        output_dict = model(input_dict)
+        output_dict, data_dict = _model_forward(model, input_dict, expr_dict)
 
         if isinstance(expr_dict, dict):
             # equation forward
-            data_dict = {k: v for k, v in input_dict.items()}
-            data_dict.update(output_dict)
             for name, expr in expr_dict.items():
                 output_dict[name] = expr(data_dict)
 

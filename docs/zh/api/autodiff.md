@@ -11,3 +11,15 @@
         - clear
       show_root_heading: true
       heading_level: 3
+
+::: ppsci.autodiff.jet
+    handler: python
+    options:
+      members:
+        - Jet
+        - Plan
+        - make_plan
+        - seed
+        - extract
+      show_root_heading: true
+      heading_level: 3

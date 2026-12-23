@@ -15,3 +15,4 @@
 from ppsci.autodiff.ad import clear
 from ppsci.autodiff.ad import hessian
 from ppsci.autodiff.ad import jacobian
+from ppsci.autodiff import jet

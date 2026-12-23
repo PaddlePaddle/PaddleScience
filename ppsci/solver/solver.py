@@ -97,6 +97,7 @@ class Solver:
             involved during computation, generally for save GPU memory and accelerate computing. Defaults to False.
         to_static (bool, optional): Whether enable to_static for forward pass. Defaults to False.
         loss_aggregator (Optional[mtl.LossAggregator]): Loss aggregator, such as a multi-task learning loss aggregator. Defaults to None.
+        use_jet (bool, optional): Whether to compute pure derivatives in sympy equations by Taylor-mode(jet) forward differentiation if the model supports it and the highest derivative order is at least 3, see `ppsci.lambdify`. Defaults to False.
         cfg: (Optional[DictConfig]): Running config dict. Defaults to None. NOTE: This will be required in the future.
 
     Examples:
@@ -158,6 +159,7 @@ class Solver:
         eval_with_no_grad: bool = False,
         to_static: bool = False,
         loss_aggregator: Optional[mtl.LossAggregator] = None,
+        use_jet: bool = False,
         *,
         cfg: Optional[DictConfig] = None,
     ):
@@ -515,6 +517,7 @@ class Solver:
         # whether enable static for forward pass. Defaults to False
         if not cfg:
             self.to_static = to_static
+            self.use_jet = use_jet
 
         if self.to_static and isinstance(self.loss_aggregator, mtl.GradNorm):
             raise NotImplementedError(
@@ -583,6 +586,7 @@ class Solver:
                         extra_parameters=extra_parameters,
                         # graph_filename=osp.join(self.output_dir, "symbolic_graph_visual"),  # HACK: Activate it for DEBUG.
                         fuse_derivative=True,
+                        use_jet=self.use_jet,
                     )
                     ind = 0
                     for name in container.output_expr:
@@ -1185,6 +1189,7 @@ class Solver:
         self.use_wandb = cfg.use_wandb
         self.device = cfg.device
         self.to_static = cfg.to_static
+        self.use_jet = cfg.get("use_jet", False)
 
         self.use_amp = cfg.use_amp
         self.amp_level = cfg.amp_level

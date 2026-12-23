@@ -1,6 +1,6 @@
 # User Guide
 
-This document describes how to use common basic and advanced features in PaddleScience. Basic features include resuming training from breakpoints, transfer learning, model evaluation, and model inference; advanced features include distributed training (currently only supports data parallelism), mixed precision training, gradient accumulation, and experimental `to_static + full_graph` compilation.
+This document describes how to use common basic and advanced features in PaddleScience. Basic features include resuming training from breakpoints, transfer learning, model evaluation, and model inference; advanced features include distributed training (currently only supports data parallelism), mixed precision training, gradient accumulation, and experimental `to_static + full_graph` compilation and jet forward-mode differentiation.
 
 ## 1. Basic Features
 
@@ -1222,7 +1222,7 @@ def show_learnable_params(slv):
 solver.register_callback_on_iter_begin(show_learnable_params)
 ```
 
-### 2.8 Graph Compilation⭐
+### 2.8 Graph Compilation⚡
 
 !!! warning "Experimental feature"
 
@@ -1291,6 +1291,8 @@ This shows that:
 
 The speedup depends heavily on the model structure and its operators. Other cases may see a noticeably different improvement, so always measure it yourself.
 
+For cases whose equations contain third- or higher-order derivatives, [jet forward-mode differentiation](#29-jet-forward-mode-differentiation) can be added on top of compilation; the two are independent and can be enabled together.
+
 Use the following sequence when troubleshooting:
 
 ``` sh
@@ -1311,6 +1313,69 @@ Known limitations include:
 - `full_graph=True` disables automatic SOT graph breaks, so unsupported APIs fail directly;
 - some operator combinations may expose compiler defects in the current Paddle/CINN version; fall back to `full_graph=False` and report the failure upstream;
 - custom multi-stage scripts may modify `to_static` or optimizer configuration themselves, so the corresponding example documentation and source code take precedence.
+
+### 2.9 jet Forward-Mode Differentiation
+
+!!! warning "Experimental feature"
+
+    `use_jet` is experimental and disabled by default. After enabling it, compare the loss and final metrics over a few hundred steps against the default reverse-mode result before training for a long time.
+
+Higher-order derivatives in PINNs are computed by nested `paddle.grad` calls by default, each order running another backward pass on the graph of the previous one, so the graph grows with the order. PaddleScience experimentally supports Taylor-mode (jet) forward differentiation: every derivative of the model outputs w.r.t. the input coordinates, both pure ones (e.g. `u__x__x__x__x`) and mixed partials (e.g. `u__x__x__y__y`), is computed in a single forward pass, while gradients w.r.t. parameters still use reverse mode.
+
+It is independent of the compilation in 2.8 and can be enabled on its own:
+
+``` sh
+python example.py {++use_jet=True++}
+```
+
+The two can also be enabled together:
+
+``` sh
+python example.py {++to_static=True full_graph=True use_jet=True++}
+```
+
+Scope of `use_jet`:
+
+- It only applies to equations written as sympy expressions; constraints written as Python functions (e.g. a `lambda` calling `jacobian` or `hessian` directly) keep using reverse mode.
+- `MLP` and `PirateNet` currently support jet, with activations limited to tanh, sigmoid, silu, sin, cos, siren and identity. When a model does not support it, a message is printed and reverse mode is used automatically.
+- It is only enabled when the highest derivative order of the equation is at least 3; first- and second-order derivatives are usually faster with reverse mode. Mixed partials need no extra handling: once enabled, `lambdify` picks a set of directions for the variables involved and combines the Taylor coefficients along each direction to obtain mixed partials such as $u_{xxyy}$.
+
+The table below compares three modes on [Euler Beam](./examples/euler_beam.md) (fourth order) and [Biharmonic2D](./examples/biharmonic2d.md) (2D fourth order).
+
+| Case | Mode | Time per step | Speedup vs. eager | Peak memory | Change vs. eager | 1st iteration (incl. compilation) |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| Euler Beam | Eager (default) | 24.85 ms | 1.00x | 1.64 MiB | — | 0.7 s |
+| Euler Beam | `to_static=True full_graph=True` | 4.54 ms | 5.47x | 1.57 MiB | -4% | 73 s |
+| Euler Beam | `to_static=True full_graph=True use_jet=True` | 3.24 ms | **7.67x** | 0.56 MiB | **-66%** | 63 s |
+| Biharmonic2D | Eager (default) | 147.3 ms | 1.00x | 561 MiB | — | 1.0 s |
+| Biharmonic2D | `to_static=True full_graph=True` | 33.9 ms | 4.35x | 540 MiB | -4% | 176 s |
+| Biharmonic2D | `to_static=True full_graph=True use_jet=True` | 22.1 ms | **6.66x** | 248 MiB | **-56%** | 93 s |
+
+This shows that:
+
+- **Stacking jet on compilation widens the speedup further.** Euler Beam goes from 5.47x with compilation alone to 7.67x, Biharmonic2D from 4.35x to 6.66x. Even in eager mode, enabling jet on Biharmonic2D brings the step time from 147.3 ms down to 72.2 ms.
+- **Memory depends on the form of the equation.** Euler Beam has a single fourth-order pure derivative along one direction, so jet drops the multi-layer graphs saved by nested reverse mode and peak memory falls by 66%. Biharmonic2D needs fourth-order derivatives along both x and y plus the mixed partial $u_{xxyy}$, so each layer carries data for 5 directions and 4 orders of Taylor coefficients, but those derivatives are done in one forward pass and reverse mode no longer has to differentiate the jet outputs again, so peak memory still falls by 56%.
+- **Compilation time depends on the mode.** Euler Beam compiles faster with jet (63 s vs. 73 s); for Biharmonic2D the mixed partials are computed by jet in one pass, so the graph is smaller and compilation drops from 176 s to 93 s. The Adam stage of Biharmonic2D is only 1000 iterations, and by total time eager takes 156 s, compilation alone 215 s (176 s of it compilation) and compilation plus jet 120 s (93 s of it compilation) — even with compilation not yet fully amortized, compilation plus jet is already the fastest of the three. The more iterations, the larger the gain from the per-step speedup.
+- **Training results agree.** With the same initialization, the loss after 1000 iterations is identical in all three modes on Biharmonic2D (0.01913), and the validation errors of the checkpoints saved every 100 epochs nearly coincide (L2Rel at epoch 1000 is 1.189611, 1.189591 and 1.189596). Euler Beam trained for the full 10000 epochs of the default configuration gives best L2Rel of 0.00084, 0.00142 and 0.00031 for eager, compilation alone and compilation plus jet, and final L2Rel of 0.00182, 0.00200 and 0.00593. L2Rel fluctuates during training (e.g. 0.106 at epoch 4000 and 0.00084 at epoch 6000 in eager mode), and the differences between the three modes are within that fluctuation.
+
+The two figures below plot validation error against training time counted from the end of the first iteration, so compilation time is excluded and the three curves share one time origin, which makes the slopes directly comparable; the compilation time of each mode is annotated in the figure. Euler Beam plots the best validation error reached so far.
+
+<figure markdown>
+  ![Euler Beam validation error vs. training time](../images/overview/euler_beam_jet_speedup.png){ loading=lazy }
+  <figcaption>Best validation error so far vs. training time on Euler Beam (default configuration, 10000 epochs, evaluated every 1000 epochs, compilation excluded from the x-axis)</figcaption>
+</figure>
+
+<figure markdown>
+  ![Biharmonic2D validation error vs. training time](../images/overview/biharmonic2d_jet_speedup.png){ loading=lazy }
+  <figcaption>Validation error vs. training time on Biharmonic2D during the Adam stage (1000 epochs, checkpoint saved and evaluated every 100 epochs, compilation excluded from the x-axis)</figcaption>
+</figure>
+
+`examples/gpinn/poisson_1d.py` (third order) benefits as well. The case passes the trial solution $u = x + \tanh(x)\tanh(\pi - x)N(x)$ to the equation as a sympy expression, and the equation differentiates that whole expression, so the highest derivative of the network output $N$ is third order and jet applies.
+
+<figure markdown>
+  ![gPINN validation error vs. training time](../images/overview/gpinn_jet_speedup.png){ loading=lazy }
+  <figcaption>Validation error vs. training time on gPINN 1D Poisson (default configuration, 20000 epochs, evaluated every 1000 epochs, compilation excluded from the x-axis)</figcaption>
+</figure>
 
 ## 3. Use Nsight for Performance Analysis
 

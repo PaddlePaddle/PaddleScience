@@ -1,6 +1,6 @@
 # 使用指南
 
-本文档介绍如何使用 PaddleScience 中的常用基础功能和进阶功能，基础功能包括断点继续训练、迁移学习、模型评估、模型推理；进阶功能包括分布式训练(暂时只支持数据并行)、混合精度训练、梯度累加，以及实验性的 `to_static + full_graph` 编译优化。
+本文档介绍如何使用 PaddleScience 中的常用基础功能和进阶功能，基础功能包括断点继续训练、迁移学习、模型评估、模型推理；进阶功能包括分布式训练(暂时只支持数据并行)、混合精度训练、梯度累加，以及实验性的 `to_static + full_graph` 编译优化和 jet 前向微分。
 
 ## 1. 基础功能
 
@@ -1055,174 +1055,7 @@ best_value: 0.02460772916674614
 
 TODO -->
 
-### 2.3 自动混合精度训练
-
-接下来介绍如何正确使用 PaddleScience 的自动混合精度功能。自动混合精度的原理可以参考：[Paddle-使用指南-性能调优-自动混合精度训练（AMP）](https://www.paddlepaddle.org.cn/documentation/docs/zh/develop/guides/performance_improving/amp_cn.html#amp)。
-
-若想在训练中启用自动混合精度，则可以选择下面的几种方式之一。`O1` 为自动混合精度，`O2` 为更激进的纯 fp16 训练模式，一般推荐使用 `O1`。
-
-=== "方式1: 命令行指定[推荐]"
-
-    若在案例代码中，为 `Solver` 构建时传递了 `cfg` 参数，则可以通过命令行指定 `use_amp`、`amp_level` 再执行训练/评估命令即可，免去修改案例代码。
-
-    ``` sh
-    python example.py {++use_amp=True amp_level=O1++}
-    ```
-
-=== "方式2: 修改代码"
-
-    实例化 `Solver` 时加上 2 个参数: `use_amp=True`, `amp_level="O1"`(或`amp_level="O2"`)。如代码中高亮行所示，通过指定 `use_amp=True`，开启自动混合精度功能，接着再设置 `amp_level="O1"`，指定混合精度所用的模式。
-
-    ``` py hl_lines="5 6"
-    # initialize solver
-    solver = ppsci.solver.Solver(
-        ...,
-        ...,
-        use_amp=True,
-        amp_level="O1", # or amp_level="O2"
-    )
-    ```
-
-### 2.4 梯度累加
-
-接下来介绍如何正确使用 PaddleScience 的梯度累加功能。梯度累加的原理可以参考：[Paddle-使用指南-性能调优-自动混合精度训练（AMP）-动态图下使用梯度累加](https://www.paddlepaddle.org.cn/documentation/docs/zh/develop/guides/performance_improving/amp_cn.html#dongtaituxiashiyongtiduleijia)。
-
-实例化 `Solver` 时指定 `update_freq` 参数为大于 1 的正整数即可。如代码中高亮行所示，`update_freq` 可以设置为 2 或者更大的整数，推荐使用 2、4、8，此时对于训练任务来说，全局 `batch size` 等价于 `update_freq * batch size`。梯度累加方法在大多数场景中能够让间接地扩大每个 batch 内的样本数量，从而让每个 batch 分布更接近真实数据分布，提升训练任务的性能。
-
-=== "方式1: 命令行指定[推荐]"
-
-    若在案例代码中，为 `Solver` 构建时传递了 `cfg` 参数，则可以在训练命令后指定 `TRAIN.update_freq` 再执行即可，免去修改案例代码。
-
-    ``` sh
-    python example.py {++TRAIN.update_freq=2++}
-    ```
-
-=== "方式2: 修改代码"
-
-    ``` py hl_lines="5"
-    # initialize solver
-    solver = ppsci.solver.Solver(
-        ...,
-        ...,
-        update_freq=2, # or 4, 8
-    )
-    ```
-
-### 2.5 多任务学习
-
-在机理驱动、数理融合场景中，往往会同时优化多个损失项，如控制方程残差损失、（初）边值条件损失等。在训练过程中这些损失项对参数的梯度方向可能会互相冲突，阻碍训练精度收敛，而这正是多任务学习方法能解决的问题。因此 PaddleScience 在多任务学习模块中引入了几种常见的算法，其主要通过对不同任务的权重或产生的梯度进行调整，从而缓解该问题，最终提升模型收敛精度。下面以 [`Relobralo`](./api/loss/mtl.md#ppsci.loss.mtl.Relobralo) 算法进行举例，使用方式如下：
-
-1. 实例化一个多任务学习方法的对象
-
-    ``` py hl_lines="3"
-    from ppsci.loss import mtl
-    model = ...
-    num_losses = 2 # number of losses to be optimized
-    loss_aggregator = mtl.Relobralo(num_losses)
-    ```
-
-2. 将该对象作为 `Solver` 的实例化参数之一传入
-
-    ``` py hl_lines="4"
-    solver = ppsci.solver.Solver(
-        ...,
-        ...,
-        loss_aggregator=loss_aggregator,
-    )
-    ```
-
-3. 启动训练，训练过程中 `loss_aggregator` 会自动对获取到的多个损失项应用对应的多任务学习方法进行优化
-
-    ``` py
-    solver.train()
-    ```
-
-    !!! info "影响说明"
-
-        个别多任务学习方法（如weight based method）可能会改变**训练过程**中损失函数的计算方式，但仅限于影响训练过程，模型**评估过程**的损失计算方式保持不变。
-
-### 2.6 模型平均
-
-模型平均是一种成本较低的模型集成方法，主要原理是将训练过程中的多个模型权重快照进行加权平均，这一“平均模型”相比单个 epoch 训练得到的模型可能具有更好的泛化性。
-
-PaddleScience 内置了两种模型平均方法：[Stochastic weight averaging(SWA)](./api/utils/ema.md#ppsci.utils.ema.StochasticWeightAverage) 和 [Exponential moving average(EMA)](./api/utils/ema.md#ppsci.utils.ema.ExponentialMovingAverage)，若在案例代码中，为 `Solver` 构建时传递了 `cfg` 参数，则可以在训练命令后指定 `TRAIN.swa` 或 `TRAIN.ema` 相关的几个必要参数，再执行即可。
-
-=== "EMA"
-
-    ``` sh
-    python example.py TRAIN.epochs=100 \  # (1)
-       TRAIN.ema.use_ema=True \  # (2)
-       TRAIN.ema.decay=0.99 \  # (3)
-       TRAIN.ema.avg_freq=1  # (4)
-    ```
-
-    1. 假设训练轮数为 100
-    2. 开启 EMA 功能
-    3. 设置指数平均衰减系数为 0.99
-    4. 设置平均间隔为 1 个 epoch
-
-=== "SWA"
-
-    ``` sh
-    python example.py TRAIN.epochs=100 \  # (1)
-       TRAIN.swa.use_swa=True \  # (2)
-       TRAIN.swa.avg_freq=1 \  # (3)
-       TRAIN.swa.avg_range=[75,100]  # (4)
-    ```
-
-    1. 假设训练轮数为 100
-    2. 开启 SWA 功能
-    3. 设置平均间隔为 1 个 epoch
-    4. 设置平均的起始和终止 epoch 为 75 至 100
-
-### 2.7 回调函数(callback)
-
-在深度学习模型的训练过程中，能够在特定的时机执行自定义逻辑是非常有用的。PaddleScience 的 `Solver` 类提供了一种相对灵活的机制，允许用户在**训练的不同阶段**注册和调用回调函数。
-
-具体地，我们提供了如下四种注册回调函数的接口：
-
-``` py
-Solver.register_callback_on_epoch_begin # 在每个 epoch 开始时调用
-Solver.register_callback_on_epoch_end # 在每个 epoch 结束时调用
-Solver.register_callback_on_iter_begin # 在每个 iteration 开始时调用
-Solver.register_callback_on_iter_end # 在每个 iteration 结束时调用
-```
-
-它们在训练过程中的调用时机如下示例所示：
-
-``` py hl_lines="3 6 8 10"
-for epoch_id in range(1, num_epochs + 1):
-    # train one epoch...
-    _invoke_callbacks_on_epoch_begin() # 此处按注册顺序, 自动调用通过 register_callback_on_epoch_begin 注册的回调函数
-
-    for iter_id in range(1, num_iters + 1)
-        _invoke_callbacks_on_iter_begin() # 此处按注册顺序, 自动调用通过 register_callback_on_iter_begin 注册的回调函数
-        # train one iteration...
-        _invoke_callbacks_on_iter_end() # 此处按注册顺序, 自动调用通过 register_callback_on_iter_end 注册的回调函数
-
-    _invoke_callbacks_on_epoch_end() # 此处按注册顺序, 自动调用通过 register_callback_on_epoch_end 注册的回调函数
-```
-
-以 `examples/fsi/viv.py` 为例，假设希望在训练时，每隔 100 个 epoch 打印出方程中的可学习参数 `k1`, `k2`，那么可以按照如下示例代码，添加回调函数：
-
-``` py hl_lines="11 12 13 14 15"
-# initialize solver
-solver = ppsci.solver.Solver(
-    model,
-    constraint,
-    optimizer=optimizer,
-    equation=equation,
-    validator=validator,
-    visualizer=visualizer,
-    cfg=cfg,
-)
-def show_learnable_params(slv):
-    if slv.global_step % 100 == 0:
-        ppsci.utils.logger.message(f"{equation['VIV'].k1.item():.5f}, {equation['VIV'].k2.item():.5f}")
-solver.register_callback_on_iter_begin(show_learnable_params)
-```
-
-### 2.8 编译加速⭐
+### 2.3 编译加速⚡
 
 !!! warning "实验性功能"
 
@@ -1291,6 +1124,8 @@ python helmholtz3d.py {++to_static=True full_graph=True++}
 
 加速幅度与模型结构和算子组成密切相关，其它案例的提升可能明显不同，应以实测为准。
 
+对于方程中含三阶及以上导数的案例，还可以在编译之外叠加 [2.4 节的 jet 前向微分](#24-jet)，两者相互独立、可以同时开启。
+
 建议按以下顺序排查和回退：
 
 ``` sh
@@ -1312,6 +1147,236 @@ python example.py to_static=False
     - `full_graph=True` 禁用了 SOT 的自动图打断，遇到不支持的 API 时会直接失败；
     - 当前 Paddle/CINN 的个别算子组合仍可能存在编译器缺陷，需要回退到 `full_graph=False` 并向 Paddle 反馈；
     - 自定义多阶段训练脚本可能自行修改 `to_static` 或 optimizer 配置，应以对应案例文档和代码为准。
+
+### 2.4 jet 前向微分
+
+!!! warning "实验性功能"
+
+    `use_jet` 是实验性功能，默认关闭。开启后请先对比几百步的 loss 和最终指标，确认与默认的反向微分一致后再长时间训练。
+
+PINN 的高阶导数默认通过多次嵌套 `paddle.grad` 计算，每求一阶都要在上一阶的反向图上再做一次反向，阶数越高，计算图越大。PaddleScience 实验性地支持了基于 jet（Taylor-mode）的前向微分：模型输出对输入坐标的各阶导数，包括纯导数（如 `u__x__x__x__x`）和混合偏导（如 `u__x__x__y__y`），可以在一次前向中全部算出，对参数的梯度仍走反向。
+
+它和 2.3 节的编译优化相互独立，单独开启即可：
+
+``` sh
+python example.py {++use_jet=True++}
+```
+
+两者也可以同时开启：
+
+``` sh
+python example.py {++to_static=True full_graph=True use_jet=True++}
+```
+
+`use_jet` 的作用范围：
+
+- 只对写成 sympy 表达式的方程生效，用 Python 函数写的约束（如 `lambda` 里直接调用 `jacobian`、`hessian`）仍走反向。
+- 目前 `MLP` 和 `PirateNet` 支持 jet，激活函数限于 tanh、sigmoid、silu、sin、cos、siren、identity。模型不支持时，会打印提示并自动退回反向微分。
+- 只在方程的最高阶导数不低于 3 阶时才会启用；一、二阶导数用反向微分通常更快。混合偏导不需要额外处理：开启后，`lambdify` 会为涉及混合偏导的变量选一组求导方向，沿每个方向各做一次 jet，再把各方向的 Taylor 系数加权组合，得到 $u_{xxyy}$ 这类混合偏导。
+
+下表是 [Euler Beam](./examples/euler_beam.md)（四阶）和 [Biharmonic2D](./examples/biharmonic2d.md)（二维四阶）两个案例在三种模式下的对比。
+
+| 案例 | 模式 | 单步耗时 | 相对动态图加速 | 峰值显存 | 相对动态图变化 | 首个 iter 耗时（含编译） |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| Euler Beam | 动态图（默认） | 24.85 ms | 1.00x | 1.64 MiB | — | 0.7 s |
+| Euler Beam | `to_static=True full_graph=True` | 4.54 ms | 5.47x | 1.57 MiB | -4% | 73 s |
+| Euler Beam | `to_static=True full_graph=True use_jet=True` | 3.24 ms | **7.67x** | 0.56 MiB | **-66%** | 63 s |
+| Biharmonic2D | 动态图（默认） | 147.3 ms | 1.00x | 561 MiB | — | 1.0 s |
+| Biharmonic2D | `to_static=True full_graph=True` | 33.9 ms | 4.35x | 540 MiB | -4% | 176 s |
+| Biharmonic2D | `to_static=True full_graph=True use_jet=True` | 22.1 ms | **6.66x** | 248 MiB | **-56%** | 93 s |
+
+从中可以看到：
+
+- **jet 与编译优化叠加后，提速进一步扩大。** Euler Beam 从仅编译时的 5.47 倍提高到 7.67 倍，Biharmonic2D 从 4.35 倍提高到 6.66 倍。即使在动态图下，Biharmonic2D 开启 jet 也能把单步耗时从 147.3 ms 降到 72.2 ms。
+- **显存的变化与方程形式有关。** Euler Beam 只有一个方向的四阶纯导数，jet 省去了嵌套反向保存的多层计算图，峰值显存降低 66%。Biharmonic2D 需要 x、y 两个方向上的四阶导数和混合偏导 $u_{xxyy}$，jet 每层要同时携带 5 个求导方向、4 阶 Taylor 系数的多路数据，但这些导数在同一次前向里算完，不再需要反向模式在 jet 输出上再求导，峰值显存因此降低了 56%。
+- **编译耗时与模式有关。** Euler Beam 开启 jet 后编译更快（63 s 对 73 s）；Biharmonic2D 的混合偏导改由 jet 一次算完后，计算图变小，编译从 176 s 缩短到 93 s。Biharmonic2D 的 Adam 阶段只有 1000 个 iter，按总耗时计，动态图为 156 s，仅编译为 215 s（其中编译 176 s），编译加 jet 为 120 s（其中编译 93 s）——即使编译耗时还没有被完全摊薄，编译加 jet 也已经是三者中最快的。迭代数越多，单步提速带来的收益越大。
+- **训练结果一致。** 在相同初始化下，Biharmonic2D 三种模式 1000 个 iter 后的 loss 完全相同（0.01913），每 100 个 epoch 保存一次的检查点验证误差也几乎重合（第 1000 个 epoch 的 L2Rel 分别为 1.189611、1.189591、1.189596）。Euler Beam 按默认配置完整训练 10000 个 epoch（每种模式 1 次，每 1000 个 epoch 评估一次），动态图、仅编译、编译加 jet 的最佳 L2Rel 分别为 0.00084、0.00142、0.00031，最终 L2Rel 分别为 0.00182、0.00200、0.00593。训练过程中 L2Rel 波动较大（例如动态图在第 4000 个 epoch 为 0.106，第 6000 个 epoch 为 0.00084），三种模式的差别在这个波动范围之内。
+
+下面两张图把验证误差画在了从第一个 iter 结束算起的训练时间上，即不含编译耗时，三条曲线因此从同一时间原点出发，斜率可以直接比较训练速度；各模式的编译耗时标注在图中。Euler Beam 画的是"到当前为止的最佳验证误差"，三种模式完成 10000 个 epoch 的训练阶段分别用时 4 分 55 秒、1 分 20 秒和 1 分 03 秒，训练本身快 4.7 倍；把编译耗时算进去，端到端则快 2.3 倍。Biharmonic2D 三种模式在每个 epoch 的验证误差完全相同，三条曲线只是沿时间轴被压缩或拉伸；这一阶段的编译耗时还没有被摊薄。
+
+<figure markdown>
+  ![Euler Beam validation error vs. training time](../images/overview/euler_beam_jet_speedup.png){ loading=lazy }
+  <figcaption>Euler Beam 到当前为止的最佳验证误差随训练时间的变化（默认配置 10000 个 epoch，每 1000 个 epoch 评估一次，横轴不含编译耗时）</figcaption>
+</figure>
+
+<figure markdown>
+  ![Biharmonic2D validation error vs. training time](../images/overview/biharmonic2d_jet_speedup.png){ loading=lazy }
+  <figcaption>Biharmonic2D 在 Adam 阶段（1000 个 epoch）的验证误差随训练时间的变化（每 100 个 epoch 保存一次检查点并评估，横轴不含编译耗时）</figcaption>
+</figure>
+
+`examples/gpinn/poisson_1d.py`（三阶）同样受益。这个案例把试探解 $u = x + \tanh(x)\tanh(\pi - x)N(x)$ 写成 sympy 表达式传给方程，方程对整个表达式求导，网络输出 $N$ 的导数最高为 3 阶，因此可以用 jet 计算。
+
+<figure markdown>
+  ![gPINN validation error vs. training time](../images/overview/gpinn_jet_speedup.png){ loading=lazy }
+  <figcaption>gPINN 1D Poisson 的验证误差随训练时间的变化（默认配置 20000 个 epoch，每 1000 个 epoch 评估一次，横轴不含编译耗时）</figcaption>
+</figure>
+
+### 2.5 自动混合精度训练
+
+接下来介绍如何正确使用 PaddleScience 的自动混合精度功能。自动混合精度的原理可以参考：[Paddle-使用指南-性能调优-自动混合精度训练（AMP）](https://www.paddlepaddle.org.cn/documentation/docs/zh/develop/guides/performance_improving/amp_cn.html#amp)。
+
+若想在训练中启用自动混合精度，则可以选择下面的几种方式之一。`O1` 为自动混合精度，`O2` 为更激进的纯 fp16 训练模式，一般推荐使用 `O1`。
+
+=== "方式1: 命令行指定[推荐]"
+
+    若在案例代码中，为 `Solver` 构建时传递了 `cfg` 参数，则可以通过命令行指定 `use_amp`、`amp_level` 再执行训练/评估命令即可，免去修改案例代码。
+
+    ``` sh
+    python example.py {++use_amp=True amp_level=O1++}
+    ```
+
+=== "方式2: 修改代码"
+
+    实例化 `Solver` 时加上 2 个参数: `use_amp=True`, `amp_level="O1"`(或`amp_level="O2"`)。如代码中高亮行所示，通过指定 `use_amp=True`，开启自动混合精度功能，接着再设置 `amp_level="O1"`，指定混合精度所用的模式。
+
+    ``` py hl_lines="5 6"
+    # initialize solver
+    solver = ppsci.solver.Solver(
+        ...,
+        ...,
+        use_amp=True,
+        amp_level="O1", # or amp_level="O2"
+    )
+    ```
+
+### 2.6 梯度累加
+
+接下来介绍如何正确使用 PaddleScience 的梯度累加功能。梯度累加的原理可以参考：[Paddle-使用指南-性能调优-自动混合精度训练（AMP）-动态图下使用梯度累加](https://www.paddlepaddle.org.cn/documentation/docs/zh/develop/guides/performance_improving/amp_cn.html#dongtaituxiashiyongtiduleijia)。
+
+实例化 `Solver` 时指定 `update_freq` 参数为大于 1 的正整数即可。如代码中高亮行所示，`update_freq` 可以设置为 2 或者更大的整数，推荐使用 2、4、8，此时对于训练任务来说，全局 `batch size` 等价于 `update_freq * batch size`。梯度累加方法在大多数场景中能够让间接地扩大每个 batch 内的样本数量，从而让每个 batch 分布更接近真实数据分布，提升训练任务的性能。
+
+=== "方式1: 命令行指定[推荐]"
+
+    若在案例代码中，为 `Solver` 构建时传递了 `cfg` 参数，则可以在训练命令后指定 `TRAIN.update_freq` 再执行即可，免去修改案例代码。
+
+    ``` sh
+    python example.py {++TRAIN.update_freq=2++}
+    ```
+
+=== "方式2: 修改代码"
+
+    ``` py hl_lines="5"
+    # initialize solver
+    solver = ppsci.solver.Solver(
+        ...,
+        ...,
+        update_freq=2, # or 4, 8
+    )
+    ```
+
+### 2.7 多任务学习
+
+在机理驱动、数理融合场景中，往往会同时优化多个损失项，如控制方程残差损失、（初）边值条件损失等。在训练过程中这些损失项对参数的梯度方向可能会互相冲突，阻碍训练精度收敛，而这正是多任务学习方法能解决的问题。因此 PaddleScience 在多任务学习模块中引入了几种常见的算法，其主要通过对不同任务的权重或产生的梯度进行调整，从而缓解该问题，最终提升模型收敛精度。下面以 [`Relobralo`](./api/loss/mtl.md#ppsci.loss.mtl.Relobralo) 算法进行举例，使用方式如下：
+
+1. 实例化一个多任务学习方法的对象
+
+    ``` py hl_lines="3"
+    from ppsci.loss import mtl
+    model = ...
+    num_losses = 2 # number of losses to be optimized
+    loss_aggregator = mtl.Relobralo(num_losses)
+    ```
+
+2. 将该对象作为 `Solver` 的实例化参数之一传入
+
+    ``` py hl_lines="4"
+    solver = ppsci.solver.Solver(
+        ...,
+        ...,
+        loss_aggregator=loss_aggregator,
+    )
+    ```
+
+3. 启动训练，训练过程中 `loss_aggregator` 会自动对获取到的多个损失项应用对应的多任务学习方法进行优化
+
+    ``` py
+    solver.train()
+    ```
+
+    !!! info "影响说明"
+
+        个别多任务学习方法（如weight based method）可能会改变**训练过程**中损失函数的计算方式，但仅限于影响训练过程，模型**评估过程**的损失计算方式保持不变。
+
+### 2.8 模型平均
+
+模型平均是一种成本较低的模型集成方法，主要原理是将训练过程中的多个模型权重快照进行加权平均，这一“平均模型”相比单个 epoch 训练得到的模型可能具有更好的泛化性。
+
+PaddleScience 内置了两种模型平均方法：[Stochastic weight averaging(SWA)](./api/utils/ema.md#ppsci.utils.ema.StochasticWeightAverage) 和 [Exponential moving average(EMA)](./api/utils/ema.md#ppsci.utils.ema.ExponentialMovingAverage)，若在案例代码中，为 `Solver` 构建时传递了 `cfg` 参数，则可以在训练命令后指定 `TRAIN.swa` 或 `TRAIN.ema` 相关的几个必要参数，再执行即可。
+
+=== "EMA"
+
+    ``` sh
+    python example.py TRAIN.epochs=100 \  # (1)
+       TRAIN.ema.use_ema=True \  # (2)
+       TRAIN.ema.decay=0.99 \  # (3)
+       TRAIN.ema.avg_freq=1  # (4)
+    ```
+
+    1. 假设训练轮数为 100
+    2. 开启 EMA 功能
+    3. 设置指数平均衰减系数为 0.99
+    4. 设置平均间隔为 1 个 epoch
+
+=== "SWA"
+
+    ``` sh
+    python example.py TRAIN.epochs=100 \  # (1)
+       TRAIN.swa.use_swa=True \  # (2)
+       TRAIN.swa.avg_freq=1 \  # (3)
+       TRAIN.swa.avg_range=[75,100]  # (4)
+    ```
+
+    1. 假设训练轮数为 100
+    2. 开启 SWA 功能
+    3. 设置平均间隔为 1 个 epoch
+    4. 设置平均的起始和终止 epoch 为 75 至 100
+
+### 2.9 回调函数(callback)
+
+在深度学习模型的训练过程中，能够在特定的时机执行自定义逻辑是非常有用的。PaddleScience 的 `Solver` 类提供了一种相对灵活的机制，允许用户在**训练的不同阶段**注册和调用回调函数。
+
+具体地，我们提供了如下四种注册回调函数的接口：
+
+``` py
+Solver.register_callback_on_epoch_begin # 在每个 epoch 开始时调用
+Solver.register_callback_on_epoch_end # 在每个 epoch 结束时调用
+Solver.register_callback_on_iter_begin # 在每个 iteration 开始时调用
+Solver.register_callback_on_iter_end # 在每个 iteration 结束时调用
+```
+
+它们在训练过程中的调用时机如下示例所示：
+
+``` py hl_lines="3 6 8 10"
+for epoch_id in range(1, num_epochs + 1):
+    # train one epoch...
+    _invoke_callbacks_on_epoch_begin() # 此处按注册顺序, 自动调用通过 register_callback_on_epoch_begin 注册的回调函数
+
+    for iter_id in range(1, num_iters + 1)
+        _invoke_callbacks_on_iter_begin() # 此处按注册顺序, 自动调用通过 register_callback_on_iter_begin 注册的回调函数
+        # train one iteration...
+        _invoke_callbacks_on_iter_end() # 此处按注册顺序, 自动调用通过 register_callback_on_iter_end 注册的回调函数
+
+    _invoke_callbacks_on_epoch_end() # 此处按注册顺序, 自动调用通过 register_callback_on_epoch_end 注册的回调函数
+```
+
+以 `examples/fsi/viv.py` 为例，假设希望在训练时，每隔 100 个 epoch 打印出方程中的可学习参数 `k1`, `k2`，那么可以按照如下示例代码，添加回调函数：
+
+``` py hl_lines="11 12 13 14 15"
+# initialize solver
+solver = ppsci.solver.Solver(
+    model,
+    constraint,
+    optimizer=optimizer,
+    equation=equation,
+    validator=validator,
+    visualizer=visualizer,
+    cfg=cfg,
+)
+def show_learnable_params(slv):
+    if slv.global_step % 100 == 0:
+        ppsci.utils.logger.message(f"{equation['VIV'].k1.item():.5f}, {equation['VIV'].k2.item():.5f}")
+solver.register_callback_on_iter_begin(show_learnable_params)
+```
 
 ## 3. 使用 Nsight 进行性能分析
 

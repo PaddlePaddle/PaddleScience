@@ -33,6 +33,8 @@ The **Arch** module handles network model assembly, parameter initialization, an
 
 The **AutoDiff** module calculates higher-order differentials. It provides built-in global singletons, `jacobian` and `hessian`, based on PaddlePaddle's automatic differentiation mechanism.
 
+It also provides experimental jet (Taylor-mode) forward differentiation: a tensor is propagated together with its normalized Taylor coefficients along several input directions, so every derivative of the model outputs w.r.t. the input coordinates (including mixed partials) is computed in a single forward pass, while gradients w.r.t. parameters still use reverse mode. `MLP` and `PirateNet` implement this propagation in `forward_jet`, and `ppsci.lambdify` and `Solver` pick it up automatically when `use_jet=True` (see [jet Forward-Mode Differentiation](./user_guide.md#29-jet-forward-mode-differentiation)).
+
 ### 2.3 [Constraint](./api/constraint.md)
 
 <figure markdown>

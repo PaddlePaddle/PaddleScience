@@ -94,7 +94,11 @@ def test_apply_config_registers_defaults_idempotently(
     }
     for path, schema in defaults.items():
         node = cs.load(path).node
-        assert OmegaConf.to_container(node) == schema().model_dump()
+        expected = schema().model_dump()
+        if schema is config_module.SolverConfig:
+            expected["to_static"] = "${cinn}"
+            expected["full_graph"] = "${cinn}"
+        assert OmegaConf.to_container(node) == expected
 
     excluded = cs.load(
         "hydra/job/config/override_dirname/exclude_keys/exclude_keys_default.yaml"
@@ -165,6 +169,24 @@ def test_package_import_supports_hydra_compose():
     assert cfg.TRAIN.ema.use_ema is False
     assert cfg.TRAIN.swa.use_swa is False
     assert cfg.INFER.gpu_id == 0
+
+
+@pytest.mark.parametrize(
+    "overrides,expected",
+    [
+        ([], (False, False, False)),
+        (["cinn=1"], (True, True, True)),
+        (["cinn=1", "to_static=0"], (True, False, True)),
+        (["cinn=1", "full_graph=0"], (True, True, False)),
+        (["cinn=0", "to_static=1", "full_graph=1"], (False, True, True)),
+        (["to_static=1", "full_graph=0"], (False, True, False)),
+    ],
+)
+def test_cinn_sets_compilation_defaults(overrides, expected):
+    config_dir = Path(__file__).resolve().parents[2] / "examples/gpinn/conf"
+    with hydra.initialize_config_dir(config_dir=str(config_dir), version_base=None):
+        cfg = hydra.compose(config_name="poisson_1d.yaml", overrides=overrides)
+    assert (cfg.cinn, cfg.to_static, cfg.full_graph) == expected
 
 
 @pytest.mark.parametrize(

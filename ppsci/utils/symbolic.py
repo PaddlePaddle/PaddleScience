@@ -36,6 +36,7 @@ from ppsci import arch
 from ppsci import equation
 from ppsci.autodiff import hessian
 from ppsci.autodiff import jacobian
+from ppsci.autodiff import jet
 from ppsci.utils import logger
 
 __all__ = [
@@ -206,6 +207,16 @@ class OperatorNode(Node):
             coeff, factors = self.expr.as_coeff_mul(rational=False)
             self._coeff = float(coeff)
             self.children = [_cvt_to_key(arg) for arg in factors]
+        elif (
+            self.expr.func == sp.Pow
+            and self.expr.exp.is_Integer
+            and 2 <= int(self.expr.exp) <= 4
+        ):
+            # compute small integer power(e.g. u**3) by repeated multiplication,
+            # which is slightly more accurate than paddle.pow
+            self._apply_func = self._mul_operator_func
+            self._coeff = 1.0
+            self.children = [_cvt_to_key(self.expr.base)] * int(self.expr.exp)
         elif self.expr.func == sp.Heaviside:
             self._apply_func = self._heaviside_operator_func
             self._auxiliary_func = SYMPY_TO_PADDLE[sp.Heaviside]
@@ -447,6 +458,62 @@ class LayerNode(Node):
         data_dict.update(output_dict)
 
         return data_dict
+
+
+class JetNode(nn.Layer):
+    """Class for computing outputs of a model and their derivatives w.r.t. model
+    inputs in one Taylor-mode(jet) forward pass, see `ppsci.autodiff.jet`.
+
+    Pure derivatives(e.g. `u__x__x__x__x`) are propagated along the coordinate axes,
+    mixed ones(e.g. `u__x__x__y__y`) are read from jets along a few more directions.
+
+    It is put before other nodes, so the following `LayerNode`, `DerivativeNode` and
+    `FusedDerivativeNode` will hit the cache instead of calling the model or
+    `paddle.grad`. As it also gives the model outputs, `ExpressionSolver` calls it
+    in place of the plain model forward, see `ppsci.utils.expression`.
+
+    Args:
+        model (arch.Arch): Model which supports `forward_jet`, such as MLP and PirateNet.
+        derivatives (Sequence[Tuple[str, ...]]): Derivatives as tuples of input keys,
+            e.g. [("t",), ("x", "x", "y", "y")] for `u__t` and `u__x__x__y__y`.
+    """
+
+    def __init__(self, model: arch.Arch, derivatives: Sequence[Tuple[str, ...]]):
+        super().__init__()
+        self.model = model
+        self.plan = jet.make_plan(derivatives)
+        # model outputs and their derivatives, e.g. ("u", "u__t", "u__x", "u__x__x")
+        self.key: Tuple[str, ...] = tuple(model.output_keys) + tuple(
+            out_key + suffix
+            for out_key in model.output_keys
+            for suffix in self.plan.suffixes
+        )
+
+    def forward(self, data_dict: DATA_DICT) -> DATA_DICT:
+        # use cache, see FusedDerivativeNode.forward for the loop style
+        all_cached = True
+        for key in self.key:
+            if key not in data_dict:
+                all_cached = False
+                break
+        if all_cached:
+            return data_dict
+
+        input_dict = {}
+        for key in self.model.input_keys:
+            input_dict[key] = data_dict[key]
+
+        output_dict = self.model.forward_jet(input_dict, self.plan)
+
+        for key, value in output_dict.items():
+            # keep tensors already in data_dict, such as model outputs
+            if key not in data_dict:
+                data_dict[key] = value
+
+        return data_dict
+
+    def __repr__(self):
+        return f"{self.__class__.__name__}({self.plan})"
 
 
 class ConstantNode(Node):
@@ -709,6 +776,106 @@ def _fuse_derivative_nodes(
     return fused_derivative_nodes
 
 
+# jet is only used when the highest derivative order of a model reaches this value,
+# reverse mode is usually faster for 1st and 2nd order derivatives
+_JET_MIN_ORDER = 3
+
+
+def _jet_supported(model: arch.Arch) -> Tuple[bool, str]:
+    """Whether `model` can compute derivatives by jet, and why it cannot.
+
+    Args:
+        model (arch.Arch): Model used in expressions.
+
+    Returns:
+        Tuple[bool, str]: Whether jet is supported, and the reason if it is not.
+    """
+    if not hasattr(model, "jet_supported"):
+        return False, "it has no jet_supported method"
+    result = model.jet_supported()
+    # a model may report only whether it is supported, without giving a reason
+    return (result, "") if isinstance(result, bool) else result
+
+
+def _insert_jet_nodes(
+    exprs: List[sp.Basic],
+    callable_nodes_group: List[List[nn.Layer]],
+    models: Tuple[arch.Arch, ...],
+) -> None:
+    """Prepend JetNode to each group of callable nodes which needs derivatives of
+    model outputs w.r.t. model inputs, only for models whose highest derivative
+    order is at least `_JET_MIN_ORDER`. Both pure(e.g. `u__x__x`) and mixed(e.g.
+    `u__x__x__y__y`) derivatives are computed by jet.
+
+    All groups share one JetNode for each model, so the derivatives are computed
+    only once when the groups are called with the same data_dict.
+
+    Args:
+        exprs (List[sp.Basic]): Sympy expression of each group.
+        callable_nodes_group (List[List[nn.Layer]]): Callable nodes of each group,
+            which will be modified in-place.
+        models (Tuple[arch.Arch, ...]): Models used in expressions.
+    """
+    # requested derivatives of each model as tuples of input keys, in the order
+    # of the names given by `_cvt_to_key`, e.g. ("x", "x", "y", "y")
+    derivatives: List[Dict[Tuple[str, ...], None]] = [{} for _ in models]
+    used: List[List[int]] = [[] for _ in exprs]
+    # index of the models which cannot use jet, mapped to the reason
+    unsupported: Dict[int, str] = {}
+    for gid, single_expr in enumerate(exprs):
+        for item in single_expr.atoms(sp.Derivative):
+            # derivatives of composite expressions(e.g. (nu * u__x).diff(x)) are
+            # left to reverse mode
+            if not isinstance(item.args[0], sp.Function):
+                continue
+            func_name = str(item.args[0].func)
+            variables = tuple(
+                var.name for var, order in item.args[1:] for _ in range(int(order))
+            )
+            for mid, model in enumerate(models):
+                if model is None or func_name not in model.output_keys:
+                    continue
+                if any(name not in model.input_keys for name in variables):
+                    break
+                supported, reason = _jet_supported(model)
+                if not supported:
+                    unsupported[mid] = reason
+                    break
+                derivatives[mid][variables] = None
+                if mid not in used[gid]:
+                    used[gid].append(mid)
+                break
+
+    for mid in sorted(unsupported):
+        logger.warning(
+            f"{type(models[mid]).__name__} does not support jet({unsupported[mid]}), "
+            "its derivatives are still computed by reverse mode."
+        )
+
+    jet_nodes = {}
+    for mid, model in enumerate(models):
+        if not derivatives[mid]:
+            continue
+        max_order = max(len(item) for item in derivatives[mid])
+        if max_order < _JET_MIN_ORDER:
+            logger.message(
+                f"Skip jet for {type(model).__name__} as its highest derivative "
+                f"order({max_order}) < {_JET_MIN_ORDER}, reverse mode is used."
+            )
+            continue
+        jet_nodes[mid] = JetNode(model, list(derivatives[mid]))
+        names = sorted("__".join(item) for item in derivatives[mid])
+        logger.message(
+            f"Use jet for derivatives of {type(model).__name__}: {names}, "
+            f"{len(jet_nodes[mid].plan.directions)} direction(s)"
+        )
+
+    for gid, mids in enumerate(used):
+        callable_nodes_group[gid] = [
+            jet_nodes[mid] for mid in sorted(mids) if mid in jet_nodes
+        ] + callable_nodes_group[gid]
+
+
 def lambdify(
     expr: Union[sp.Basic, List[sp.Basic]],
     models: Optional[Union[arch.Arch, Tuple[arch.Arch, ...]]] = None,
@@ -717,6 +884,7 @@ def lambdify(
     create_graph: bool = True,
     retain_graph: Optional[bool] = None,
     fuse_derivative: bool = False,
+    jet: bool = False,
 ) -> Union[ComposedNode, List[ComposedNode]]:
     """Convert sympy expression to callable function.
 
@@ -746,6 +914,14 @@ def lambdify(
             else will compute sum(grad(u, [x, y])) if fuse_derivative=True as is more
             efficient in backward-graph. Defaults to False, as it is experimental so not
             enabled by default if used independently.
+        jet (bool, optional): Whether to compute derivatives of model outputs
+            w.r.t. model inputs, both pure(e.g. 'u__x__x__x__x') and mixed(e.g.
+            'u__x__x__y__y') ones, by Taylor-mode forward differentiation in one
+            pass(see `ppsci.autodiff.jet`) instead of nested `paddle.grad`. Only
+            applied to models whose `jet_supported()` returns True(e.g. MLP and
+            PirateNet) and whose highest derivative order is at least 3, since
+            reverse mode is usually faster for lower orders. Other derivatives still
+            use reverse mode. Defaults to False.
 
     Returns:
         Union[ComposedNode, List[ComposedNode]]: Callable object(s) for computing expr
@@ -1006,6 +1182,14 @@ def lambdify(
         else:
             # exit while loop if no more fused
             break
+
+    # [Optional] Compute pure derivatives by jet before other nodes
+    if jet:
+        _insert_jet_nodes(
+            [expr] if isinstance(expr, sp.Basic) else list(expr),
+            callable_nodes_group,
+            models,
+        )
 
     # Compose callable nodes into one callable object
     if isinstance(expr, sp.Basic):

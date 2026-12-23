@@ -44,8 +44,7 @@ EQUATIONS = {}
 
 
 def prepare(model):
-    # AllenCahn defines its residual as a python callable, which ppsci.solver uses as-is
-    EQUATIONS.update(ppsci.equation.AllenCahn(eps=0.01).equations)
+    EQUATIONS.update(C.lambdify(ppsci.equation.AllenCahn(eps=0.01).equations, model))
 
 
 def forward(model, inputs):
