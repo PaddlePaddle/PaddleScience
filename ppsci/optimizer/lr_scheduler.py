@@ -18,6 +18,7 @@ import abc
 import math
 from typing import Callable
 from typing import List
+from typing import Optional
 from typing import Tuple
 from typing import Union
 
@@ -99,13 +100,17 @@ class LRBase:
         pass
 
     def linear_warmup(
-        self, learning_rate: Union[float, lr.LRScheduler]
+        self,
+        learning_rate: Union[float, lr.LRScheduler],
+        last_epoch: Optional[int] = None,
     ) -> lr.LinearWarmup:
         """Add an Linear Warmup before learning_rate.
 
         Args:
             learning_rate (Union[float, lr.LRScheduler]): Original learning rate without
                 warmup.
+            last_epoch (Optional[int], optional): Override ``last_epoch`` passed to
+                ``lr.LinearWarmup``. Defaults to None (uses ``self.last_epoch``).
 
         Returns:
             lr.LinearWarmup: learning rate scheduler with warmup.
@@ -115,7 +120,7 @@ class LRBase:
             warmup_steps=self.warmup_steps,
             start_lr=self.warmup_start_lr,
             end_lr=self.learning_rate,
-            last_epoch=self.last_epoch,
+            last_epoch=self.last_epoch if last_epoch is None else last_epoch,
             verbose=self.verbose,
         )
         return warmup_lr
@@ -131,8 +136,7 @@ class Constant(lr.LRScheduler):
 
     def __init__(self, learning_rate: float, last_epoch: int = -1):
         self.learning_rate = learning_rate
-        self.last_epoch = last_epoch
-        super().__init__()
+        super().__init__(learning_rate, last_epoch)
 
     def get_lr(self) -> float:
         """Always return the same learning rate"""
@@ -186,7 +190,6 @@ class Linear(LRBase):
         self.end_lr = end_lr
         self.power = power
         self.cycle = cycle
-        self.warmup_steps = round(self.warmup_epoch * iters_per_epoch)
         if self.by_epoch:
             self.decay_steps = self.epochs - self.warmup_epoch
 
@@ -253,7 +256,6 @@ class ExponentialDecay(LRBase):
         )
         self.decay_steps = decay_steps
         self.gamma = gamma
-        self.warmup_steps = round(self.warmup_epoch * iters_per_epoch)
         if self.by_epoch:
             self.decay_steps /= iters_per_epoch
 
@@ -552,7 +554,36 @@ class CosineAnnealingWarmRestarts(lr.LRScheduler):
         self.T_mult = T_mult
         self.eta_min = eta_min
         self.T_cur = last_epoch
+        if last_epoch >= 0:
+            self._set_cycle_state(last_epoch)
         super().__init__(learning_rate, last_epoch, verbose)
+
+    def _set_cycle_state(self, epoch: Union[int, float]) -> None:
+        if epoch >= self.T_0:
+            if self.T_mult == 1:
+                self.T_i = self.T_0
+                self.T_cur = epoch % self.T_0
+            else:
+
+                def _cycle_start(cycle: int) -> int:
+                    return self.T_0 * (self.T_mult**cycle - 1) // (self.T_mult - 1)
+
+                n = int(
+                    math.log(
+                        (epoch / self.T_0 * (self.T_mult - 1) + 1),
+                        self.T_mult,
+                    )
+                )
+                # Guard against floating-point inaccuracy in math.log at cycle boundaries.
+                while _cycle_start(n + 1) <= epoch:
+                    n += 1
+                while n > 0 and _cycle_start(n) > epoch:
+                    n -= 1
+                self.T_cur = epoch - _cycle_start(n)
+                self.T_i = self.T_0 * (self.T_mult**n)
+        else:
+            self.T_i = self.T_0
+            self.T_cur = epoch
 
     def get_lr(self):
         return (
@@ -575,22 +606,7 @@ class CosineAnnealingWarmRestarts(lr.LRScheduler):
         else:
             if epoch < 0:
                 raise ValueError(f"Expected non-negative epoch, but got {epoch}")
-            if epoch >= self.T_0:
-                if self.T_mult == 1:
-                    self.T_cur = epoch % self.T_0
-                else:
-                    n = int(
-                        math.log(
-                            (epoch / self.T_0 * (self.T_mult - 1) + 1), self.T_mult
-                        )
-                    )
-                    self.T_cur = epoch - self.T_0 * (self.T_mult**n - 1) / (
-                        self.T_mult - 1
-                    )
-                    self.T_i = self.T_0 * self.T_mult ** (n)
-            else:
-                self.T_i = self.T_0
-                self.T_cur = epoch
+            self._set_cycle_state(epoch)
         self.last_epoch = math.floor(epoch)
         self.last_lr = self.get_lr()
 
@@ -945,9 +961,18 @@ class ReduceOnPlateau(LRBase):
             verbose=self.verbose,
             learning_rate=self.learning_rate,
         )
+        if self.last_epoch != -1:
+            learning_rate.last_epoch = self.last_epoch
 
         if self.warmup_steps > 0:
-            learning_rate = self.linear_warmup(learning_rate)
+            if self.last_epoch + 1 >= self.warmup_steps:
+                # Avoid LinearWarmup.__init__ calling learning_rate.step(epoch)
+                # on ReduceOnPlateau, which interprets the positional arg as a metric.
+                learning_rate = self.linear_warmup(learning_rate, last_epoch=-1)
+                learning_rate.last_epoch = self.last_epoch + 1
+                learning_rate.last_lr = learning_rate.learning_rate()
+            else:
+                learning_rate = self.linear_warmup(learning_rate)
 
         setattr(learning_rate, "by_epoch", self.by_epoch)
         return learning_rate
@@ -969,11 +994,14 @@ class SchedulerList:
     def __init__(self, scheduler_list: Tuple[lr.LRScheduler, ...]):
         super().__init__()
         self._sch_list = scheduler_list
-        self.by_epoch = False
+        self.by_epoch = bool(scheduler_list) and all(
+            getattr(sch, "by_epoch", False) for sch in scheduler_list
+        )
 
-    def step(self):
+    def step(self, by_epoch: bool = False):
         for sch in self._sch_list:
-            sch.step()
+            if getattr(sch, "by_epoch", False) == by_epoch:
+                sch.step()
 
     def get_lr(self) -> float:
         """Return learning rate of first scheduler"""

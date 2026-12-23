@@ -18,6 +18,7 @@ from paddle.optimizer.lr import ExponentialDecay as PaddleExponentialDecay
 from paddle.optimizer.lr import LinearWarmup
 from paddle.optimizer.lr import PolynomialDecay
 
+from ppsci.optimizer import lr_scheduler as lr_mod
 from ppsci.optimizer.lr_scheduler import Cosine
 from ppsci.optimizer.lr_scheduler import ExponentialDecay
 from ppsci.optimizer.lr_scheduler import Linear
@@ -114,6 +115,96 @@ def test_scheduler_list():
 
     scheduler_list.step()
     assert scheduler_list.get_lr() == pytest.approx(9.8e-3, rel=1e-6)
+
+
+def test_linear_and_exponential_warmup_by_epoch():
+    lin = Linear(10, 5, 1e-2, warmup_epoch=2, warmup_start_lr=0.0, by_epoch=True)()
+    exp = ExponentialDecay(
+        10,
+        5,
+        1e-2,
+        gamma=0.9,
+        decay_steps=5,
+        warmup_epoch=2,
+        warmup_start_lr=0.0,
+        by_epoch=True,
+    )()
+    assert lin.by_epoch is True
+    assert exp.by_epoch is True
+    assert lin.warmup_steps == 2
+    assert exp.warmup_steps == 2
+
+
+def test_scheduler_list_mixed_by_epoch():
+    iter_sch = Linear(10, 5, 1e-2, by_epoch=False)()
+    epoch_sch = Linear(10, 5, 1e-2, by_epoch=True)()
+    mixed = SchedulerList((iter_sch, epoch_sch))
+    all_epoch = SchedulerList((epoch_sch,))
+
+    assert mixed.by_epoch is False
+    assert all_epoch.by_epoch is True
+
+    epoch_lr_before = epoch_sch.get_lr()
+    iter_lr_before = iter_sch.get_lr()
+    mixed.step(by_epoch=False)
+    assert iter_sch.get_lr() < iter_lr_before
+    assert epoch_sch.get_lr() == pytest.approx(epoch_lr_before)
+
+    iter_lr_mid = iter_sch.get_lr()
+    mixed.step(by_epoch=True)
+    assert iter_sch.get_lr() == pytest.approx(iter_lr_mid)
+    assert epoch_sch.get_lr() < epoch_lr_before
+
+
+def test_constant_scheduler_passes_args_to_super():
+    sch = lr_mod.Constant(3e-2, last_epoch=5)
+    assert sch.base_lr == pytest.approx(3e-2)
+    assert sch.last_lr == pytest.approx(3e-2)
+    assert sch.last_epoch == 6
+    assert sch.get_lr() == pytest.approx(3e-2)
+
+
+def test_reduce_on_plateau_last_epoch_and_warmup_resume():
+    # last_epoch propagation without warmup
+    rop_default = lr_mod.ReduceOnPlateau(
+        epochs=10, iters_per_epoch=2, learning_rate=1e-2, verbose=False
+    )()
+    assert rop_default.last_epoch == 0
+
+    rop_resumed = lr_mod.ReduceOnPlateau(
+        epochs=10,
+        iters_per_epoch=2,
+        learning_rate=1e-2,
+        last_epoch=5,
+        patience=1,
+        factor=0.5,
+        verbose=False,
+    )()
+    assert rop_resumed.last_epoch == 5
+    assert rop_resumed.best is None
+    rop_resumed.step(1.0)
+    rop_resumed.step(1.0)
+    rop_resumed.step(1.0)
+    assert rop_resumed.last_epoch == 8
+    assert rop_resumed() == pytest.approx(5e-3)
+
+    # Resumed warmup scheduler with last_epoch >= warmup_steps - 1 does not corrupt best
+    resumed_warmup = lr_mod.ReduceOnPlateau(
+        epochs=10,
+        iters_per_epoch=1,
+        learning_rate=1e-2,
+        warmup_epoch=2,
+        warmup_start_lr=1e-3,
+        last_epoch=5,
+        patience=1,
+        factor=0.5,
+        verbose=False,
+        by_epoch=True,
+    )()
+    assert isinstance(resumed_warmup, LinearWarmup)
+    assert resumed_warmup.last_epoch == 6
+    assert resumed_warmup() == pytest.approx(1e-2)
+    assert resumed_warmup.learning_rate.best is None
 
 
 if __name__ == "__main__":

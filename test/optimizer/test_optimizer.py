@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import numpy as np
 import paddle
 import pytest
 
@@ -69,15 +70,31 @@ def test_adam_optimizer(device):
 
 def test_adamw_optimizer(device):
     model = _make_model()
-    wrapper = AdamW(0.04, no_weight_decay_name="bias")
+    with paddle.no_grad():
+        for param in model.parameters():
+            param.set_value(paddle.ones_like(param))
+    wrapper = AdamW(0.25, weight_decay=0.5, no_weight_decay_name="bias")
     optimizer = wrapper(model)
 
     assert isinstance(optimizer, paddle.optimizer.AdamW)
-    assert optimizer.get_lr() == pytest.approx(0.04)
+    assert optimizer.get_lr() == pytest.approx(0.25)
     # NOTE: use canonical parameter names (p.name), not named_parameters keys.
     for param in model.parameters():
         is_weight = param.name.endswith("w_0")
-        assert wrapper._apply_decay_param_fun(param.name) is is_weight
+        assert optimizer._apply_decay_param_fun(param.name) is is_weight
+
+    # Zero gradients isolate decoupled weight decay: 1.0 - 0.25 * 0.5 = 0.875 (exact in float32).
+    loss = 0.0 * model(paddle.ones((2, 2), dtype="float32")).sum()
+    loss.backward()
+    optimizer.step()
+    for param in model.parameters():
+        expected = 0.875 if param.name.endswith("w_0") else 1.0
+        np.testing.assert_allclose(
+            param.numpy(),
+            np.full(param.shape, expected, dtype=np.float32),
+            rtol=0.0,
+            atol=0.0,
+        )
 
 
 def test_optimizer_weight_decay_and_grad_clip_step(device):
@@ -136,9 +153,9 @@ def test_optimizer_list_rejects_lbfgs(device):
 def test_momentum_with_no_weight_decay_name(device):
     """`no_weight_decay_name` splits parameters into two decay groups."""
     model = _make_model()
-    optimizer = Momentum(
-        0.02, 0.9, weight_decay=1e-4, no_weight_decay_name="bias"
-    )(model)
+    optimizer = Momentum(0.02, 0.9, weight_decay=1e-4, no_weight_decay_name="bias")(
+        model
+    )
 
     assert isinstance(optimizer, paddle.optimizer.Momentum)
     _assert_param_shape(optimizer)
@@ -171,13 +188,60 @@ def test_adam_optimizer_amsgrad_kwarg_is_forwarded_when_supported(device):
 def test_adamw_one_dim_param_no_weight_decay(device):
     """1-D params (biases) are excluded from decay when the flag is set."""
     model = _make_model()
-    wrapper = AdamW(0.01, one_dim_param_no_weight_decay=True)
+    with paddle.no_grad():
+        for param in model.parameters():
+            param.set_value(paddle.ones_like(param))
+    wrapper = AdamW(0.25, weight_decay=0.5, one_dim_param_no_weight_decay=True)
     optimizer = wrapper(model)
 
     assert isinstance(optimizer, paddle.optimizer.AdamW)
     for param in model.parameters():
         is_1d = len(param.shape) == 1
-        assert wrapper._apply_decay_param_fun(param.name) is (not is_1d)
+        assert optimizer._apply_decay_param_fun(param.name) is (not is_1d)
+
+    loss = 0.0 * model(paddle.ones((2, 2), dtype="float32")).sum()
+    loss.backward()
+    optimizer.step()
+    for param in model.parameters():
+        expected = 1.0 if len(param.shape) == 1 else 0.875
+        np.testing.assert_allclose(
+            param.numpy(),
+            np.full(param.shape, expected, dtype=np.float32),
+            rtol=0.0,
+            atol=0.0,
+        )
+
+
+def test_adamw_wrapper_reuse_keeps_filters_independent(device):
+    """Reusing one AdamW wrapper across two models keeps each optimizer filter independent."""
+    model_a = _make_model()
+    model_b = _make_model()
+    for model in (model_a, model_b):
+        with paddle.no_grad():
+            for param in model.parameters():
+                param.set_value(paddle.ones_like(param))
+
+    wrapper = AdamW(0.25, weight_decay=0.5, no_weight_decay_name="bias")
+    opt_a = wrapper(model_a)
+    opt_b = wrapper(model_b)
+
+    for model, opt in ((model_a, opt_a), (model_b, opt_b)):
+        for param in model.parameters():
+            is_weight = param.name.endswith("w_0")
+            assert opt._apply_decay_param_fun(param.name) is is_weight
+
+    for model, opt in ((model_a, opt_a), (model_b, opt_b)):
+        loss = 0.0 * model(paddle.ones((2, 2), dtype="float32")).sum()
+        loss.backward()
+        opt.step()
+        for param in model.parameters():
+            expected = 0.875 if param.name.endswith("w_0") else 1.0
+            np.testing.assert_allclose(
+                param.numpy(),
+                np.full(param.shape, expected, dtype=np.float32),
+                rtol=0.0,
+                atol=0.0,
+            )
 
 
 def test_lbfgs_optimizer(device):
@@ -199,6 +263,42 @@ def test_optimizer_list_setitem_is_read_only(device):
     optimizer_list = OptimizerList((Adam(1e-2)(model),))
     with pytest.raises(NotImplementedError, match="Can not modify any item"):
         optimizer_list[0] = Adam(1e-3)(model)
+
+
+def test_optimizers_handle_none_model_list():
+    """model_list=None must not wrap into (None,) and must reach static-graph checks."""
+    # Dygraph mode: Paddle raises its own parameters=None AttributeError (not None.parameters()).
+    for opt_wrapper in (
+        SGD(0.01),
+        Momentum(0.01, 0.9),
+        Adam(0.01),
+        RMSProp(0.01),
+        AdamW(0.01),
+        LBFGS(1.0),
+        SOAP(0.01),
+    ):
+        with pytest.raises(AttributeError, match="parameters argument"):
+            opt_wrapper(None)
+
+    # Static-graph no_weight_decay guards must now be reachable instead of dead code.
+    for empty_models in (None, []):
+        with pytest.raises(ValueError, match="does not support setting"):
+            AdamW(0.01, one_dim_param_no_weight_decay=True)(empty_models)
+        with pytest.raises(ValueError, match="does not support setting"):
+            AdamW(0.01, no_weight_decay_name="bias")(empty_models)
+        with pytest.raises(ValueError, match="does not support setting"):
+            Momentum(0.01, 0.9, no_weight_decay_name="bias")(empty_models)
+
+    # Static mode: SGD/Momentum/Adam/RMSProp/AdamW accept model_list=None cleanly.
+    paddle.enable_static()
+    try:
+        assert isinstance(SGD(0.01)(None), paddle.optimizer.SGD)
+        assert isinstance(Momentum(0.01, 0.9)(None), paddle.optimizer.Momentum)
+        assert isinstance(Adam(0.01)(None), paddle.optimizer.Adam)
+        assert isinstance(RMSProp(0.01)(None), paddle.optimizer.RMSProp)
+        assert isinstance(AdamW(0.01)(None), paddle.optimizer.AdamW)
+    finally:
+        paddle.disable_static()
 
 
 if __name__ == "__main__":
