@@ -141,5 +141,49 @@ def test_build_loss_invalid_name_raises():
         build_loss(OmegaConf.create({"name": "NoSuchLoss"}))
 
 
+def test_grad_norm_does_not_touch_param_grads():
+    """GradNorm must compute per-loss grad norms without polluting `.grad`."""
+    model = paddle.nn.Sequential(
+        paddle.nn.Linear(2, 8), paddle.nn.Tanh(), paddle.nn.Linear(8, 2)
+    )
+    aggregator = mtl.GradNorm(model, num_losses=2, update_freq=1, momentum=0.5)
+    x = paddle.randn([16, 2])
+    out = model(x)
+    losses = {
+        "a": paddle.mean(out[:, :1] ** 2),
+        "b": paddle.mean((out[:, 1:] - 1) ** 2),
+    }
+
+    aggregator(losses, step=0)
+
+    # paddle.grad never accumulates into .grad, unlike the old backward()-based path.
+    assert all(param.grad is None for param in model.parameters())
+    # Weights are finite, non-negative and move away from the initial ones.
+    weight = aggregator.weight.numpy()
+    assert np.all(np.isfinite(weight)) and np.all(weight > 0)
+    assert not np.allclose(weight, np.ones_like(weight))
+
+
+def test_grad_norm_handles_unused_parameters():
+    """A parameter that never contributes to one loss must not break the norms."""
+    model = paddle.nn.Sequential(
+        paddle.nn.Linear(2, 8), paddle.nn.Tanh(), paddle.nn.Linear(8, 2)
+    )
+    aggregator = mtl.GradNorm(model, num_losses=2, update_freq=1, momentum=0.5)
+    x = paddle.randn([16, 2])
+    out = model(x)
+    # Loss "b" only depends on the first head column, so the 2nd column's last
+    # layer parameters receive no gradient from it.
+    losses = {"a": paddle.mean(out**2), "b": paddle.mean(out[:, :1] ** 2)}
+
+    # total_loss is weighted by the weights BEFORE this step's update (both start at 1).
+    total = aggregator(losses, step=0)
+
+    assert np.all(np.isfinite(aggregator.weight.numpy()))
+    np.testing.assert_allclose(
+        float(total), float(losses["a"]) + float(losses["b"]), rtol=1e-6
+    )
+
+
 if __name__ == "__main__":
     pytest.main()

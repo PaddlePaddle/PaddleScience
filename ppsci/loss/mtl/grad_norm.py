@@ -97,19 +97,28 @@ class GradNorm(base.LossAggregator):
         )
 
     def _compute_weight(self, losses: List["paddle.Tensor"]) -> List["paddle.Tensor"]:
+        """Compute normalized task weights from per-loss gradient norms.
+
+        NOTE: use `paddle.grad(..., allow_unused=True)` instead of repeated
+        `loss.backward()`, so the per-parameter gradients are only computed and
+        never accumulate into `.grad`, leaving the optimizer state untouched.
+        Parameters that do not contribute to a given loss are skipped.
+        """
+        params = [p for p in self.model.parameters() if not p.stop_gradient]
         grad_norms = []
         for loss in losses:
-            loss.backward(retain_graph=True)  # NOTE: Keep graph for loss backward
+            grads = paddle.grad(
+                loss,
+                params,
+                create_graph=False,
+                retain_graph=True,
+                allow_unused=True,
+            )
             with paddle.no_grad():
                 grad_vector = paddle.concat(
-                    [
-                        p.grad.reshape([-1])
-                        for p in self.model.parameters()
-                        if p.grad is not None
-                    ]
+                    [g.reshape([-1]) for g in grads if g is not None]
                 )
                 grad_norms.append(paddle.linalg.norm(grad_vector, p=2))
-                self.model.clear_gradients()
 
         mean_grad_norm = paddle.mean(paddle.stack(grad_norms))
         weight = [(mean_grad_norm / x) for x in grad_norms]

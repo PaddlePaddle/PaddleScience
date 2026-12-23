@@ -1,6 +1,6 @@
 # 使用指南
 
-本文档介绍如何使用 PaddleScience 中的常用基础功能和进阶功能，基础功能包括断点继续训练、迁移学习、模型评估、模型推理；进阶功能包括分布式训练(暂时只支持数据并行)、混合精度训练、梯度累加。
+本文档介绍如何使用 PaddleScience 中的常用基础功能和进阶功能，基础功能包括断点继续训练、迁移学习、模型评估、模型推理；进阶功能包括分布式训练(暂时只支持数据并行)、混合精度训练、梯度累加，以及实验性的 `to_static + full_graph` 编译优化。
 
 ## 1. 基础功能
 
@@ -1221,6 +1221,66 @@ def show_learnable_params(slv):
         ppsci.utils.logger.message(f"{equation['VIV'].k1.item():.5f}, {equation['VIV'].k2.item():.5f}")
 solver.register_callback_on_iter_begin(show_learnable_params)
 ```
+
+### 2.8 编译加速
+
+!!! warning "实验性功能"
+
+    当前 `to_static + full_graph` 仍属于实验性功能。大多数通过 Hydra 接收 `cfg` 的案例已经可以直接在命令行切换，但不同模型、算子和 Paddle 版本的可编译能力并不完全一致。使用前应先与动态图结果比较 loss 和最终指标，并为回退到 `full_graph=False` 或 `to_static=False` 预留方案。
+
+PaddleScience 的 `Solver` 支持通过配置开启 Paddle JIT 静态图和 CINN 编译：
+
+``` sh
+python example.py {++to_static=True full_graph=True++}
+```
+
+也可以在 YAML 中固定配置：
+
+``` yaml
+to_static: true
+full_graph: true
+```
+
+两种整图模式的区别如下：
+
+| 配置 | Paddle 转换方式 | 特点 |
+| :--- | :--- | :--- |
+| `to_static=True, full_graph=False` | SOT | 允许在图打断边界回退到动态图执行，兼容性通常更好 |
+| `to_static=True, full_graph=True` | AST/整图静态转换 | 编译器能够看到完整的训练前向和反向图，但控制流和算子限制更严格 |
+
+开启 `to_static=True` 后，`Solver` 会自动启用 Primitive 算子分解，因此不需要再额外设置 `prim=True`。在 `full_graph=True` 下，还会解除 Paddle 对 `matmul_grad` Prim VJP 分解的默认跳过，以支持部分高阶导数模型。
+
+`full_graph=True` 同时也会让 `InitCallback` 关闭 DataLoader 的 pinned memory，避免 PIR FastGC 在异步 H2D 拷贝期间对 CUDAPinned Tensor 的生命周期检查产生重复警告。
+
+该功能主要适用于：
+
+- 输入 shape、dtype 和控制流在运行期间基本稳定；
+- 模型以逐元素、广播、reduction 和高阶自动微分等可融合算子为主；
+- 训练迭代数较多，可以摊薄首次编译耗时；
+- 已确认模型不需要依赖任意 Python 对象或数据相关控制流。
+
+首次运行需要执行图转换和 CINN 编译，耗时可能显著高于一次普通迭代；后续相同配置和 shape 通常可以复用编译结果。若日志出现大量 pattern rewrite、shape 推断警告或 CINN fallback，应先确认结果正确，再评估实际加速效果。
+
+建议按以下顺序排查和回退：
+
+``` sh
+# 1. 首次尝试完整静态图
+python example.py to_static=True full_graph=True
+
+# 2. 若遇到图打断、不支持算子或编译器错误，先关闭 full_graph
+python example.py to_static=True full_graph=False
+
+# 3. 若 SOT/PIR 路径仍不兼容，再回退到动态图
+python example.py to_static=False
+```
+
+已知限制包括：
+
+- `mtl.GradNorm` 与 `to_static=True/PIR` 不兼容，应改用 `mtl.Sum()` 或关闭静态图；
+- 数据相关控制流、动态 Python 对象和部分第三方算子可能无法进入 PIR；
+- `full_graph=True` 禁用了 SOT 的自动图打断，遇到不支持的 API 时会直接失败；
+- 当前 Paddle/CINN 的个别算子组合仍可能存在编译器缺陷，需要回退到 `full_graph=False` 并向 Paddle 反馈；
+- 自定义多阶段训练脚本可能自行修改 `to_static` 或 optimizer 配置，应以对应案例文档和代码为准。
 
 ## 3. 使用 Nsight 进行性能分析
 

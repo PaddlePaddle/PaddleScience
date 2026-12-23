@@ -185,7 +185,7 @@ def train(cfg: DictConfig):
         solver.eval()
         # visualize prediction after finished training
         pred_dict = solver.predict(
-            eval_data, batch_size=cfg._tEVAL.batch_size, return_numpy=True
+            eval_data, batch_size=cfg_t.EVAL.batch_size, return_numpy=True
         )
         U_pred = np.sqrt(pred_dict["u"] ** 2 + pred_dict["v"] ** 2).reshape(
             [len(x_star), len(y_star)]

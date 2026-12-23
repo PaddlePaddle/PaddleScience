@@ -1,6 +1,6 @@
 # User Guide
 
-This document describes how to use common basic and advanced features in PaddleScience. Basic features include resuming training from breakpoints, transfer learning, model evaluation, and model inference; advanced features include distributed training (currently only supports data parallelism), mixed precision training, and gradient accumulation.
+This document describes how to use common basic and advanced features in PaddleScience. Basic features include resuming training from breakpoints, transfer learning, model evaluation, and model inference; advanced features include distributed training (currently only supports data parallelism), mixed precision training, gradient accumulation, and experimental `to_static + full_graph` compilation.
 
 ## 1. Basic Features
 
@@ -1221,6 +1221,66 @@ def show_learnable_params(slv):
         ppsci.utils.logger.message(f"{equation['VIV'].k1.item():.5f}, {equation['VIV'].k2.item():.5f}")
 solver.register_callback_on_iter_begin(show_learnable_params)
 ```
+
+### 2.8 Graph Compilation
+
+!!! warning "Experimental feature"
+
+    `to_static + full_graph` is currently experimental. Most Hydra examples that pass `cfg` to `Solver` can enable it from the command line, but compilability depends on the model, operators, dynamic behavior, and Paddle version. Compare the compiled result with eager execution before relying on it, and keep an easy fallback to `full_graph=False` or `to_static=False`.
+
+PaddleScience can enable Paddle JIT static graph conversion and CINN compilation through configuration:
+
+``` sh
+python example.py {++to_static=True full_graph=True++}
+```
+
+The same settings can be fixed in YAML:
+
+``` yaml
+to_static: true
+full_graph: true
+```
+
+The two full-graph modes have different compatibility characteristics:
+
+| Configuration | Paddle conversion | Characteristics |
+| :--- | :--- | :--- |
+| `to_static=True, full_graph=False` | SOT | Graph breaks can fall back to eager execution, usually improving compatibility |
+| `to_static=True, full_graph=True` | AST/full static conversion | The compiler sees the complete training graph, but control flow and operator restrictions are stricter |
+
+When `to_static=True` is enabled, `Solver` automatically enables primitive operator decomposition, so `prim=True` is not required. In `full_graph` mode, Paddle's default skip for `matmul_grad` Prim VJP decomposition is also cleared to support some higher-order derivative models.
+
+With `full_graph=True`, `InitCallback` also disables DataLoader pinned memory to avoid repeated PIR FastGC warnings caused by checking CUDAPinned tensor lifetimes during asynchronous H2D copies.
+
+This feature is most suitable when:
+
+- input shapes, dtypes, and control flow remain stable during execution;
+- the model contains many fusible elementwise, broadcast, reduction, or higher-order automatic differentiation operations;
+- training runs enough iterations to amortize compilation;
+- the model does not depend on arbitrary Python objects or data-dependent control flow.
+
+The first run includes graph conversion and CINN compilation, which can take much longer than a regular iteration. Later runs with the same configuration and shapes can usually reuse the compiled result. If the log contains repeated pattern-rewrite or shape-inference warnings, or CINN fallback messages, verify correctness and measured performance before enabling the feature broadly.
+
+Use the following sequence when troubleshooting:
+
+``` sh
+# 1. Try the complete static graph first
+python example.py to_static=True full_graph=True
+
+# 2. If a graph break or unsupported operator is reported, disable full_graph first
+python example.py to_static=True full_graph=False
+
+# 3. If the SOT/PIR path is still incompatible, return to eager execution
+python example.py to_static=False
+```
+
+Known limitations include:
+
+- `mtl.GradNorm` is incompatible with `to_static=True/PIR`; use `mtl.Sum()` or disable static compilation;
+- data-dependent control flow, dynamic Python objects, and some third-party operators may not be representable in PIR;
+- `full_graph=True` disables automatic SOT graph breaks, so unsupported APIs fail directly;
+- some operator combinations may expose compiler defects in the current Paddle/CINN version; fall back to `full_graph=False` and report the failure upstream;
+- custom multi-stage scripts may modify `to_static` or optimizer configuration themselves, so the corresponding example documentation and source code take precedence.
 
 ## 3. Use Nsight for Performance Analysis
 

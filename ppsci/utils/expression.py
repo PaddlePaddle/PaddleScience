@@ -19,6 +19,7 @@ from typing import Callable
 from typing import Dict
 from typing import Optional
 from typing import Tuple
+from typing import Union
 
 from paddle import nn
 from paddle.framework import core
@@ -65,7 +66,7 @@ class ExpressionSolver(nn.Layer):
         constraint: Dict[str, "constraint.Constraint"],
         label_dicts: Tuple[Dict[str, "paddle.Tensor"], ...],
         weight_dicts: Tuple[Dict[str, "paddle.Tensor"], ...],
-    ) -> Tuple[Dict[str, "paddle.Tensor"], Dict[str, float]]:
+    ) -> Tuple[Dict[str, "paddle.Tensor"], Dict[str, Union["paddle.Tensor", float]]]:
         """Forward computation for training, including model forward and equation
         forward.
 
@@ -78,14 +79,15 @@ class ExpressionSolver(nn.Layer):
             weight_dicts (Tuple[Dict[str, paddle.Tensor], ...]): Tuple of weight dicts.
 
         Returns:
-            Tuple[Dict[str, "paddle.Tensor"], Dict[str, float]]:
+            Tuple[Dict[str, "paddle.Tensor"], Dict[str, Union["paddle.Tensor", float]]]:
                 losses_all: A flat dictionary of all individual loss components.
                     This will be sent to the loss aggregator for computing the final scalar loss.
-                losses_constraint: A grouped dictionary where losses are aggregated by constraint.
-                    This will mainly be used for logging and monitoring purposes.
+                losses_constraint: A grouped dictionary of detached scalar tensors (or 0.0 when
+                    a constraint produces no losses) aggregated by constraint for logging,
+                    avoiding mid-step D2H synchronization before backward.
         """
         losses_all: Dict[str, "paddle.Tensor"] = {}
-        losses_constraint: Dict[str, float] = {}
+        losses_constraint: Dict[str, Union["paddle.Tensor", float]] = {}
 
         for i, cst_name in enumerate(constraint):
             cst_obj = constraint[cst_name]
@@ -133,9 +135,11 @@ class ExpressionSolver(nn.Layer):
             """
             losses_constraint[cst_name] = 0.0
             for key in losses:
-                losses_constraint[cst_name] += losses[key].item()
+                losses_constraint[cst_name] = (
+                    losses_constraint[cst_name] + losses[key].detach()
+                )
                 if key in losses_all:
-                    losses_all[key] += losses[key]
+                    losses_all[key] = losses_all[key] + losses[key]
                 else:
                     losses_all[key] = losses[key]
 

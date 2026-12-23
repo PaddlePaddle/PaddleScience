@@ -103,11 +103,12 @@ def test_train_forward_two_constraints_types_and_detached_grouping():
         assert paddle.is_tensor(loss)
         assert loss.stop_gradient is False
 
-    # Grouped losses are detached Python floats and equal the per-constraint sum.
+    # Grouped losses are detached scalar tensors and equal the per-constraint sum.
     for value in losses_constraint.values():
-        assert isinstance(value, float)
-    assert losses_constraint["a"] == pytest.approx(1.5 + 0.5, abs=1e-5)
-    assert losses_constraint["b"] == pytest.approx(2.0, abs=1e-5)
+        assert paddle.is_tensor(value)
+        assert value.stop_gradient is True
+    assert float(losses_constraint["a"]) == pytest.approx(1.5 + 0.5, abs=1e-5)
+    assert float(losses_constraint["b"]) == pytest.approx(2.0, abs=1e-5)
 
     # Sanity check that the flat losses keep their original values.
     assert float(losses_all["mse_u"]) == pytest.approx(1.5, abs=1e-6)

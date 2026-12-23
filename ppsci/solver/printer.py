@@ -12,10 +12,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+from __future__ import annotations
+
 import datetime
 from typing import TYPE_CHECKING
 from typing import Dict
 from typing import Optional
+from typing import Union
 
 import psutil
 from paddle import device
@@ -24,19 +27,24 @@ from ppsci.utils import logger
 from ppsci.utils import misc
 
 if TYPE_CHECKING:
+    import paddle
+
     from ppsci import solver
 
 
 def update_train_loss(
-    solver: "solver.Solver", loss_dict: Dict[str, float], batch_size: int
+    solver: "solver.Solver",
+    loss_dict: Dict[str, Union["paddle.Tensor", float]],
+    batch_size: int,
 ):
-    for key in loss_dict:
+    for key, raw_val in loss_dict.items():
+        val = float(raw_val)
         if key not in solver.train_output_info:
             solver.train_output_info[key] = misc.AverageMeter(key, "7.5f")
-        solver.train_output_info[key].update(float(loss_dict[key]), batch_size)
+        solver.train_output_info[key].update(val, batch_size)
         if key not in solver.train_loss_info:
             solver.train_loss_info[key] = misc.AverageMeter(key, ".5f")
-        solver.train_loss_info[key].update(float(loss_dict[key]))
+        solver.train_loss_info[key].update(val)
 
 
 def update_eval_loss(

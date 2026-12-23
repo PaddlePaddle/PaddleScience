@@ -37,7 +37,8 @@ class InitCallback(Callback):
     1. Parse config dict from given yaml file and check its validity.
     2. Fixing random seed to 'config.seed'.
     3. Initialize logger while creating output directory(if not exist).
-    4. Enable prim mode if specified.
+    4. Disable pinned memory for full-graph static execution.
+    5. Enable prim mode if specified.
 
     NOTE: This callback is mainly for reducing unnecessary duplicate code in each
     examples code when running with hydra.
@@ -126,6 +127,24 @@ class InitCallback(Callback):
             print(e)
             traceback.print_exc()
             sys.exit(RUNTIME_EXIT_CODE)
+
+        # PIR FastGC cannot yet guarantee the lifetime of asynchronous H2D copies
+        # from CUDA pinned tensors. Disable pinned DataLoader batches in the mode
+        # that exercises this path.
+        if bool(full_cfg.to_static) and bool(full_cfg.full_graph):
+            from paddle.io import reader as paddle_io_reader
+
+            if hasattr(paddle_io_reader, "use_pinned_memory"):
+                paddle_io_reader.use_pinned_memory(False)
+                logger.message(
+                    "Pinned memory is disabled for DataLoaders in to_static with "
+                    "full_graph."
+                )
+            else:
+                logger.warning(
+                    "Unable to disable pinned memory for to_static with full_graph "
+                    "because paddle.io.reader.use_pinned_memory is unavailable."
+                )
 
         # enable prim if specified
         if "prim" in full_cfg and bool(full_cfg.prim):

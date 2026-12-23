@@ -5,8 +5,10 @@ import sys
 from pathlib import Path
 
 import hydra
+import paddle
 import pytest
 import yaml
+from hydra.core.hydra_config import HydraConfig
 from hydra.core.config_store import ConfigStore
 from hydra.core.object_type import ObjectType
 from omegaconf import OmegaConf
@@ -194,6 +196,53 @@ def test_invalid_epochs(tmp_path, epochs, mode, seed):
         with pytest.raises(SystemExit) as exec_info:
             InitCallback().on_job_start(config=cfg)
         assert exec_info.value.code == 2
+
+
+@pytest.mark.parametrize(
+    "to_static,full_graph,expect_disabled",
+    [
+        (True, True, True),
+        (True, False, False),
+        (False, True, False),
+    ],
+)
+def test_init_callback_pinned_memory_for_full_graph(
+    tmp_path,
+    monkeypatch,
+    to_static,
+    full_graph,
+    expect_disabled,
+):
+    cfg_dict = {
+        "mode": "train",
+        "seed": 42,
+        "to_static": to_static,
+        "full_graph": full_graph,
+        "TRAIN": {
+            "epochs": 1,
+        },
+    }
+    (tmp_path / "test_config.yaml").write_text(yaml.dump(cfg_dict))
+
+    calls = []
+    monkeypatch.setattr(
+        paddle.io.reader,
+        "use_pinned_memory",
+        lambda value: calls.append(value),
+        raising=False,
+    )
+    monkeypatch.setattr(
+        HydraConfig,
+        "get",
+        staticmethod(
+            lambda: OmegaConf.create({"job": {}, "launcher": {}})
+        ),
+    )
+    with hydra.initialize_config_dir(config_dir=str(tmp_path), version_base=None):
+        cfg = hydra.compose(config_name="test_config.yaml")
+        InitCallback().on_job_start(config=cfg)
+
+    assert calls == ([False] if expect_disabled else [])
 
 
 # 这部分通常不需要，除非你想直接从脚本运行测试

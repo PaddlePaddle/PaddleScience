@@ -201,6 +201,11 @@ class OperatorNode(Node):
             self._apply_func = self._add_operator_func
         elif self.expr.func == sp.Mul:
             self._apply_func = self._mul_operator_func
+            # split numeric coefficient(e.g. -0.02 in "-0.02*u_xx") as python float,
+            # which is cheaper to multiply than a 0-d tensor
+            coeff, factors = self.expr.as_coeff_mul(rational=False)
+            self._coeff = float(coeff)
+            self.children = [_cvt_to_key(arg) for arg in factors]
         elif self.expr.func == sp.Heaviside:
             self._apply_func = self._heaviside_operator_func
             self._auxiliary_func = SYMPY_TO_PADDLE[sp.Heaviside]
@@ -232,6 +237,8 @@ class OperatorNode(Node):
         data_dict[self.key] = data_dict[self.children[0]]
         for child in self.children[1:]:
             data_dict[self.key] *= data_dict[child]
+        if self._coeff != 1.0:
+            data_dict[self.key] *= self._coeff
         return data_dict
 
     def _heaviside_operator_func(self, data_dict: DATA_DICT) -> DATA_DICT:
@@ -359,7 +366,10 @@ class FusedDerivativeNode(nn.Layer):
     ):
         super().__init__()
         self.expr: List[sp.Derivative] = [f.diff(x) for f, x in f_x_tuples]
-        self.key: List[str] = [_cvt_to_key(expr) for expr in self.expr]
+        # store keys as an immutable tuple: they are only iterated in forward, and
+        # a tuple avoids accidental mutation while being marginally cheaper to
+        # allocate/access than a list.
+        self.key: Tuple[str, ...] = tuple(_cvt_to_key(expr) for expr in self.expr)
         self.create_graph = create_graph
         self.retain_graph = retain_graph
 
@@ -371,7 +381,16 @@ class FusedDerivativeNode(nn.Layer):
 
     def forward(self, data_dict: DATA_DICT):
         # use cache
-        if all([key in data_dict for key in self.key]):
+        # NOTE: avoid comprehensions (fail with "argument of type 'cell' is not
+        # iterable" under to_static on Python 3.11) and avoid `return` inside
+        # `for ... else:` (rejected by Paddle's SingleReturnTransformer under
+        # full_graph=True).
+        all_cached = True
+        for key in self.key:
+            if key not in data_dict:
+                all_cached = False
+                break
+        if all_cached:
             return data_dict
 
         return self._apply_func(data_dict)
@@ -631,12 +650,21 @@ def _visualize_graph(nodes: List[sp.Basic], graph_filename: str):
 
 def _fuse_derivative_nodes(
     derivative_exprs: List[sp.Derivative],
+    create_graph: bool = True,
+    retain_graph: Optional[bool] = None,
 ) -> List[FusedDerivativeNode]:
     """Merge derivative nodes and return in list of FusedDerivativeNode after merger.
 
     Args:
         derivative_exprs (List[sp.Derivative]): Derivatives sympy expression of same
             function, e.g. [Derivative(u(x,y), x), Derivative(u(x,y), y)]
+        create_graph (bool, optional): Whether to create the gradient graphs of
+            the computing process. Forwarded to each ``FusedDerivativeNode`` so
+            that the fused path honors the same flag as the non-fused path.
+            Defaults to True.
+        retain_graph (Optional[bool]): Whether to retain the forward graph which
+            is used to calculate the gradient. Forwarded to each
+            ``FusedDerivativeNode``. Defaults to None.
 
     Returns:
         List[FusedDerivativeNode]: List of FusedDerivativeNode converting from mergeable
@@ -667,6 +695,8 @@ def _fuse_derivative_nodes(
             fused_derivative_nodes.append(
                 FusedDerivativeNode(
                     [(node.expr, name) for name in node.next],
+                    create_graph=create_graph,
+                    retain_graph=retain_graph,
                 )
             )
         for child in node.next:
@@ -923,7 +953,9 @@ def lambdify(
         # merge all candidate nodes into one or more FusedDerivativeNode node
         if len(candidate_pos) > 1:
             fused_node_seq = _fuse_derivative_nodes(
-                [callable_nodes_group[gid][nid].expr for gid, nid in candidate_pos]
+                [callable_nodes_group[gid][nid].expr for gid, nid in candidate_pos],
+                create_graph=create_graph,
+                retain_graph=retain_graph,
             )
             assert isinstance(
                 fused_node_seq, list

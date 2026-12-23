@@ -307,6 +307,7 @@ class SolverConfig(BaseModel):
     use_amp: bool = False
     amp_level: Literal["O0", "O1", "O2", "OD"] = "O1"
     to_static: bool = False
+    full_graph: bool = False
     prim: bool = False
     log_level: Literal["debug", "info", "warning", "error"] = "info"
     trace: bool = False
@@ -359,6 +360,7 @@ _EXCLUDE_KEYS_DEFAULT = [
     "use_amp",
     "amp_level",
     "to_static",
+    "full_graph",
     "prim",
     "log_level",
     "trace",

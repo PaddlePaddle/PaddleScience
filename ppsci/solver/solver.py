@@ -527,39 +527,34 @@ class Solver:
             )
 
         if self.to_static:
-            # `paddle.grad` used by symbolic derivatives is not lowerable in
-            # static graph mode without primitive op decomposition on current
-            # Paddle builds (e.g. "linear_v2_grad has no grad op").
-            has_symbolic_expr = any(
-                isinstance(expr, sp.Basic)
-                for container in (self.constraint, self.validator, self.visualizer)
-                if container
-                for item in container.values()
-                for expr in getattr(item, "output_expr", {}).values()
-            )
-            if has_symbolic_expr:
-                if hasattr(core, "_set_prim_all_enabled"):
-                    core._set_prim_all_enabled(True)
-                    logger.message(
-                        "Enabled primitive op decomposition for to_static with "
-                        "symbolic derivatives."
-                    )
-                else:
-                    logger.warning(
-                        "to_static with symbolic derivatives may fail because "
-                        "primitive op decomposition is unavailable in this "
-                        "Paddle build."
-                    )
+            # Enable primitive decomposition before static graph conversion.
+            # `paddle.grad` used by symbolic derivatives otherwise may fail on
+            # current Paddle builds (e.g. "linear_v2_grad has no grad op").
+            core.set_prim_eager_enabled(True)
+            core._set_prim_all_enabled(True)
+            if (
+                cfg
+                and cfg.full_graph
+                and hasattr(core, "_clear_prim_vjp_skip_default_ops")
+            ):
+                # Paddle skips matmul_grad VJP decomposition by default for
+                # CINN performance. Full-graph higher-order derivatives need
+                # it to avoid unsupported matmul_triple_grad in the outer
+                # backward graph.
+                core._clear_prim_vjp_skip_default_ops()
+            logger.message("Primitive op decomposition is enabled in to_static mode.")
 
             jit.enable_to_static(self.to_static)
             logger.message("Enable jit.to_static for computational optimization.")
             self.forward_helper.train_forward = paddle.jit.to_static(
                 self.forward_helper.train_forward,
-                # full_graph=True,
+                full_graph=cfg.full_graph if cfg else None,
+                backend="CINN",
             )
             self.forward_helper.eval_forward = paddle.jit.to_static(
                 self.forward_helper.eval_forward,
-                # full_graph=True,
+                full_graph=cfg.full_graph if cfg else None,
+                backend="CINN",
             )
 
         # convert sympy to callable object if exist

@@ -14,11 +14,13 @@
 
 from __future__ import annotations
 
+import contextlib
 import gc
 import sys
 import time
 from typing import TYPE_CHECKING
 from typing import Dict
+from typing import Optional
 from typing import Sequence
 from typing import Union
 
@@ -31,6 +33,52 @@ from ppsci.utils import misc
 
 if TYPE_CHECKING:
     from ppsci import solver
+
+
+class _StepTimer:
+    """Tracks per-iteration batch/stage wall time and optional NVTX ranges."""
+
+    def __init__(
+        self,
+        meters: Dict[str, misc.AverageMeter],
+        nvtx: bool = False,
+        sync: bool = False,
+    ):
+        self._meters = meters
+        self._nvtx = nvtx
+        self._sync = sync
+        self._accum: Dict[str, float] = {}
+
+    @contextlib.contextmanager
+    def step(self):
+        self._accum = {"reader_cost": 0.0}
+        t0 = time.perf_counter()
+        yield
+        if self._sync:
+            paddle.device.synchronize()
+        self._meters["batch_cost"].update(time.perf_counter() - t0)
+        for name, cost in self._accum.items():
+            self._meters[name].update(cost)
+
+    def range(self, nvtx_name: str, meter: Optional[str] = None):
+        if not self._nvtx and meter is None:
+            return contextlib.nullcontext()
+        return self._range(nvtx_name, meter)
+
+    @contextlib.contextmanager
+    def _range(self, nvtx_name: str, meter: Optional[str]):
+        if self._nvtx:
+            core.nvprof_nvtx_push(nvtx_name)
+        t0 = time.perf_counter() if meter is not None else 0.0
+        try:
+            yield
+        finally:
+            if meter is not None:
+                self._accum[meter] = self._accum.get(meter, 0.0) + (
+                    time.perf_counter() - t0
+                )
+            if self._nvtx:
+                core.nvprof_nvtx_pop()
 
 
 def _compute_batch_size(
@@ -56,36 +104,15 @@ def _compute_batch_size(
         raise ValueError("Unsupported type of input dict value.")
 
 
-def train_epoch_func(solver: "solver.Solver", epoch_id: int, log_freq: int):
-    """Train program for one epoch.
+def _fetch_batch(solver: "solver.Solver", timer: _StepTimer):
+    """Fetch one training batch from every constraint."""
+    input_dicts = []
+    label_dicts = []
+    weight_dicts = []
+    total_batch_size = 0
 
-    Args:
-        solver (solver.Solver): Main solver.
-        epoch_id (int): Epoch id.
-        log_freq (int): Log training information every `log_freq` steps.
-    """
-    batch_tic = time.perf_counter()
-
-    for iter_id in range(1, solver.iters_per_epoch + 1):
-        solver._invoke_callbacks_on_iter_begin()
-        if solver.nvtx_flag:  # only for nsight analysis
-            core.nvprof_nvtx_push(
-                f"Training iteration {solver.global_step + 1}"
-            )  # Training iteration
-
-        total_batch_size = 0
-        reader_cost = 0.0
-        batch_cost = 0.0
-        reader_tic = time.perf_counter()
-
-        input_dicts = []
-        label_dicts = []
-        weight_dicts = []
-        for _, _constraint in solver.constraint.items():
-            # fetch data from data loader
-            if solver.nvtx_flag:  # only for nsight analysis
-                core.nvprof_nvtx_push("Data load")
-
+    for _constraint in solver.constraint.values():
+        with timer.range("Data load", meter="reader_cost"):
             try:
                 input_dict, label_dict, weight_dict = next(_constraint.data_iter)
             except StopIteration:
@@ -100,119 +127,115 @@ def train_epoch_func(solver: "solver.Solver", epoch_id: int, log_freq: int):
                     _constraint.data_iter = iter(_constraint.data_loader)
                 input_dict, label_dict, weight_dict = next(_constraint.data_iter)
 
-            if solver.nvtx_flag:  # only for nsight analysis
-                core.nvprof_nvtx_pop()
+        for v in input_dict.values():
+            if hasattr(v, "stop_gradient"):
+                v.stop_gradient = False
 
-            reader_cost += time.perf_counter() - reader_tic
+        input_dicts.append(input_dict)
+        label_dicts.append(label_dict)
+        weight_dicts.append(weight_dict)
+        total_batch_size += _compute_batch_size(input_dict)
 
-            for v in input_dict.values():
-                if hasattr(v, "stop_gradient"):
-                    v.stop_gradient = False
+    return input_dicts, label_dicts, weight_dicts, total_batch_size
 
-            # gather each constraint's input, label, weight to a list
-            input_dicts.append(input_dict)
-            label_dicts.append(label_dict)
-            weight_dicts.append(weight_dict)
-            total_batch_size += _compute_batch_size(input_dict)
-            reader_tic = time.perf_counter()
 
-        loss_dict = misc.Prettydefaultdict(float)
-        loss_dict["loss"] = 0.0
-        # forward for every constraint, including model and equation expression
-        with solver.no_sync_context_manager(solver.world_size > 1, solver.model):
-            with solver.autocast_context_manager(solver.use_amp, solver.amp_level):
-                if solver.nvtx_flag:  # only for nsight analysis
-                    core.nvprof_nvtx_push("Loss computation")
+def train_epoch_func(solver: "solver.Solver", epoch_id: int, log_freq: int):
+    """Train program for one epoch.
 
-                losses_all, losses_constraint = solver.forward_helper.train_forward(
-                    tuple(
-                        _constraint.output_expr
-                        for _constraint in solver.constraint.values()
-                    ),
-                    input_dicts,
-                    solver.model,
-                    solver.constraint,
-                    label_dicts,
-                    weight_dicts,
-                )
-                assert "loss" not in losses_all, (
-                    "Key 'loss' is not allowed in loss_dict for it is an preserved key"
-                    " representing total loss, please use other name instead."
+    Args:
+        solver (solver.Solver): Main solver.
+        epoch_id (int): Epoch id.
+        log_freq (int): Log training information every `log_freq` steps.
+    """
+    expr_dicts = tuple(
+        _constraint.output_expr for _constraint in solver.constraint.values()
+    )
+    train_forward = solver.forward_helper.train_forward
+    timer = _StepTimer(solver.train_time_info, solver.nvtx_flag, solver.benchmark_flag)
+
+    for iter_id in range(1, solver.iters_per_epoch + 1):
+        solver._invoke_callbacks_on_iter_begin()
+        with timer.range(f"Training iteration {solver.global_step + 1}"):
+            with timer.step():
+                input_dicts, label_dicts, weight_dicts, total_batch_size = _fetch_batch(
+                    solver, timer
                 )
 
-                if solver.nvtx_flag:  # only for nsight analysis
-                    core.nvprof_nvtx_pop()  # Loss computation
+                # forward for every constraint, including model and equation expression
+                with solver.no_sync_context_manager(
+                    solver.world_size > 1, solver.model
+                ):
+                    with solver.autocast_context_manager(
+                        solver.use_amp, solver.amp_level
+                    ):
+                        with timer.range("Loss computation"):
+                            losses_all, losses_constraint = train_forward(
+                                expr_dicts,
+                                input_dicts,
+                                solver.model,
+                                solver.constraint,
+                                label_dicts,
+                                weight_dicts,
+                            )
+                            assert "loss" not in losses_all, (
+                                "Key 'loss' is not allowed in loss_dict for it is an preserved key"
+                                " representing total loss, please use other name instead."
+                            )
 
-                # accumulate all losses
-                if solver.nvtx_flag:  # only for nsight analysis
-                    core.nvprof_nvtx_push("Loss aggregator")
+                        # accumulate all losses
+                        with timer.range("Loss aggregator"):
+                            total_loss = solver.loss_aggregator(
+                                losses_all, solver.global_step
+                            )
+                            if solver.update_freq > 1:
+                                total_loss = total_loss / solver.update_freq
 
-                total_loss = solver.loss_aggregator(losses_all, solver.global_step)
-                if solver.update_freq > 1:
-                    total_loss = total_loss / solver.update_freq
+                    # backward
+                    with timer.range("Loss backward"):
+                        if solver.use_amp:
+                            total_loss_scaled = solver.scaler.scale(total_loss)
+                            total_loss_scaled.backward()
+                        else:
+                            total_loss.backward()
 
-                loss_dict.update(losses_constraint)
-                loss_dict["loss"] = float(total_loss)
+                # update parameters
+                if (
+                    iter_id % solver.update_freq == 0
+                    or iter_id == solver.iters_per_epoch
+                ):
+                    with timer.range("Optimizer update"):
+                        if solver.world_size > 1:
+                            # fuse + allreduce manually before optimization if use DDP + no_sync
+                            # details in https://github.com/PaddlePaddle/Paddle/issues/48898#issuecomment-1343838622
+                            hpu.fused_allreduce_gradients(
+                                list(solver.model.parameters()), None
+                            )
+                        if solver.use_amp:
+                            solver.scaler.minimize(solver.optimizer, total_loss_scaled)
+                        else:
+                            solver.optimizer.step()
 
-                if solver.nvtx_flag:  # only for nsight analysis
-                    core.nvprof_nvtx_pop()  # Loss aggregator
+                    solver.optimizer.clear_grad()
 
-            # backward
-            if solver.nvtx_flag:  # only for nsight analysis
-                core.nvprof_nvtx_push("Loss backward")
+                # update learning rate by step
+                if solver.lr_scheduler is not None and not solver.lr_scheduler.by_epoch:
+                    solver.lr_scheduler.step()
 
-            if solver.use_amp:
-                total_loss_scaled = solver.scaler.scale(total_loss)
-                total_loss_scaled.backward()
-            else:
-                total_loss.backward()
+                # Single end-of-step D2H loss sync: drains GPU backward/step before
+                # timer.step() finishes batch_cost so the next iteration's reader_cost is accurate.
+                loss_dict = {"loss": total_loss, **losses_constraint}
+                printer.update_train_loss(solver, loss_dict, total_batch_size)
 
-            if solver.nvtx_flag:  # only for nsight analysis
-                core.nvprof_nvtx_pop()  # Loss backward
-
-        # update parameters
-        if iter_id % solver.update_freq == 0 or iter_id == solver.iters_per_epoch:
-            if solver.nvtx_flag:  # only for nsight analysis
-                core.nvprof_nvtx_push("Optimizer update")
-
-            if solver.world_size > 1:
-                # fuse + allreduce manually before optimization if use DDP + no_sync
-                # details in https://github.com/PaddlePaddle/Paddle/issues/48898#issuecomment-1343838622
-                hpu.fused_allreduce_gradients(list(solver.model.parameters()), None)
-            if solver.use_amp:
-                solver.scaler.minimize(solver.optimizer, total_loss_scaled)
-            else:
-                solver.optimizer.step()
-
-            if solver.nvtx_flag:  # only for nsight analysis
-                core.nvprof_nvtx_pop()  # Optimizer update
-
-            solver.optimizer.clear_grad()
-
-        # update learning rate by step
-        if solver.lr_scheduler is not None and not solver.lr_scheduler.by_epoch:
-            solver.lr_scheduler.step()
-
-        if solver.benchmark_flag:
-            paddle.device.synchronize()
-        batch_cost += time.perf_counter() - batch_tic
-
-        # update and log training information
-        solver.global_step += 1
-        solver.train_time_info["reader_cost"].update(reader_cost)
-        solver.train_time_info["batch_cost"].update(batch_cost)
-        printer.update_train_loss(solver, loss_dict, total_batch_size)
-        if (
-            solver.global_step % log_freq == 0
-            or solver.global_step == 1
-            or solver.global_step == solver.max_steps
-        ):
-            printer.log_train_info(solver, total_batch_size, epoch_id, iter_id)
-
-        batch_tic = time.perf_counter()
+            # log training information (excluded from batch_cost)
+            solver.global_step += 1
+            if (
+                solver.global_step % log_freq == 0
+                or solver.global_step == 1
+                or solver.global_step == solver.max_steps
+            ):
+                printer.log_train_info(solver, total_batch_size, epoch_id, iter_id)
 
         if solver.nvtx_flag:  # only for nsight analysis
-            core.nvprof_nvtx_pop()  # Training iteration
             NVTX_STOP_ITER = 25
             if solver.global_step >= NVTX_STOP_ITER:
                 print(
@@ -235,100 +258,74 @@ def train_LBFGS_epoch_func(solver: "solver.Solver", epoch_id: int, log_freq: int
         epoch_id (int): Epoch id.
         log_freq (int): Log training information every `log_freq` steps.
     """
-    batch_tic = time.perf_counter()
+    expr_dicts = tuple(
+        _constraint.output_expr for _constraint in solver.constraint.values()
+    )
+    train_forward = solver.forward_helper.train_forward
+    timer = _StepTimer(solver.train_time_info, sync=solver.benchmark_flag)
 
     for iter_id in range(1, solver.iters_per_epoch + 1):
         solver._invoke_callbacks_on_iter_begin()
-        loss_dict = misc.Prettydefaultdict(float)
-        loss_dict["loss"] = 0.0
-        total_batch_size = 0
-        reader_cost = 0.0
-        batch_cost = 0.0
-        reader_tic = time.perf_counter()
+        with timer.step():
+            input_dicts, label_dicts, weight_dicts, total_batch_size = _fetch_batch(
+                solver, timer
+            )
 
-        input_dicts = []
-        label_dicts = []
-        weight_dicts = []
-        for _, _constraint in solver.constraint.items():
-            # fetch data from data loader
-            try:
-                input_dict, label_dict, weight_dict = next(_constraint.data_iter)
-            except StopIteration:
-                with misc.Synchronized(solver.world_size > 1):
-                    if hasattr(_constraint, "data_iter"):
-                        del _constraint.data_iter
-                        # Keep the same distributed cleanup as train_epoch_func
-                        # (PR #1251), without full-process GC on a single device.
-                        if solver.world_size > 1:
-                            gc.collect()
-                    _constraint.data_iter = iter(_constraint.data_loader)
-                input_dict, label_dict, weight_dict = next(_constraint.data_iter)
-            reader_cost += time.perf_counter() - reader_tic
+            # filled by closure, which LBFGS calls at least once per step
+            loss_dict = {}
 
-            for v in input_dict.values():
-                if hasattr(v, "stop_gradient"):
-                    v.stop_gradient = False
+            def closure() -> paddle.Tensor:
+                """Forward-backward closure function for LBFGS optimizer.
 
-            # gather each constraint's input, label, weight to a list
-            input_dicts.append(input_dict)
-            label_dicts.append(label_dict)
-            weight_dicts.append(weight_dict)
-            total_batch_size += _compute_batch_size(input_dict)
-            reader_tic = time.perf_counter()
+                Returns:
+                    paddle.Tensor: Computed loss scalar.
+                """
+                with solver.no_sync_context_manager(
+                    solver.world_size > 1, solver.model
+                ):
+                    with solver.autocast_context_manager(
+                        solver.use_amp, solver.amp_level
+                    ):
+                        # forward for every constraint, including model and equation expression
+                        losses_all, losses_constraint = train_forward(
+                            expr_dicts,
+                            input_dicts,
+                            solver.model,
+                            solver.constraint,
+                            label_dicts,
+                            weight_dicts,
+                        )
 
-        def closure() -> paddle.Tensor:
-            """Forward-backward closure function for LBFGS optimizer.
+                        # accumulate all losses
+                        total_loss = solver.loss_aggregator(
+                            losses_all, solver.global_step
+                        )
+                        loss_dict.update(
+                            {"loss": total_loss.detach(), **losses_constraint}
+                        )
 
-            Returns:
-                paddle.Tensor: Computed loss scalar.
-            """
-            with solver.no_sync_context_manager(solver.world_size > 1, solver.model):
-                with solver.autocast_context_manager(solver.use_amp, solver.amp_level):
-                    # forward for every constraint, including model and equation expression
-                    losses_all, losses_constraint = solver.forward_helper.train_forward(
-                        tuple(
-                            _constraint.output_expr
-                            for _constraint in solver.constraint.values()
-                        ),
-                        input_dicts,
-                        solver.model,
-                        solver.constraint,
-                        label_dicts,
-                        weight_dicts,
-                    )
+                    # backward
+                    solver.optimizer.clear_grad()
+                    total_loss.backward()
 
-                    # accumulate all losses
-                    total_loss = solver.loss_aggregator(losses_all, solver.global_step)
-                    loss_dict.update(losses_constraint)
-                    loss_dict["loss"] = float(total_loss)
+                if solver.world_size > 1:
+                    # fuse + allreduce manually before optimization if use DDP model
+                    # details in https://github.com/PaddlePaddle/Paddle/issues/48898#issuecomment-1343838622
+                    hpu.fused_allreduce_gradients(list(solver.model.parameters()), None)
 
-                # backward
-                solver.optimizer.clear_grad()
-                total_loss.backward()
+                return total_loss
 
-            if solver.world_size > 1:
-                # fuse + allreduce manually before optimization if use DDP model
-                # details in https://github.com/PaddlePaddle/Paddle/issues/48898#issuecomment-1343838622
-                hpu.fused_allreduce_gradients(list(solver.model.parameters()), None)
+            # update parameters
+            solver.optimizer.step(closure)
 
-            return total_loss
+            # update learning rate by step
+            if solver.lr_scheduler is not None and not solver.lr_scheduler.by_epoch:
+                solver.lr_scheduler.step()
 
-        # update parameters
-        solver.optimizer.step(closure)
+            printer.update_train_loss(solver, loss_dict, total_batch_size)
 
-        # update learning rate by step
-        if solver.lr_scheduler is not None and not solver.lr_scheduler.by_epoch:
-            solver.lr_scheduler.step()
-
-        if solver.benchmark_flag:
-            paddle.device.synchronize()
-        batch_cost += time.perf_counter() - batch_tic
-
-        # update and log training information
+        # log training information (excluded from batch_cost)
         solver.global_step += 1
-        solver.train_time_info["reader_cost"].update(reader_cost)
-        solver.train_time_info["batch_cost"].update(batch_cost)
-        printer.update_train_loss(solver, loss_dict, total_batch_size)
         if (
             solver.global_step % log_freq == 0
             or solver.global_step == 1
@@ -336,5 +333,4 @@ def train_LBFGS_epoch_func(solver: "solver.Solver", epoch_id: int, log_freq: int
         ):
             printer.log_train_info(solver, total_batch_size, epoch_id, iter_id)
 
-        batch_tic = time.perf_counter()
         solver._invoke_callbacks_on_iter_end()
