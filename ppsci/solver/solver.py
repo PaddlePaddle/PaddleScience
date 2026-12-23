@@ -236,6 +236,10 @@ class Solver:
         self.train_time_info = {
             "batch_cost": misc.AverageMeter("batch_cost", ".5f", postfix="s"),
             "reader_cost": misc.AverageMeter("reader_cost", ".5f", postfix="s"),
+            # Cumulative meters for eta, see printer.log_train_info: they are
+            # neither reset per log window nor printed with the step costs.
+            "post_cost": misc.AverageMeter("post_cost", ".5f", postfix="s"),
+            "eval_cost": misc.AverageMeter("eval_cost", ".5f", postfix="s"),
         }
         self.train_loss_info: Dict[str, misc.AverageMeter] = {}
 
@@ -655,115 +659,121 @@ class Solver:
         for epoch_id in range(start_epoch, self.epochs + 1):
             self._invoke_callbacks_on_epoch_begin()  # [optional]
             self.train_epoch_func(self, epoch_id, self.log_freq)
-            self._invoke_callbacks_on_epoch_end()  # [optional]
+            with misc.Timer(auto_print=False, sync=False) as t_post:
+                self._invoke_callbacks_on_epoch_end()  # [optional]
 
-            self.train_output_info.clear()
+                self.train_output_info.clear()
 
-            # update average model if exist
-            if self.ema_model and epoch_id % self.avg_freq == 0:
-                self.ema_model.update()
+                # update average model if exist
+                if self.ema_model and epoch_id % self.avg_freq == 0:
+                    self.ema_model.update()
 
-            # evaluate during training
-            if (
-                self.eval_during_train
-                and epoch_id % self.eval_freq == 0
-                and epoch_id >= self.start_eval_epoch
-            ):
-                self.cur_metric, metric_dict_group = self.eval(epoch_id)
-                if self.cur_metric < self.best_metric["metric"]:
-                    self.best_metric["metric"] = self.cur_metric
-                    self.best_metric["epoch"] = epoch_id
+                # evaluate during training
+                if (
+                    self.eval_during_train
+                    and epoch_id % self.eval_freq == 0
+                    and epoch_id >= self.start_eval_epoch
+                ):
+                    with misc.Timer(auto_print=False, sync=False) as t_eval:
+                        self.cur_metric, metric_dict_group = self.eval(epoch_id)
+                        if self.cur_metric < self.best_metric["metric"]:
+                            self.best_metric["metric"] = self.cur_metric
+                            self.best_metric["epoch"] = epoch_id
+                            save_load.save_checkpoint(
+                                self.model,
+                                self.optimizer,
+                                self.best_metric,
+                                self.scaler,
+                                self.output_dir,
+                                "best_model",
+                                self.equation,
+                                aggregator=self.loss_aggregator,
+                            )
+                        logger.info(
+                            f"[Eval][Epoch {epoch_id}]"
+                            f"[best metric: {self.best_metric['metric']}]"
+                        )
+                        for metric_name, metric_dict in metric_dict_group.items():
+                            logger.scalar(
+                                {f"eval/{metric_name}/{k}": v for k, v in metric_dict.items()},
+                                epoch_id,
+                                self.vdl_writer,
+                                self.wandb_writer,
+                                self.tbd_writer,
+                            )
+
+                        # visualize after evaluation
+                        if self.visualizer is not None:
+                            self.visualize(epoch_id)
+
+                        # evaluation for moving average evaluation(almost same procedure)
+                        if self.ema_model and epoch_id % self.avg_freq == 0:
+                            self.ema_model.apply_shadow()
+                            logger.info("Evaluating metric of averaging model...")
+                            cur_metric_ema, metric_dict_group_ema = self.eval(epoch_id)
+                            self.ema_model.restore()
+
+                            if cur_metric_ema < self.best_metric["metric"]:
+                                self.best_metric["metric"] = cur_metric_ema
+                                self.best_metric["epoch"] = epoch_id
+                                save_load.save_checkpoint(
+                                    self.ema_model,
+                                    None,
+                                    metric=self.best_metric,
+                                    output_dir=self.output_dir,
+                                    prefix="best_model_ema",
+                                )
+                            logger.info(
+                                f"[Eval][Epoch {epoch_id}]"
+                                f"[best metric: {self.best_metric['metric']}]"
+                            )
+                            for metric_name, metric_dict in metric_dict_group_ema.items():
+                                logger.scalar(
+                                    {
+                                        f"eval_ema/{metric_name}/{k}": v
+                                        for k, v in metric_dict.items()
+                                    },
+                                    epoch_id,
+                                    self.vdl_writer,
+                                    self.wandb_writer,
+                                    self.tbd_writer,
+                                )
+
+                    self.train_time_info["eval_cost"].update(t_eval.interval)
+
+                # update learning rate by epoch
+                if self.lr_scheduler is not None and self.lr_scheduler.by_epoch:
+                    self.lr_scheduler.step()
+
+                # save epoch model every save_freq epochs
+                if self.save_freq > 0 and epoch_id % self.save_freq == 0:
                     save_load.save_checkpoint(
                         self.model,
                         self.optimizer,
-                        self.best_metric,
+                        {"metric": self.cur_metric, "epoch": epoch_id},
                         self.scaler,
                         self.output_dir,
-                        "best_model",
+                        f"epoch_{epoch_id}",
                         self.equation,
+                        ema_model=self.ema_model,
                         aggregator=self.loss_aggregator,
                     )
-                logger.info(
-                    f"[Eval][Epoch {epoch_id}]"
-                    f"[best metric: {self.best_metric['metric']}]"
-                )
-                for metric_name, metric_dict in metric_dict_group.items():
-                    logger.scalar(
-                        {f"eval/{metric_name}/{k}": v for k, v in metric_dict.items()},
-                        epoch_id,
-                        self.vdl_writer,
-                        self.wandb_writer,
-                        self.tbd_writer,
-                    )
 
-                # visualize after evaluation
-                if self.visualizer is not None:
-                    self.visualize(epoch_id)
-
-                # evaluation for moving average evaluation(almost same procedure)
-                if self.ema_model and epoch_id % self.avg_freq == 0:
-                    self.ema_model.apply_shadow()
-                    logger.info("Evaluating metric of averaging model...")
-                    cur_metric_ema, metric_dict_group_ema = self.eval(epoch_id)
-                    self.ema_model.restore()
-
-                    if cur_metric_ema < self.best_metric["metric"]:
-                        self.best_metric["metric"] = cur_metric_ema
-                        self.best_metric["epoch"] = epoch_id
-                        save_load.save_checkpoint(
-                            self.ema_model,
-                            None,
-                            metric=self.best_metric,
-                            output_dir=self.output_dir,
-                            prefix="best_model_ema",
-                        )
-                    logger.info(
-                        f"[Eval][Epoch {epoch_id}]"
-                        f"[best metric: {self.best_metric['metric']}]"
-                    )
-                    for metric_name, metric_dict in metric_dict_group_ema.items():
-                        logger.scalar(
-                            {
-                                f"eval_ema/{metric_name}/{k}": v
-                                for k, v in metric_dict.items()
-                            },
-                            epoch_id,
-                            self.vdl_writer,
-                            self.wandb_writer,
-                            self.tbd_writer,
-                        )
-
-            # update learning rate by epoch
-            if self.lr_scheduler is not None and self.lr_scheduler.by_epoch:
-                self.lr_scheduler.step()
-
-            # save epoch model every save_freq epochs
-            if self.save_freq > 0 and epoch_id % self.save_freq == 0:
+                # save the latest model for convenient resume training
                 save_load.save_checkpoint(
                     self.model,
                     self.optimizer,
                     {"metric": self.cur_metric, "epoch": epoch_id},
                     self.scaler,
                     self.output_dir,
-                    f"epoch_{epoch_id}",
+                    "latest",
                     self.equation,
+                    print_log=(epoch_id == start_epoch),
                     ema_model=self.ema_model,
                     aggregator=self.loss_aggregator,
                 )
 
-            # save the latest model for convenient resume training
-            save_load.save_checkpoint(
-                self.model,
-                self.optimizer,
-                {"metric": self.cur_metric, "epoch": epoch_id},
-                self.scaler,
-                self.output_dir,
-                "latest",
-                self.equation,
-                print_log=(epoch_id == start_epoch),
-                ema_model=self.ema_model,
-                aggregator=self.loss_aggregator,
-            )
+            self.train_time_info["post_cost"].update(t_post.interval)
 
     def finetune(self, pretrained_model_path: str) -> None:
         """Finetune model based on given pretrained model path.

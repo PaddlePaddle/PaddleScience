@@ -56,6 +56,11 @@ def update_eval_loss(
         solver.eval_output_info[key].update(float(loss_dict[key]), batch_size)
 
 
+# Cumulative meters used by the eta estimate: unlike the per-step meters they
+# are never reset per log window, and are not printed with the step costs.
+_ETA_KEYS = frozenset({"post_cost", "eval_cost"})
+
+
 def log_train_info(
     solver: "solver.Solver", batch_size: int, epoch_id: int, iter_id: int
 ):
@@ -69,16 +74,36 @@ def log_train_info(
     )
 
     time_msg = ", ".join(
-        [solver.train_time_info[key].mean for key in solver.train_time_info]
+        [
+            solver.train_time_info[key].mean
+            for key in solver.train_time_info
+            if key not in _ETA_KEYS
+        ]
     )
 
     ips_msg = f"ips: {batch_size / solver.train_time_info['batch_cost'].avg:.2f}"
     if solver.benchmark_flag:
         ips_msg += " samples/s"
 
-    eta_sec = (
+    remaining_iters = (
         (solver.epochs - epoch_id + 1) * solver.iters_per_epoch - iter_id
-    ) * solver.train_time_info["batch_cost"].avg
+    )
+    eta_sec = remaining_iters * solver.train_time_info["batch_cost"].avg
+
+    # `batch_cost` only measures the training step: evaluation, checkpoint
+    # saving and the rest of the per-epoch tail run after the training loop.
+    # Amortize that tail over the finished epochs. The evaluation term uses the
+    # most recent round once at least two have run, because the first round of
+    # a compiled run also pays for compiling the eval graph.
+    time_info = solver.train_time_info
+    if time_info["post_cost"].count > 0:
+        per_epoch = (
+            time_info["post_cost"].sum - time_info["eval_cost"].sum
+        ) / time_info["post_cost"].count
+        if time_info["eval_cost"].count >= 2:
+            per_epoch += time_info["eval_cost"].val / solver.eval_freq
+        eta_sec += remaining_iters * per_epoch / solver.iters_per_epoch
+
     eta_msg = f"eta: {str(datetime.timedelta(seconds=int(eta_sec)))}"
 
     epoch_width = len(str(solver.epochs))
@@ -106,9 +131,11 @@ def log_train_info(
         log_str += f", {uss_msg}, {pss_msg}"
     logger.info(log_str)
 
-    # reset time information after printing
+    # reset per-step time information after printing; the cumulative eta meters
+    # keep accumulating over the whole run
     for key in solver.train_time_info:
-        solver.train_time_info[key].reset()
+        if key not in _ETA_KEYS:
+            solver.train_time_info[key].reset()
 
     logger.scalar(
         {

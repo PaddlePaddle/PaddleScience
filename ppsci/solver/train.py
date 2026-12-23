@@ -17,7 +17,6 @@ from __future__ import annotations
 import contextlib
 import gc
 import sys
-import time
 from typing import TYPE_CHECKING
 from typing import Dict
 from typing import Optional
@@ -52,11 +51,9 @@ class _StepTimer:
     @contextlib.contextmanager
     def step(self):
         self._accum = {"reader_cost": 0.0}
-        t0 = time.perf_counter()
-        yield
-        if self._sync:
-            paddle.device.synchronize()
-        self._meters["batch_cost"].update(time.perf_counter() - t0)
+        with misc.Timer(auto_print=False, sync=self._sync) as timer:
+            yield
+        self._meters["batch_cost"].update(timer.interval)
         for name, cost in self._accum.items():
             self._meters[name].update(cost)
 
@@ -69,14 +66,12 @@ class _StepTimer:
     def _range(self, nvtx_name: str, meter: Optional[str]):
         if self._nvtx:
             core.nvprof_nvtx_push(nvtx_name)
-        t0 = time.perf_counter() if meter is not None else 0.0
         try:
-            yield
+            with misc.Timer(auto_print=False, sync=False) as timer:
+                yield
         finally:
             if meter is not None:
-                self._accum[meter] = self._accum.get(meter, 0.0) + (
-                    time.perf_counter() - t0
-                )
+                self._accum[meter] = self._accum.get(meter, 0.0) + timer.interval
             if self._nvtx:
                 core.nvprof_nvtx_pop()
 

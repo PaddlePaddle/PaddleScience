@@ -299,6 +299,10 @@ class Timer(ContextDecorator):
             Defaults to "Timer".
         auto_print (bool, optional): Whether print time cost when exit context.
             Defaults to True.
+        sync (bool, optional): Whether call ``paddle.device.synchronize`` before and
+            after the timed block, so asynchronous GPU work is fully accounted for.
+            Disable it when the block is timed at a fine granularity, since the
+            synchronization itself costs wall time. Defaults to True.
 
     Examples:
         >>> import paddle
@@ -325,18 +329,21 @@ class Timer(ContextDecorator):
 
     interval: float  # Time cost for code within Timer context
 
-    def __init__(self, name: str = "Timer", auto_print: bool = True):
+    def __init__(self, name: str = "Timer", auto_print: bool = True, sync: bool = True):
         super().__init__()
         self.name = name
         self.auto_print = auto_print
+        self.sync = sync
 
     def __enter__(self):
-        paddle.device.synchronize()
+        if self.sync:
+            paddle.device.synchronize()
         self.start_time = time.perf_counter()
         return self
 
     def __exit__(self, type, value, traceback):
-        paddle.device.synchronize()
+        if self.sync:
+            paddle.device.synchronize()
         self.end_time = time.perf_counter()
         self.interval = self.end_time - self.start_time
         if self.auto_print:
@@ -350,12 +357,14 @@ class Timer(ContextDecorator):
         Args:
             name (str, optional): Name of code block to be clocked. Defaults to "Timer".
         """
-        paddle.device.synchronize()
+        if self.sync:
+            paddle.device.synchronize()
         self.start_time = time.perf_counter()
 
     def end(self):
         """End current timer context and print time cost."""
-        paddle.device.synchronize()
+        if self.sync:
+            paddle.device.synchronize()
         self.end_time = time.perf_counter()
         self.interval = self.end_time - self.start_time
         if self.auto_print:
