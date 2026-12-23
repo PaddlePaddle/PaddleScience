@@ -103,7 +103,8 @@ class L1Loss(base.Loss):
             if "area" in output_dict:
                 loss *= output_dict["area"]
 
-            loss = loss.sum(axis=1)
+            if loss.ndim >= 2:
+                loss = loss.sum(axis=1)
 
             if self.reduction == "sum":
                 loss = loss.sum()
@@ -198,11 +199,18 @@ class PeriodicL1Loss(base.Loss):
                 output_dict[key][:n_output], output_dict[key][n_output:], "none"
             )
             if weight_dict and key in weight_dict:
-                loss *= weight_dict[key]
+                w = weight_dict[key]
+                if getattr(w, "ndim", 0) > 0 and len(w) == 2 * n_output:
+                    w = w[:n_output]
+                loss *= w
             if "area" in output_dict:
-                loss *= output_dict["area"]
+                area = output_dict["area"]
+                if getattr(area, "ndim", 0) > 0 and len(area) == 2 * n_output:
+                    area = area[:n_output]
+                loss *= area
 
-            loss = loss.sum(axis=1)
+            if loss.ndim >= 2:
+                loss = loss.sum(axis=1)
 
             if self.reduction == "sum":
                 loss = loss.sum()

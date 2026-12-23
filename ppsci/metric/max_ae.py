@@ -69,7 +69,10 @@ class MaxAE(base.Metric):
 
             if self.keep_batch:
                 # Take the maximum AE within each batch
-                maxae_dict[key] = paddle.amax(ae, axis=tuple(range(1, ae.ndim)))
+                if ae.ndim <= 1:
+                    maxae_dict[key] = ae
+                else:
+                    maxae_dict[key] = paddle.amax(ae, axis=tuple(range(1, ae.ndim)))
             else:
                 # Take the global maximum AE across all elements
                 maxae_dict[key] = paddle.amax(ae)

@@ -14,13 +14,15 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
 from typing import Dict
 from typing import Optional
 from typing import Union
 
-import paddle
-
 from ppsci.loss import base
+
+if TYPE_CHECKING:
+    import paddle
 
 
 class ChamferLoss(base.Loss):
@@ -67,14 +69,14 @@ class ChamferLoss(base.Loss):
         for key in label_dict:
             s1 = output_dict[key]
             s2 = label_dict[key]
-            N1, N2 = s1.shape[1], s2.shape[1]
+            if s1.ndim != 3 or s2.ndim != 3:
+                raise ValueError(
+                    f"ChamferLoss expects 3D tensors [B, N, D] for key '{key}', "
+                    f"but got shapes {list(s1.shape)} and {list(s2.shape)}."
+                )
 
-            # [B, N1, N2, 3]
-            s1_expand = paddle.expand(s1.reshape([-1, N1, 1, 3]), shape=[-1, N1, N2, 3])
-            # [B, N1, N2, 3]
-            s2_expand = paddle.expand(s2.reshape([-1, 1, N2, 3]), shape=[-1, N1, N2, 3])
-
-            dis = ((s1_expand - s2_expand) ** 2).sum(axis=3)  # [B, N1, N2]
+            # [B, N1, 1, D] - [B, 1, N2, D] -> [B, N1, N2, D] -> [B, N1, N2]
+            dis = ((s1.unsqueeze(2) - s2.unsqueeze(1)) ** 2).sum(axis=-1)
             loss_s12 = dis.min(axis=2)  # [B, N1]
             loss_s21 = dis.min(axis=1)  # [B, N2]
             loss = loss_s12.mean() + loss_s21.mean()

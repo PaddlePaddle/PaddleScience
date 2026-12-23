@@ -12,6 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import numpy as np
+import paddle
 import pytest
 
 import ppsci
@@ -68,45 +70,95 @@ def test_NTK(model):
 
 
 def test_restore_aggregator(tmp_path):
-    model = arch.MLP(["x", "y"], ["u"], 2, 16)
-    optimizer = ppsci.optimizer.Adam(1e-3)(model)
+    paddle.seed(42)
     equation = ppsci.equation.Laplace(2)
     geom = ppsci.geometry.Rectangle([0, 0], [1, 1])
-    bc = ppsci.constraint.BoundaryConstraint(
-        equation.equations,
-        {"laplace": 0.0},
-        geom,
-        {
-            "dataset": "IterableNamedArrayDataset",
-            "iters_per_epoch": 1,
-            "batch_size": 16,
-        },
-        loss=ppsci.loss.MSELoss(),
-        name="bound",
-    )
+
+    def _build_constraints():
+        interior = ppsci.constraint.InteriorConstraint(
+            equation.equations,
+            {"laplace": 0.0},
+            geom,
+            {
+                "dataset": "IterableNamedArrayDataset",
+                "iters_per_epoch": 2,
+                "batch_size": 16,
+            },
+            loss=ppsci.loss.MSELoss(),
+            name="interior",
+        )
+        bound = ppsci.constraint.BoundaryConstraint(
+            {"u": lambda out: out["u"]},
+            {"u": 1.0},
+            geom,
+            {
+                "dataset": "IterableNamedArrayDataset",
+                "iters_per_epoch": 2,
+                "batch_size": 16,
+            },
+            loss=ppsci.loss.MSELoss(),
+            name="bound",
+        )
+        return {"interior": interior, "bound": bound}
+
+    model = arch.MLP(["x", "y"], ["u"], 2, 16)
+    optimizer = ppsci.optimizer.Adam(1e-3)(model)
+    aggregator = mtl.GradNorm(model, num_losses=2, update_freq=1)
+    assert aggregator.should_persist is True
+    init_state = {k: v.numpy().copy() for k, v in aggregator.state_dict().items()}
+
     solver = ppsci.solver.Solver(
         model,
-        {"bound": bc},
+        _build_constraints(),
         output_dir=str(tmp_path),
         optimizer=optimizer,
-        iters_per_epoch=1,
+        iters_per_epoch=2,
         epochs=1,
         log_freq=1,
-        device="cpu",
+        loss_aggregator=aggregator,
     )
     solver.train()
 
-    # Resume from the checkpoint written above; this only needs to load, not train.
+    ckpt_prefix = tmp_path / "checkpoints" / "latest"
+    assert (tmp_path / "checkpoints" / "latest.pdagg").is_file()
+    trained_state = {k: v.numpy().copy() for k, v in aggregator.state_dict().items()}
+    assert len(trained_state) > 0
+    for key in trained_state:
+        assert not np.allclose(
+            trained_state[key], init_state[key], rtol=0.0, atol=0.0
+        ), f"Aggregator buffer '{key}' did not update during training"
+
+    # Resume into a fresh model and fresh aggregator instance.
+    resumed_model = arch.MLP(["x", "y"], ["u"], 2, 16)
+    resumed_optimizer = ppsci.optimizer.Adam(1e-3)(resumed_model)
+    resumed_aggregator = mtl.GradNorm(resumed_model, num_losses=2, update_freq=1)
+    for key in trained_state:
+        np.testing.assert_allclose(
+            resumed_aggregator.state_dict()[key].numpy(),
+            init_state[key],
+            rtol=0.0,
+            atol=0.0,
+        )
+
     ppsci.solver.Solver(
-        model,
-        {"bound": bc},
+        resumed_model,
+        _build_constraints(),
         output_dir=str(tmp_path),
-        optimizer=optimizer,
-        iters_per_epoch=1,
+        optimizer=resumed_optimizer,
+        iters_per_epoch=2,
         epochs=1,
-        device="cpu",
-        checkpoint_path=str(tmp_path / "checkpoints" / "latest"),
+        loss_aggregator=resumed_aggregator,
+        checkpoint_path=str(ckpt_prefix),
     )
+
+    assert resumed_aggregator.state_dict().keys() == trained_state.keys()
+    for key, expected in trained_state.items():
+        np.testing.assert_allclose(
+            resumed_aggregator.state_dict()[key].numpy(),
+            expected,
+            rtol=0.0,
+            atol=0.0,
+        )
 
 
 if __name__ == "__main__":

@@ -42,7 +42,7 @@ class LatitudeWeightedACC(base.Metric):
 
     Args:
         num_lat (int): Number of latitude.
-        mean (Optional[Union[np.array, Tuple[float, ...]]]): Mean of training data. Defaults to None.
+        mean (Optional[Union[np.ndarray, Tuple[float, ...]]]): Mean of training data. Defaults to None.
         keep_batch (bool, optional): Whether keep batch axis. Defaults to False.
         variable_dict (Optional[Dict[str, int]]): Variable dictionary, the key is the name of a variable and
             the value is its index. Defaults to None.
@@ -59,7 +59,7 @@ class LatitudeWeightedACC(base.Metric):
     def __init__(
         self,
         num_lat: int,
-        mean: Optional[Union[np.array, Tuple[float, ...]]],
+        mean: Optional[Union[np.ndarray, Tuple[float, ...]]] = None,
         keep_batch: bool = False,
         variable_dict: Optional[Dict[str, int]] = None,
         unlog: bool = False,
@@ -105,23 +105,22 @@ class LatitudeWeightedACC(base.Metric):
                 output = output - self.mean
                 label = label - self.mean
 
-            rmse = paddle.sum(
-                self.weight * output * label, axis=(-1, -2)
-            ) / paddle.sqrt(
+            denom = paddle.sqrt(
                 paddle.sum(self.weight * output**2, axis=(-1, -2))
                 * paddle.sum(self.weight * label**2, axis=(-1, -2))
-            )
+            ).clip(min=float(paddle.finfo(output.dtype).eps))
+            acc = paddle.sum(self.weight * output * label, axis=(-1, -2)) / denom
 
             if self.variable_dict is not None:
                 for variable_name, idx in self.variable_dict.items():
                     if self.keep_batch:
-                        metric_dict[f"{key}.{variable_name}"] = rmse[:, idx]
+                        metric_dict[f"{key}.{variable_name}"] = acc[:, idx]
                     else:
-                        metric_dict[f"{key}.{variable_name}"] = rmse[:, idx].mean()
+                        metric_dict[f"{key}.{variable_name}"] = acc[:, idx].mean()
             else:
                 if self.keep_batch:
-                    metric_dict[key] = rmse.mean(axis=1)
+                    metric_dict[key] = acc.mean(axis=1)
                 else:
-                    metric_dict[key] = rmse.mean()
+                    metric_dict[key] = acc.mean()
 
         return metric_dict

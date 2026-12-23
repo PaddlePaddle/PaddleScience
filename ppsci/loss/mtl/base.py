@@ -67,7 +67,6 @@ class LossAggregator(nn.Layer):
         agg_state = super().state_dict()
         if self.model is None:
             return agg_state
-        model_state = self.model.state_dict()
         # remove model parameters from state dict for already in pdparams
-        agg_state = {k: v for k, v in agg_state.items() if k not in model_state}
+        agg_state = {k: v for k, v in agg_state.items() if not k.startswith("model.")}
         return agg_state

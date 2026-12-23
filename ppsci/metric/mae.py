@@ -66,7 +66,10 @@ class MAE(base.Metric):
         for key in label_dict:
             mae = F.l1_loss(output_dict[key], label_dict[key], "none")
             if self.keep_batch:
-                metric_dict[key] = mae.mean(axis=tuple(range(1, mae.ndim)))
+                if mae.ndim <= 1:
+                    metric_dict[key] = mae
+                else:
+                    metric_dict[key] = mae.mean(axis=tuple(range(1, mae.ndim)))
             else:
                 metric_dict[key] = mae.mean()
 

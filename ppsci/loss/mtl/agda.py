@@ -86,33 +86,39 @@ class AGDA(base.LossAggregator):
             return float(sum(self.losses.values()))
 
     def backward(self, retain_graph: bool = False) -> None:
-        grads_list = self._compute_grads()
+        grads_list = self._compute_grads(retain_graph=retain_graph)
         with paddle.no_grad():
             refined_grads = self._refine_grads(grads_list)
             self._set_grads(refined_grads)
+        if not retain_graph:
+            self.losses = {k: v.detach() for k, v in self.losses.items()}
 
-    def _compute_grads(self) -> List[paddle.Tensor]:
+    def _compute_grads(self, retain_graph: bool = False) -> List[paddle.Tensor]:
         # compute all gradients derived by each loss
         #
         # NOTE: use `paddle.grad(..., allow_unused=True)` instead of repeated
         # `loss.backward()`, so the per-parameter gradients are only computed and
         # never accumulate into `.grad`, leaving the optimizer state untouched.
-        # Parameters without a gradient are skipped entirely, and `_refine_grads`
-        # unpacks against the same filtered list so both sides stay aligned.
+        # Every trainable parameter must receive a gradient from every loss so
+        # `_refine_grads` unpacks against `params` cleanly; otherwise raise.
         params = [p for p in self.model.parameters() if not p.stop_gradient]
         grads_list = []  # num_params x num_losses
-        for key in self.losses:
+        num_losses = len(self.losses)
+        for idx, key in enumerate(self.losses):
             grads = paddle.grad(
                 self.losses[key],
                 params,
                 create_graph=False,
-                # every loss is differentiated from the same forward graph
-                retain_graph=True,
+                # retain the shared forward graph until the final loss is differentiated
+                retain_graph=True if idx < num_losses - 1 else retain_graph,
                 allow_unused=True,
             )
-            grads_list.append(
-                paddle.concat([g.reshape([-1]) for g in grads if g is not None])
-            )
+            if any(g is None for g in grads):
+                raise NotImplementedError(
+                    "AGDA does not currently support models with parameters "
+                    f"that receive None gradient (for loss '{key}')."
+                )
+            grads_list.append(paddle.concat([g.reshape([-1]) for g in grads]))
 
         return grads_list
 
@@ -130,7 +136,11 @@ class AGDA(base.LossAggregator):
         # The iterations are divided into stages of M iterations, and the first
         # iteration of a stage serves as the reference value for the whole stage,
         # so it is kept on the instance and only refreshed when a new stage begins.
-        if self.step % self.M == 0:
+        if (
+            self.step % self.M == 0
+            or self.Lf_smooth_kM == 0.0
+            or self.Lu_smooth_kM == 0.0
+        ):
             self.Lf_smooth_kM = self.Lf_smooth
             self.Lu_smooth_kM = self.Lu_smooth
         Lf_tilde = self.Lf_smooth / self.Lf_smooth_kM
@@ -161,8 +171,7 @@ class AGDA(base.LossAggregator):
             gu_bar = gu_bar - (dot_product / (gf_bar * gf_bar).sum()) * gf_bar
         grads_list = [gf_bar, gu_bar]
 
-        # Only parameters that carry a gradient are represented in `grads_list`,
-        # so unpack against the same filtered list used by `_compute_grads`.
+        # Unpack flattened projected gradients back to their original shapes.
         params = [p for p in self.model.parameters() if not p.stop_gradient]
         proj_grads: List[paddle.Tensor] = []
         for j in range(len(self.losses)):

@@ -86,7 +86,7 @@ class LatitudeWeightedRMSE(base.Metric):
 
     Args:
         num_lat (int): Number of latitude.
-        std (Optional[Union[np.array, Tuple[float, ...]]]): Standard Deviation of training dataset. Defaults to None.
+        std (Optional[Union[np.ndarray, Tuple[float, ...]]]): Standard Deviation of training dataset. Defaults to None.
         keep_batch (bool, optional): Whether keep batch axis. Defaults to False.
         variable_dict (Optional[Dict[str, int]]): Variable dictionary, the key is the name of a variable and
             the value is its index. Defaults to None.
@@ -103,9 +103,9 @@ class LatitudeWeightedRMSE(base.Metric):
     def __init__(
         self,
         num_lat: int,
-        std: Optional[Union[np.array, Tuple[float, ...]]] = None,
+        std: Optional[Union[np.ndarray, Tuple[float, ...]]] = None,
         keep_batch: bool = False,
-        variable_dict: Dict[str, int] = None,
+        variable_dict: Optional[Dict[str, int]] = None,
         unlog: bool = False,
         scale: float = 1e-5,
     ):

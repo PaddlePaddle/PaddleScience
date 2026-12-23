@@ -73,6 +73,14 @@ class BCELoss(base.Loss):
             # element-wise BCE with logits, no reduction
             loss = F.binary_cross_entropy_with_logits(logits, targets, reduction="none")
 
+            # optional area weighting
+            if "area" in output_dict:
+                loss = loss * output_dict["area"]
+
+            # optional extra key-wise weight_dict
+            if weight_dict and key in weight_dict:
+                loss = loss * weight_dict[key]
+
             # aggregate over feature dimension (axis=1) to get per-sample loss
             # (keep the same aggregation pattern as your L2Loss, but without sqrt)
             if loss.ndim >= 2:
@@ -85,6 +93,11 @@ class BCELoss(base.Loss):
                 loss = loss.mean()
 
             # final global/per-key weighting like in L2Loss
+            if isinstance(self.weight, (float, int)):
+                loss = loss * float(self.weight)
+            elif isinstance(self.weight, dict) and key in self.weight:
+                loss = loss * self.weight[key]
+
             losses[key] = loss
         return losses
 
@@ -154,16 +167,16 @@ class FocalLoss(base.Loss):
             # base BCE with logits (element-wise, no reduction)
             bce = F.binary_cross_entropy_with_logits(logits, targets, reduction="none")
 
-            # probabilities with sigmoid
-            p = paddle.nn.functional.sigmoid(logits)
-            # pt = p for y=1; (1-p) for y=0
-            pt = p * targets + (1.0 - p) * (1.0 - targets)
+            # compute (1 - p_t) directly in logit space to avoid 1 - sigmoid(z) cancellation
+            one_minus_pt = F.sigmoid(-logits * (2.0 * targets - 1.0)).clip(
+                min=float(paddle.finfo(logits.dtype).tiny)
+            )
 
             # alpha_t = alpha for y=1; (1-alpha) for y=0
             alpha_t = self.alpha * targets + (1.0 - self.alpha) * (1.0 - targets)
 
             # focal modulation
-            focal_factor = paddle.pow(1.0 - pt, self.gamma)
+            focal_factor = paddle.pow(one_minus_pt, self.gamma)
 
             loss = alpha_t * focal_factor * bce
 
