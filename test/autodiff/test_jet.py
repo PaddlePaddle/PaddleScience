@@ -130,6 +130,27 @@ def test_piratenet_jet(fourier):
     _check(model, _inputs("tx"), {"t": 1, "x": 2})
 
 
+@pytest.mark.parametrize("skip_connection", [False, True])
+@pytest.mark.parametrize("fourier", [None, {"dim": 16, "scale": 1.0}])
+def test_modified_mlp_jet(skip_connection, fourier):
+    model = arch.ModifiedMLP(
+        ("t", "x"),
+        ("u", "v"),
+        num_layers=3,
+        hidden_size=16,
+        skip_connection=skip_connection,
+        periods={"x": [2.0, False]},
+        fourier=fourier,
+        random_weight={"mean": 1.0, "std": 0.1},
+    )
+    _check(model, _inputs("tx"), {"t": 1, "x": 2})
+
+
+def test_modified_mlp_jet_weight_norm():
+    model = arch.ModifiedMLP(("x", "y"), ("u",), 2, 16, weight_norm=True)
+    _check(model, _inputs("xy"), {"x": 2, "y": 1})
+
+
 def test_jet_unsupported_activation():
     model = arch.MLP(("x",), ("u",), 2, 8, activation="gelu")
     with pytest.raises(NotImplementedError):
@@ -142,7 +163,11 @@ def test_jet_unsupported_activation():
         arch.MLP(("x",), ("u",), 2, 8, activation="gelu"),
         arch.MLP(("x",), ("u",), 2, 8, input_dim=2),
         arch.MLP(("x",), ("u",), 2, 8, output_dim=2),
+        arch.ModifiedMLP(("x",), ("u",), 2, 8, activation="gelu"),
+        arch.ModifiedMLP(("x",), ("u",), 2, 8, input_dim=2),
+        arch.ModifiedMLP(("x",), ("u",), 2, 8, output_dim=2),
         arch.PirateNet(("x",), ("u",), 1, 8, output_dim=2),
+        arch.SPINN(("t", "x"), ("u",), r=8, num_layers=2, hidden_size=8, activation="gelu"),
     ],
 )
 def test_jet_unsupported_model(model):
@@ -150,7 +175,14 @@ def test_jet_unsupported_model(model):
     supported, reason = model.jet_supported()
     assert not supported
     assert reason, "an unsupported model should say why"
+
+
+def test_jet_supported_models():
     assert arch.MLP(("x",), ("u",), 2, 8).jet_supported()[0]
+    assert arch.ModifiedMLP(("x",), ("u",), 2, 8).jet_supported()[0]
+    assert arch.SPINN(
+        ("t", "x"), ("u",), r=8, num_layers=2, hidden_size=8
+    ).jet_supported()[0]
 
 
 def test_jet_make_jets_sorted_directions():
@@ -285,6 +317,183 @@ def test_jet_self_product_matches_generic_product():
             np.testing.assert_allclose(
                 actual_grad.numpy(), expected_grad.numpy(), rtol=1e-4, atol=1e-5
             )
+
+
+def _spinn_ref_by_branch_grad(model, inputs, items):
+    """Reference separable derivatives via 1D paddle.grad and explicit outer product."""
+    d = len(model.input_keys)
+    max_orders = [max(item.count(k) for item in items) for k in model.input_keys]
+    branch_derivs = []
+    for j, k in enumerate(model.input_keys):
+        x_j = inputs[k]
+        derivs_j = [model.branch_nets[j]({k: x_j})["f"]]
+        for _ in range(max_orders[j]):
+            prev = derivs_j[-1]
+            derivs_j.append(
+                paddle.concat(
+                    [
+                        paddle.grad(prev[:, c : c + 1], x_j, create_graph=True)[0]
+                        for c in range(prev.shape[-1])
+                    ],
+                    axis=-1,
+                )
+            )
+        branch_derivs.append(derivs_j)
+
+    ref = {}
+    for item in ((), *items):
+        suffix = "".join(f"__{k}" for k in item)
+        orders = tuple(item.count(k) for k in model.input_keys)
+        for i, ok in enumerate(model.output_keys):
+            st, ed = i * model.r, (i + 1) * model.r
+            acc = branch_derivs[0][orders[0]][:, st:ed]
+            for j in range(1, d):
+                feat = branch_derivs[j][orders[j]][:, st:ed]
+                acc = acc.unsqueeze(-2) * feat.reshape([1] * j + [-1, model.r])
+            ref[ok + suffix] = acc.sum(-1, keepdim=True)
+    return ref
+
+
+def _assert_dict_close(actual, expected, rtol, atol):
+    assert set(actual) == set(expected)
+    for key, exp in expected.items():
+        assert list(actual[key].shape) == list(exp.shape)
+        np.testing.assert_allclose(
+            actual[key].numpy(), exp.numpy(), rtol=rtol, atol=atol
+        )
+
+
+def test_spinn_jet_4d_unequal_axes_and_mixed_derivatives():
+    prev_dtype = paddle.get_default_dtype()
+    paddle.set_default_dtype("float64")
+    try:
+        paddle.seed(7)
+        # num_layers=3 exercises skip_connection addition at i=2; periods on x and y
+        # exercises period_embedding on both differentiated (x) and order-0 (y) axes.
+        model = arch.SPINN(
+            ("t", "x", "y", "z"),
+            ("u", "v"),
+            r=6,
+            num_layers=3,
+            hidden_size=10,
+            skip_connection=True,
+            periods={"x": (2.0, False), "y": (2.0, False)},
+            fourier={"dim": 8, "scale": 1.0},
+            random_weight={"mean": 1.0, "std": 0.1},
+        )
+        sizes = {"t": 3, "x": 4, "y": 5, "z": 2}
+        inputs = {k: paddle.rand([n, 1]) * 2 - 1 for k, n in sizes.items()}
+        for v in inputs.values():
+            v.stop_gradient = False
+
+        # Cover 1st-order time, 2nd-order pure, and 3rd-order mixed derivatives.
+        items = [
+            ("t",),
+            ("t", "t"),
+            ("x", "x"),
+            ("y", "y"),
+            ("z", "z"),
+            ("y", "x", "x"),
+            ("t", "x", "y"),
+        ]
+        out = model.forward_jet(inputs, items)
+        ref = _spinn_ref_by_branch_grad(model, inputs, items)
+        # Relaxed from 0.0 to 1e-12 in float64 because forward-mode Taylor jet with
+        # matmul contraction uses a different op/reduction order than reverse paddle.grad.
+        _assert_dict_close(out, ref, rtol=1e-12, atol=1e-12)
+
+        # Verify parameter gradients flow identically through all mixed derivatives.
+        params = [p for p in model.parameters() if not p.stop_gradient]
+        g_out = paddle.grad(sum((out[k] ** 2).mean() for k in ref), params, allow_unused=True)
+        g_ref = paddle.grad(sum((ref[k] ** 2).mean() for k in ref), params, allow_unused=True)
+        for a, b in zip(g_out, g_ref):
+            assert (a is None) == (b is None)
+            if a is not None:
+                # Same forward-vs-reverse float64 op-order rounding as outputs above.
+                np.testing.assert_allclose(
+                    a.numpy(), b.numpy(), rtol=1e-12, atol=1e-12
+                )
+
+        # Dict input with untouched axes (order == 0 on y with periods, z) and Plan input.
+        out_dict = model.forward_jet(inputs, {"t": 1, "x": 2, "z": 0})
+        ref_dict = _spinn_ref_by_branch_grad(model, inputs, [("t",), ("x",), ("x", "x")])
+        _assert_dict_close(out_dict, ref_dict, rtol=1e-12, atol=1e-12)
+
+        plan = jet.make_plan({"t": 1, "x": 2})
+        out_plan = model.forward_jet(inputs, plan)
+        _assert_dict_close(out_plan, out_dict, rtol=0.0, atol=0.0)
+    finally:
+        paddle.set_default_dtype(prev_dtype)
+
+
+def test_spinn_jet_weight_norm_and_to_static():
+    paddle.seed(13)
+    spinn = arch.SPINN(
+        ("t", "x", "y"), ("u",), r=6, num_layers=2, hidden_size=8, weight_norm=True
+    )
+    inputs = {"t": paddle.rand([3, 1]), "x": paddle.rand([4, 1]), "y": paddle.rand([2, 1])}
+    derivs = (("t", "t"), ("x", "x"), ("y", "y"))
+    eager_spinn = spinn.forward_jet(inputs, derivs)
+
+    @paddle.jit.to_static(full_graph=True, backend=None)
+    def static_spinn(t, x, y):
+        return spinn.forward_jet({"t": t, "x": x, "y": y}, derivs)
+
+    _assert_dict_close(
+        static_spinn(inputs["t"], inputs["x"], inputs["y"]),
+        eager_spinn,
+        rtol=0.0,
+        atol=0.0,
+    )
+
+    mod_mlp = arch.ModifiedMLP(("t", "x"), ("u",), num_layers=2, hidden_size=8)
+    mlp_inputs = {"t": paddle.rand([4, 1]), "x": paddle.rand([4, 1])}
+    mlp_plan = jet.make_plan({"t": 1, "x": 2})
+    eager_mlp = mod_mlp.forward_jet(mlp_inputs, mlp_plan)
+
+    @paddle.jit.to_static(full_graph=True, backend=None)
+    def static_mlp(t, x):
+        return mod_mlp.forward_jet({"t": t, "x": x}, mlp_plan)
+
+    _assert_dict_close(
+        static_mlp(mlp_inputs["t"], mlp_inputs["x"]), eager_mlp, rtol=0.0, atol=0.0
+    )
+
+
+def test_spinn_jet_1d_and_errors():
+    prev_dtype = paddle.get_default_dtype()
+    paddle.set_default_dtype("float64")
+    try:
+        paddle.seed(11)
+        model_1d = arch.SPINN(("t",), ("u",), r=6, num_layers=2, hidden_size=8)
+        t = paddle.rand([5, 1])
+        t.stop_gradient = False
+        out = model_1d.forward_jet({"t": t}, [("t", "t")])
+        u = model_1d({"t": t})["u"]
+        ut = paddle.grad(u, t, create_graph=True)[0]
+        utt = paddle.grad(ut, t, create_graph=True)[0]
+        assert list(out["u__t__t"].shape) == [5, 1]
+        # Relaxed from 0.0 to 1e-12 in float64 due to forward-jet vs nested paddle.grad op order.
+        np.testing.assert_allclose(
+            out["u__t__t"].numpy(), utt.numpy(), rtol=1e-12, atol=1e-12
+        )
+
+        with pytest.raises(KeyError, match="Direction 'x' is not in inputs"):
+            model_1d.forward_jet({"t": t}, [("x",)])
+        with pytest.raises(ValueError, match="No derivative is given"):
+            model_1d.forward_jet({"t": t}, [])
+        with pytest.raises(ValueError, match="No derivative is given"):
+            model_1d.forward_jet({"t": t}, {"t": 0})
+        with pytest.raises(ValueError, match="must be non-negative"):
+            model_1d.forward_jet({"t": t}, {"t": -1})
+
+        model_1d.register_output_transform(lambda x, y: y)
+        supported, reason = model_1d.jet_supported()
+        assert not supported and "output transform" in reason
+        with pytest.raises(NotImplementedError):
+            model_1d.forward_jet({"t": t}, {"t": 1})
+    finally:
+        paddle.set_default_dtype(prev_dtype)
 
 
 if __name__ == "__main__":

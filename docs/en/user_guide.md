@@ -1024,8 +1024,8 @@ PaddleScience provides several training acceleration methods that can be enabled
 | Method | Switch | What it targets | Typical gain |
 | :--- | :--- | :--- | :--- |
 | Graph Compilation | `cinn=1` | Computation graph: static conversion + CINN compilation | Several times per step, with a one-off compilation cost |
-| jet Forward-Mode Differentiation | `jet=1` | Differentiation: Taylor-mode forward mode instead of nested reverse mode | 1.7-2.0x per step on high-order equations, lower memory |
-| CUDA Graph | `cuda_graph=1` | Dispatch overhead: capture and replay the whole training step | A further 3.5-7.7x per step, no accuracy loss |
+| jet Forward-Mode Differentiation | `jet=1` | Differentiation: Taylor-mode forward mode instead of nested reverse mode | 1.6-2.1x per step on high-order equations and SPINN, lower memory |
+| CUDA Graph | `cuda_graph=1` | Dispatch overhead: capture and replay the whole training step | A further 2.8-8.8x per step, no accuracy loss |
 | Data Parallelism⭐ | `fleetrun` | Multi-card parallelism: automatically split data across GPUs | Near-linear speedup on multiple GPUs |
 
 === "Data Parallelism⭐"
@@ -1156,7 +1156,7 @@ PaddleScience provides several training acceleration methods that can be enabled
 
     The speedup depends heavily on the model structure and its operators. Other cases may see a noticeably different improvement, so always measure it yourself.
 
-    For cases whose equations contain third- or higher-order derivatives, the "jet Forward-Mode Differentiation" tab can be added on top of compilation; the two are independent and can be enabled together.
+    For equations with third- or higher-order derivatives, or SPINN models, you can combine graph compilation with jet forward-mode differentiation. Both methods are independent and work together (see the "jet Forward-Mode Differentiation" tab).
 
     Use the following sequence when troubleshooting:
 
@@ -1181,7 +1181,7 @@ PaddleScience provides several training acceleration methods that can be enabled
 
     !!! warning "Experimental feature"
 
-        `jet` is experimental and disabled by default. Based on forward-mode jet differentiation, enable `jet` only when the highest forward derivative order in the equation is at least 3 (derivatives of model outputs with respect to input coordinates, excluding reverse-mode loss gradients with respect to parameters). When the highest order is below 3, runtime automatically falls back to reverse mode (equivalent to `jet=0`). Compare loss and evaluation metrics over a few hundred steps against reverse mode before running long training jobs.
+        `jet` is experimental and disabled by default. Standard models (`MLP`, `ModifiedMLP`, and `PirateNet`) activate `jet` only when the highest derivative order is at least 3. Below order 3, runtime falls back to reverse mode. This order counts derivatives of model outputs with respect to input coordinates, excluding parameter gradients. When `jet` is enabled, separable SPINN models activate `jet` from order 1. Before a long training job, compare loss and evaluation metrics against reverse mode over a short run.
 
     Higher-order derivatives in PINNs are computed by nested `paddle.grad` calls by default, each order running another backward pass on the graph of the previous one, so the graph grows with the order. PaddleScience experimentally supports Taylor-mode (jet) forward differentiation: every derivative of the model outputs w.r.t. the input coordinates, both pure ones (e.g. `u__x__x__x__x`) and mixed partials (e.g. `u__x__x__y__y`), is computed in a single forward pass, while gradients w.r.t. parameters still use reverse mode.
 
@@ -1200,8 +1200,9 @@ PaddleScience provides several training acceleration methods that can be enabled
     Scope of `jet`:
 
     - It only applies to equations written as sympy expressions; constraints written as Python functions (e.g. a `lambda` calling `jacobian` or `hessian` directly) keep using reverse mode.
-    - `MLP` and `PirateNet` currently support jet, with activations limited to tanh, sigmoid, silu, sin, cos, siren and identity. When a model does not support it, a message is printed and reverse mode is used automatically.
-    - It is only enabled when the highest derivative order of the equation is at least 3; first- and second-order derivatives are usually faster with reverse mode. Mixed partials need no extra handling: once enabled, `lambdify` picks a set of directions for the variables involved and combines the Taylor coefficients along each direction to obtain mixed partials such as $u_{xxyy}$.
+    - `MLP`, `ModifiedMLP`, `PirateNet`, and `SPINN` support `jet`. Supported activations are tanh, sigmoid, silu, sin, cos, siren, and identity. When a model does not support `jet`, PaddleScience prints a notice and falls back to reverse mode.
+    - Standard models activate `jet` only when the highest derivative order is at least 3, because reverse mode is usually faster for orders 1 and 2. Separable SPINN activates `jet` from order 1 and avoids nested reverse graphs. It runs 1D forward `jet` independently along each coordinate axis.
+    - Mixed partials need no extra handling. `lambdify` selects differentiation directions and combines Taylor coefficients to compute mixed partials such as $u_{xxyy}$.
 
     The table below compares three modes on [Euler Beam](./examples/euler_beam.md) (fourth order), [Biharmonic2D](./examples/biharmonic2d.md) (2D fourth order), and [gPINN 1D Poisson](./examples/gpinn.md) (third order).
 
@@ -1307,23 +1308,37 @@ PaddleScience provides several training acceleration methods that can be enabled
 
     The final loss is identical in all four modes (0.01913), matching the value reported in the "jet Forward-Mode Differentiation" tab without `cuda_graph`; adding `cuda_graph` gives a further 1.39x per-step speedup.
 
-    The effect of adding `cuda_graph` is equally clear on the [SPINN](./examples/spinn.md) case (Helmholtz3D), same test environment. This case runs 50000 iterations over 50 epochs by default; the table below measures a stable stretch of training (3000 iterations for the two eager modes, 2000 for the two compiled modes):
+    With per-axis 1D `jet` support on [SPINN](./examples/spinn.md) (Helmholtz3D), you can combine all three acceleration methods. This benchmark uses the same test environment and the default 50 epochs (50000 iterations). Every row reports steady-state median per-step time and first-iteration time. The last two columns cover full 50-epoch runs (measured from the first log line to the last training log line, including compilation):
 
-    | Mode | Per-step time (median) | Speedup vs. eager | First iter time | Interval total time | Loss at interval end |
+    | Mode | Per-step time (median) | Speedup vs. eager | First iter time | Full 50-epoch total time | Final accuracy (`l2_err` / `rmse`) |
     | :--- | :--- | :--- | :--- | :--- | :--- |
-    | Eager (default) | 156.89 ms | 1.00x | 0.84 s | 496 s | 13.100730 |
-    | `cuda_graph=1` | 23.51 ms | **6.67x** | 0.82 s | 71 s | 13.100730 |
-    | `cinn=1 jet=1` | 23.03 ms | 6.81x | 127.26 s (incl. compilation) | 43 s | 7.937490 |
-    | `cinn=1 jet=1 cuda_graph=1` | 7.58 ms | **20.70x** | 126.79 s (incl. compilation) | 16 s | 7.937490 |
+    | Eager (default) | 160.16 ms | 1.00x | 0.81 s | — | — |
+    | `cuda_graph=1` | 19.65 ms | 8.15x | 0.50 s | — | — |
+    | `cinn=1 jet=1` | 13.98 ms | 11.46x | 90.62 s (incl. compilation) | — | — |
+    | `jet=1 cuda_graph=1` | 10.46 ms | 15.31x | 0.52 s | 8 min 48 s | 0.0301 / 0.0105 |
+    | `cinn=1 cuda_graph=1` | 6.28 ms | 25.50x | 135.41 s (incl. compilation) | 7 min 33 s (incl. compilation) | 0.0303 / 0.0105 |
+    | `cinn=1 jet=1 cuda_graph=1` | **4.95 ms** | **32.36x** | **90.16 s** (incl. compilation) | **6 min 23 s** (incl. compilation) | **0.0301 / 0.0105** |
 
-    In both modes the loss is identical with and without `cuda_graph` (13.100730 and 7.937490). Adding it gives 6.67x per step on eager mode and still 3.04x on top of `cinn + jet`.
+    Compared with `cinn=1 cuda_graph=1`, adding `jet=1` reduces compilation time by 33% (135.41 s to 90.16 s). Adding `jet=1` also reduces per-step time by 21% (6.28 ms to 4.95 ms). With all three methods combined, per-step training runs **32.36x** faster than eager execution. All three full-run modes achieve consistent final accuracy (`l2_err` 0.0301 to 0.0303, `rmse` 0.0105). Adding `cuda_graph=1` on top of `cinn=1 jet=1` gives a further 2.82x per-step speedup.
+
+    The time-dependent 4D case SPINN (Klein-Gordon 4D, `examples/spinn/klein_gordon4d.py`) also benefits. This benchmark uses the same test environment and the default 20 epochs (20000 iterations):
+
+    | Mode | Per-step time (median) | Speedup vs. eager | First iter time | Full 20-epoch total time | Final accuracy (`l2_err` / `rmse`) |
+    | :--- | :--- | :--- | :--- | :--- | :--- |
+    | Eager (default) | 213.64 ms | 1.00x | 0.63 s | — | — |
+    | `cuda_graph=1` | 24.19 ms | 8.83x | 0.91 s | 8 min 08 s | 3.2491e-03 / 2.4652e-03 |
+    | `cinn=1 jet=1` | 20.40 ms | 10.47x | 134.86 s (incl. compilation) | — | — |
+    | `cinn=1 jet=1 cuda_graph=1` | **6.46 ms** | **33.07x** | 140.44 s (incl. compilation) | **4 min 38 s** (incl. compilation) | **3.2004e-03 / 2.4283e-03** |
+
+    Without `jet`, the 4D double-backward graph fails under `cinn=1 cuda_graph=1` with `CUDA error(905)`. With `jet=1`, all three acceleration methods run together stably and reach **33.07x** per-step speedup over eager execution. Full 20-epoch total time decreases from 8 min 08 s (`cuda_graph=1` alone) to 4 min 38 s. Final accuracy matches `cuda_graph=1` (`l2_err = 3.2004e-03` vs. `3.2491e-03`).
 
     The table below shows the per-step speedup over eager execution that each case achieves with its best switch combination (measured on a single NVIDIA A100 40GB GPU with PaddlePaddle 3.5.0.dev20260914; see the corresponding tab for details):
 
     | Case | Best switch combination | Per-step speedup | Details |
     | :--- | :--- | :--- | :--- |
+    | SPINN (Klein-Gordon 4D) | `cinn=1 jet=1 cuda_graph=1` | **33.07x** | CUDA Graph |
+    | SPINN (Helmholtz3D) | `cinn=1 jet=1 cuda_graph=1` | **32.36x** | CUDA Graph |
     | gPINN 1D Poisson | `cinn=1 jet=1 cuda_graph=1` | **25.79x** | CUDA Graph |
-    | SPINN (Helmholtz3D) | `cinn=1 jet=1 cuda_graph=1` | **20.70x** | CUDA Graph |
     | Biharmonic2D | `cinn=1 jet=1 cuda_graph=1` | **9.02x** | CUDA Graph |
     | Euler Beam | `cinn=1 jet=1` | **7.67x** | jet Forward-Mode Differentiation |
 

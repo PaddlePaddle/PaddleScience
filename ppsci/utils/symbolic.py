@@ -870,10 +870,11 @@ def _insert_jet_nodes(
         if not derivatives[mid]:
             continue
         max_order = max(len(item) for item in derivatives[mid])
-        if max_order < _JET_MIN_ORDER:
+        min_deriv_order = getattr(model, "jet_min_deriv_order", _JET_MIN_ORDER)
+        if max_order < min_deriv_order:
             logger.message(
                 f"Skip jet for {type(model).__name__} as its highest derivative "
-                f"order({max_order}) < {_JET_MIN_ORDER}, reverse mode is used."
+                f"order({max_order}) < {min_deriv_order}, reverse mode is used."
             )
             continue
         jet_nodes[mid] = JetNode(model, list(derivatives[mid]))
@@ -931,10 +932,11 @@ def lambdify(
             w.r.t. model inputs, both pure(e.g. 'u__x__x__x__x') and mixed(e.g.
             'u__x__x__y__y') ones, by Taylor-mode forward differentiation in one
             pass(see `ppsci.autodiff.jet`) instead of nested `paddle.grad`. Only
-            applied to models whose `jet_supported()` returns True(e.g. MLP and
-            PirateNet) and whose highest derivative order is at least 3, since
-            reverse mode is usually faster for lower orders. Other derivatives still
-            use reverse mode. Defaults to False.
+            applied to models whose `jet_supported()` returns True(e.g. MLP,
+            ModifiedMLP, PirateNet and SPINN) and whose highest derivative order
+            reaches `model.jet_min_deriv_order`(defaults to 3, since reverse mode
+            is usually faster for lower orders on dense nets). Other derivatives
+            still use reverse mode. Defaults to False.
 
     Returns:
         Union[ComposedNode, List[ComposedNode]]: Callable object(s) for computing expr

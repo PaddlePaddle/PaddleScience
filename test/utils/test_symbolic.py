@@ -202,14 +202,15 @@ def test_lambdify_jet_opt_in_and_fallback(jet):
         ppsci.arch.MLP(("x",), ("u",), 2, 16),
         ppsci.arch.ModifiedMLP(("x",), ("u",), 2, 16),
         ppsci.arch.MLP(("x",), ("u",), 2, 16, activation="stan"),
+        ppsci.arch.ModifiedMLP(("x",), ("u",), 2, 16, activation="stan"),
     ]
     data = {"x": paddle.rand([16, 1])}
     data["x"].stop_gradient = False
     for i, model in enumerate(models):
         func = ppsci.lambdify(expr, model, **kwargs)
         has_jet = any(isinstance(n, JetNode) for n in func.callable_nodes)
-        # only the first model(MLP with tanh) supports jet
-        assert has_jet == (jet is True and i == 0)
+        # MLP and ModifiedMLP with tanh support jet; stan activations fall back
+        assert has_jet == (jet is True and i in (0, 1))
         out = func({**data})
         ppsci.autodiff.clear()
         ref = ppsci.lambdify(expr, model)({**data})
@@ -324,6 +325,57 @@ def test_lambdify_unwraps_dataparallel_for_jet_and_to_static(monkeypatch):
         assert float((static_out - ref_coupled).abs().max()) <= 1e-4 * (
             float(ref_coupled.abs().max()) + 1e-6
         )
+
+
+def test_lambdify_jet_min_deriv_order(monkeypatch):
+    """Models may declare `jet_min_deriv_order` (e.g. SPINN sets 1) to enable jet
+    for lower-order derivatives when jet=True, while default models still use 3."""
+    paddle.seed(2023)
+    t, x, y = sp.symbols("t x y")
+    u = sp.Function("u")(t, x, y)
+    pde_expr = u.diff(t, 2) - u.diff(x, 2) - u.diff(y, 2) + u**2
+    ic_expr = u.diff(t)
+
+    spinn = ppsci.arch.SPINN(("t", "x", "y"), ("u",), r=8, num_layers=2, hidden_size=12)
+    assert spinn.jet_min_deriv_order == 1
+
+    # jet=False keeps jet off even when jet_min_deriv_order == 1
+    assert not any(
+        isinstance(n, JetNode)
+        for n in ppsci.lambdify(ic_expr, spinn, jet=False).callable_nodes
+    )
+
+    pde_func = ppsci.lambdify(pde_expr, spinn, fuse_derivative=True, jet=True)
+    ic_func = ppsci.lambdify(ic_expr, spinn, fuse_derivative=True, jet=True)
+    assert any(isinstance(n, JetNode) for n in pde_func.callable_nodes)
+    assert any(isinstance(n, JetNode) for n in ic_func.callable_nodes)
+
+    data = {"t": paddle.rand([3, 1]), "x": paddle.rand([4, 1]), "y": paddle.rand([2, 1])}
+    num_grads = []
+    orig_grad = paddle.grad
+    monkeypatch.setattr(
+        paddle,
+        "grad",
+        lambda *args, **kwargs: num_grads.append(1) or orig_grad(*args, **kwargs),
+    )
+    pde_out = pde_func({**data})
+    ic_out = ic_func({**data})
+    monkeypatch.undo()
+    ppsci.autodiff.clear()
+    assert len(num_grads) == 0
+
+    ref_pde_jet = spinn.forward_jet(data, {"t": 2, "x": 2, "y": 2})
+    ref_pde = (
+        ref_pde_jet["u__t__t"]
+        - ref_pde_jet["u__x__x"]
+        - ref_pde_jet["u__y__y"]
+        + ref_pde_jet["u"] * ref_pde_jet["u"]
+    )
+    ref_ic = spinn.forward_jet(data, {"t": 1})["u__t"]
+    # SymPy canonicalizes Add summand order relative to left-to-right Python
+    # arithmetic, introducing ~1 ULP float32 rounding difference (~1e-9).
+    np.testing.assert_allclose(pde_out.numpy(), ref_pde.numpy(), rtol=1e-6, atol=1e-7)
+    np.testing.assert_allclose(ic_out.numpy(), ref_ic.numpy(), rtol=0.0, atol=0.0)
 
 
 def test_lambdify_models_none_with_sdf():

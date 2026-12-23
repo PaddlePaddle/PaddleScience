@@ -21,6 +21,7 @@ from ppsci.equation.pde import AllenCahn
 from ppsci.equation.pde import Biharmonic
 from ppsci.equation.pde import HeatExchanger
 from ppsci.equation.pde import Helmholtz
+from ppsci.equation.pde import KleinGordon
 from ppsci.equation.pde import Laplace
 from ppsci.equation.pde import LinearElasticity
 from ppsci.equation.pde import NavierStokes
@@ -35,6 +36,7 @@ __all__ = [
     "Biharmonic",
     "HeatExchanger",
     "Helmholtz",
+    "KleinGordon",
     "Laplace",
     "LinearElasticity",
     "NavierStokes",

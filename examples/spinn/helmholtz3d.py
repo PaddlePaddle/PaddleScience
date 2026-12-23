@@ -7,6 +7,7 @@ from os import path as osp
 import hydra
 import numpy as np
 import paddle
+import sympy as sp
 from omegaconf import DictConfig
 
 import ppsci
@@ -100,7 +101,14 @@ def train(cfg: DictConfig):
     model = ppsci.arch.SPINN(**cfg.MODEL)
 
     # set equation
-    equation = {"Helmholtz": ppsci.equation.Helmholtz(3, 1.0, model)}
+    if cfg.jet:
+        x, y, z = sp.symbols("x y z")
+        u = sp.Function("u")(x, y, z)
+        pde_expr = {"helmholtz": u.diff(x, 2) + u.diff(y, 2) + u.diff(z, 2) + u}
+        equation = None
+    else:
+        equation = {"Helmholtz": ppsci.equation.Helmholtz(3, 1.0, model)}
+        pde_expr = equation["Helmholtz"].equations
 
     # set constraint
     class InteriorDataGenerator:
@@ -145,7 +153,7 @@ def train(cfg: DictConfig):
                 "label": gen_label_batch,
             },
         },
-        output_expr=equation["Helmholtz"].equations,
+        output_expr=pde_expr,
         loss=ppsci.loss.MSELoss("mean"),
         name="PDE",
     )
