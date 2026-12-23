@@ -59,5 +59,18 @@ def test_normal_dot_vel():
     )
 
 
+def test_normal_dot_vec_1d():
+    batch_size = 8
+    x = paddle.randn([batch_size, 1])
+    model = arch.MLP(("x",), ("u",), 2, 8)
+    u = model({"x": x})["u"]
+    normal_x = paddle.randn([batch_size, 1])
+
+    ndv = equation.NormalDotVec(("u",))
+    expr = ppsci.lambdify(ndv.equations["normal_dot_vec"], model)
+    result = expr({"u": u, "normal_x": normal_x})
+    assert paddle.allclose(result, u * normal_x)
+
+
 if __name__ == "__main__":
     pytest.main()

@@ -47,7 +47,7 @@ class NormalDotVec(base.PDE):
             raise ValueError(f"len(vec_keys)({len(vec_keys)}) should be larger than 0.")
 
         self.vec_keys = vec_keys
-        vec_vars = self.create_symbols(" ".join(vec_keys))
+        vec_vars = tuple(self.create_symbols(k) for k in vec_keys)
         normals = self.create_symbols("normal_x normal_y normal_z")
 
         normal_dot_vec = 0

@@ -19,7 +19,6 @@ from typing import Any
 from typing import Callable
 from typing import List
 from typing import Optional
-from typing import Tuple
 from typing import Union
 
 import numpy as np
@@ -149,45 +148,34 @@ def gaussian_integrate(
         else:
             return paddle.meshgrid(*args, **kwargs)
 
-    def _roots(N: int) -> np.ndarray:
-        return np.polynomial.legendre.leggauss(N)[0].astype("float32")
-
     def _calculate_grid(
-        N: int,
+        roots: paddle.Tensor,
         integration_domains: paddle.Tensor,
-    ) -> Tuple[paddle.Tensor, paddle.Tensor, int]:
-        """Calculate grid points, widths and N per dim
+    ) -> paddle.Tensor:
+        """Calculate grid points from 1-D Gauss-Legendre roots.
 
         Args:
-            N (int): Number of points.
+            roots (paddle.Tensor): 1-D Gauss-Legendre roots on [-1, 1].
             integration_domains (paddle.Tensor): Integration domains.
 
         Returns:
-            Tuple[paddle.Tensor, paddle.Tensor, int]: Grid points, grid widths and
-                Number of grid slices per dimension.
+            paddle.Tensor: Grid points.
         """
         # Create grid and assemble evaluation points
         grid_1d = []
         _dim = integration_domains.shape[0]
-        n_per_dim = int(N ** (1.0 / _dim) + 1e-8)
 
-        # Determine for each dimension grid points and mesh width
-        def _resize_roots(
-            integration_domain: Tuple[float, float], roots: np.ndarray
-        ):  # scale from [-1,1] to [a,b]
-            a = integration_domain[0]
-            b = integration_domain[1]
-            return (((b - a) / 2) * roots + ((a + b) / 2)).astype("float32")
-
-        for dim in range(_dim):
-            grid_1d.append(_resize_roots(integration_domains[dim], _roots(n_per_dim)))
-        h = paddle.stack([grid_1d[dim][1] - grid_1d[dim][0] for dim in range(_dim)])
+        # Scale roots from [-1, 1] to [a, b] for each dimension
+        for cur_dim in range(_dim):
+            a = integration_domains[cur_dim][0]
+            b = integration_domains[cur_dim][1]
+            grid_1d.append(((b - a) / 2) * roots + ((a + b) / 2))
 
         # Get grid points
         points = _compatible_meshgrid(*grid_1d)
         points = paddle.stack([mg.reshape([-1]) for mg in points], axis=1)
 
-        return points, h, n_per_dim
+        return points
 
     def _evaluate_integrand(fn, points, weights=None, fn_args=None) -> paddle.Tensor:
         """Evaluate the integrand function at the passed points.
@@ -228,23 +216,22 @@ def gaussian_integrate(
 
         return result
 
-    def _weights(N, dim):
+    def _weights(weights_1d: paddle.Tensor, dim: int) -> paddle.Tensor:
         """Return the weights, broadcast across the dimensions, generated from the polynomial of choice.
 
         Args:
-            N (int): Number of nodes.
+            weights_1d (paddle.Tensor): 1-D quadrature weights.
             dim (int): Number of dimensions.
 
         Returns:
             paddle.Tensor: Integration weights.
         """
-        weights = paddle.to_tensor(np.polynomial.legendre.leggauss(N)[1], dtype=dtype)
         return paddle.prod(
-            paddle.stack(_compatible_meshgrid(*([weights] * dim)), axis=0),
+            paddle.stack(_compatible_meshgrid(*([weights_1d] * dim)), axis=0),
             axis=0,
         ).reshape([-1])
 
-    def _apply_composite_rule(cur_dim_areas, dim, hs, domain):
+    def _apply_composite_rule(cur_dim_areas, dim, domain):
         """Apply "composite" rule for gaussian integrals
 
         cur_dim_areas will contain the areas per dimension
@@ -265,7 +252,6 @@ def gaussian_integrate(
         function_values: paddle.Tensor,
         dim: int,
         n_per_dim: int,
-        hs: paddle.Tensor,
         integration_domains: paddle.Tensor,
     ) -> paddle.Tensor:
         """Apply the "composite rule" to calculate a result from the evaluated integrand.
@@ -274,7 +260,6 @@ def gaussian_integrate(
             function_values (paddle.Tensor): Output of the integrand.
             dim (int): Dimensionality.
             n_per_dim (int): Number of grid slices per dimension.
-            hs (paddle.Tensor): Distances between grid slices for each dimension.
             integration_domains (paddle.Tensor): Integration domains.
 
         Returns:
@@ -296,7 +281,7 @@ def gaussian_integrate(
         ), f"reshaping produced shape {reshaped_function_values.shape}, expected shape was {new_shape}"
 
         result = _apply_composite_rule(
-            reshaped_function_values, dim, hs, integration_domains
+            reshaped_function_values, dim, integration_domains
         )
         return result
 
@@ -306,13 +291,16 @@ def gaussian_integrate(
     ], f"dtype must be either 'float32' or 'float64', but got {dtype}"
 
     neg = False
-    for i, (a, b) in enumerate(integration_domains):
+    normalized_domains = []
+    for a, b in integration_domains:
         if a > b:
             neg = not neg
-            integration_domains[i] = [b, a]
+            normalized_domains.append([b, a])
+        else:
+            normalized_domains.append([a, b])
 
     integration_domains = paddle.to_tensor(
-        integration_domains,
+        normalized_domains,
         dtype=dtype,
     )
 
@@ -326,13 +314,18 @@ def gaussian_integrate(
             f"integration_domain should be in format of [[a_1, b_1], [a_2, b_2], ..., "
             f"[a_dim, b_dim]], but got each range of integration is {integration_domains[0]}"
         )
-    grid_points, hs, n_per_dim = _calculate_grid(N, integration_domains)
+    n_per_dim = int(N ** (1.0 / dim) + 1e-8)
+    roots_np, weights_np = np.polynomial.legendre.leggauss(n_per_dim)
+    roots = paddle.to_tensor(roots_np, dtype=dtype)
+    weights_1d = paddle.to_tensor(weights_np, dtype=dtype)
+
+    grid_points = _calculate_grid(roots, integration_domains)
 
     function_values = _evaluate_integrand(
-        fn, grid_points, weights=_weights(n_per_dim, dim)
+        fn, grid_points, weights=_weights(weights_1d, dim)
     )
 
-    result = _calculate_result(function_values, dim, n_per_dim, hs, integration_domains)
+    result = _calculate_result(function_values, dim, n_per_dim, integration_domains)
     return result if (not neg) else -result
 
 
@@ -396,7 +389,7 @@ def fractional_diff(
         return _finite_derivative(func, s, dx=h) / (t - s) ** (alpha)
 
     result = (
-        1.0 / paddle.exp(paddle.to_tensor(gammaln(1.0 - alpha), dtype="float32"))
+        1.0 / paddle.exp(paddle.to_tensor(gammaln(1.0 - alpha), dtype=dtype))
     ) * gaussian_integrate(
         int_func, dim=1, N=2**10 + 1, integration_domains=[[a, t]], dtype=dtype
     )

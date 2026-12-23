@@ -14,8 +14,6 @@
 
 from __future__ import annotations
 
-from typing import Union
-
 from ppsci.equation.pde import base
 
 
@@ -60,12 +58,12 @@ class HeatExchanger(base.PDE):
 
     def __init__(
         self,
-        alpha_h: Union[float, str],
-        alpha_c: Union[float, str],
-        v_h: Union[float, str],
-        v_c: Union[float, str],
-        w_h: Union[float, str],
-        w_c: Union[float, str],
+        alpha_h: float,
+        alpha_c: float,
+        v_h: float,
+        v_c: float,
+        w_h: float,
+        w_c: float,
     ):
         super().__init__()
         x, t, qm_h, qm_c = self.create_symbols("x t qm_h qm_c")

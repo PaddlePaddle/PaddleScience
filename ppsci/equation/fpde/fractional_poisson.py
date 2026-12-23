@@ -42,27 +42,43 @@ class FractionalPoisson(PDE):
         >>> fpde = ppsci.equation.FractionalPoisson(ALPHA, geom_disk, [8, 100])
     """
 
-    dtype = paddle.get_default_dtype()
-
     def __init__(
         self, alpha: float, geom: geometry.Geometry, resolution: Tuple[int, ...]
     ):
         super().__init__()
+        self.dtype = paddle.get_default_dtype()
         self.alpha = alpha
         self.geom = geom
         self.resolution = resolution
         self._w_init = self._init_weights()
+        self._cached_int_mat = None
 
         def compute_fpde_func(out):
-            x = paddle.concat((out["x"], out["y"]), axis=1)
+            x = paddle.concat([out[k] for k in self.geom.dim_keys], axis=1)
             y = out["u"]
-            indices, values, shape = self.int_mat
-            int_mat = sparse.sparse_coo_tensor(
-                [[p[0] for p in indices], [p[1] for p in indices]],
-                values,
-                shape,
-                stop_gradient=False,
-            )
+            if not paddle.in_dynamic_mode():
+                indices, values, shape = self.int_mat
+                int_mat = sparse.sparse_coo_tensor(
+                    paddle.to_tensor(indices.T),
+                    paddle.to_tensor(values, dtype=y.dtype),
+                    shape,
+                    stop_gradient=True,
+                )
+            else:
+                if (
+                    self._cached_int_mat is None
+                    or self._cached_int_mat.dtype != y.dtype
+                    or self._cached_int_mat.place != y.place
+                ):
+                    indices, values, shape = self.int_mat
+                    self._cached_int_mat = sparse.sparse_coo_tensor(
+                        paddle.to_tensor(indices.T, place=y.place),
+                        paddle.to_tensor(values, dtype=y.dtype, place=y.place),
+                        shape,
+                        place=y.place,
+                        stop_gradient=True,
+                    )
+                int_mat = self._cached_int_mat
             lhs = sparse.matmul(int_mat, y)
             lhs = lhs[:, 0]
             lhs *= (
@@ -106,10 +122,18 @@ class FractionalPoisson(PDE):
             dirns = np.vstack((np.cos(thetas), np.sin(thetas))).T
             dirn_w = np.pi * gauss_w
         elif self.geom.ndim == 3:
-            gauss_x, gauss_w = np.polynomial.legendre.leggauss(max(self.resolution[:2]))
-            gauss_x, gauss_w = gauss_x.astype(self.dtype), gauss_w.astype(self.dtype)
-            thetas = (np.pi * gauss_x[: self.resolution[0]] + np.pi) / 2
-            phis = np.pi * gauss_x[: self.resolution[1]] + np.pi
+            gauss_x_theta, gauss_w_theta = np.polynomial.legendre.leggauss(
+                self.resolution[0]
+            )
+            gauss_x_theta = gauss_x_theta.astype(self.dtype)
+            gauss_w_theta = gauss_w_theta.astype(self.dtype)
+            gauss_x_phi, gauss_w_phi = np.polynomial.legendre.leggauss(
+                self.resolution[1]
+            )
+            gauss_x_phi = gauss_x_phi.astype(self.dtype)
+            gauss_w_phi = gauss_w_phi.astype(self.dtype)
+            thetas = (np.pi * gauss_x_theta + np.pi) / 2
+            phis = np.pi * gauss_x_phi + np.pi
             dirns, dirn_w = [], []
             for i in range(self.resolution[0]):
                 for j in range(self.resolution[1]):
@@ -120,7 +144,7 @@ class FractionalPoisson(PDE):
                             np.cos(thetas[i]),
                         ]
                     )
-                    dirn_w.append(gauss_w[i] * gauss_w[j] * np.sin(thetas[i]))
+                    dirn_w.append(gauss_w_theta[i] * gauss_w_phi[j] * np.sin(thetas[i]))
             dirn_w = np.pi**2 / 2 * np.array(dirn_w)
 
         x, self.w = [], []
@@ -152,7 +176,8 @@ class FractionalPoisson(PDE):
             self.w.append(np.hstack(wi))
         self.x = np.vstack([self.x0] + x)
         self.int_mat = self._get_int_matrix(self.x0)
-        self.train_x = misc.convert_to_dict(self.x, ("x", "y"))
+        self._cached_int_mat = None
+        self.train_x = misc.convert_to_dict(self.x, self.geom.dim_keys)
         return self.train_x
 
     def get_weight(self, n):
@@ -169,7 +194,6 @@ class FractionalPoisson(PDE):
     def distance2boundary_unitdirn(self, x, dirn):
         # https://en.wikipedia.org/wiki/Line%E2%80%93sphere_intersection
         xc = x - self.geom.center
-        xc = xc
         ad = np.dot(xc, dirn)
         return (
             -ad + (ad**2 - np.sum(xc * xc, axis=-1) + self.geom.radius**2) ** 0.5
@@ -184,13 +208,13 @@ class FractionalPoisson(PDE):
     def _dynamic_dist2npts(self, dx):
         return int(math.ceil(self.resolution[-1] * dx))
 
-    def _get_int_matrix(self, x: np.ndarray) -> np.ndarray:
-        dense_shape = (x.shape[0], self.x.shape[0])
-        indices, values = [], []
-        beg = x.shape[0]
-        for i in range(x.shape[0]):
-            for _ in range(self.w[i].shape[0]):
-                indices.append([i, beg])
-                beg += 1
-            values = np.hstack((values, self.w[i]))
-        return indices, values.astype(self.dtype), dense_shape
+    def _get_int_matrix(
+        self, x: np.ndarray
+    ) -> Tuple[np.ndarray, np.ndarray, Tuple[int, int]]:
+        n_rows = x.shape[0]
+        counts = np.array([w.shape[0] for w in self.w], dtype=np.int64)
+        rows = np.repeat(np.arange(n_rows, dtype=np.int64), counts)
+        cols = np.arange(n_rows, n_rows + int(counts.sum()), dtype=np.int64)
+        indices = np.stack((rows, cols), axis=1)
+        values = np.concatenate(self.w).astype(self.dtype, copy=False)
+        return indices, values, (n_rows, self.x.shape[0])
