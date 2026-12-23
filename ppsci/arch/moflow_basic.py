@@ -25,23 +25,44 @@ def logabs(x):
     return paddle.log(paddle.abs(x))
 
 
-class ActNorm(nn.Layer):
-    def __init__(self, in_channel, logdet=True):
+class _ActNormBase(nn.Layer):
+    def __init__(self, param_shape, logdet=True):
         super().__init__()
         self.loc = self.create_parameter(
-            [1, in_channel, 1, 1],
+            param_shape,
             default_initializer=nn.initializer.Constant(value=0.0),
         )
-
         self.scale = self.create_parameter(
-            [1, in_channel, 1, 1],
+            param_shape,
             default_initializer=nn.initializer.Constant(value=1.0),
         )
-
         self.register_buffer(
             name="initialized", tensor=paddle.to_tensor(data=0, dtype="uint8")
         )
+        self._initialized = False
         self.logdet = logdet
+
+    def _obtain_parameters_buffers(self, *args, **kwargs):
+        # Paddle's set_state_dict, load_state_dict, and DDP sync_params_buffers
+        # all traverse buffers via _obtain_parameters_buffers. Invalidate the
+        # cached host flag so the next forward re-checks self.initialized once.
+        self._initialized = False
+        return super()._obtain_parameters_buffers(*args, **kwargs)
+
+    def _ensure_initialized(self, input):
+        if not self._initialized:
+            if self.initialized.item() == 0:
+                self.initialize(input)
+                self.initialized.fill_(value=1)
+            self._initialized = True
+
+    def reverse(self, output):
+        return output / self.scale - self.loc
+
+
+class ActNorm(_ActNormBase):
+    def __init__(self, in_channel, logdet=True):
+        super().__init__([1, in_channel, 1, 1], logdet=logdet)
 
     def initialize(self, input):
         with paddle.no_grad():
@@ -67,9 +88,7 @@ class ActNorm(nn.Layer):
 
     def forward(self, input):
         _, _, height, width = tuple(input.shape)
-        if self.initialized.item() == 0:
-            self.initialize(input)
-            self.initialized.fill_(value=1)
+        self._ensure_initialized(input)
         log_abs = logabs(self.scale)
         logdet = height * width * paddle.sum(x=log_abs)
         if self.logdet:
@@ -77,27 +96,10 @@ class ActNorm(nn.Layer):
         else:
             return self.scale * (input + self.loc)
 
-    def reverse(self, output):
-        return output / self.scale - self.loc
 
-
-class ActNorm2D(nn.Layer):
+class ActNorm2D(_ActNormBase):
     def __init__(self, in_dim, logdet=True):
-        super().__init__()
-        self.loc = self.create_parameter(
-            [1, in_dim, 1],
-            default_initializer=nn.initializer.Constant(value=0.0),
-        )
-
-        self.scale = self.create_parameter(
-            [1, in_dim, 1],
-            default_initializer=nn.initializer.Constant(value=1.0),
-        )
-
-        self.register_buffer(
-            name="initialized", tensor=paddle.to_tensor(data=0, dtype="uint8")
-        )
-        self.logdet = logdet
+        super().__init__([1, in_dim, 1], logdet=logdet)
 
     def initialize(self, input):
         with paddle.no_grad():
@@ -121,18 +123,13 @@ class ActNorm2D(nn.Layer):
 
     def forward(self, input):
         _, _, height = tuple(input.shape)
-        if self.initialized.item() == 0:
-            self.initialize(input)
-            self.initialized.fill_(value=1)
+        self._ensure_initialized(input)
         log_abs = logabs(self.scale)
         logdet = height * paddle.sum(x=log_abs)
         if self.logdet:
             return self.scale * (input + self.loc), logdet
         else:
             return self.scale * (input + self.loc)
-
-    def reverse(self, output):
-        return output / self.scale - self.loc
 
 
 class InvConv2d(nn.Layer):

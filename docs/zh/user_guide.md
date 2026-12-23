@@ -1156,7 +1156,7 @@ PaddleScience 提供多种可单独开启也可叠加使用的训练加速方式
 
         已知限制包括：
 
-        - `mtl.GradNorm` 与 `cinn=1` 不兼容，应改用 `mtl.Sum()` 或关闭编译加速；
+        - `mtl.GradNorm` 和 `mtl.NTK` 与 `cinn=1` 不兼容，应改用 `mtl.Sum()` 或关闭编译加速；
         - 数据相关控制流、动态 Python 对象和部分第三方算子可能无法进入 PIR；
         - 整图静态转换禁用了自动图打断，遇到不支持的 API 时会直接失败；
         - 当前 Paddle/CINN 的个别算子组合仍可能存在编译器缺陷，需要回退到 `cinn=0` 并向 Paddle 反馈；
@@ -1250,9 +1250,9 @@ PaddleScience 提供多种可单独开启也可叠加使用的训练加速方式
 
     使用限制：
 
-    - 需要 FP32 精度，不能与 `use_amp=True` 同时使用；
-    - 损失聚合器只支持 `mtl.Sum()`。`mtl.NTK()`、`mtl.GradNorm()` 的权重更新位于 Python 控制流（`step % update_freq`）内，重放图不会重新执行，权重会一直停在捕获时的值；`mtl.Relobralo()` 依赖随机采样，重放时也不会重新抽样；`mtl.AGDA()`、`mtl.PCGrad()` 会在捕获期间从梯度构造张量，无法捕获。这几类聚合器都会在构造 `Solver` 时直接报错；
-    - 输入 shape 在整个训练期间必须固定。
+    - CUDA Graph 支持 AMP `O1` 和 `O2` 级别（`use_amp=True`）和动态损失缩放。`L-BFGS`、`mtl.AGDA()` 和 `mtl.PCGrad()` 不支持 AMP；
+    - CUDA Graph 支持 `mtl.Sum()`、`mtl.NTK()` 和 `mtl.GradNorm()`。对 `mtl.NTK()` 和 `mtl.GradNorm()`，权重更新步（`step % update_freq == 0`）回退为动态图并原地更新权重。其余步继续重放已捕获的图。`mtl.NTK()` 和 `mtl.GradNorm()` 不能与 `cinn=1`（`to_static=True`）同时使用。CUDA Graph 不支持 `mtl.Relobralo()`、`mtl.AGDA()` 和 `mtl.PCGrad()`，`Solver` 会在构造时报错；
+    - CUDA Graph 只捕获并重放与首步 shape 一致的 batch。某步 shape 变化时（如 `drop_last=False` 的尾 batch），该步回退为动态图执行。后续 shape 一致的 batch 继续重放已捕获的图。
 
     开启后，`Solver` 会把各训练约束的 DataLoader 构造为 CPU 输出，使其后台 GPU 预取不与图捕获并发，再在捕获区间之外把每个 batch 搬回 GPU；验证用的 DataLoader 不受影响，仍直接输出到 GPU。因此 `cuda_graph` 会让训练 DataLoader 额外多做一次 H2D 拷贝，但这一开销远小于省下的调度时间。
 

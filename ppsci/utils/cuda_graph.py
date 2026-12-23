@@ -28,6 +28,8 @@ from typing import Tuple
 import numpy as np
 import paddle
 
+from ppsci.utils import logger
+
 if TYPE_CHECKING:
     from paddle.device.cuda import graphs
 
@@ -57,6 +59,19 @@ def _move_batch_to_device(data_dict: Optional[Dict[str, Any]], device: Any) -> N
             data_dict[key] = value.to(device=device)
 
 
+def _clone_tensor(value: paddle.Tensor) -> paddle.Tensor:
+    """Clone a tensor as a detached leaf while preserving `stop_gradient`.
+
+    Without `detach()`, cloning an input tensor with `stop_gradient=False`
+    under `enable_grad()` attaches an `AssignGradNode` back to the warmup
+    batch tensor, causing captured backward passes to write into the transient
+    warmup batch's gradient buffer.
+    """
+    cloned = value.detach().clone()
+    cloned.stop_gradient = value.stop_gradient
+    return cloned
+
+
 def _clone_cuda_mapping(mapping: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
     """Clone a batch mapping for use as static CUDA Graph storage.
 
@@ -77,7 +92,7 @@ def _clone_cuda_mapping(mapping: Optional[Dict[str, Any]]) -> Optional[Dict[str,
     # detach static values from dataloader-owned buffers
     return {
         key: (
-            value.clone()
+            _clone_tensor(value)
             if paddle.is_tensor(value)
             else value.copy()
             if isinstance(value, np.ndarray)
@@ -85,6 +100,20 @@ def _clone_cuda_mapping(mapping: Optional[Dict[str, Any]]) -> Optional[Dict[str,
         )
         for key, value in mapping.items()
     }
+
+
+def _clear_mapping_grads(
+    mappings: Optional[Dict[str, Optional[Dict[str, Any]]]]
+) -> None:
+    """Release `.grad` buffers on static batch tensors before capture or reset."""
+    if mappings is None:
+        return
+    for mapping in mappings.values():
+        if mapping is None:
+            continue
+        for value in mapping.values():
+            if paddle.is_tensor(value) and value.grad is not None:
+                value.clear_gradient(False)
 
 
 def _copy_cuda_mapping(
@@ -123,6 +152,27 @@ def _copy_cuda_mapping(
             static[key] = copy.deepcopy(new_value)
 
 
+def _mapping_shapes_match(
+    static: Optional[Dict[str, Any]], new: Optional[Dict[str, Any]]
+) -> bool:
+    """Return True if all tensor/ndarray values match the static shapes.
+
+    Key or optional-mapping presence changes raise `ValueError`; only
+    tensor/ndarray shape changes return False so the caller can fall back to
+    eager execution for a single step (e.g. a shorter `drop_last=False` tail).
+    """
+    if static is None and new is None:
+        return True
+    if static is None or new is None or static.keys() != new.keys():
+        raise ValueError("CUDA Graph batch keys changed between iterations")
+
+    for key, static_value in static.items():
+        if paddle.is_tensor(static_value) or isinstance(static_value, np.ndarray):
+            if static_value.shape != new[key].shape:
+                return False
+    return True
+
+
 def _zero_grads_inplace(solver: "solver.Solver") -> None:
     """Zero every parameter's gradient in place, keeping the gradient buffers alive.
 
@@ -155,9 +205,7 @@ class _CudaGraphStepRunner:
             loss aggregation, and backward propagation.
     """
 
-    def __init__(
-        self, forward_backward: Callable, update_freq: int = 1
-    ) -> None:
+    def __init__(self, forward_backward: Callable, update_freq: int = 1) -> None:
         """Initialize the forward-backward callable and empty graph state.
 
         Args:
@@ -187,10 +235,12 @@ class _CudaGraphStepRunner:
             ]
         ] = None
 
-        # retain capture-time gradient storage for invalidation checks
+        # retain capture-time gradient and AMP scale storage for invalidation/sync
         self._gradient_handles: Tuple[
             Tuple[paddle.Tensor, paddle.Tensor, int], ...
         ] = ()
+        self._scale_handle: Optional[paddle.Tensor] = None
+        self._logged_shape_fallback: bool = False
 
     @staticmethod
     def _clone_handles(
@@ -226,6 +276,70 @@ class _CudaGraphStepRunner:
             weights[name] = _clone_cuda_mapping(weight_dicts[i])
 
         return inputs, labels, weights
+
+    def _matches_static_shapes(
+        self,
+        input_dicts: Sequence[Optional[Dict[str, Any]]],
+        label_dicts: Sequence[Optional[Dict[str, Any]]],
+        weight_dicts: Sequence[Optional[Dict[str, Any]]],
+    ) -> bool:
+        """Check whether every Constraint batch matches the initial static shapes."""
+        assert self.static_inputs is not None
+        assert self.static_labels is not None
+        assert self.static_weights is not None
+        return all(
+            _mapping_shapes_match(self.static_inputs[name], input_dicts[i])
+            and _mapping_shapes_match(self.static_labels[name], label_dicts[i])
+            and _mapping_shapes_match(self.static_weights[name], weight_dicts[i])
+            for i, name in enumerate(self.static_inputs)
+        )
+
+    def _run_eager_fallback(
+        self,
+        solver: "solver.Solver",
+        expr_dicts: Sequence[Dict[str, Callable]],
+        input_dicts: Sequence[Optional[Dict[str, Any]]],
+        label_dicts: Sequence[Optional[Dict[str, Any]]],
+        weight_dicts: Sequence[Optional[Dict[str, Any]]],
+        timer: _StepTimer,
+    ) -> Tuple[paddle.Tensor, Dict[str, paddle.Tensor], Optional[paddle.Tensor]]:
+        """Execute a single step eagerly while keeping the captured graph valid."""
+        if self.update_freq == 1:
+            # Zero in place so eager backward writes into the captured gradient
+            # buffers without reallocating them.
+            _zero_grads_inplace(solver)
+            saved_grads = []
+        else:
+            saved_grads = [
+                (parameter, parameter.grad)
+                for parameter in solver.model.parameters()
+                if parameter.grad is not None
+            ]
+
+        losses = self.forward_backward(
+            solver,
+            expr_dicts,
+            input_dicts,
+            label_dicts,
+            weight_dicts,
+            timer,
+            retain_graph=False,
+        )
+
+        # Under `to_static`, compiling a new tail shape once runs `_set_grad_type`,
+        # which replaces `parameter.grad` storage before backward. Restore any
+        # accumulated gradients for `update_freq > 1`, and invalidate the captured
+        # graph if gradient buffer addresses changed.
+        for parameter, saved_grad in saved_grads:
+            if parameter.grad is None:
+                parameter.grad = saved_grad.detach()
+            elif not parameter.grad._is_shared_underline_tensor_with(saved_grad):
+                parameter.grad.detach().add_(saved_grad.detach())
+
+        if self.graph is not None and not self.gradient_handles_valid():
+            self.invalidate()
+
+        return losses
 
     def _copy_handles(
         self,
@@ -266,11 +380,47 @@ class _CudaGraphStepRunner:
 
         return True
 
+    @staticmethod
+    def _active_scale(solver: "solver.Solver") -> Optional[paddle.Tensor]:
+        """Return the active GradScaler scale tensor when AMP scaling is enabled."""
+        if not getattr(solver, "use_amp", False):
+            return None
+        scaler = getattr(solver, "scaler", None)
+        if scaler is None or not scaler.is_enable():
+            return None
+        return getattr(scaler, "_scale", None)
+
+    def _sync_scale_handle(self, solver: "solver.Solver") -> None:
+        """Keep the captured AMP scale buffer synced across out-of-place updates.
+
+        Paddle's `GradScaler._update()` replaces `scaler._scale` with a new GPU
+        tensor on every dynamic scale growth or overflow backoff. Copying the
+        new value back into the captured scale tensor and rebinding
+        `scaler._scale` keeps captured forward/backward aligned with outside
+        `scaler.minimize()` without recapturing the graph.
+        """
+        current_scale = self._active_scale(solver)
+        if self._scale_handle is None and current_scale is None:
+            return
+        if self._scale_handle is None or current_scale is None:
+            self.invalidate()
+            return
+        if (
+            current_scale is self._scale_handle
+            or current_scale._is_shared_underline_tensor_with(self._scale_handle)
+        ):
+            return
+
+        self._scale_handle.copy_(current_scale, blocking=False)
+        solver.scaler._scale = self._scale_handle
+
     def invalidate(self) -> None:
         """Discard captured outputs and graph while retaining static batch buffers."""
-        # release graph-owned outputs and gradient references before the graph
+        # release graph-owned outputs, static input grads, and gradient refs first
+        _clear_mapping_grads(self.static_inputs)
         self.losses = None
         self._gradient_handles = ()
+        self._scale_handle = None
         self.graph = None
 
     def run(
@@ -281,15 +431,17 @@ class _CudaGraphStepRunner:
         label_dicts: Sequence[Optional[Dict[str, Any]]],
         weight_dicts: Sequence[Optional[Dict[str, Any]]],
         timer: _StepTimer,
-    ) -> Tuple[
-        paddle.Tensor, Dict[str, paddle.Tensor], Optional[paddle.Tensor]
-    ]:
+        copy_inputs: bool = True,
+        force_eager: bool = False,
+    ) -> Tuple[paddle.Tensor, Dict[str, paddle.Tensor], Optional[paddle.Tensor]]:
         """Warm up, capture, or replay the Solver's forward-backward graph.
 
         The first call performs an eager warmup and initializes static handles.
-        The second call captures the graph and immediately replays it so its
-        outputs and gradients are valid for the subsequent optimizer step.
-        Later calls copy new batch values into static handles and replay.
+        The first subsequent matching-shape call with `force_eager=False`
+        captures the graph and immediately replays it so its outputs and
+        gradients are valid for the subsequent optimizer step. Later matching
+        calls copy new batch values into static handles (when `copy_inputs` is
+        True) and replay.
 
         Args:
             solver: Solver owning the model, Constraints, and loss aggregator.
@@ -298,11 +450,16 @@ class _CudaGraphStepRunner:
             label_dicts: Label mappings for all Constraints.
             weight_dicts: Weight mappings for all Constraints.
             timer: Timer used to instrument the captured computation stages.
+            copy_inputs: Whether to copy `input_dicts`, `label_dicts`, and
+                `weight_dicts` into static buffers before capture or replay.
+                Pass False on repeated inner calls over the same batch (e.g.
+                L-BFGS line search) after the batch has been staged once.
+            force_eager: Whether to run this step eagerly without capturing or
+                replaying the graph (e.g. NTK/GradNorm weight-update steps).
 
         Returns:
             Aggregated total loss, detached losses keyed by Constraint name, and
-            the optional AMP-scaled total loss. The last item is None because
-            CUDA Graph capture currently requires AMP to be disabled.
+            the optional AMP-scaled total loss tensor (None when AMP is disabled).
         """
         # warmup eagerly and allocate static batch storage on the first call
         if self.static_inputs is None:
@@ -311,6 +468,10 @@ class _CudaGraphStepRunner:
                 self.static_labels,
                 self.static_weights,
             ) = self._clone_handles(solver, input_dicts, label_dicts, weight_dicts)
+
+            # Drop stale gradients (e.g. from a prior CUDA Graph stage on the
+            # same model) so eager warmup backward does not accumulate onto them.
+            solver.optimizer.clear_grad(set_to_zero=False)
 
             # use the same retained-graph behavior required during capture
             return self.forward_backward(
@@ -323,22 +484,73 @@ class _CudaGraphStepRunner:
                 retain_graph=True,
             )
 
+        # Fall back to eager for a single step when batch shapes change (e.g. a
+        # shorter `drop_last=False` tail batch) or when the caller requests it
+        # (e.g. NTK/GradNorm weight-update steps). Checked before `copy_inputs`
+        # and capture so multi-call L-BFGS closures never replay stale buffers
+        # and weight-update Python control flow is never baked into the graph.
+        shape_mismatch = not self._matches_static_shapes(
+            input_dicts, label_dicts, weight_dicts
+        )
+        if shape_mismatch and not self._logged_shape_fallback:
+            self._logged_shape_fallback = True
+            logger.warning(
+                "Batch shape changed from the initial CUDA Graph batch shape; "
+                "falling back to eager execution for mismatched steps."
+            )
+        if shape_mismatch or force_eager:
+            return self._run_eager_fallback(
+                solver,
+                expr_dicts,
+                input_dicts,
+                label_dicts,
+                weight_dicts,
+                timer,
+            )
+
+        # update static buffers once before either capture or replay
+        if copy_inputs:
+            self._copy_handles(input_dicts, label_dicts, weight_dicts)
+
+        if self.graph is not None:
+            self._sync_scale_handle(solver)
+
         # capture a new graph after warmup or invalidation
         if self.graph is None:
+            # With gradient accumulation (update_freq>1), capture must see existing
+            # `.grad` buffers so Paddle records `+=` instead of overwrite (`=`). If
+            # invalidation released them, run one eager step to materialize them.
+            if (
+                self.update_freq > 1
+                and any(not p.stop_gradient for p in solver.model.parameters())
+                and all(p.grad is None for p in solver.model.parameters())
+            ):
+                return self.forward_backward(
+                    solver,
+                    expr_dicts,
+                    input_dicts,
+                    label_dicts,
+                    weight_dicts,
+                    timer,
+                    retain_graph=True,
+                )
+
             from paddle.device.cuda import graphs
 
-            # copy the current batch into stable input buffers
-            self._copy_handles(input_dicts, label_dicts, weight_dicts)
-            self.graph = graphs.CUDAGraph(keep_graph=True)
+            _clear_mapping_grads(self.static_inputs)
+            device = getattr(solver, "device", None)
+            place = device if isinstance(device, paddle.CUDAPlace) else None
+            # PIR `to_static` runs backward in multi-thread mode; `thread_local`
+            # would skip the graph pool on worker threads and cause FastGC to
+            # free captured intermediate addresses back to the main allocator.
+            mode = "relaxed" if getattr(solver, "to_static", False) else "thread_local"
+            self.graph = graphs.CUDAGraph(place=place, mode=mode, keep_graph=True)
 
             # Prepare gradient buffers before capture. With gradient accumulation
-            # (update_freq>1) the graph backward must accumulate into pre-existing
-            # buffers (``+=`` semantics), so the warmup already created them; zero
-            # them *in place* to keep the buffers alive. Otherwise (update_freq==1)
-            # release them so the graph uses overwrite semantics.
-            if self.update_freq > 1:
-                _zero_grads_inplace(solver)
-            else:
+            # (update_freq>1) keep existing `.grad` buffers intact (they hold zero
+            # from the last step or earlier micro-batch grads) so capture records
+            # `+=`. Otherwise release them so capture records overwrite semantics.
+            if self.update_freq == 1:
                 solver.optimizer.clear_grad(set_to_zero=False)
             started = time.perf_counter()
 
@@ -366,13 +578,13 @@ class _CudaGraphStepRunner:
                 for parameter in solver.model.parameters()
                 if parameter.grad is not None
             )
+            self._scale_handle = self._active_scale(solver)
             os.environ["CUDA_GRAPH_CAPTURE_SECONDS"] = str(
                 time.perf_counter() - started
             )
             return self.losses
 
-        # replay with newly fetched values in the same static buffers
-        self._copy_handles(input_dicts, label_dicts, weight_dicts)
+        # replay with the values already staged in static buffers
         self.graph.replay()
         assert self.losses is not None
 

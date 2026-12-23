@@ -64,10 +64,17 @@ class NTK(base.LossAggregator):
         update_freq: int = 1000,
     ) -> None:
         super().__init__(model)
+        if update_freq <= 0:
+            raise ValueError(
+                f"update_freq must be a positive integer, but got {update_freq}."
+            )
         self.step = 0
         self.num_losses = num_losses
         self.update_freq = update_freq
         self.register_buffer("weight", paddle.ones([num_losses]))
+
+    def should_update_weight(self, step: int) -> bool:
+        return step % self.update_freq == 0
 
     def _compute_weight(self, losses: Dict[str, paddle.Tensor]):
         ntk_sum = 0
@@ -110,7 +117,7 @@ class NTK(base.LossAggregator):
             loss = loss + self.weight[i] * v
 
         # update moving weights every 'update_freq' steps
-        if self.step % self.update_freq == 0:
+        if self.should_update_weight(self.step):
             computed_weight = self._compute_weight(losses)
             for i in range(self.num_losses):
                 self.weight[i].set_value(computed_weight[i])

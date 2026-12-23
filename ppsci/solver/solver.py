@@ -61,10 +61,7 @@ if TYPE_CHECKING:
     from paddle.static import InputSpec
 
 
-# Loss aggregators whose backward can be captured and replayed. AGDA and PCGrad
-# build tensors from gradients while a capture is active, which CUDA Graph
-# rejects, so they are excluded.
-_CUDA_GRAPH_AGGREGATORS = (mtl.Sum, mtl.NTK, mtl.Relobralo, mtl.GradNorm)
+_CUDA_GRAPH_AGGREGATORS = (mtl.Sum, mtl.NTK, mtl.GradNorm)
 
 
 class Solver:
@@ -386,20 +383,28 @@ class Solver:
         if not cfg:
             self.cuda_graph = False
         if self.cuda_graph:
-            if self.use_amp:
-                raise ValueError(
-                    "CUDA Graph does not support AMP yet; set use_amp=false."
-                )
             # update_freq > 1 (gradient accumulation) is supported: the captured
             # backward accumulates into pre-existing zeroed gradient buffers and
             # the buffers are zeroed in place after each optimizer step (see
             # _CudaGraphStepRunner / train.py).
+            # Sum replays statically. NTK and GradNorm update their weight buffer
+            # in place on eager fallback steps (`step % update_freq == 0`) while
+            # other steps replay the captured graph. Relobralo (random sampling),
+            # AGDA, and PCGrad (custom gradient transforms) remain unsupported.
             if not isinstance(self.loss_aggregator, _CUDA_GRAPH_AGGREGATORS):
+                supported = ", ".join(agg.__name__ for agg in _CUDA_GRAPH_AGGREGATORS)
                 raise ValueError(
-                    "CUDA Graph supports only "
-                    + ", ".join(a.__name__ for a in _CUDA_GRAPH_AGGREGATORS)
-                    + " loss aggregation, but got "
-                    f"'{type(self.loss_aggregator).__name__}'."
+                    f"CUDA Graph supports only {supported} loss aggregation, "
+                    f"but got '{type(self.loss_aggregator).__name__}'."
+                )
+            if (
+                isinstance(self.loss_aggregator, (mtl.NTK, mtl.GradNorm))
+                and self.loss_aggregator.update_freq == 1
+            ):
+                logger.warning(
+                    f"CUDA Graph is enabled with {type(self.loss_aggregator).__name__}"
+                    "(update_freq=1); every step updates loss weights eagerly, so "
+                    "no CUDA Graph will be captured."
                 )
 
         # load model checkpoint, usually used for resume training
@@ -564,11 +569,12 @@ class Solver:
             self.cinn = False
             self.full_graph = False
 
-        if self.to_static and isinstance(self.loss_aggregator, mtl.GradNorm):
+        if self.to_static and isinstance(self.loss_aggregator, (mtl.GradNorm, mtl.NTK)):
+            agg_name = type(self.loss_aggregator).__name__
             raise NotImplementedError(
-                "mtl.GradNorm is currently incompatible with "
-                "to_static=True/PIR. GradNorm performs additional "
-                "backward(retain_graph=True) calls for each loss, which "
+                f"mtl.{agg_name} is currently incompatible with "
+                f"to_static=True/PIR. {agg_name} calls "
+                "paddle.grad(..., retain_graph=True) for each loss, which "
                 "cannot be safely executed on to_static graph tensors in "
                 "the current Paddle backend. Set to_static=False or use "
                 "mtl.Sum() as the loss aggregator."

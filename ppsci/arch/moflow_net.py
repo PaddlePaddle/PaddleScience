@@ -83,12 +83,20 @@ def rescale_adj(adj, type="all"):
     if type == "view":
         out_degree = adj.sum(axis=-1)
         out_degree_sqrt_inv = out_degree.pow(y=-1)
-        out_degree_sqrt_inv[out_degree_sqrt_inv == float("inf")] = 0
+        out_degree_sqrt_inv = paddle.where(
+            out_degree_sqrt_inv == float("inf"),
+            paddle.zeros_like(out_degree_sqrt_inv),
+            out_degree_sqrt_inv,
+        )
         adj_prime = out_degree_sqrt_inv.unsqueeze(axis=-1) * adj
     else:
         num_neighbors = adj.sum(axis=(1, 2)).astype(dtype="float32")
         num_neighbors_inv = num_neighbors.pow(y=-1)
-        num_neighbors_inv[num_neighbors_inv == float("inf")] = 0
+        num_neighbors_inv = paddle.where(
+            num_neighbors_inv == float("inf"),
+            paddle.zeros_like(num_neighbors_inv),
+            num_neighbors_inv,
+        )
         adj_prime = num_neighbors_inv[:, None, None, :] * adj
     return adj_prime
 
@@ -264,8 +272,6 @@ class MoFlowNet(base.Arch):
             - logdet[0]
         )
         nll_x = nll_x / (self.a_size * math.log(2.0))
-        if nll_x.item() < 0:
-            print(f"nll_x: {nll_x.item()}")
         losses = nll_x + nll_adj
         return {"total_loss": losses}
 

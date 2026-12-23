@@ -80,6 +80,10 @@ class GradNorm(base.LossAggregator):
         init_weights: List[float] = None,
     ) -> None:
         super().__init__(model)
+        if update_freq <= 0:
+            raise ValueError(
+                f"update_freq must be a positive integer, but got {update_freq}."
+            )
         self.step = 0
         self.num_losses = num_losses
         self.update_freq = update_freq
@@ -95,6 +99,9 @@ class GradNorm(base.LossAggregator):
             if init_weights is not None
             else paddle.ones([num_losses]),
         )
+
+    def should_update_weight(self, step: int) -> bool:
+        return step % self.update_freq == 0
 
     def _compute_weight(self, losses: List["paddle.Tensor"]) -> List["paddle.Tensor"]:
         """Compute normalized task weights from per-loss gradient norms.
@@ -143,7 +150,7 @@ class GradNorm(base.LossAggregator):
                 loss += self.weight[i] * losses[key]
 
         # update moving weights every 'update_freq' steps
-        if self.step % self.update_freq == 0:
+        if self.should_update_weight(self.step):
             weight = self._compute_weight(list(losses.values()))
             for i in range(self.num_losses):
                 self.weight[i].set_value(

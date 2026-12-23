@@ -695,41 +695,125 @@ def test_visualize_logs_when_epoch_id_given(tmp_path):
         visu_module.visualize_func = orig
 
 
-def test_solver_rejects_amp_with_unsupported_aggregator_and_cuda_graph(tmp_path):
-    """AMP/PCGrad and CUDA-Graph constraints are validated at construction."""
+def test_solver_validates_amp_and_cuda_graph_combinations(tmp_path):
+    """AMP and CUDA-Graph constraints are validated at construction."""
     model = _make_model()
-    with pytest.raises(ValueError, match="AGDA, PCGrad"):
-        ppsci.solver.Solver(
-            model,
-            {"EQ": _make_interior_constraint()},
-            output_dir=str(tmp_path),
-            optimizer=_make_optimizer(model),
-            use_amp=True,
-            loss_aggregator=ppsci.loss.mtl.PCGrad(model),
-            device="cpu",
-        )
+    for agg in (ppsci.loss.mtl.PCGrad(model), ppsci.loss.mtl.AGDA(model)):
+        with pytest.raises(ValueError, match="AGDA, PCGrad"):
+            ppsci.solver.Solver(
+                model,
+                {"EQ": _make_interior_constraint()},
+                output_dir=str(tmp_path),
+                optimizer=_make_optimizer(model),
+                use_amp=True,
+                loss_aggregator=agg,
+                device="cpu",
+            )
 
-    # CUDA Graph + AMP
+    # CUDA Graph + AMP O1 constructs cleanly; invalid amp_level & L-BFGS stay rejected
     cfg = _make_solver_cfg(str(tmp_path))
     cfg.cuda_graph = True
     cfg.use_amp = True
-    with pytest.raises(ValueError, match="CUDA Graph does not support AMP"):
+    cfg.amp_level = "O1"
+    solver_amp = ppsci.solver.Solver(
+        model,
+        {"EQ": _make_interior_constraint()},
+        optimizer=_make_optimizer(model),
+        cfg=cfg,
+    )
+    assert solver_amp.cuda_graph is True
+    assert solver_amp.use_amp is True
+    assert solver_amp.scaler is not None
+
+    for bad_level in ("O0", "OD"):
+        bad_cfg = _make_solver_cfg(str(tmp_path))
+        bad_cfg.cuda_graph = True
+        bad_cfg.use_amp = True
+        bad_cfg.amp_level = bad_level
+        with pytest.raises(ValueError, match="O1 or O2"):
+            ppsci.solver.Solver(
+                model,
+                {"EQ": _make_interior_constraint()},
+                optimizer=_make_optimizer(model),
+                cfg=bad_cfg,
+            )
+
+    with pytest.raises(
+        ValueError, match="Auto Mix Precision is not supported for L-BFGS"
+    ):
         ppsci.solver.Solver(
-            model, {"EQ": _make_interior_constraint()},
-            optimizer=_make_optimizer(model), cfg=cfg,
+            model,
+            {"EQ": _make_interior_constraint()},
+            optimizer=ppsci.optimizer.LBFGS()(model),
+            cfg=cfg,
         )
 
     # CUDA Graph + non-capturable aggregator
     cfg = _make_solver_cfg(str(tmp_path))
     cfg.cuda_graph = True
     cfg.use_amp = False
-    with pytest.raises(ValueError, match="CUDA Graph supports only"):
+    with pytest.raises(ValueError, match="CUDA Graph supports only Sum, NTK, GradNorm"):
         ppsci.solver.Solver(
             model, {"EQ": _make_interior_constraint()},
             optimizer=_make_optimizer(model),
             loss_aggregator=ppsci.loss.mtl.AGDA(model),
             cfg=cfg,
         )
+
+
+class _DummyAggregator(ppsci.loss.mtl.LossAggregator):
+    def __call__(self, losses, step=0):
+        return sum(losses.values())
+
+
+@pytest.mark.parametrize(
+    "aggregator_factory",
+    [
+        lambda m: ppsci.loss.mtl.AGDA(m),
+        lambda m: ppsci.loss.mtl.PCGrad(m),
+        lambda m: ppsci.loss.mtl.Relobralo(num_losses=1),
+        lambda m: _DummyAggregator(m),
+    ],
+)
+def test_solver_cuda_graph_rejects_unsupported_aggregators(
+    tmp_path, aggregator_factory
+):
+    """Only Sum, NTK, and GradNorm are supported under CUDA Graph."""
+    model = _make_model()
+    cfg = _make_solver_cfg(str(tmp_path))
+    cfg.cuda_graph = True
+    cfg.use_amp = False
+    with pytest.raises(ValueError, match="CUDA Graph supports only Sum, NTK, GradNorm"):
+        ppsci.solver.Solver(
+            model, {"EQ": _make_interior_constraint()},
+            optimizer=_make_optimizer(model),
+            loss_aggregator=aggregator_factory(model),
+            cfg=cfg,
+        )
+
+
+@pytest.mark.parametrize(
+    "aggregator_factory,expected_cls",
+    [
+        (lambda m: ppsci.loss.mtl.Sum(), ppsci.loss.mtl.Sum),
+        (lambda m: ppsci.loss.mtl.NTK(m, num_losses=1), ppsci.loss.mtl.NTK),
+        (lambda m: ppsci.loss.mtl.GradNorm(m, num_losses=1), ppsci.loss.mtl.GradNorm),
+    ],
+)
+def test_solver_cuda_graph_accepts_supported_aggregators(
+    tmp_path, aggregator_factory, expected_cls
+):
+    model = _make_model()
+    cfg = _make_solver_cfg(str(tmp_path))
+    cfg.cuda_graph = True
+    cfg.use_amp = False
+    solver = ppsci.solver.Solver(
+        model, {"EQ": _make_interior_constraint()},
+        optimizer=_make_optimizer(model),
+        loss_aggregator=aggregator_factory(model),
+        cfg=cfg,
+    )
+    assert isinstance(solver.loss_aggregator, expected_cls)
 
 
 def test_solver_loads_pretrained_model_path(tmp_path, device):
@@ -1091,14 +1175,15 @@ def test_solver_find_unused_parameters_from_cfg(tmp_path):
     assert solver_cfg.find_unused_parameters is True
 
 
-def test_solver_rejects_grad_norm_with_to_static(tmp_path):
+@pytest.mark.parametrize("agg_cls", [ppsci.loss.mtl.GradNorm, ppsci.loss.mtl.NTK])
+def test_solver_rejects_grad_norm_and_ntk_with_to_static(tmp_path, agg_cls):
     model = _make_model()
     optimizer = _make_optimizer(model)
     constraint = _make_interior_constraint()
 
     with pytest.raises(
         NotImplementedError,
-        match=r"mtl\.GradNorm is currently incompatible with to_static=True/PIR",
+        match=rf"mtl\.{agg_cls.__name__} is currently incompatible with to_static=True/PIR",
     ):
         ppsci.solver.Solver(
             model,
@@ -1107,7 +1192,7 @@ def test_solver_rejects_grad_norm_with_to_static(tmp_path):
             optimizer=optimizer,
             device="cpu",
             to_static=True,
-            loss_aggregator=ppsci.loss.mtl.GradNorm(model, num_losses=1),
+            loss_aggregator=agg_cls(model, num_losses=1),
         )
 
 

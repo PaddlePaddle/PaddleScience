@@ -20,6 +20,7 @@ and `DataParallel` wrapping run for real rather than being mocked:
 - `_dist/dist_solver_init.py`: `Solver.__init__` and basic DDP training.
 - `_dist/dist_ddp_deferred_sync.py`: deferred `EagerReducer` sync and fallbacks.
 - `_dist/dist_ddp_jet_cinn.py`: `jet` and `cinn` integration under DDP.
+- `_dist/dist_ddp_lbfgs_cuda_graph.py`: L-BFGS + CUDA Graph sync under DDP.
 """
 
 import os
@@ -33,21 +34,22 @@ import pytest
 _INIT_SCRIPT = Path(__file__).parent / "_dist" / "dist_solver_init.py"
 _DEFERRED_SYNC_SCRIPT = Path(__file__).parent / "_dist" / "dist_ddp_deferred_sync.py"
 _JET_CINN_SCRIPT = Path(__file__).parent / "_dist" / "dist_ddp_jet_cinn.py"
+_LBFGS_CG_SCRIPT = Path(__file__).parent / "_dist" / "dist_ddp_lbfgs_cuda_graph.py"
 
 
-def _launch_devices():
-    """Return (device labels, CUDA_VISIBLE_DEVICES) for the 2-rank launch.
+def _launch_devices(num_ranks: int = 2):
+    """Return (device labels, CUDA_VISIBLE_DEVICES) for an N-rank launch.
 
     `paddle.distributed.launch --devices` compares against the labels parsed
     from `CUDA_VISIBLE_DEVICES`, not against physical indices, so pass the
-    labels of the first two visible devices.
+    labels of the first `num_ranks` visible devices.
     """
     visible = os.environ.get("CUDA_VISIBLE_DEVICES")
     if visible:
         devices = [device.strip() for device in visible.split(",") if device.strip()]
-        return devices[:2], ",".join(devices[:2])
+        return devices[:num_ranks], ",".join(devices[:num_ranks])
     devices = [str(index) for index in range(paddle.device.cuda.device_count())]
-    return devices[:2], None
+    return devices[:num_ranks], None
 
 
 pytestmark = [
@@ -62,8 +64,10 @@ pytestmark = [
 ]
 
 
-def _run_dist_script(script: Path, log_dir: Path, ok_marker: str, extra_args=()):
-    labels, visible = _launch_devices()
+def _run_dist_script(
+    script: Path, log_dir: Path, ok_marker: str, extra_args=(), num_ranks: int = 2
+):
+    labels, visible = _launch_devices(num_ranks)
     cmd = [
         sys.executable,
         "-m",
@@ -81,7 +85,7 @@ def _run_dist_script(script: Path, log_dir: Path, ok_marker: str, extra_args=())
     proc = subprocess.run(cmd, capture_output=True, text=True, timeout=900, env=env)
     combined = proc.stdout + proc.stderr
     assert proc.returncode == 0, combined[-4000:]
-    for rank in (0, 1):
+    for rank in range(num_ranks):
         worker_log = log_dir / f"workerlog.{rank}"
         assert worker_log.is_file(), combined[-2000:]
         text = worker_log.read_text()
@@ -107,6 +111,29 @@ def test_solver_ddp_jet_and_cinn(tmp_path):
         tmp_path / "logs_ddp_jet_cinn",
         "DDP_JET_CINN_OK",
         extra_args=(str(tmp_path / "outputs_jet_cinn"),),
+    )
+
+
+def test_solver_ddp_lbfgs_cuda_graph(tmp_path):
+    _run_dist_script(
+        _LBFGS_CG_SCRIPT,
+        tmp_path / "logs_ddp_lbfgs_cg",
+        "LBFGS_CG_DDP_OK",
+        extra_args=(str(tmp_path / "outputs_lbfgs_cg"),),
+    )
+
+
+@pytest.mark.skipif(
+    len(_launch_devices(4)[0]) < 4,
+    reason="needs at least 4 CUDA devices",
+)
+def test_solver_ddp_lbfgs_cuda_graph_4gpu(tmp_path):
+    _run_dist_script(
+        _LBFGS_CG_SCRIPT,
+        tmp_path / "logs_ddp_lbfgs_cg_4gpu",
+        "LBFGS_CG_DDP_OK",
+        extra_args=(str(tmp_path / "outputs_lbfgs_cg_4gpu"),),
+        num_ranks=4,
     )
 
 

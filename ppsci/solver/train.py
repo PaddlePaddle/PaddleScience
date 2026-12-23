@@ -31,6 +31,7 @@ import paddle.profiler as paddle_profiler
 from paddle.distributed.fleet.utils import hybrid_parallel_util as hpu
 from paddle.framework import core
 
+from ppsci.loss import mtl
 from ppsci.solver import printer
 from ppsci.utils import logger
 from ppsci.utils import misc
@@ -326,9 +327,27 @@ def _forward_backward(
     return total_loss, losses_constraint, total_loss_scaled
 
 
-def train_epoch_func(
-    solver: "solver.Solver", epoch_id: int, log_freq: int
-) -> bool:
+def _requires_eager_step(loss_aggregator: Any, step: int) -> bool:
+    """Whether `loss_aggregator` must run eagerly instead of replaying a graph."""
+    return isinstance(
+        loss_aggregator, (mtl.NTK, mtl.GradNorm)
+    ) and loss_aggregator.should_update_weight(step)
+
+
+def _get_cuda_graph_runner(
+    solver: "solver.Solver",
+) -> Optional[_CudaGraphStepRunner]:
+    """Return the Solver's CUDA Graph runner when enabled, creating it once."""
+    if not solver.cuda_graph:
+        return None
+    graph_runner = getattr(solver, "_cuda_graph_runner", None)
+    if graph_runner is None:
+        graph_runner = _CudaGraphStepRunner(_forward_backward, solver.update_freq)
+        solver._cuda_graph_runner = graph_runner
+    return graph_runner
+
+
+def train_epoch_func(solver: "solver.Solver", epoch_id: int, log_freq: int) -> bool:
     """Train program for one epoch.
 
     Args:
@@ -351,10 +370,7 @@ def train_epoch_func(
     )
 
     # create the graph runner once and reuse it across epochs
-    graph_runner = getattr(solver, "_cuda_graph_runner", None)
-    if graph_runner is None and solver.cuda_graph:
-        graph_runner = _CudaGraphStepRunner(_forward_backward, solver.update_freq)
-        solver._cuda_graph_runner = graph_runner
+    graph_runner = _get_cuda_graph_runner(solver)
 
     for iter_id in range(1, solver.iters_per_epoch + 1):
         if solver.global_step >= solver.max_steps:
@@ -378,7 +394,12 @@ def train_epoch_func(
                     label_dicts,
                     weight_dicts,
                     timer,
+                    force_eager=_requires_eager_step(
+                        solver.loss_aggregator, solver.global_step
+                    ),
                 )
+                # Replay skips Python __call__, so keep aggregator.step aligned.
+                solver.loss_aggregator.step = solver.global_step
             else:
                 total_loss, losses_constraint, total_loss_scaled = _forward_backward(
                     solver,
@@ -545,6 +566,7 @@ def train_LBFGS_epoch_func(
     )
     # empty optimizer state before the first step means the counter is 0
     prev_n_iter = _lbfgs_inner_iters(solver.optimizer) or 0
+    graph_runner = _get_cuda_graph_runner(solver)
 
     for iter_id in range(1, solver.iters_per_epoch + 1):
         if solver.global_step >= solver.max_steps:
@@ -558,6 +580,9 @@ def train_LBFGS_epoch_func(
 
             # filled by closure, which LBFGS calls at least once per step
             loss_dict = {}
+            # LBFGS reuses one batch across all inner closure calls, so copy
+            # into static CUDA Graph buffers only once per outer iteration.
+            batch_copied = False
 
             def closure() -> paddle.Tensor:
                 """Forward-backward closure function for LBFGS optimizer.
@@ -565,21 +590,49 @@ def train_LBFGS_epoch_func(
                 Returns:
                     paddle.Tensor: Computed loss scalar.
                 """
-                # LBFGS calls the closure multiple times per step (initial
-                # evaluation plus line search), and backward accumulates grads,
-                # so clear the previous call's grads before this one.
-                solver.optimizer.clear_grad()
+                nonlocal batch_copied
+                if graph_runner is not None:
+                    # Capture uses overwrite semantics (update_freq=1), so skip
+                    # clear_grad on replay; warmup and capture clear grads internally.
+                    total_loss, losses_constraint, _ = graph_runner.run(
+                        solver,
+                        expr_dicts,
+                        input_dicts,
+                        label_dicts,
+                        weight_dicts,
+                        timer,
+                        copy_inputs=not batch_copied,
+                        force_eager=_requires_eager_step(
+                            solver.loss_aggregator, solver.global_step
+                        ),
+                    )
+                    # Replay skips Python __call__, so keep aggregator.step aligned.
+                    solver.loss_aggregator.step = solver.global_step
+                    batch_copied = True
+                    if solver.world_size > 1:
+                        # CUDA Graph capture disables Paddle's stream-safe
+                        # allocator, so keep gradient allreduce outside capture.
+                        with timer.range("Gradient allreduce"):
+                            hpu.fused_allreduce_gradients(
+                                list(solver.model.parameters()), None
+                            )
+                else:
+                    # LBFGS calls the closure multiple times per step (initial
+                    # evaluation plus line search), and backward accumulates grads,
+                    # so clear the previous call's grads before this one.
+                    solver.optimizer.clear_grad()
 
-                # forward for every constraint, including loss aggregation, and backward
-                total_loss, losses_constraint, _ = _forward_backward(
-                    solver,
-                    expr_dicts,
-                    input_dicts,
-                    label_dicts,
-                    weight_dicts,
-                    timer,
-                    sync_grads=solver.world_size > 1,
-                )
+                    # forward for every constraint, including loss aggregation, and backward
+                    total_loss, losses_constraint, _ = _forward_backward(
+                        solver,
+                        expr_dicts,
+                        input_dicts,
+                        label_dicts,
+                        weight_dicts,
+                        timer,
+                        sync_grads=solver.world_size > 1,
+                    )
+
                 loss_dict.update({"loss": total_loss.detach(), **losses_constraint})
 
                 # Average the scalar loss across ranks so L-BFGS line search and
@@ -589,6 +642,10 @@ def train_LBFGS_epoch_func(
                     loss_for_lbfgs = loss_for_lbfgs.clone()
                     dist.all_reduce(loss_for_lbfgs, op=dist.ReduceOp.SUM)
                     loss_for_lbfgs = loss_for_lbfgs / solver.world_size
+                elif graph_runner is not None:
+                    # Clone scalar loss so subsequent line-search replays cannot
+                    # overwrite the tensor returned by LBFGS.step(closure).
+                    loss_for_lbfgs = loss_for_lbfgs.clone()
 
                 return loss_for_lbfgs
 

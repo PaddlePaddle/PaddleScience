@@ -153,24 +153,14 @@ class FNO1d(nn.Layer):
         self.fc1 = nn.Linear(self.width, 128)
         self.fc2 = nn.Linear(128, 1)
 
-    def _functional_pad(self, x, pad, mode="constant", value=0.0, data_format="NCL"):
-        if len(x.shape) * 2 == len(pad) and mode == "constant":
-            pad = (
-                paddle.to_tensor(pad, dtype="float32")
-                .reshape((-1, 2))
-                .flip([0])
-                .flatten()
-                .tolist()
-            )
-        return F.pad(x, pad, mode, value, data_format)
-
     def forward(self, x):
         x = x[self.input_keys[0]]
         # Dict
         x = self.fc0(x)
         x = paddle.transpose(x, perm=[0, 2, 1])
         # pad the domain if input is non-periodic
-        x = self._functional_pad(x, [0, self.padding])
+        if self.padding > 0:
+            x = F.pad(x, [0, self.padding], data_format="NCL")
 
         x1 = self.conv0(x)
         x2 = self.w0(x)
@@ -192,7 +182,8 @@ class FNO1d(nn.Layer):
         x = x1 + x2
         x = F.gelu(x, approximate=False)
 
-        x = x[..., : -self.padding]
+        if self.padding > 0:
+            x = x[..., : -self.padding]
         x1 = self.conv4(x, self.output_np)
         x2 = F.interpolate(x, size=[self.output_np], mode="linear", align_corners=True)
         x = x1 + x2

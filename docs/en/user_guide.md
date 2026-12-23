@@ -1159,7 +1159,7 @@ PaddleScience provides several training acceleration methods that can be enabled
 
     Known limitations include:
 
-    - `mtl.GradNorm` is incompatible with `cinn=1`; use `mtl.Sum()` or disable graph compilation;
+    - `mtl.GradNorm` and `mtl.NTK` are incompatible with `cinn=1`; use `mtl.Sum()` or disable graph compilation;
     - data-dependent control flow, dynamic Python objects, and some third-party operators may not be representable in PIR;
     - full static conversion disables automatic graph breaks, so unsupported APIs fail directly;
     - some operator combinations may expose compiler defects in the current Paddle/CINN version; fall back to `cinn=0` and report the failure upstream;
@@ -1255,9 +1255,9 @@ PaddleScience provides several training acceleration methods that can be enabled
 
     Limitations:
 
-    - Requires FP32; cannot be combined with `use_amp=True`;
-    - Only the `mtl.Sum()` loss aggregator is supported. `mtl.NTK()` and `mtl.GradNorm()` update their weights inside Python control flow (`step % update_freq`), which a replayed graph never re-executes, so the weights would stay frozen at their capture-time values; `mtl.Relobralo()` relies on random sampling that is not re-drawn on replay; `mtl.AGDA()` and `mtl.PCGrad()` build tensors from gradients while a capture is active. Using any of these raises an error when the `Solver` is constructed;
-    - Input shapes must stay fixed for the whole training run.
+    - CUDA Graph supports AMP `O1` and `O2` (`use_amp=True`) and dynamic loss scaling. `L-BFGS`, `mtl.AGDA()`, and `mtl.PCGrad()` do not support AMP;
+    - CUDA Graph supports `mtl.Sum()`, `mtl.NTK()`, and `mtl.GradNorm()`. For `mtl.NTK()` and `mtl.GradNorm()`, weight-update steps (`step % update_freq == 0`) fall back to eager execution and update weights in place. Other steps replay the captured graph. `mtl.NTK()` and `mtl.GradNorm()` do not work with `cinn=1` (`to_static=True`). `Solver` raises an error during initialization for `mtl.Relobralo()`, `mtl.AGDA()`, and `mtl.PCGrad()`;
+    - CUDA Graph captures and replays batches matching the first batch shape. Steps with a different shape (for example, a shorter tail batch when `drop_last=False`) fall back to eager execution for that step. Subsequent matching batches continue to replay the captured graph.
 
     When enabled, `Solver` builds every training constraint's DataLoader with a CPU output so that its background GPU prefetch does not run concurrently with graph capture, then moves each batch back to the GPU outside of the capture region; DataLoaders used for evaluation are unaffected and still output directly to the GPU. `cuda_graph` therefore adds one extra H2D copy per training batch, but that cost is far smaller than the dispatch time it saves.
 

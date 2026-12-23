@@ -188,3 +188,25 @@ def test_mtl_base_abstract_helpers(device):
     model = _agg_model()
     agg = mtl.Sum()
     assert agg.should_persist is False
+
+
+@pytest.mark.parametrize("agg_cls", [mtl.NTK, mtl.GradNorm])
+def test_ntk_and_grad_norm_should_update_weight_and_update_freq_validation(
+    agg_cls, device
+):
+    """NTK and GradNorm update weights on step % update_freq == 0 and reject <= 0."""
+    model = _agg_model()
+    agg = agg_cls(model, num_losses=2, update_freq=3)
+    assert [agg.should_update_weight(s) for s in range(7)] == [
+        True,
+        False,
+        False,
+        True,
+        False,
+        False,
+        True,
+    ]
+
+    for bad_freq in (0, -2):
+        with pytest.raises(ValueError, match="update_freq must be a positive integer"):
+            agg_cls(model, num_losses=2, update_freq=bad_freq)
