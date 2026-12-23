@@ -75,6 +75,31 @@ def test_named_array_dataset_getitem_batch_indices(indices):
     )
 
 
+def test_named_array_dataset_list_indices_match_ndarray():
+    input_, label, weight = _make_arrays()
+    dataset = NamedArrayDataset(input_, label, weight)
+
+    # Paddle's BatchSampler yields a list; it must give the same batch as an ndarray
+    from_list = dataset[[0, 2, 4]]
+    from_array = dataset[np.array([0, 2, 4])]
+    for lhs, rhs in zip(from_list, from_array):
+        assert lhs.keys() == rhs.keys()
+        for key in lhs:
+            np.testing.assert_array_equal(lhs[key], rhs[key])
+
+
+def test_named_array_dataset_empty_and_bool_list_indices():
+    input_, label, _ = _make_arrays()
+    dataset = NamedArrayDataset(input_, label)
+
+    input_item, _, _ = dataset[[]]
+    assert input_item["x"].shape == (0, 1)
+
+    mask = [True, False] + [False] * 8
+    input_item, _, _ = dataset[mask]
+    np.testing.assert_array_equal(input_item["x"], np.array([[0.0]], dtype="float32"))
+
+
 def test_named_array_dataset_without_label_and_weight():
     input_, _, _ = _make_arrays()
     dataset = NamedArrayDataset(input_)

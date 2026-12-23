@@ -619,7 +619,7 @@ visualizer = {
     通过 `cfg=cfg` 传入 Hydra 解析后的 `DictConfig` 后，`Solver` 会自动从中读取以下配置项：
 
     - **全局与运行设置**：`output_dir`、`log_freq`、`device`、`use_amp` / `amp_level`、`cinn` / `jet` / `cuda_graph`、`use_vdl` / `use_tbd` / `use_wandb` / `wandb_config`；
-    - **训练设置（`TRAIN.*`）**：`epochs`、`iters_per_epoch`、`update_freq`、`save_freq`、`eval_during_train`、`start_eval_epoch`、`eval_freq`、`checkpoint_path`、`ema` / `swa`；
+    - **训练设置（`TRAIN.*`）**：`epochs`、`iters_per_epoch`、`update_freq`、`save_freq`、`save_latest`、`eval_during_train`、`start_eval_epoch`、`eval_freq`、`checkpoint_path`、`ema` / `swa`；
     - **评估设置（`EVAL.*`）**：`compute_metric_by_batch`、`eval_with_no_grad`；
     - **预训练权重**：根据 `cfg.mode` 自动读取 `TRAIN.pretrained_model_path`、`EVAL.pretrained_model_path` 或 `INFER.pretrained_model_path`。
 

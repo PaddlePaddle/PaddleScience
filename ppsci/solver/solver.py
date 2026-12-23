@@ -217,6 +217,8 @@ class Solver:
             self.update_freq = update_freq
             # set checkpoint saving frequency
             self.save_freq = save_freq
+            # 'save_latest' is only configurable through cfg
+            self.save_latest = True
             # set logging frequency
             self.log_freq = log_freq
 
@@ -687,7 +689,9 @@ class Solver:
 
         for epoch_id in range(start_epoch, self.epochs + 1):
             self._invoke_callbacks_on_epoch_begin()  # [optional]
-            self.train_epoch_func(self, epoch_id, self.log_freq)
+            # train_epoch_func may return True to request early termination, e.g.
+            # train_LBFGS_epoch_func does so once L-BFGS converges
+            stop_training = self.train_epoch_func(self, epoch_id, self.log_freq)
             with misc.Timer(auto_print=False, sync=False) as t_post:
                 self._invoke_callbacks_on_epoch_end()  # [optional]
 
@@ -771,7 +775,11 @@ class Solver:
                     self.train_time_info["eval_cost"].update(t_eval.interval)
 
                 # update learning rate by epoch
-                if self.lr_scheduler is not None and self.lr_scheduler.by_epoch:
+                # only ppsci-wrapped schedulers carry `by_epoch`; plain paddle ones
+                # are step-based and must not be stepped here
+                if self.lr_scheduler is not None and getattr(
+                    self.lr_scheduler, "by_epoch", False
+                ):
                     self.lr_scheduler.step()
 
                 # save epoch model every save_freq epochs
@@ -788,21 +796,26 @@ class Solver:
                         aggregator=self.loss_aggregator,
                     )
 
-                # save the latest model for convenient resume training
-                # save_load.save_checkpoint(
-                #     self.model,
-                #     self.optimizer,
-                #     {"metric": self.cur_metric, "epoch": epoch_id},
-                #     self.scaler,
-                #     self.output_dir,
-                #     "latest",
-                #     self.equation,
-                #     print_log=(epoch_id == start_epoch),
-                #     ema_model=self.ema_model,
-                #     aggregator=self.loss_aggregator,
-                # )
+                # save the latest model for convenient resume training, unless
+                # disabled to avoid per-epoch disk I/O (e.g. speed benchmarks)
+                if self.save_latest:
+                    save_load.save_checkpoint(
+                        self.model,
+                        self.optimizer,
+                        {"metric": self.cur_metric, "epoch": epoch_id},
+                        self.scaler,
+                        self.output_dir,
+                        "latest",
+                        self.equation,
+                        print_log=(epoch_id == start_epoch),
+                        ema_model=self.ema_model,
+                        aggregator=self.loss_aggregator,
+                    )
 
             self.train_time_info["post_cost"].update(t_post.interval)
+
+            if stop_training:
+                break
 
     def finetune(self, pretrained_model_path: str) -> None:
         """Finetune model based on given pretrained model path.
@@ -1246,6 +1259,7 @@ class Solver:
         self.iters_per_epoch = cfg.TRAIN.iters_per_epoch
         self.update_freq = cfg.TRAIN.update_freq
         self.save_freq = cfg.TRAIN.save_freq
+        self.save_latest = cfg.TRAIN.get("save_latest", True)
         self.eval_during_train = cfg.TRAIN.eval_during_train
         self.start_eval_epoch = cfg.TRAIN.start_eval_epoch
         self.eval_freq = cfg.TRAIN.eval_freq

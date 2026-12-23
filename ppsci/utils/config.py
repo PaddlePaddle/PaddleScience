@@ -90,6 +90,7 @@ class TrainConfig(BaseModel):
     iters_per_epoch: int = 20
     update_freq: int = 1
     save_freq: int = 0
+    save_latest: bool = True
     eval_during_train: bool = False
     start_eval_epoch: int = 1
     eval_freq: int = 1
@@ -371,6 +372,7 @@ _EXCLUDE_KEYS_DEFAULT = [
     "log_level",
     "trace",
     "TRAIN.save_freq",
+    "TRAIN.save_latest",
     "TRAIN.eval_during_train",
     "TRAIN.start_eval_epoch",
     "TRAIN.eval_freq",

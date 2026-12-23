@@ -612,7 +612,7 @@ If you need to add a new visualizer, the steps are similar to the addition metho
     When a Hydra `DictConfig` is passed via `cfg=cfg`, `Solver` automatically parses the following settings from `cfg`:
 
     - **Global & runtime settings**: `output_dir`, `log_freq`, `device`, `use_amp` / `amp_level`, `cinn` / `jet` / `cuda_graph`, `use_vdl` / `use_tbd` / `use_wandb` / `wandb_config`;
-    - **Training settings (`TRAIN.*`)**: `epochs`, `iters_per_epoch`, `update_freq`, `save_freq`, `eval_during_train`, `start_eval_epoch`, `eval_freq`, `checkpoint_path`, `ema` / `swa`;
+    - **Training settings (`TRAIN.*`)**: `epochs`, `iters_per_epoch`, `update_freq`, `save_freq`, `save_latest`, `eval_during_train`, `start_eval_epoch`, `eval_freq`, `checkpoint_path`, `ema` / `swa`;
     - **Evaluation settings (`EVAL.*`)**: `compute_metric_by_batch`, `eval_with_no_grad`;
     - **Pretrained weights**: automatically selected from `TRAIN.pretrained_model_path`, `EVAL.pretrained_model_path`, or `INFER.pretrained_model_path` according to `cfg.mode`.
 

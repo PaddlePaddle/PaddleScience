@@ -21,6 +21,7 @@ from typing import Dict
 from paddle import io
 
 from ppsci import data
+from ppsci.data import dataloader
 
 if TYPE_CHECKING:
     from ppsci import loss
@@ -52,6 +53,10 @@ class Constraint:
         self.data_loader = data.build_dataloader(
             dataset, dataloader_cfg, stage_on_host=self.USE_CUDA_GRAPH
         )
+        # Training consumes a fixed number of batches per epoch from a finite
+        # loader, so loop it forever. Restarting an exhausted Paddle reader
+        # needs cross-rank synchronization, which the wrapper owns (PR #1251).
+        self.data_loader = dataloader.InfiniteLoaderWrapper(self.data_loader)
         self.data_iter = iter(self.data_loader)
         self.loss = loss
         self.name = name

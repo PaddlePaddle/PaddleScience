@@ -253,6 +253,16 @@ class LBFGS:
     """The L-BFGS is a quasi-Newton method for solving an unconstrained optimization
         problem over a differentiable function. Closely related is the Newton method for minimization.
 
+    NOTE: PaddleScience runs L-BFGS in a double loop. `Solver.train` calls
+    `optimizer.step(closure)` once per training iteration (there are
+    `epochs * iters_per_epoch` of them), and each call runs up to `max_iter`
+    inner L-BFGS iterations on that same batch. The total number of parameter
+    updates is thus bounded by `epochs * iters_per_epoch * max_iter`. Keep
+    `max_iter` small (the default of 1 is recommended) when batches are
+    randomly sampled, because all inner iterations reuse one batch; use the
+    outer loop to control evaluation/logging/checkpoint granularity. Training
+    stops early once L-BFGS converges on a batch.
+
     Args:
         learning_rate (float, optional): The learning rate
             used to update parameter(s). Defaults to 1.0.

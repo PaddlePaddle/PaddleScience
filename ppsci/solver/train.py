@@ -15,7 +15,6 @@
 from __future__ import annotations
 
 import contextlib
-import gc
 import sys
 from typing import TYPE_CHECKING
 from typing import Any
@@ -27,10 +26,12 @@ from typing import Tuple
 from typing import Union
 
 import paddle
+import paddle.distributed as dist
 from paddle.distributed.fleet.utils import hybrid_parallel_util as hpu
 from paddle.framework import core
 
 from ppsci.solver import printer
+from ppsci.utils import logger
 from ppsci.utils import misc
 from ppsci.utils.cuda_graph import _CudaGraphStepRunner
 from ppsci.utils.cuda_graph import _move_batch_to_device
@@ -114,19 +115,10 @@ def _fetch_batch(solver: "solver.Solver", timer: _StepTimer):
 
     for _constraint in solver.constraint.values():
         with timer.range("Data load", meter="reader_cost"):
-            try:
-                input_dict, label_dict, weight_dict = next(_constraint.data_iter)
-            except StopIteration:
-                with misc.Synchronized(solver.world_size > 1):
-                    if hasattr(_constraint, "data_iter"):
-                        del _constraint.data_iter
-                        # Preserve the distributed reader cleanup workaround
-                        # from PR #1251. Avoid full-process GC on every loader
-                        # restart in single-device training.
-                        if solver.world_size > 1:
-                            gc.collect()
-                    _constraint.data_iter = iter(_constraint.data_loader)
-                input_dict, label_dict, weight_dict = next(_constraint.data_iter)
+            # `data_loader` is an `InfiniteLoaderWrapper` for training constraints,
+            # so it never raises StopIteration; restarting the underlying finite
+            # loader happens inside it with the required cross-rank barrier.
+            input_dict, label_dict, weight_dict = next(_constraint.data_iter)
 
             # a DataLoader built with a CPU `places` stages batches on the host,
             # so transfer them here while still outside of any capture region
@@ -213,13 +205,18 @@ def _forward_backward(
     return total_loss, losses_constraint, total_loss_scaled
 
 
-def train_epoch_func(solver: "solver.Solver", epoch_id: int, log_freq: int):
+def train_epoch_func(
+    solver: "solver.Solver", epoch_id: int, log_freq: int
+) -> Optional[bool]:
     """Train program for one epoch.
 
     Args:
         solver (solver.Solver): Main solver.
         epoch_id (int): Epoch id.
         log_freq (int): Log training information every `log_freq` steps.
+
+    Returns:
+        Optional[bool]: None; only L-BFGS training may request early termination.
     """
     # collect output expressions for every constraint
     expr_dicts = tuple(
@@ -284,7 +281,11 @@ def train_epoch_func(solver: "solver.Solver", epoch_id: int, log_freq: int):
                         _zero_grads_inplace(solver)
 
                 # update learning rate by step
-                if solver.lr_scheduler is not None and not solver.lr_scheduler.by_epoch:
+                # a plain `paddle.optimizer.lr.LRScheduler` has no `by_epoch` attribute;
+                # treat it as iter-based (Paddle steps it per iteration)
+                if solver.lr_scheduler is not None and not getattr(
+                    solver.lr_scheduler, "by_epoch", False
+                ):
                     solver.lr_scheduler.step()
 
                 # Single end-of-step D2H loss sync: drains GPU backward/step before
@@ -314,21 +315,91 @@ def train_epoch_func(solver: "solver.Solver", epoch_id: int, log_freq: int):
         solver._invoke_callbacks_on_iter_end()
 
 
-def train_LBFGS_epoch_func(solver: "solver.Solver", epoch_id: int, log_freq: int):
+def _lbfgs_inner_iters(optimizer) -> Optional[int]:
+    """Return L-BFGS' cumulative inner-iteration counter, or None if unknown."""
+    state = optimizer.state_dict().get("state", {})
+    if "n_iter" not in state:
+        return None
+    n_iter = state["n_iter"]
+    # paddle stores the counter as a python int, but older/torch-style state
+    # dicts may hold a 0-dim tensor
+    if isinstance(n_iter, paddle.Tensor):
+        n_iter = n_iter.item()
+    return int(n_iter)
+
+
+def _lbfgs_should_stop(spent_inner_iters: Optional[int]) -> bool:
+    """Decide whether an outer step shows L-BFGS has converged.
+
+    `optimizer.step` evaluates the closure once, then returns immediately when
+    the gradient optimality check (`flat_grad.abs().max() <= tolerance_grad`)
+    passes; such a step consumes zero inner iterations. A non-zero spend means
+    the optimizer is still making progress (or at least still iterating).
+
+    NOTE: DeepXDE additionally treats a step that consumes exactly one inner
+    iteration as converged. That is only safe when `max_eval` is much larger
+    than the line-search budget: a single strong-Wolfe line search can consume
+    up to 25 evaluations and exhaust a small `max_eval`, ending the step after
+    one iteration without any convergence. PaddleScience's default
+    `max_iter=1` means every productive step also spends exactly one
+    iteration, so only the zero-spend case is used here.
+    """
+    return spent_inner_iters is not None and spent_inner_iters <= 0
+
+
+def _sync_stop_flag(solver: "solver.Solver", flag: bool) -> bool:
+    """Synchronize the early-stop decision across ranks.
+
+    Every rank must agree, otherwise the ranks that stop would skip the
+    collectives inside the next step's closure and deadlock the rest.
+    """
+    if solver.world_size > 1 and dist.is_initialized():
+        tensor = paddle.to_tensor([1 if flag else 0], dtype="int32")
+        dist.all_reduce(tensor, op=dist.ReduceOp.MAX)
+        return bool(tensor.item())
+    return flag
+
+
+def train_LBFGS_epoch_func(
+    solver: "solver.Solver", epoch_id: int, log_freq: int
+) -> bool:
     """Train function for one epoch with L-BFGS optimizer.
 
     NOTE: L-BFGS training program do not support AMP now.
+
+    NOTE: L-BFGS runs a double loop in PaddleScience:
+
+    - the outer loop is the regular training loop, which calls
+      ``optimizer.step(closure)`` once per iteration on one batch, i.e.
+      ``epochs * iters_per_epoch`` times in total;
+    - the inner loop lives in ``optimizer.step``, where at most ``max_iter``
+      L-BFGS iterations (and ``max_eval`` function evaluations) are performed
+      on that same batch.
+
+    Total parameter updates are therefore bounded by
+    ``epochs * iters_per_epoch * max_iter``. Keep ``max_iter`` small (e.g. 1,
+    the default) when batches are randomly sampled, since all inner iterations
+    reuse the same batch; use the outer loop to control logging/evaluation/
+    checkpoint granularity.
+
+    Training stops early (this function returns ``True``) once an outer step
+    consumes no inner L-BFGS iteration, i.e. the optimizer returns straight from
+    its gradient optimality check without updating parameters.
 
     Args:
         solver (solver.Solver): Main solver.
         epoch_id (int): Epoch id.
         log_freq (int): Log training information every `log_freq` steps.
+
+    Returns:
+        bool: Whether L-BFGS converged and training should stop early.
     """
     expr_dicts = tuple(
         _constraint.output_expr for _constraint in solver.constraint.values()
     )
-    train_forward = solver.forward_helper.train_forward
     timer = _StepTimer(solver.train_time_info, sync=solver.benchmark_flag)
+    # empty optimizer state before the first step means the counter is 0
+    prev_n_iter = _lbfgs_inner_iters(solver.optimizer) or 0
 
     for iter_id in range(1, solver.iters_per_epoch + 1):
         solver._invoke_callbacks_on_iter_begin()
@@ -346,33 +417,21 @@ def train_LBFGS_epoch_func(solver: "solver.Solver", epoch_id: int, log_freq: int
                 Returns:
                     paddle.Tensor: Computed loss scalar.
                 """
-                with solver.no_sync_context_manager(
-                    solver.world_size > 1, solver.model
-                ):
-                    with solver.autocast_context_manager(
-                        solver.use_amp, solver.amp_level
-                    ):
-                        # forward for every constraint, including model and equation expression
-                        losses_all, losses_constraint = train_forward(
-                            expr_dicts,
-                            input_dicts,
-                            solver.model,
-                            solver.constraint,
-                            label_dicts,
-                            weight_dicts,
-                        )
+                # LBFGS calls the closure multiple times per step (initial
+                # evaluation plus line search), and backward accumulates grads,
+                # so clear the previous call's grads before this one.
+                solver.optimizer.clear_grad()
 
-                        # accumulate all losses
-                        total_loss = solver.loss_aggregator(
-                            losses_all, solver.global_step
-                        )
-                        loss_dict.update(
-                            {"loss": total_loss.detach(), **losses_constraint}
-                        )
-
-                    # backward
-                    solver.optimizer.clear_grad()
-                    total_loss.backward()
+                # forward for every constraint, including loss aggregation, and backward
+                total_loss, losses_constraint, _ = _forward_backward(
+                    solver,
+                    expr_dicts,
+                    input_dicts,
+                    label_dicts,
+                    weight_dicts,
+                    timer,
+                )
+                loss_dict.update({"loss": total_loss.detach(), **losses_constraint})
 
                 if solver.world_size > 1:
                     # fuse + allreduce manually before optimization if use DDP model
@@ -384,8 +443,19 @@ def train_LBFGS_epoch_func(solver: "solver.Solver", epoch_id: int, log_freq: int
             # update parameters
             solver.optimizer.step(closure)
 
+            curr_n_iter = _lbfgs_inner_iters(solver.optimizer)
+            spent_inner_iters = (
+                None if curr_n_iter is None else curr_n_iter - prev_n_iter
+            )
+            if curr_n_iter is not None:
+                prev_n_iter = curr_n_iter
+
             # update learning rate by step
-            if solver.lr_scheduler is not None and not solver.lr_scheduler.by_epoch:
+            # a plain `paddle.optimizer.lr.LRScheduler` has no `by_epoch` attribute;
+            # treat it as iter-based (Paddle steps it per iteration)
+            if solver.lr_scheduler is not None and not getattr(
+                solver.lr_scheduler, "by_epoch", False
+            ):
                 solver.lr_scheduler.step()
 
             printer.update_train_loss(solver, loss_dict, total_batch_size)
@@ -400,3 +470,14 @@ def train_LBFGS_epoch_func(solver: "solver.Solver", epoch_id: int, log_freq: int
             printer.log_train_info(solver, total_batch_size, epoch_id, iter_id)
 
         solver._invoke_callbacks_on_iter_end()
+
+        # stop the outer loop once L-BFGS spends no more inner iterations, i.e.
+        # its gradient optimality check passed on this batch
+        if _sync_stop_flag(solver, _lbfgs_should_stop(spent_inner_iters)):
+            logger.info(
+                f"[Train][Epoch {epoch_id}][Iter {iter_id}] "
+                "L-BFGS converged, stop training early."
+            )
+            return True
+
+    return False

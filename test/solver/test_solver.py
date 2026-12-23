@@ -15,6 +15,7 @@
 import gc
 import math
 from contextlib import nullcontext
+from types import SimpleNamespace
 
 import numpy as np
 import paddle
@@ -84,6 +85,128 @@ def _make_supervised_validator(num_samples=20, keep_batch=False):
     )
 
 
+def test_lbfgs_inner_iters_handles_tensor_and_unknown_state():
+    from ppsci.solver.train import _lbfgs_inner_iters
+
+    class _OptTensor:
+        def state_dict(self):
+            return {"state": {"n_iter": paddle.to_tensor(7, dtype="int32")}}
+
+    class _OptMissing:
+        def state_dict(self):
+            return {"state": {}}
+
+    assert _lbfgs_inner_iters(_OptTensor()) == 7
+    assert _lbfgs_inner_iters(_OptMissing()) is None
+
+
+def test_sync_stop_flag_or_reduces_across_ranks(monkeypatch):
+    from ppsci.solver import train as train_module
+
+    solver = SimpleNamespace(world_size=2)
+    seen = {}
+
+    class _FakeTensor:
+        def __init__(self, data, dtype=None):
+            self.data = data
+
+        def item(self):
+            return self.data[0]
+
+    def _all_reduce(tensor, op=None):
+        seen["op"] = op
+
+    monkeypatch.setattr(train_module, "dist", SimpleNamespace(
+        is_initialized=lambda: True,
+        all_reduce=_all_reduce,
+        ReduceOp=SimpleNamespace(MAX="max"),
+    ))
+    monkeypatch.setattr(train_module.paddle, "to_tensor",
+                        lambda data, dtype=None: _FakeTensor(data, dtype))
+
+    # any rank wanting to stop stops all ranks
+    assert train_module._sync_stop_flag(solver, True) is True
+
+
+def test_sync_stop_flag_single_process_passthrough(monkeypatch):
+    from ppsci.solver import train as train_module
+
+    solver = SimpleNamespace(world_size=1)
+    monkeypatch.setattr(train_module, "dist", SimpleNamespace(
+        is_initialized=lambda: False, all_reduce=lambda *a, **k: None,
+        ReduceOp=SimpleNamespace(MAX="max"),
+    ))
+    assert train_module._sync_stop_flag(solver, True) is True
+    assert train_module._sync_stop_flag(solver, False) is False
+
+
+def test_lbfgs_epoch_func_steps_iter_scheduler_and_allreduces(tmp_path, monkeypatch):
+    """LBFGS path covers the online-scheduler step and DDP all-reduce call."""
+    from ppsci.solver import train as train_module
+
+    model = _make_model()
+    scheduler = ppsci.optimizer.lr_scheduler.Step(
+        epochs=1, iters_per_epoch=2, learning_rate=1.0,
+        step_size=1, gamma=0.5, by_epoch=False,
+    )()
+    optimizer = ppsci.optimizer.LBFGS(max_iter=1)(model)
+    solver = ppsci.solver.Solver(
+        model,
+        {"EQ": _make_interior_constraint()},
+        output_dir=str(tmp_path),
+        optimizer=optimizer,
+        epochs=1,
+        iters_per_epoch=2,
+        log_freq=100,
+        device="cpu",
+    )
+
+    solver.max_steps = solver.iters_per_epoch
+    calls = []
+    monkeypatch.setattr(solver, "world_size", 2)
+    monkeypatch.setattr(solver, "no_sync_context_manager", lambda *a: nullcontext())
+    monkeypatch.setattr(
+        train_module.hpu, "fused_allreduce_gradients",
+        lambda params, group: calls.append("allreduce"),
+    )
+    # keep the scheduler's by_epoch flag false so the per-step branch runs
+    solver.lr_scheduler = scheduler
+
+    train_module.train_LBFGS_epoch_func(solver, 1, 100)
+
+    assert calls  # all-reduce happened at least once
+    assert scheduler.get_lr() < 1.0
+
+
+def test_solver_train_with_plain_paddle_scheduler(tmp_path):
+    """A raw `paddle.optimizer.lr` scheduler has no `by_epoch` attribute.
+
+    Regression test: the training loop used to read `lr_scheduler.by_epoch`
+    unconditionally and raised AttributeError for un-wrapped schedulers.
+    """
+    model = _make_model()
+    scheduler = paddle.optimizer.lr.StepDecay(
+        learning_rate=1e-2, step_size=2, gamma=0.5
+    )
+    optimizer = ppsci.optimizer.Adam(scheduler)(model)
+    solver = ppsci.solver.Solver(
+        model,
+        {"EQ": _make_interior_constraint()},
+        output_dir=str(tmp_path),
+        optimizer=optimizer,
+        epochs=2,
+        iters_per_epoch=2,
+        log_freq=100,
+        device="cpu",
+    )
+
+    solver.train()
+
+    assert solver.global_step == 4
+    # stepped once per iteration (treated as iter-based)
+    assert scheduler.get_lr() < 1e-2
+
+
 def test_solver_train_cpu_and_latest_checkpoint(tmp_path):
     model = _make_model()
     optimizer = _make_optimizer(model)
@@ -124,6 +247,89 @@ def test_solver_train_cpu_and_latest_checkpoint(tmp_path):
     assert math.isinf(states["metric"])
 
 
+def _make_solver_cfg(output_dir, *, save_latest=None, epochs=1):
+    """Build a minimal DictConfig accepted by `Solver._parse_params_from_cfg`."""
+    from omegaconf import OmegaConf
+
+    from ppsci.utils.config import EvalConfig
+    from ppsci.utils.config import InferConfig
+    from ppsci.utils.config import SolverConfig
+    from ppsci.utils.config import TrainConfig
+
+    train_kwargs = {
+        "epochs": epochs,
+        "iters_per_epoch": 1,
+        "ema": {"use_ema": False},
+        "swa": {"use_swa": False},
+    }
+    if save_latest is not None:
+        train_kwargs["save_latest"] = save_latest
+    full = SolverConfig(
+        mode="train",
+        output_dir=output_dir,
+        log_freq=100,
+        device="cpu",
+        TRAIN=TrainConfig(**train_kwargs),
+        EVAL=EvalConfig(),
+        INFER=InferConfig(),
+    )
+    return OmegaConf.create(full.model_dump())
+
+
+def test_solver_skips_latest_checkpoint_when_disabled(tmp_path):
+    """`TRAIN.save_latest=false` must not touch the disk at the end of an epoch."""
+    model = _make_model()
+    cfg = _make_solver_cfg(str(tmp_path), save_latest=False, epochs=2)
+    solver = ppsci.solver.Solver(
+        model,
+        {"EQ": _make_interior_constraint()},
+        optimizer=_make_optimizer(model),
+        cfg=cfg,
+    )
+
+    solver.train()
+
+    assert solver.save_latest is False
+    assert solver.global_step == 2
+    ckpt_dir = tmp_path / "checkpoints"
+    assert not ckpt_dir.exists() or not any(ckpt_dir.iterdir())
+
+
+def test_solver_saves_latest_checkpoint_by_default(tmp_path):
+    model = _make_model()
+    cfg = _make_solver_cfg(str(tmp_path))
+    solver = ppsci.solver.Solver(
+        model,
+        {"EQ": _make_interior_constraint()},
+        optimizer=_make_optimizer(model),
+        cfg=cfg,
+    )
+
+    solver.train()
+
+    assert solver.save_latest is True
+    assert (tmp_path / "checkpoints" / "latest.pdparams").is_file()
+
+
+def test_solver_save_latest_defaults_to_true_without_cfg(tmp_path):
+    """Without `cfg`, `save_latest` is on and is not a constructor argument."""
+    model = _make_model()
+    solver = ppsci.solver.Solver(
+        model,
+        {"EQ": _make_interior_constraint()},
+        output_dir=str(tmp_path),
+        optimizer=_make_optimizer(model),
+        epochs=1,
+        iters_per_epoch=1,
+        log_freq=100,
+        device="cpu",
+    )
+    assert solver.save_latest is True
+
+    with pytest.raises(TypeError):
+        ppsci.solver.Solver(model, device="cpu", save_latest=False)
+
+
 def test_solver_rejects_grad_norm_with_to_static(tmp_path):
     model = _make_model()
     optimizer = _make_optimizer(model)
@@ -144,6 +350,45 @@ def test_solver_rejects_grad_norm_with_to_static(tmp_path):
         )
 
 
+@pytest.mark.parametrize("max_iter", [1, 5])
+def test_lbfgs_training_stops_early_after_convergence(tmp_path, max_iter):
+    """A step that spends no inner L-BFGS iteration means convergence.
+
+    `tolerance_grad` is set large enough that the very first optimality check
+    passes, so `optimizer.step` returns without updating parameters. The outer
+    loop must then stop early instead of running the full `epochs *
+    iters_per_epoch` budget. `max_iter > 1` covers the inner iteration budget
+    not being the limiting factor.
+    """
+    model = _make_model()
+    optimizer = ppsci.optimizer.LBFGS(
+        max_iter=max_iter, tolerance_grad=1e9
+    )(model)
+    constraint = _make_interior_constraint(iters_per_epoch=1, batch_size=8)
+    solver = ppsci.solver.Solver(
+        model,
+        {"EQ": constraint},
+        output_dir=str(tmp_path),
+        optimizer=optimizer,
+        epochs=5,
+        iters_per_epoch=4,
+        log_freq=100,
+        device="cpu",
+    )
+
+    before = {
+        name: param.detach().numpy().copy() for name, param in model.named_parameters()
+    }
+    solver.train()
+
+    # the first outer iteration already detects convergence and stops training
+    assert solver.global_step == 1
+    assert solver.global_step < solver.max_steps
+    # converged before any parameter update
+    for name, param in model.named_parameters():
+        np.testing.assert_array_equal(param.detach().numpy(), before[name])
+
+
 @pytest.mark.parametrize("optimizer_name", ["Adam", "LBFGS"])
 @pytest.mark.parametrize("world_size", [1, 2])
 def test_single_batch_loader_restart_gc_policy(
@@ -151,8 +396,9 @@ def test_single_batch_loader_restart_gc_policy(
 ):
     """Skip full GC on one device, but preserve PR #1251's distributed order.
 
-    Collectives are mocked: this tests the training-loop policy, not the
-    original multi-GPU allocator failure.
+    The restart now lives in `InfiniteLoaderWrapper`, so only the distributed
+    check and `misc.Synchronized` need mocking. Collectives are mocked: this
+    tests the restart policy, not the original multi-GPU allocator failure.
     """
     model = _make_model()
     optimizer = getattr(ppsci.optimizer, optimizer_name)(1e-3)(model)
@@ -166,6 +412,7 @@ def test_single_batch_loader_restart_gc_policy(
         iters_per_epoch=3,
         device="cpu",
     )
+    from ppsci.data import dataloader as dataloader_module
     from ppsci.solver import train
 
     events = []
@@ -182,9 +429,15 @@ def test_single_batch_loader_restart_gc_policy(
             if self.enabled:
                 events.append("barrier")
 
-    solver.world_size = world_size
-    monkeypatch.setattr(train.misc, "Synchronized", Synchronized)
-    monkeypatch.setattr(gc, "collect", lambda: events.append("gc"))
+    def _make_dist(world_size):
+        return SimpleNamespace(
+            is_initialized=lambda: world_size > 1,
+            get_world_size=lambda: world_size,
+        )
+
+    monkeypatch.setattr(dataloader_module, "dist", _make_dist(world_size))
+    monkeypatch.setattr(dataloader_module.misc, "Synchronized", Synchronized)
+    monkeypatch.setattr(dataloader_module.gc, "collect", lambda: events.append("gc"))
     monkeypatch.setattr(solver, "no_sync_context_manager", lambda *args: nullcontext())
     monkeypatch.setattr(train.hpu, "fused_allreduce_gradients", lambda *args: None)
     solver.max_steps = solver.iters_per_epoch
@@ -196,7 +449,85 @@ def test_single_batch_loader_restart_gc_policy(
     train_fn(solver, 1, 100)
 
     assert solver.global_step == 3
+    # The iterable interior constraint yields one batch per epoch, so the
+    # wrapper restarts twice over three steps: synchronized + collected on the
+    # distributed path, a plain silent restart on one device.
     assert events == (["barrier", "gc", "barrier"] * 2 if world_size > 1 else [])
+
+
+def test_infinite_dataloader_restarts_and_syncs(monkeypatch):
+    """The wrapper must restart on exhaustion and only sync when distributed."""
+    from ppsci.data import dataloader as dataloader_module
+
+    events = []
+
+    class Synchronized:
+        def __init__(self, enabled):
+            self.enabled = enabled
+
+        def __enter__(self):
+            if self.enabled:
+                events.append("barrier")
+
+        def __exit__(self, *args):
+            if self.enabled:
+                events.append("barrier")
+
+    monkeypatch.setattr(dataloader_module.misc, "Synchronized", Synchronized)
+    monkeypatch.setattr(dataloader_module.gc, "collect", lambda: events.append("gc"))
+
+    class FiniteLoader:
+        dataset = None
+
+        def __init__(self):
+            self.restarts = 0
+
+        def __iter__(self):
+            self.restarts += 1
+            return iter([1, 2])
+
+        def __len__(self):
+            return 2
+
+    # single device: restart, but no barrier and no process-wide GC
+    loader = dataloader_module.InfiniteLoaderWrapper(FiniteLoader())
+    it = iter(loader)
+    assert [next(it) for _ in range(5)] == [1, 2, 1, 2, 1]
+    assert loader.dataloader.restarts == 3
+    assert events == []
+
+    # distributed: restart goes through barrier -> gc -> barrier
+    loader = dataloader_module.InfiniteLoaderWrapper(FiniteLoader())
+    monkeypatch.setattr(
+        dataloader_module,
+        "dist",
+        SimpleNamespace(is_initialized=lambda: True, get_world_size=lambda: 2),
+    )
+    it = iter(loader)
+    assert [next(it) for _ in range(3)] == [1, 2, 1]
+    assert events == ["barrier", "gc", "barrier"]
+
+
+def test_infinite_dataloader_rejects_empty_loader(monkeypatch):
+    """Never spin forever when the wrapped loader yields nothing."""
+    from ppsci.data import dataloader as dataloader_module
+
+    monkeypatch.setattr(
+        dataloader_module.misc, "Synchronized", lambda enabled: nullcontext()
+    )
+
+    class EmptyLoader:
+        dataset = None
+
+        def __iter__(self):
+            return iter(())
+
+        def __len__(self):
+            return 0
+
+    loader = dataloader_module.InfiniteLoaderWrapper(EmptyLoader())
+    with pytest.raises(RuntimeError, match="yielded no batch"):
+        next(iter(loader))
 
 
 def test_solver_predict_batch_modes_and_eval_mode_restore(tmp_path):
