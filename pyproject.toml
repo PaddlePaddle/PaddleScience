@@ -47,12 +47,17 @@ exclude = ["ppsci.externals.*"]
 [tool.ruff]
 line-length = 88
 target-version = "py310"
-extend-exclude = [
-    "./ppsci/autodiff/__init__.py",
-]
+extend-exclude = ["ppsci/externals"]
 
 [tool.ruff.lint]
+extend-select = ["B904", "PLW0127", "B019"]
 ignore = ["E501", "E741", "E731"]
+
+[tool.ruff.lint.per-file-ignores]
+"deploy/python_infer/base.py" = ["B904"]
+"examples/earthformer/earthformer_enso_train.py" = ["B904"]
+"examples/perovskite_solar_cells/psc_nn.py" = ["B904"]
+"examples/synthemol/synthemol/reactions/query_mol.py" = ["B019"]
 
 [tool.setuptools_scm]
 version_file = "ppsci/_version.py"

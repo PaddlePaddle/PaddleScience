@@ -16,6 +16,7 @@
 
 import os
 import random
+import sys
 
 
 def _pin_gpu_per_worker() -> None:
@@ -98,10 +99,16 @@ import pytest  # noqa: E402
 
 @pytest.fixture(autouse=True)
 def reset_random_state():
-    """Reset common random number generators before every test."""
+    """Reset RNG state before every test and clear autodiff caches after."""
     random.seed(1024)
     np.random.seed(1024)
     paddle.seed(1024)
+    try:
+        yield
+    finally:
+        ad = sys.modules.get("ppsci.autodiff")
+        if ad is not None:
+            ad.clear()
 
 
 def _has_cuda() -> bool:
