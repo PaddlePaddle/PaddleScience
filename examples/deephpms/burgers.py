@@ -58,10 +58,10 @@ def boundary_loss_func(output_dict, *args):
 
 def train(cfg: DictConfig):
     # initialize burgers boundaries
-    t_lb = paddle.to_tensor(cfg.T_LB)
-    t_ub = paddle.to_tensor(cfg.T_UB)
-    x_lb = paddle.to_tensor(cfg.X_LB)
-    x_ub = paddle.to_tensor(cfg.X_UB)
+    t_lb = float(cfg.T_LB)
+    t_ub = float(cfg.T_UB)
+    x_lb = float(cfg.X_LB)
+    x_ub = float(cfg.X_UB)
 
     # initialize models
     model_idn = ppsci.arch.MLP(**cfg.MODEL.idn_net)
@@ -71,8 +71,8 @@ def train(cfg: DictConfig):
     # initialize transform
     def transform_u(_in):
         t, x = _in["t"], _in["x"]
-        t = 2.0 * (t - t_lb) * paddle.pow((t_ub - t_lb), -1) - 1.0
-        x = 2.0 * (x - x_lb) * paddle.pow((x_ub - x_lb), -1) - 1.0
+        t = 2.0 * (t - t_lb) / (t_ub - t_lb) - 1.0
+        x = 2.0 * (x - x_lb) / (x_ub - x_lb) - 1.0
         input_trans = {"t": t, "x": x}
         return input_trans
 
@@ -330,10 +330,10 @@ def train(cfg: DictConfig):
 
 def evaluate(cfg: DictConfig):
     # initialize burgers boundaries
-    t_lb = paddle.to_tensor(cfg.T_LB)
-    t_ub = paddle.to_tensor(cfg.T_UB)
-    x_lb = paddle.to_tensor(cfg.X_LB)
-    x_ub = paddle.to_tensor(cfg.X_UB)
+    t_lb = float(cfg.T_LB)
+    t_ub = float(cfg.T_UB)
+    x_lb = float(cfg.X_LB)
+    x_ub = float(cfg.X_UB)
 
     # initialize models
     model_idn = ppsci.arch.MLP(**cfg.MODEL.idn_net)
@@ -343,8 +343,8 @@ def evaluate(cfg: DictConfig):
     # initialize transform
     def transform_u(_in):
         t, x = _in["t"], _in["x"]
-        t = 2.0 * (t - t_lb) * paddle.pow((t_ub - t_lb), -1) - 1.0
-        x = 2.0 * (x - x_lb) * paddle.pow((x_ub - x_lb), -1) - 1.0
+        t = 2.0 * (t - t_lb) / (t_ub - t_lb) - 1.0
+        x = 2.0 * (x - x_lb) / (x_ub - x_lb) - 1.0
         input_trans = {"t": t, "x": x}
         return input_trans
 

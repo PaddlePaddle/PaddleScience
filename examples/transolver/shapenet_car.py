@@ -260,11 +260,12 @@ def get_datalist(
                     np.save(osp.join(save_path, "pos.npy"), pos)
                     np.save(osp.join(save_path, "surf.npy"), surf)
                     np.save(osp.join(save_path, "edge_index.npy"), edge_index)
-        surf = paddle.tensor(surf)
-        pos = paddle.tensor(pos)
-        x = paddle.tensor(init)
-        y = paddle.tensor(target)
-        edge_index = paddle.tensor(edge_index)
+        cpu = paddle.CPUPlace()
+        surf = paddle.to_tensor(surf, place=cpu)
+        pos = paddle.to_tensor(pos, place=cpu)
+        x = paddle.to_tensor(init, place=cpu)
+        y = paddle.to_tensor(target, place=cpu)
+        edge_index = paddle.to_tensor(edge_index, place=cpu)
         if norm and coef_norm is None:
             if k == 0:
                 old_length = init.shape[0]
@@ -296,15 +297,17 @@ def get_datalist(
                 old_length = new_length
         std_in = np.sqrt(std_in)
         std_out = np.sqrt(std_out)
-        for data in dataset:
-            data.x = ((data.x - mean_in) / (std_in + 1e-08)).float()
-            data.y = ((data.y - mean_out) / (std_out + 1e-08)).float()
+        with paddle.device_guard("cpu"):
+            for data in dataset:
+                data.x = ((data.x - mean_in) / (std_in + 1e-08)).float()
+                data.y = ((data.y - mean_out) / (std_out + 1e-08)).float()
         coef_norm = mean_in, std_in, mean_out, std_out
         dataset = dataset, coef_norm
     elif coef_norm is not None:
-        for data in dataset:
-            data.x = ((data.x - coef_norm[0]) / (coef_norm[1] + 1e-08)).float()
-            data.y = ((data.y - coef_norm[2]) / (coef_norm[3] + 1e-08)).float()
+        with paddle.device_guard("cpu"):
+            for data in dataset:
+                data.x = ((data.x - coef_norm[0]) / (coef_norm[1] + 1e-08)).float()
+                data.y = ((data.y - coef_norm[2]) / (coef_norm[3] + 1e-08)).float()
 
     return dataset
 
@@ -417,7 +420,6 @@ class ShapeNetCarDataset(paddle.io.Dataset):
 
     def __getitem__(self, idx):
         sample = self.datalist[idx]
-        shape = get_shape(sample, use_height=self.use_height)
         velo_press = sample.y
 
         inp = {
@@ -434,7 +436,7 @@ class ShapeNetCarDataset(paddle.io.Dataset):
         # lab["normal_vec"] = inp["x"][:, 4:]
 
         if not self.training:
-            lab["shape"] = shape
+            lab["shape"] = get_shape(sample, use_height=self.use_height)
 
         return inp, lab, wei
 

@@ -146,6 +146,13 @@ class MPNEncoder(paddle.nn.Layer):
                 a2a = mol_graph.get_a2a().to(self.device)
         else:
             f_atoms, f_bonds, a2b, b2a, b2revb, a_scope, b_scope = mol_graph
+            f_atoms, f_bonds, a2b, b2a, b2revb = (
+                f_atoms.to(self.device),
+                f_bonds.to(self.device),
+                a2b.to(self.device),
+                b2a.to(self.device),
+                b2revb.to(self.device),
+            )
             if self.atom_messages:
                 a2a = b2a[a2b].to(self.device)
         if self.atom_messages:

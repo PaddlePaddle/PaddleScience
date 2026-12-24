@@ -481,7 +481,7 @@ class CylinderEmbedding(base.Arch):
             )
             < 1
         )
-        x[mask0] = 0
+        x = paddle.where(mask0, paddle.zeros_like(x), x)
         _, C, H, W = x.shape
         x = x.reshape([B, T, C, H, W])
         return x

@@ -83,10 +83,10 @@ def weighted_loss(output_dict, target_dict, weight_dict=None):
 
 
 def create_tensor_dict(X, y):
-    """Create Tensor Dictionary for Input and Labels"""
+    """Create Array Dictionary for Input and Labels"""
     return {
-        "input": paddle.to_tensor(X.values, dtype="float32"),
-        "label": {"target": paddle.to_tensor(y.values, dtype="float32")},
+        "input": X.values.astype("float32"),
+        "label": {"target": y.values.astype("float32")},
     }
 
 

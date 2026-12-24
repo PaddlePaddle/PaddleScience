@@ -452,6 +452,8 @@ class KAN_Laplace(paddle.nn.Layer):
         self.input_features = input_features
         self.output_features = output_features
         self.addbias = addbias
+        self.grid_size = max(1, int(round(initial_grid_size)))
+        # Kept as a parameter for checkpoint state_dict compatibility; forward uses Python int self.grid_size to avoid D2H sync.
         self.grid_size_param = paddle.base.framework.EagerParamBase.from_tensor(
             tensor=paddle.to_tensor(
                 data=initial_grid_size, dtype=paddle.get_default_dtype()
@@ -470,7 +472,7 @@ class KAN_Laplace(paddle.nn.Layer):
             )
 
     def forward(self, x):
-        grid_size = paddle.clip(x=self.grid_size_param, min=1).round().astype("int32")
+        grid_size = self.grid_size
         xshape = tuple(x.shape)
         outshape = xshape[:-1] + (self.output_features,)
         x = paddle.reshape(x=x, shape=(-1, self.input_features))
@@ -504,6 +506,8 @@ class KAN_Fourier(paddle.nn.Layer):
         self.addbias = addbias
         self.input_features = input_features
         self.output_features = output_features
+        self.grid_size = max(1, int(round(initial_grid_size)))
+        # Kept as a parameter for checkpoint state_dict compatibility; forward uses Python int self.grid_size to avoid D2H sync.
         self.grid_size_param = paddle.base.framework.EagerParamBase.from_tensor(
             tensor=paddle.to_tensor(
                 data=initial_grid_size, dtype=paddle.get_default_dtype()
@@ -529,9 +533,7 @@ class KAN_Fourier(paddle.nn.Layer):
         # x = paddle.cast(x, "float32")
         out_shape = tuple(x.shape)[:-1] + (self.output_features,)
 
-        grid_size = (
-            paddle.clip(x=self.grid_size_param, min=1).round().astype(dtype="int32")
-        )
+        grid_size = self.grid_size
         k = paddle.arange(
             start=1, end=grid_size + 1, dtype=paddle.get_default_dtype()
         ).reshape((1, 1, 1, -1))

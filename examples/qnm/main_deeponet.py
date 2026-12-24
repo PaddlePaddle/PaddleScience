@@ -45,7 +45,8 @@ def F_terms(a, w, A, s, m, x):
     """
 
     # Important intermediate values:
-    r_plus = (1 + np.sqrt(1 - 4 * a**2)) / 2
+    sqrt_fn = paddle.sqrt if paddle.is_tensor(a) else np.sqrt
+    r_plus = (1 + sqrt_fn(1 - 4 * a**2)) / 2
 
     # F0 term:
     F0 = (
@@ -153,7 +154,7 @@ def train(cfg: DictConfig):
                 f_img = out["f_i"]
 
                 F0, F1, F2 = F_terms(
-                    a.numpy(),
+                    a.detach(),
                     paddle.as_complex(
                         paddle.stack([w_real_param, w_img_param], axis=-1)
                     ),
@@ -224,7 +225,7 @@ def train(cfg: DictConfig):
                 g_img = out["g_i"]
 
                 G0, G1, G2 = G_terms(
-                    a.numpy(),
+                    a.detach(),
                     paddle.as_complex(
                         paddle.stack([w_real_param, w_img_param], axis=-1)
                     ),

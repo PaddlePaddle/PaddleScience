@@ -45,8 +45,8 @@ def pde_l2_rel_func(output_dict, *args):
 def train(cfg: DictConfig):
     # initialize boundaries
     # t, x, y
-    lb = paddle.to_tensor(list(cfg.LB))
-    ub = paddle.to_tensor(list(cfg.UB))
+    lb = [float(v) for v in cfg.LB]
+    ub = [float(v) for v in cfg.UB]
 
     # initialize models
     model_idn = ppsci.arch.MLP(**cfg.MODEL.idn_net)
@@ -54,10 +54,9 @@ def train(cfg: DictConfig):
 
     # initialize transform
     def transform_w(_in):
-        t, x, y = _in["t"], _in["x"], _in["y"]
-        X = paddle.concat([t, x, y], axis=1)
-        H = 2.0 * (X - lb) * paddle.pow((ub - lb), -1) - 1.0
-        t, x, y = paddle.split(H, 3, axis=1)
+        t = 2.0 * (_in["t"] - lb[0]) / (ub[0] - lb[0]) - 1.0
+        x = 2.0 * (_in["x"] - lb[1]) / (ub[1] - lb[1]) - 1.0
+        y = 2.0 * (_in["y"] - lb[2]) / (ub[2] - lb[2]) - 1.0
         input_trans = {"t": t, "x": x, "y": y}
         return input_trans
 
@@ -366,8 +365,8 @@ def train(cfg: DictConfig):
 def evaluate(cfg: DictConfig):
     # initialize boundaries
     # t, x, y
-    lb = paddle.to_tensor(list(cfg.LB))
-    ub = paddle.to_tensor(list(cfg.UB))
+    lb = [float(v) for v in cfg.LB]
+    ub = [float(v) for v in cfg.UB]
 
     # initialize models
     model_idn = ppsci.arch.MLP(**cfg.MODEL.idn_net)
@@ -375,10 +374,9 @@ def evaluate(cfg: DictConfig):
 
     # initialize transform
     def transform_w(_in):
-        t, x, y = _in["t"], _in["x"], _in["y"]
-        X = paddle.concat([t, x, y], axis=1)
-        H = 2.0 * (X - lb) * paddle.pow((ub - lb), -1) - 1.0
-        t, x, y = paddle.split(H, 3, axis=1)
+        t = 2.0 * (_in["t"] - lb[0]) / (ub[0] - lb[0]) - 1.0
+        x = 2.0 * (_in["x"] - lb[1]) / (ub[1] - lb[1]) - 1.0
+        y = 2.0 * (_in["y"] - lb[2]) / (ub[2] - lb[2]) - 1.0
         input_trans = {"t": t, "x": x, "y": y}
         return input_trans
 

@@ -39,8 +39,8 @@ def generate_data(N_TRAIN, lam, seed):
     yb_train = y_train1.reshape(y_train1.shape[0], 1).astype("float32")
     ub_train, vb_train, _ = analytic_solution_generate(xb_train, yb_train, lam)
 
-    x_train = (np.random.rand(N_TRAIN, 1) - 1 / 3) * 3 / 2
-    y_train = (np.random.rand(N_TRAIN, 1) - 1 / 4) * 2
+    x_train = ((np.random.rand(N_TRAIN, 1) - 1 / 3) * 3 / 2).astype("float32")
+    y_train = ((np.random.rand(N_TRAIN, 1) - 1 / 4) * 2).astype("float32")
 
     # generate test data
     np.random.seed(seed)
@@ -257,8 +257,8 @@ def evaluate(cfg: DictConfig):
     Re = cfg.re
     lam = 0.5 * Re - np.sqrt(0.25 * (Re**2) + 4 * (np.pi**2))
 
-    x_train = (np.random.rand(N_TRAIN, 1) - 1 / 3) * 3 / 2
-    y_train = (np.random.rand(N_TRAIN, 1) - 1 / 4) * 2
+    x_train = ((np.random.rand(N_TRAIN, 1) - 1 / 3) * 3 / 2).astype("float32")
+    y_train = ((np.random.rand(N_TRAIN, 1) - 1 / 4) * 2).astype("float32")
 
     # generate test data
     np.random.seed(SEED)

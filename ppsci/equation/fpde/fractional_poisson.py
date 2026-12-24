@@ -86,7 +86,7 @@ class FractionalPoisson(PDE):
                 * special.gamma((2 + self.alpha) / 2)
                 / (2 * np.pi**1.5)
             )
-            x = x[: paddle.numel(lhs)]
+            x = x[: lhs.shape[0]]
             rhs = (
                 2**self.alpha
                 * special.gamma(2 + self.alpha / 2)

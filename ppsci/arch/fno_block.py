@@ -734,7 +734,16 @@ class FactorizedSpectralConv(nn.Layer):
         x = paddle.fft.rfftn(x=x, norm=self.fft_norm, axes=fft_dims)
 
         if self.order > 1:
-            x = paddle.fft.fftshift(x=x, axes=fft_dims[:-1])
+            shift_axes = fft_dims[:-1]
+            if all(x.shape[ax] > 0 for ax in shift_axes):
+                # Avoid fftshift's runtime host-side shape/arange checks that block CUDA Graph capture.
+                x = paddle.roll(
+                    x,
+                    shifts=[x.shape[ax] // 2 for ax in shift_axes],
+                    axis=shift_axes,
+                )
+            else:
+                x = paddle.fft.fftshift(x=x, axes=shift_axes)
 
         out_fft = paddle.zeros(
             shape=[batchsize, self.out_channels, *fft_size], dtype=paddle.complex64
@@ -789,7 +798,16 @@ class FactorizedSpectralConv(nn.Layer):
             mode_sizes = output_shape
 
         if self.order > 1:
-            out_fft = paddle.fft.ifftshift(x=out_fft, axes=fft_dims[:-1])
+            shift_axes = fft_dims[:-1]
+            if all(out_fft.shape[ax] > 0 for ax in shift_axes):
+                # Avoid ifftshift's runtime host-side shape/arange checks that block CUDA Graph capture.
+                out_fft = paddle.roll(
+                    out_fft,
+                    shifts=[-(out_fft.shape[ax] // 2) for ax in shift_axes],
+                    axis=shift_axes,
+                )
+            else:
+                out_fft = paddle.fft.ifftshift(x=out_fft, axes=shift_axes)
 
         x = paddle.fft.irfftn(
             x=out_fft, s=mode_sizes, axes=fft_dims, norm=self.fft_norm
