@@ -222,12 +222,14 @@ def test_env_disable_skips_silu_double_grad_patch():
 
 def test_idempotency_and_module_reload():
     assert paddle_patch.apply_silu_double_grad_patch() is False
+    assert paddle_patch.apply_cinn_cpu_kernel_patch() is False
     assert paddle_patch.apply_square_pow_patch() is False
     assert paddle_patch.apply_mse_loss_patch() is False
     assert paddle_patch.apply_all_paddle_patches(verbose=False) == []
 
     reloaded = importlib.reload(paddle_patch)
     assert reloaded.apply_silu_double_grad_patch() is False
+    assert reloaded.apply_cinn_cpu_kernel_patch() is False
     assert reloaded.apply_square_pow_patch() is False
     assert reloaded.apply_mse_loss_patch() is False
     assert reloaded.apply_all_paddle_patches(verbose=False) == []
@@ -666,7 +668,10 @@ def test_concurrent_cold_cache_compile_safety(tmp_path):
     so_files = sorted(p.name for p in patch_dir.glob("*.so"))
     leftover_cc = list(patch_dir.glob("*.cc"))
     leftover_tmp = list(patch_dir.glob("*.tmp.so"))
-    assert len(so_files) == 1, f"expected 1 cached .so, found {so_files}"
+    expected_so_count = 2 if paddle.is_compiled_with_cinn() else 1
+    assert (
+        len(so_files) == expected_so_count
+    ), f"expected {expected_so_count} cached .so, found {so_files}"
     assert not leftover_cc, f"leftover temp .cc files: {leftover_cc}"
     assert not leftover_tmp, f"leftover temp .tmp.so files: {leftover_tmp}"
 
@@ -968,3 +973,239 @@ def test_square_pow_patch_amp_guard_and_fwd_prim_controls():
         core._set_prim_forward_enabled(prev_fwd)
         core._set_prim_backward_enabled(prev_bwd)
         paddle.set_flags({"FLAGS_prim_forward_blacklist": prev_bl})
+
+
+# ---------------------------------------------------------------------------
+# CINN CPU kernel dispatch GOT hook (PIR / CINN + CUDA Graph 905 fix)
+# ---------------------------------------------------------------------------
+
+
+_CINN_905_REPRO_SCRIPT = """
+import os
+import sys
+import numpy as np
+import paddle
+from paddle.incubate.autograd import jvp
+
+mode = sys.argv[1]  # "unpatched", "manual", or "patched"
+n = int(sys.argv[2])
+dtype = sys.argv[3]
+
+if mode == "manual":
+    import ppsci
+    from ppsci.utils import paddle_patch
+
+    assert paddle_patch.apply_all_paddle_patches(verbose=False) == []
+    assert paddle_patch.apply_cinn_cpu_kernel_patch() is True
+    assert paddle_patch.apply_cinn_cpu_kernel_patch() is False
+elif mode == "patched":
+    import ppsci  # noqa: F401
+    from ppsci.utils import paddle_patch
+
+    assert paddle_patch.apply_cinn_cpu_kernel_patch() is False
+else:
+    import ppsci  # noqa: F401
+
+paddle.device.set_device("gpu")
+paddle.framework.core.set_prim_eager_enabled(True)
+paddle.framework.core._set_prim_all_enabled(True)
+if hasattr(paddle.framework.core, "_clear_prim_vjp_skip_default_ops"):
+    paddle.framework.core._clear_prim_vjp_skip_default_ops()
+
+paddle.seed(42)
+w1_init = paddle.randn([1, 4], dtype=dtype)
+w2_init = paddle.randn([1, 4], dtype=dtype)
+t_init = paddle.linspace(0.0, 1.0, n, dtype=dtype).reshape([n, 1])
+
+def make_step(w1, w2):
+    @paddle.jit.to_static(backend="CINN", full_graph=True)
+    def step(t):
+        def f(t_):
+            return paddle.tanh(paddle.matmul(t_, w1)) + paddle.tanh(
+                paddle.matmul(t_, w2)
+            )
+
+        _, dy = jvp(f, (t,))
+        return (dy * dy).mean()
+
+    return step
+
+# Reference without CUDA Graph (skipped in unpatched mode, which exits on 905)
+if mode != "unpatched":
+    w1_ref = w1_init.clone()
+    w2_ref = w2_init.clone()
+    w1_ref.stop_gradient = False
+    w2_ref.stop_gradient = False
+    t_ref = t_init.clone()
+    t_ref.stop_gradient = False
+    step_ref = make_step(w1_ref, w2_ref)
+    loss_ref1 = step_ref(t_ref)
+    loss_ref1.backward()
+    w1_ref.clear_gradient()
+    w2_ref.clear_gradient()
+    t_ref.clear_gradient()
+    loss_ref2 = step_ref(t_ref)
+    loss_ref2.backward()
+    paddle.device.synchronize()
+
+# Under CUDA Graph capture + replay
+w1 = w1_init.clone()
+w2 = w2_init.clone()
+w1.stop_gradient = False
+w2.stop_gradient = False
+t = t_init.clone()
+t.stop_gradient = False
+step_cg = make_step(w1, w2)
+loss_cg1 = step_cg(t)
+loss_cg1.backward()
+w1.clear_gradient()
+w2.clear_gradient()
+t.clear_gradient()
+paddle.device.synchronize()
+
+graph = paddle.device.cuda.graphs.CUDAGraph(mode="relaxed", keep_graph=True)
+graph.capture_begin()
+try:
+    loss_cg2 = step_cg(t)
+    loss_cg2.backward()
+except Exception as exc:
+    if mode == "unpatched":
+        assert "CUDA error(905)" in str(exc), f"expected CUDA error(905), got: {exc}"
+        os._exit(0)
+    raise
+graph.capture_end()
+w1.clear_gradient()
+w2.clear_gradient()
+t.clear_gradient()
+graph.replay()
+paddle.device.synchronize()
+
+if mode == "unpatched":
+    raise AssertionError("Expected unpatched Paddle to raise CUDA error(905)")
+
+np.testing.assert_allclose(
+    loss_cg2.numpy(), loss_ref2.numpy(), rtol=0.0, atol=0.0
+)
+np.testing.assert_allclose(
+    w1.grad.numpy(), w1_ref.grad.numpy(), rtol=0.0, atol=0.0
+)
+np.testing.assert_allclose(
+    w2.grad.numpy(), w2_ref.grad.numpy(), rtol=0.0, atol=0.0
+)
+np.testing.assert_allclose(
+    t.grad.numpy(), t_ref.grad.numpy(), rtol=0.0, atol=0.0
+)
+"""
+
+
+@pytest.mark.gpu
+@pytest.mark.skipif(not _HAS_CINN, reason="CINN CUDA backend required")
+@pytest.mark.skipif(
+    os.environ.get("PPSSCI_TEST_GPU_SHARED") == "1",
+    reason="two xdist workers share this GPU; concurrent capture is unsafe",
+)
+@pytest.mark.parametrize(
+    ("n", "dtype"),
+    [(1, "float32"), (4, "float32"), (1, "float64")],
+)
+def test_cinn_cpu_kernel_patch_fixes_cuda_graph_905_bit_exact(
+    tmp_path, n: int, dtype: str
+):
+    """Patched CINN keeps small 0-input float subgraphs on GPU and matches bit-exact."""
+    # @paddle.jit.to_static requires a real .py file for inspect.getsourcelines.
+    script = tmp_path / "repro_cinn_905.py"
+    script.write_text(_CINN_905_REPRO_SCRIPT, encoding="utf-8")
+    env = os.environ.copy()
+    env["PPSCI_ENABLE_PADDLE_PATCH"] = "1"
+    proc = subprocess.run(
+        [sys.executable, str(script), "patched", str(n), dtype],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=60,
+    )
+    assert proc.returncode == 0, (
+        f"patched repro (n={n}, dtype={dtype}) failed ({proc.returncode}):\n"
+        f"stdout:\n{proc.stdout}\nstderr:\n{proc.stderr}"
+    )
+
+
+@pytest.mark.gpu
+@pytest.mark.skipif(not _HAS_CINN, reason="CINN CUDA backend required")
+@pytest.mark.skipif(
+    os.environ.get("PPSSCI_TEST_GPU_SHARED") == "1",
+    reason="two xdist workers share this GPU; concurrent capture is unsafe",
+)
+def test_cinn_cpu_kernel_patch_env_disable_and_manual_apply(tmp_path):
+    """PPSCI_ENABLE_PADDLE_PATCH=0 reproduces 905; manual apply fixes it."""
+    # @paddle.jit.to_static requires a real .py file for inspect.getsourcelines.
+    script = tmp_path / "repro_cinn_905.py"
+    script.write_text(_CINN_905_REPRO_SCRIPT, encoding="utf-8")
+    env = os.environ.copy()
+    env["PPSCI_ENABLE_PADDLE_PATCH"] = "0"
+
+    for mode in ("unpatched", "manual"):
+        proc = subprocess.run(
+            [sys.executable, str(script), mode, "1", "float32"],
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=60,
+        )
+        assert proc.returncode == 0, (
+            f"mode={mode} failed ({proc.returncode}):\n"
+            f"stdout:\n{proc.stdout}\nstderr:\n{proc.stderr}"
+        )
+
+
+@pytest.mark.gpu
+@pytest.mark.skipif(not _HAS_CINN, reason="CINN CUDA backend required")
+def test_cinn_cpu_kernel_patch_preserves_int_bool_control_flow():
+    """Keep 0-input bool subgraphs on CPU, 0-input float on GPU, and preserve shape control flow."""
+    from paddle.static import InputSpec
+
+    class _ShapeBranchNet(nn.Layer):
+        def forward(self, x, y):
+            if x.shape[-1] > 1:
+                y = y + 1.0
+            shape_const = paddle.full([2], 4, dtype="int64")
+            return paddle.reshape(y, shape_const)
+
+    @paddle.jit.to_static(backend="CINN", full_graph=True)
+    def zero_input_bool():
+        return paddle.logical_not(paddle.full([1], False, dtype="bool"))
+
+    @paddle.jit.to_static(backend="CINN", full_graph=True)
+    def zero_input_float():
+        return paddle.scale(paddle.full([1, 1], 1.0, dtype="float32"), 2.0)
+
+    with paddle.device.device_guard("gpu"):
+        out_bool = zero_input_bool()
+        assert out_bool.place.is_cpu_place(), f"expected CPU place, got {out_bool.place}"
+        np.testing.assert_array_equal(out_bool.numpy(), np.array([True]))
+
+        out_float = zero_input_float()
+        assert out_float.place.is_gpu_place(), f"expected GPU place, got {out_float.place}"
+        np.testing.assert_allclose(
+            out_float.numpy(), np.array([[2.0]], dtype=np.float32), rtol=0.0, atol=0.0
+        )
+
+        net_eager = _ShapeBranchNet()
+        net_cinn = paddle.jit.to_static(
+            _ShapeBranchNet(),
+            input_spec=[
+                InputSpec(shape=[None, None], dtype="float32"),
+                InputSpec(shape=[16], dtype="float32"),
+            ],
+            full_graph=True,
+            backend="CINN",
+        )
+
+        paddle.seed(123)
+        x = paddle.randn([8, 4], dtype="float32")
+        y = paddle.randn([16], dtype="float32")
+        out_eager = net_eager(x, y)
+        out_cinn = net_cinn(x, y)
+        np.testing.assert_allclose(out_cinn.numpy(), out_eager.numpy(), rtol=0.0, atol=0.0)
