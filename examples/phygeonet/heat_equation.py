@@ -69,7 +69,7 @@ def train(cfg: DictConfig):
         dydxi = _input["dydxis"]
         dxdeta = _input["dxdetas"]
         dydeta = _input["dydetas"]
-        # Build padded boundaries out-of-place to avoid CUDA Graph 901 on set_value_with_tensor_
+        # Build Dirichlet boundaries out-of-place for paddle.jit.to_static compatibility.
         pad = pad_singleside
         interior = output_v[:, :, pad:-pad, pad:-pad]
         output_v = paddle.nn.functional.pad(interior, [pad, pad, pad, 0], value=1.0)

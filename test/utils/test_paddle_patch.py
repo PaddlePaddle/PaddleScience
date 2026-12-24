@@ -223,6 +223,9 @@ def test_env_disable_skips_silu_double_grad_patch():
 def test_idempotency_and_module_reload():
     assert paddle_patch.apply_silu_double_grad_patch() is False
     assert paddle_patch.apply_cinn_cpu_kernel_patch() is False
+    assert paddle_patch.apply_cuda_graph_allocator_patch() is False
+    assert paddle_patch.apply_cuda_graph_stream_patch() is False
+    assert paddle_patch.apply_complex_prim_patch() is False
     assert paddle_patch.apply_square_pow_patch() is False
     assert paddle_patch.apply_mse_loss_patch() is False
     assert paddle_patch.apply_all_paddle_patches(verbose=False) == []
@@ -230,6 +233,9 @@ def test_idempotency_and_module_reload():
     reloaded = importlib.reload(paddle_patch)
     assert reloaded.apply_silu_double_grad_patch() is False
     assert reloaded.apply_cinn_cpu_kernel_patch() is False
+    assert reloaded.apply_cuda_graph_allocator_patch() is False
+    assert reloaded.apply_cuda_graph_stream_patch() is False
+    assert reloaded.apply_complex_prim_patch() is False
     assert reloaded.apply_square_pow_patch() is False
     assert reloaded.apply_mse_loss_patch() is False
     assert reloaded.apply_all_paddle_patches(verbose=False) == []
@@ -668,7 +674,11 @@ def test_concurrent_cold_cache_compile_safety(tmp_path):
     so_files = sorted(p.name for p in patch_dir.glob("*.so"))
     leftover_cc = list(patch_dir.glob("*.cc"))
     leftover_tmp = list(patch_dir.glob("*.tmp.so"))
-    expected_so_count = 2 if paddle.is_compiled_with_cinn() else 1
+    expected_so_count = (
+        1
+        + int(paddle.is_compiled_with_cinn())
+        + 2 * int(paddle.is_compiled_with_cuda())
+    )
     assert (
         len(so_files) == expected_so_count
     ), f"expected {expected_so_count} cached .so, found {so_files}"
@@ -1209,3 +1219,1138 @@ def test_cinn_cpu_kernel_patch_preserves_int_bool_control_flow():
         out_eager = net_eager(x, y)
         out_cinn = net_cinn(x, y)
         np.testing.assert_allclose(out_cinn.numpy(), out_eager.numpy(), rtol=0.0, atol=0.0)
+
+
+# ---------------------------------------------------------------------------
+# Complex PIR prim VJP / forward decomp & batched matmul_grad 2D flatten
+# ---------------------------------------------------------------------------
+
+
+def _run_pir_complex_vjp(build_fn, feed: dict, target_names: list[str], order: int = 1):
+    """Build a PIR program with bwd prim enabled, take 1st/2nd-order ir_grad, and execute."""
+    from paddle import pir
+    from paddle.autograd.ir_backward import grad as ir_grad
+    from paddle.framework import core
+
+    prev_bwd = core._is_bwd_prim_enabled()
+    prev_fwd = core._is_fwd_prim_enabled()
+    prev_bl = set(core.prim_config.get("backward_blacklist", ()))
+    paddle.enable_static()
+    try:
+        core._set_prim_backward_enabled(True)
+        core._set_prim_forward_enabled(False)
+        core._clear_prim_vjp_skip_default_ops()
+        prog = pir.Program()
+        with pir.core.program_guard(prog):
+            vars_map = {}
+            for name, arr in feed.items():
+                v = paddle.static.data(name, list(arr.shape), str(arr.dtype))
+                v.stop_gradient = name not in target_names
+                vars_map[name] = v
+            loss = build_fn(vars_map)
+            targets = [vars_map[n] for n in target_names]
+            grads = ir_grad(loss, targets)
+            if order == 2:
+                # Scalar real probe of 1st-order gradients for 2nd-order ir_grad.
+                probe = None
+                for g in grads:
+                    term = (
+                        (g.real() * 1.3 + g.imag() * (-0.7)).sum()
+                        if g.dtype in (paddle.complex64, paddle.complex128)
+                        else (g * 1.3).sum()
+                    )
+                    probe = term if probe is None else probe + term
+                grads = ir_grad(probe, targets)
+        op_names = [op.name() for op in prog.global_block().ops]
+        # Prefer GPU when available because Paddle CPU complex128 exp/sigmoid
+        # has float32 accuracy (~1e-7), which amplifies 2nd-order FD noise.
+        place = paddle.CUDAPlace(0) if _HAS_CUDA else paddle.CPUPlace()
+        exe = paddle.static.Executor(place)
+        out_vals = exe.run(prog, feed=feed, fetch_list=grads)
+        return out_vals, op_names
+    finally:
+        paddle.disable_static()
+        core._set_prim_backward_enabled(prev_bwd)
+        core._set_prim_forward_enabled(prev_fwd)
+        if prev_bl:
+            core._set_bwd_prim_blacklist(prev_bl)
+
+
+def _fd_wirtinger_grad(eval_loss, arr: np.ndarray, eps: float = 1e-6) -> np.ndarray:
+    """Central finite-difference Wirtinger gradient dL/da + i * dL/db for complex or real."""
+    is_complex = np.iscomplexobj(arr)
+    grad = np.zeros_like(arr)
+    flat = arr.reshape(-1)
+    gflat = grad.reshape(-1)
+    for idx in range(flat.size):
+        p = arr.copy()
+        m = arr.copy()
+        p.reshape(-1)[idx] += eps
+        m.reshape(-1)[idx] -= eps
+        da = (eval_loss(p) - eval_loss(m)) / (2.0 * eps)
+        if is_complex:
+            pi = arr.copy()
+            mi = arr.copy()
+            pi.reshape(-1)[idx] += 1j * eps
+            mi.reshape(-1)[idx] -= 1j * eps
+            db = (eval_loss(pi) - eval_loss(mi)) / (2.0 * eps)
+            gflat[idx] = da + 1j * db
+        else:
+            gflat[idx] = da
+    return grad
+
+
+def _weighted_real_loss(y, w_re, w_im=None):
+    if y.dtype in (paddle.complex64, paddle.complex128):
+        loss = (paddle._C_ops.real(y) * w_re).sum()
+        if w_im is not None:
+            loss = loss + (paddle._C_ops.imag(y) * w_im).sum()
+        return loss
+    return (y * w_re).sum()
+
+
+@pytest.mark.parametrize("real_dtype", ["float32", "float64"])
+def test_complex_prim_patch_matches_eager_wirtinger(real_dtype: str):
+    """PIR prim VJP for complex divide/exp uses Wirtinger prims and matches eager."""
+    from paddle.framework import core
+
+    assert paddle_patch.apply_complex_prim_patch() is False
+
+    def fn(a, b, t):
+        z = paddle.complex(a, b)
+        w = paddle.exp(z * t) / (
+            z + paddle.complex(paddle.ones_like(a), paddle.zeros_like(b))
+        )
+        return (w.real() ** 2 + w.imag() ** 2).sum()
+
+    rng = np.random.default_rng(31)
+    a_np = rng.uniform(-0.8, 0.8, size=(6, 4)).astype(real_dtype)
+    b_np = rng.uniform(-0.8, 0.8, size=(6, 4)).astype(real_dtype)
+    t_np = rng.uniform(0.2, 1.5, size=(6, 4)).astype(real_dtype)
+
+    a_e = paddle.to_tensor(a_np, stop_gradient=False)
+    b_e = paddle.to_tensor(b_np, stop_gradient=False)
+    t_e = paddle.to_tensor(t_np)
+    fn(a_e, b_e, t_e).backward()
+
+    prev_bwd = core._is_bwd_prim_enabled()
+    prev_fwd = core._is_fwd_prim_enabled()
+    core._set_prim_backward_enabled(True)
+    core._set_prim_forward_enabled(True)
+    try:
+        a_s = paddle.to_tensor(a_np, stop_gradient=False)
+        b_s = paddle.to_tensor(b_np, stop_gradient=False)
+        t_s = paddle.to_tensor(t_np)
+        static_fn = paddle.jit.to_static(fn, full_graph=True)
+        static_fn(a_s, b_s, t_s).backward()
+    finally:
+        core._set_prim_backward_enabled(prev_bwd)
+        core._set_prim_forward_enabled(prev_fwd)
+
+    # Relaxed from 0.0 because prim decomposition reassociates FP ops vs native kernels.
+    tol = 1e-5 if real_dtype == "float32" else 1e-12
+    np.testing.assert_allclose(a_s.grad.numpy(), a_e.grad.numpy(), rtol=tol, atol=tol)
+    np.testing.assert_allclose(b_s.grad.numpy(), b_e.grad.numpy(), rtol=tol, atol=tol)
+
+
+def test_complex_prim_patch_handles_uninitialized_pir_values():
+    """Mixed graph with optional/null PIR op inputs does not crash complex VJP check."""
+    from paddle.framework import core
+
+    def fn(x, a, b):
+        # InstanceNorm with weight=None, bias=None emits uninitialized pir.Value inputs.
+        normed = F.instance_norm(x)
+        z = paddle.complex(a, b)
+        return normed.sum() + paddle.exp(z).real().sum()
+
+    rng = np.random.default_rng(37)
+    x_np = rng.standard_normal((2, 3, 4, 4)).astype("float32")
+    a_np = rng.uniform(-0.5, 0.5, size=(4,)).astype("float32")
+    b_np = rng.uniform(-0.5, 0.5, size=(4,)).astype("float32")
+
+    x_e = paddle.to_tensor(x_np, stop_gradient=False)
+    a_e = paddle.to_tensor(a_np, stop_gradient=False)
+    b_e = paddle.to_tensor(b_np, stop_gradient=False)
+    fn(x_e, a_e, b_e).backward()
+
+    prev_bwd = core._is_bwd_prim_enabled()
+    prev_fwd = core._is_fwd_prim_enabled()
+    core._set_prim_backward_enabled(True)
+    core._set_prim_forward_enabled(True)
+    try:
+        x_s = paddle.to_tensor(x_np, stop_gradient=False)
+        a_s = paddle.to_tensor(a_np, stop_gradient=False)
+        b_s = paddle.to_tensor(b_np, stop_gradient=False)
+        paddle.jit.to_static(fn, full_graph=True)(x_s, a_s, b_s).backward()
+    finally:
+        core._set_prim_backward_enabled(prev_bwd)
+        core._set_prim_forward_enabled(prev_fwd)
+
+    # Relaxed from 0.0 because instance_norm prim decomposition reassociates FP32 sums.
+    np.testing.assert_allclose(x_s.grad.numpy(), x_e.grad.numpy(), rtol=1e-5, atol=1e-5)
+    np.testing.assert_allclose(a_s.grad.numpy(), a_e.grad.numpy(), rtol=0.0, atol=0.0)
+    np.testing.assert_allclose(b_s.grad.numpy(), b_e.grad.numpy(), rtol=0.0, atol=0.0)
+
+
+@pytest.mark.parametrize(
+    "op_name",
+    [
+        "divide",
+        "multiply",
+        "elementwise_pow",
+        "pow",
+        "matmul",
+        "matmul_t",
+        "matmul_1d",
+        "dot",
+        "cumprod",
+        "cumprod_zero",
+        "prod_all",
+        "prod_axis",
+        "sin",
+        "cos",
+        "tanh",
+        "log",
+        "square",
+        "exp",
+        "expm1",
+        "sqrt",
+        "sigmoid",
+        "silu",
+        "atan",
+        "hardswish",
+        "kron",
+        "angle",
+        "softsign",
+        "abs",
+        "gather",
+        "gather_nd",
+        "masked_select",
+        "scale",
+        "real",
+        "imag",
+        "complex",
+        "sign",
+        "exp_",
+        "divide_",
+    ],
+)
+def test_complex_prim_vjp_all_ops_match_wirtinger_fd(op_name: str):
+    """Every patched complex PIR VJP decomposes cleanly and matches Wirtinger finite diffs."""
+    rng = np.random.default_rng(101)
+
+    def _rc(shape, lo=-1.2, hi=1.2):
+        re = rng.uniform(lo, hi, size=shape)
+        im = rng.uniform(lo, hi, size=shape)
+        # Keep away from branch cuts/zeros unless explicitly testing singularities.
+        re = np.where(np.abs(re) < 0.25, re + np.sign(re + 1e-9) * 0.4, re)
+        return (re + 1j * im).astype("complex128")
+
+    z1 = _rc((2, 3))
+    z2 = _rc((2, 3))
+    wr = rng.uniform(-1.0, 1.0, size=(2, 3)).astype("float64")
+    wi = rng.uniform(-1.0, 1.0, size=(2, 3)).astype("float64")
+
+    # Map each test case to (feed, targets, build_fn, forbidden_grad_op).
+    if op_name == "divide":
+        feed = {"x": z1, "y": z2, "wr": wr, "wi": wi}
+        targets = ["x", "y"]
+        build = lambda d: _weighted_real_loss(paddle._C_ops.divide(d["x"], d["y"]), d["wr"], d["wi"])
+        forbid = "pd_op.divide_grad"
+    elif op_name == "divide_":
+        feed = {"x": z1, "y": z2, "wr": wr, "wi": wi}
+        targets = ["x", "y"]
+        build = lambda d: _weighted_real_loss(
+            paddle._C_ops.divide_(paddle._C_ops.assign(d["x"]), d["y"]), d["wr"], d["wi"]
+        )
+        forbid = "pd_op.divide_grad"
+    elif op_name == "multiply":
+        feed = {"x": z1, "y": z2[:, :1], "wr": wr, "wi": wi}
+        targets = ["x", "y"]
+        build = lambda d: _weighted_real_loss(paddle._C_ops.multiply(d["x"], d["y"]), d["wr"], d["wi"])
+        forbid = "pd_op.multiply_grad"
+    elif op_name == "elementwise_pow":
+        x_pos = _rc((2, 3), lo=0.4, hi=1.5)
+        feed = {"x": x_pos, "y": z2, "wr": wr, "wi": wi}
+        targets = ["x", "y"]
+        build = lambda d: _weighted_real_loss(
+            paddle._C_ops.elementwise_pow(d["x"], d["y"]), d["wr"], d["wi"]
+        )
+        forbid = "pd_op.elementwise_pow_grad"
+    elif op_name == "pow":
+        x_pos = _rc((2, 3), lo=0.4, hi=1.5)
+        feed = {"x": x_pos, "wr": wr, "wi": wi}
+        targets = ["x"]
+        build = lambda d: _weighted_real_loss(paddle._C_ops.pow(d["x"], 2.5), d["wr"], d["wi"])
+        forbid = "pd_op.pow_grad"
+    elif op_name == "matmul":
+        a = _rc((2, 3))
+        b = _rc((3, 4))
+        w1 = rng.uniform(-1.0, 1.0, size=(2, 4)).astype("float64")
+        w2 = rng.uniform(-1.0, 1.0, size=(2, 4)).astype("float64")
+        feed = {"x": a, "y": b, "wr": w1, "wi": w2}
+        targets = ["x", "y"]
+        build = lambda d: _weighted_real_loss(
+            paddle._C_ops.matmul(d["x"], d["y"], False, False), d["wr"], d["wi"]
+        )
+        forbid = "pd_op.matmul_grad"
+    elif op_name == "matmul_t":
+        a = _rc((3, 2))
+        b = _rc((4, 3))
+        w1 = rng.uniform(-1.0, 1.0, size=(2, 4)).astype("float64")
+        w2 = rng.uniform(-1.0, 1.0, size=(2, 4)).astype("float64")
+        feed = {"x": a, "y": b, "wr": w1, "wi": w2}
+        targets = ["x", "y"]
+        build = lambda d: _weighted_real_loss(
+            paddle._C_ops.matmul(d["x"], d["y"], True, True), d["wr"], d["wi"]
+        )
+        forbid = "pd_op.matmul_grad"
+    elif op_name == "matmul_1d":
+        a = _rc((4,))
+        b = _rc((4,))
+        w1 = np.array(1.3, dtype="float64")
+        w2 = np.array(-0.7, dtype="float64")
+        feed = {"x": a, "y": b, "wr": w1, "wi": w2}
+        targets = ["x", "y"]
+        build = lambda d: _weighted_real_loss(
+            paddle._C_ops.matmul(d["x"], d["y"], False, False), d["wr"], d["wi"]
+        )
+        forbid = "pd_op.matmul_grad"
+    elif op_name == "dot":
+        a = _rc((2, 4))
+        b = _rc((2, 4))
+        w1 = rng.uniform(-1.0, 1.0, size=(2, 1)).astype("float64")
+        w2 = rng.uniform(-1.0, 1.0, size=(2, 1)).astype("float64")
+        feed = {"x": a, "y": b, "wr": w1, "wi": w2}
+        targets = ["x", "y"]
+        build = lambda d: _weighted_real_loss(paddle._C_ops.dot(d["x"], d["y"]), d["wr"], d["wi"])
+        forbid = "pd_op.dot_grad"
+    elif op_name == "cumprod":
+        feed = {"x": z1, "wr": wr, "wi": wi}
+        targets = ["x"]
+        build = lambda d: _weighted_real_loss(
+            paddle._C_ops.cumprod(d["x"], 1, False, False), d["wr"], d["wi"]
+        )
+        forbid = "pd_op.cumprod_grad"
+    elif op_name == "cumprod_zero":
+        z_zero = z1.copy()
+        z_zero[0, 1] = 0.0 + 0.0j
+        feed = {"x": z_zero, "wr": wr, "wi": wi}
+        targets = ["x"]
+        build = lambda d: _weighted_real_loss(
+            paddle._C_ops.cumprod(d["x"], 1, False, False), d["wr"], d["wi"]
+        )
+        forbid = "pd_op.cumprod_grad"
+    elif op_name == "prod_all":
+        feed = {"x": z1, "wr": np.array(1.2, dtype="float64"), "wi": np.array(-0.8, dtype="float64")}
+        targets = ["x"]
+        build = lambda d: _weighted_real_loss(
+            paddle._C_ops.prod(d["x"], [], False, True), d["wr"], d["wi"]
+        )
+        forbid = "pd_op.prod_grad"
+    elif op_name == "prod_axis":
+        w1 = rng.uniform(-1.0, 1.0, size=(2,)).astype("float64")
+        w2 = rng.uniform(-1.0, 1.0, size=(2,)).astype("float64")
+        feed = {"x": z1, "wr": w1, "wi": w2}
+        targets = ["x"]
+        build = lambda d: _weighted_real_loss(
+            paddle._C_ops.prod(d["x"], [1], False, False), d["wr"], d["wi"]
+        )
+        forbid = "pd_op.prod_grad"
+    elif op_name in ("sin", "cos", "tanh", "log", "square", "exp", "expm1", "sqrt", "sigmoid", "silu", "atan"):
+        x_in = _rc((2, 3), lo=0.3, hi=1.2) if op_name in ("log", "sqrt") else z1
+        feed = {"x": x_in, "wr": wr, "wi": wi}
+        targets = ["x"]
+        op_fn = getattr(paddle._C_ops, op_name)
+        build = lambda d, f=op_fn: _weighted_real_loss(f(d["x"]), d["wr"], d["wi"])
+        forbid = f"pd_op.{op_name}_grad"
+    elif op_name == "exp_":
+        feed = {"x": z1, "wr": wr, "wi": wi}
+        targets = ["x"]
+        build = lambda d: _weighted_real_loss(
+            paddle._C_ops.exp_(paddle._C_ops.assign(d["x"])), d["wr"], d["wi"]
+        )
+        forbid = "pd_op.exp_grad"
+    elif op_name == "hardswish":
+        # Stay strictly inside each piece (-inf, -3), (-3, 3), (3, +inf) for FD smoothness.
+        x_hs = np.array(
+            [[-4.2 + 1.5j, -0.8 - 1.1j, 1.4 + 0.7j], [4.5 - 2.0j, 0.3 + 2.1j, -3.9 - 0.6j]],
+            dtype="complex128",
+        )
+        feed = {"x": x_hs, "wr": wr, "wi": wi}
+        targets = ["x"]
+        build = lambda d: _weighted_real_loss(paddle._C_ops.hardswish(d["x"]), d["wr"], d["wi"])
+        forbid = "pd_op.hardswish_grad"
+    elif op_name == "kron":
+        a = _rc((2, 2))
+        b = _rc((2, 3))
+        w1 = rng.uniform(-1.0, 1.0, size=(4, 6)).astype("float64")
+        w2 = rng.uniform(-1.0, 1.0, size=(4, 6)).astype("float64")
+        feed = {"x": a, "y": b, "wr": w1, "wi": w2}
+        targets = ["x", "y"]
+        build = lambda d: _weighted_real_loss(paddle._C_ops.kron(d["x"], d["y"]), d["wr"], d["wi"])
+        forbid = "pd_op.kron_grad"
+    elif op_name in ("angle", "abs"):
+        feed = {"x": z1, "wr": wr}
+        targets = ["x"]
+        op_fn = getattr(paddle._C_ops, op_name)
+        build = lambda d, f=op_fn: _weighted_real_loss(f(d["x"]), d["wr"])
+        forbid = f"pd_op.{op_name}_grad"
+    elif op_name in ("softsign", "sign"):
+        feed = {"x": z1, "wr": wr, "wi": wi}
+        targets = ["x"]
+        op_fn = getattr(paddle._C_ops, op_name)
+        build = lambda d, f=op_fn: _weighted_real_loss(f(d["x"]), d["wr"], d["wi"])
+        forbid = f"pd_op.{op_name}_grad"
+    elif op_name == "gather":
+        idx = np.array([2, 0, 2], dtype="int64")
+        w1 = rng.uniform(-1.0, 1.0, size=(2, 3)).astype("float64")
+        w2 = rng.uniform(-1.0, 1.0, size=(2, 3)).astype("float64")
+        feed = {"x": z1, "idx": idx, "wr": w1, "wi": w2}
+        targets = ["x"]
+        build = lambda d: _weighted_real_loss(
+            paddle._C_ops.gather(d["x"], d["idx"], 1), d["wr"], d["wi"]
+        )
+        forbid = "pd_op.gather_grad"
+    elif op_name == "gather_nd":
+        idx = np.array([[0, 1], [1, 2], [0, 1]], dtype="int64")
+        w1 = rng.uniform(-1.0, 1.0, size=(3,)).astype("float64")
+        w2 = rng.uniform(-1.0, 1.0, size=(3,)).astype("float64")
+        feed = {"x": z1, "idx": idx, "wr": w1, "wi": w2}
+        targets = ["x"]
+        build = lambda d: _weighted_real_loss(
+            paddle._C_ops.gather_nd(d["x"], d["idx"]), d["wr"], d["wi"]
+        )
+        forbid = "pd_op.gather_nd_grad"
+    elif op_name == "masked_select":
+        mask = np.array([[True, False, True], [False, True, True]], dtype="bool")
+        w1 = rng.uniform(-1.0, 1.0, size=(4,)).astype("float64")
+        w2 = rng.uniform(-1.0, 1.0, size=(4,)).astype("float64")
+        feed = {"x": z1, "m": mask, "wr": w1, "wi": w2}
+        targets = ["x"]
+        build = lambda d: _weighted_real_loss(
+            paddle._C_ops.masked_select(d["x"], d["m"]), d["wr"], d["wi"]
+        )
+        forbid = "pd_op.masked_select_grad"
+    elif op_name == "scale":
+        sc = np.array(1.5 - 2.25j, dtype="complex128")
+        feed = {"x": z1, "sc": sc, "wr": wr, "wi": wi}
+        targets = ["x"]
+        build = lambda d: _weighted_real_loss(
+            paddle._C_ops.scale(d["x"], d["sc"], 0.0, True), d["wr"], d["wi"]
+        )
+        forbid = "pd_op.scale_grad"
+    elif op_name in ("real", "imag"):
+        feed = {"x": z1, "wr": wr}
+        targets = ["x"]
+        op_fn = getattr(paddle._C_ops, op_name)
+        build = lambda d, f=op_fn: _weighted_real_loss(f(d["x"]), d["wr"])
+        forbid = f"pd_op.{op_name}_grad"
+    elif op_name == "complex":
+        a = rng.uniform(-1.0, 1.0, size=(2, 3)).astype("float64")
+        b = rng.uniform(-1.0, 1.0, size=(2, 3)).astype("float64")
+        feed = {"a": a, "b": b, "wr": wr, "wi": wi}
+        targets = ["a", "b"]
+        build = lambda d: _weighted_real_loss(
+            paddle._C_ops.complex(d["a"], d["b"]), d["wr"], d["wi"]
+        )
+        forbid = "pd_op.complex_grad"
+    else:
+        raise AssertionError(f"unhandled op_name={op_name}")
+
+    got_grads, op_names = _run_pir_complex_vjp(build, feed, targets, order=1)
+    assert forbid not in op_names, f"{forbid} should be decomposed into prims"
+
+    # Compute finite-difference Wirtinger ground truth in eager mode.
+    for t_name, got in zip(targets, got_grads):
+        def _eval_loss(val, key=t_name):
+            tensors = {k: paddle.to_tensor(v) for k, v in feed.items()}
+            tensors[key] = paddle.to_tensor(val)
+            return float(build(tensors).numpy())
+
+        expected = _fd_wirtinger_grad(_eval_loss, feed[t_name])
+        # Central FD with eps=1e-6 has O(eps^2) truncation error (~1e-10 on GPU).
+        # On CPU, Paddle complex128 exp/sigmoid has FP32 (~1e-7) truncation.
+        cpu_fp32_ops = {"exp", "expm1", "sigmoid", "silu", "exp_"}
+        tol = 1e-2 if (not _HAS_CUDA and op_name in cpu_fp32_ops) else 1e-8
+        np.testing.assert_allclose(got, expected, rtol=tol, atol=tol)
+
+
+@pytest.mark.parametrize(
+    "op_name",
+    [
+        "exp",
+        "divide",
+        "multiply",
+        "matmul",
+        "pow",
+        "elementwise_pow",
+        "sin",
+        "tanh",
+        "silu",
+        "abs",
+        "angle",
+        "softsign",
+        "sign",
+        "real",
+        "imag",
+        "complex",
+        "gather",
+        "gather_nd",
+        "masked_select",
+        "kron",
+        "prod",
+        "cumprod",
+    ],
+)
+def test_complex_prim_second_order_ad_matches_fd(op_name: str):
+    """Complex prim VJP rules are closed under 2nd-order ir_grad and match FD of 1st-order."""
+    rng = np.random.default_rng(203)
+    z1 = (rng.uniform(0.5, 1.3, (2, 2)) + 1j * rng.uniform(-0.9, 0.9, (2, 2))).astype("complex128")
+    z2 = (rng.uniform(0.5, 1.3, (2, 2)) + 1j * rng.uniform(-0.9, 0.9, (2, 2))).astype("complex128")
+    wr = rng.uniform(-1.0, 1.0, (2, 2)).astype("float64")
+    wi = rng.uniform(-1.0, 1.0, (2, 2)).astype("float64")
+
+    if op_name in ("exp", "sin", "tanh", "silu", "softsign", "sign"):
+        feed = {"x": z1, "wr": wr, "wi": wi}
+        targets = ["x"]
+        fn = getattr(paddle._C_ops, op_name)
+        build = lambda d, f=fn: _weighted_real_loss(f(d["x"]), d["wr"], d["wi"])
+    elif op_name in ("abs", "angle"):
+        feed = {"x": z1, "wr": wr}
+        targets = ["x"]
+        fn = getattr(paddle._C_ops, op_name)
+        build = lambda d, f=fn: _weighted_real_loss(f(d["x"]), d["wr"])
+    elif op_name in ("real", "imag"):
+        feed = {"x": z1, "wr": wr}
+        targets = ["x"]
+        fn = getattr(paddle._C_ops, op_name)
+        # Compose with exp so the 2nd derivative through real/imag VJP is non-zero.
+        build = lambda d, f=fn: _weighted_real_loss(f(paddle._C_ops.exp(d["x"])), d["wr"])
+    elif op_name == "pow":
+        feed = {"x": z1, "wr": wr, "wi": wi}
+        targets = ["x"]
+        build = lambda d: _weighted_real_loss(paddle._C_ops.pow(d["x"], 2.3), d["wr"], d["wi"])
+    elif op_name in ("divide", "multiply", "elementwise_pow"):
+        feed = {"x": z1, "y": z2, "wr": wr, "wi": wi}
+        targets = ["x", "y"]
+        fn = getattr(paddle._C_ops, op_name)
+        build = lambda d, f=fn: _weighted_real_loss(f(d["x"], d["y"]), d["wr"], d["wi"])
+    elif op_name == "matmul":
+        feed = {"x": z1, "y": z2, "wr": wr, "wi": wi}
+        targets = ["x", "y"]
+        build = lambda d: _weighted_real_loss(
+            paddle._C_ops.matmul(d["x"], d["y"], False, False), d["wr"], d["wi"]
+        )
+    elif op_name == "complex":
+        feed = {
+            "a": z1.real.copy(),
+            "b": z1.imag.copy(),
+            "wr": wr,
+            "wi": wi,
+        }
+        targets = ["a", "b"]
+        build = lambda d: _weighted_real_loss(
+            paddle._C_ops.exp(paddle._C_ops.complex(d["a"], d["b"])), d["wr"], d["wi"]
+        )
+    elif op_name == "gather":
+        feed = {"x": z1, "idx": np.array([1, 0], dtype="int64"), "wr": wr, "wi": wi}
+        targets = ["x"]
+        build = lambda d: _weighted_real_loss(
+            paddle._C_ops.exp(paddle._C_ops.gather(d["x"], d["idx"], 0)), d["wr"], d["wi"]
+        )
+    elif op_name == "gather_nd":
+        idx = np.array([[0, 1], [1, 0]], dtype="int64")
+        feed = {"x": z1, "idx": idx, "wr": wr[0], "wi": wi[0]}
+        targets = ["x"]
+        build = lambda d: _weighted_real_loss(
+            paddle._C_ops.exp(paddle._C_ops.gather_nd(d["x"], d["idx"])), d["wr"], d["wi"]
+        )
+    elif op_name == "masked_select":
+        mask = np.array([[True, False], [True, True]], dtype="bool")
+        feed = {
+            "x": z1,
+            "m": mask,
+            "wr": rng.uniform(-1.0, 1.0, (3,)).astype("float64"),
+            "wi": rng.uniform(-1.0, 1.0, (3,)).astype("float64"),
+        }
+        targets = ["x"]
+        build = lambda d: _weighted_real_loss(
+            paddle._C_ops.exp(paddle._C_ops.masked_select(d["x"], d["m"])), d["wr"], d["wi"]
+        )
+    elif op_name == "kron":
+        w1 = rng.uniform(-1.0, 1.0, (4, 4)).astype("float64")
+        w2 = rng.uniform(-1.0, 1.0, (4, 4)).astype("float64")
+        feed = {"x": z1, "y": z2, "wr": w1, "wi": w2}
+        targets = ["x", "y"]
+        build = lambda d: _weighted_real_loss(paddle._C_ops.kron(d["x"], d["y"]), d["wr"], d["wi"])
+    elif op_name == "prod":
+        feed = {"x": z1, "wr": np.array(1.1, dtype="float64"), "wi": np.array(-0.6, dtype="float64")}
+        targets = ["x"]
+        build = lambda d: _weighted_real_loss(
+            paddle._C_ops.prod(d["x"], [], False, True), d["wr"], d["wi"]
+        )
+    elif op_name == "cumprod":
+        feed = {"x": z1, "wr": wr, "wi": wi}
+        targets = ["x"]
+        build = lambda d: _weighted_real_loss(
+            paddle._C_ops.cumprod(d["x"], 1, False, False), d["wr"], d["wi"]
+        )
+    else:
+        raise AssertionError(f"unhandled op_name={op_name}")
+
+    got_order2, _ = _run_pir_complex_vjp(build, feed, targets, order=2)
+
+    # Verify 2nd-order grads against FD of 1st-order scalar probe.
+    def _eval_order1_probe(cur_feed):
+        g1_list, _ = _run_pir_complex_vjp(build, cur_feed, targets, order=1)
+        total = 0.0
+        for g in g1_list:
+            if np.iscomplexobj(g):
+                total += float((g.real * 1.3 + g.imag * (-0.7)).sum())
+            else:
+                total += float((g * 1.3).sum())
+        return total
+
+    for t_name, got2 in zip(targets, got_order2):
+        def _probe_for(val, key=t_name):
+            f2 = dict(feed)
+            f2[key] = val
+            return _eval_order1_probe(f2)
+
+        expected2 = _fd_wirtinger_grad(_probe_for, feed[t_name], eps=1e-5)
+        # Central FD at eps=1e-5 has O(eps^2) truncation (~1e-8 on GPU).
+        # On CPU, ops calling complex128 exp/sigmoid inherit ~1e-7 FP32 truncation,
+        # which amplifies to ~5e-3 in central FD at eps=1e-5.
+        cpu_exp_ops = {
+            "exp",
+            "silu",
+            "real",
+            "imag",
+            "complex",
+            "gather",
+            "gather_nd",
+            "masked_select",
+        }
+        tol = 1e-2 if (not _HAS_CUDA and op_name in cpu_exp_ops) else 1e-7
+        np.testing.assert_allclose(got2, expected2, rtol=tol, atol=tol)
+
+
+@pytest.mark.parametrize(
+    "case_name",
+    [
+        "any_nonzero",
+        "any_cancel",
+        "unbind",
+        "hardswish",
+        "embedding_pad",
+        "eye",
+        "diag_1d_pos",
+        "diag_1d_neg",
+        "diag_2d_pos",
+        "diag_2d_neg",
+        "diag_2d_empty",
+    ],
+)
+def test_complex_prim_fwd_decomp_all_ops_match_eager(case_name: str):
+    """All 6 complex composite.h forward decompositions decompose cleanly and match eager."""
+    from paddle import pir
+    from paddle.framework import core
+
+    z2d = np.array(
+        [[-4.0 + 5.0j, -3.0 + 1.0j, -3.0 - 1.0j], [0.5 + 2.0j, 3.0 + 1.0j, 4.0 - 2.0j]],
+        dtype="complex128",
+    )
+    z1d = np.array([1.0 + 2.0j, -3.0 + 4.0j, 5.0 - 6.0j], dtype="complex128")
+
+    if case_name == "any_nonzero":
+        feed = {"x": np.array([[0.0 + 0.0j, 0.0 + 1.0j], [0.0 + 0.0j, 0.0 + 0.0j]], dtype="complex128")}
+        build = lambda d: [paddle._C_ops.any(d["x"], [1], False)]
+        forbid = "pd_op.any"
+    elif case_name == "any_cancel":
+        # 1 + (-1) cancels in sum(); complex any must check non-zero elements, not sum != 0.
+        feed = {"x": np.array([1.0 + 0.0j, -1.0 + 0.0j], dtype="complex128")}
+        build = lambda d: [paddle._C_ops.any(d["x"], [], False)]
+        forbid = "pd_op.any"
+    elif case_name == "unbind":
+        # Chain another decomposed complex op after unbind so _visit_block
+        # iterates past the removed builtin.split without dangling C++ pointers.
+        feed = {"x": z2d}
+        build = lambda d: [paddle._C_ops.hardswish(p) for p in paddle.unbind(d["x"], axis=0)]
+        forbid = "pd_op.unbind"
+    elif case_name == "hardswish":
+        feed = {"x": z2d}
+        build = lambda d: [paddle._C_ops.hardswish(d["x"])]
+        forbid = "pd_op.hardswish"
+    elif case_name == "embedding_pad":
+        feed = {"idx": np.array([[0, 1], [1, 0]], dtype="int64"), "w": z2d}
+        build = lambda d: [paddle._C_ops.embedding(d["idx"], d["w"], 0, False)]
+        forbid = "pd_op.embedding"
+    elif case_name == "eye":
+        feed = {}
+        build = lambda _d: [paddle.eye(3, 4, dtype="complex128")]
+        forbid = "pd_op.eye"
+    elif case_name == "diag_1d_pos":
+        feed = {"x": z1d}
+        build = lambda d: [paddle._C_ops.diag(d["x"], 1, 2.5)]
+        forbid = "pd_op.diag"
+    elif case_name == "diag_1d_neg":
+        feed = {"x": z1d}
+        build = lambda d: [paddle._C_ops.diag(d["x"], -1, 0.0)]
+        forbid = "pd_op.diag"
+    elif case_name == "diag_2d_pos":
+        feed = {"x": z2d}
+        build = lambda d: [paddle._C_ops.diag(d["x"], 1, 0.0)]
+        forbid = "pd_op.diag"
+    elif case_name == "diag_2d_neg":
+        feed = {"x": z2d}
+        build = lambda d: [paddle._C_ops.diag(d["x"], -1, 0.0)]
+        forbid = "pd_op.diag"
+    elif case_name == "diag_2d_empty":
+        feed = {"x": z2d}
+        build = lambda d: [paddle._C_ops.diag(d["x"], 5, 0.0)]
+        forbid = "pd_op.diag"
+    else:
+        raise AssertionError(f"unhandled case_name={case_name}")
+
+    eager_outs = [o.numpy() for o in build({k: paddle.to_tensor(v) for k, v in feed.items()})]
+
+    prev_fwd = core._is_fwd_prim_enabled()
+    paddle.enable_static()
+    try:
+        core._set_prim_forward_enabled(True)
+        prog = pir.Program()
+        with pir.core.program_guard(prog):
+            vars_map = {
+                k: paddle.static.data(k, list(v.shape), str(v.dtype))
+                for k, v in feed.items()
+            }
+            outs = build(vars_map)
+        outs = core.sinking_decomp(prog, outs, set(), set(), 0, -1)
+        op_names = [op.name() for op in prog.global_block().ops]
+        assert forbid not in op_names, f"{forbid} was not decomposed"
+        exe = paddle.static.Executor(paddle.CPUPlace())
+        pir_outs = exe.run(prog, feed=feed, fetch_list=outs)
+    finally:
+        paddle.disable_static()
+        core._set_prim_forward_enabled(prev_fwd)
+
+    for got, ref in zip(pir_outs, eager_outs):
+        assert got.dtype == ref.dtype
+        assert got.shape == ref.shape
+        np.testing.assert_allclose(got, ref, rtol=0.0, atol=0.0)
+
+
+def test_complex_prim_patch_zero_overhead_on_real_graph():
+    """Real-tensor PIR prim graphs must emit zero conj/real/imag/complex ops."""
+    from paddle import pir
+    from paddle.autograd.ir_backward import grad as ir_grad
+    from paddle.framework import core
+
+    prev_bwd = core._is_bwd_prim_enabled()
+    prev_fwd = core._is_fwd_prim_enabled()
+    paddle.enable_static()
+    try:
+        core._set_prim_forward_enabled(True)
+        core._set_prim_backward_enabled(True)
+        prog = pir.Program()
+        with pir.core.program_guard(prog):
+            x = paddle.static.data("x", [3, 3], "float64")
+            y = paddle.static.data("y", [3, 3], "float64")
+            x.stop_gradient = False
+            y.stop_gradient = False
+            z = paddle.matmul(F.silu(x), paddle.exp(y)) / (paddle.sin(x) + 2.0)
+            z = F.hardswish(z) + paddle.abs(x)
+            loss = z.sum()
+            outs = core.sinking_decomp(prog, [loss], set(), set(), 0, -1)
+            ir_grad(outs[0], [x, y])
+        op_names = {op.name() for op in prog.global_block().ops}
+        for complex_op in ("pd_op.conj", "pd_op.real", "pd_op.imag", "pd_op.complex"):
+            assert complex_op not in op_names, f"unexpected {complex_op} in real graph"
+    finally:
+        paddle.disable_static()
+        core._set_prim_backward_enabled(prev_bwd)
+        core._set_prim_forward_enabled(prev_fwd)
+
+
+def test_skip_tracker_preserves_custom_blacklist_on_clear_defaults():
+    """_clear_prim_vjp_skip_default_ops removes default ops without wiping custom blacklist entries."""
+    from paddle.framework import core
+
+    prev_bl = set(core.prim_config.get("backward_blacklist", ()))
+    try:
+        core._add_skip_comp_ops("exp_grad")
+        core._clear_prim_vjp_skip_default_ops()
+        assert paddle_patch._is_bwd_op_skipped("exp_grad") is True
+        assert paddle_patch._is_bwd_op_skipped("matmul_grad") is False
+    finally:
+        core._remove_skip_comp_ops("exp_grad")
+        if prev_bl:
+            core._set_bwd_prim_blacklist(prev_bl)
+
+
+@pytest.mark.parametrize("y_rank,transpose_y", [(1, False), (2, False), (2, True)])
+@pytest.mark.parametrize("dynamic_batch", [False, True])
+def test_pir_matmul_vjp_batched_2d_flatten(
+    y_rank: int, transpose_y: bool, dynamic_batch: bool
+):
+    """3D/4D x @ 2D/1D y VJP flattens batch dims instead of emitting reduce_as."""
+    from paddle import pir
+    from paddle.autograd.ir_backward import grad as ir_grad
+    from paddle.framework import core
+
+    x_shape = [2, 3, 4, 6]
+    if y_rank == 1:
+        y_shape = [6]
+    else:
+        y_shape = [5, 6] if transpose_y else [6, 5]
+
+    # Unskip matmul_grad so PIR actually invokes _pir_matmul_vjp_core's 2D flatten path.
+    prev_bwd = core._is_bwd_prim_enabled()
+    was_matmul_skipped = paddle_patch._is_bwd_op_skipped("matmul_grad")
+    core._remove_skip_comp_ops("matmul_grad")
+    try:
+        # 1. Verify PIR graph decomposes matmul_grad via 2D reshape (no reduce_as).
+        paddle.enable_static()
+        try:
+            core._set_prim_backward_enabled(True)
+            prog = pir.Program()
+            with pir.core.program_guard(prog):
+                pir_x_shape = [-1, 3, 4, 6] if dynamic_batch else x_shape
+                x_sym = paddle.static.data("x", pir_x_shape, "float64")
+                y_sym = paddle.static.data("y", y_shape, "float64")
+                x_sym.stop_gradient = False
+                y_sym.stop_gradient = False
+                out_sym = paddle.matmul(x_sym, y_sym, transpose_y=transpose_y)
+                ir_grad(out_sym.sum(), [x_sym, y_sym])
+            op_names = [op.name() for op in prog.global_block().ops]
+            assert "pd_op.matmul_grad" not in op_names
+            assert "pd_op.reduce_as" not in op_names
+            assert "pd_op.reshape" in op_names
+        finally:
+            paddle.disable_static()
+
+        # 2. Verify bit-exact numerical parity against eager.
+        rng = np.random.default_rng(41)
+        x_np = rng.standard_normal(x_shape).astype("float64")
+        y_np = rng.standard_normal(y_shape).astype("float64")
+
+        def fn(x, y):
+            return (paddle.matmul(x, y, transpose_y=transpose_y) ** 2).sum()
+
+        x_e = paddle.to_tensor(x_np, stop_gradient=False)
+        y_e = paddle.to_tensor(y_np, stop_gradient=False)
+        fn(x_e, y_e).backward()
+
+        core._set_prim_backward_enabled(True)
+        x_s = paddle.to_tensor(x_np, stop_gradient=False)
+        y_s = paddle.to_tensor(y_np, stop_gradient=False)
+        spec = (
+            [
+                paddle.static.InputSpec(shape=[None, 3, 4, 6], dtype="float64"),
+                paddle.static.InputSpec(shape=y_shape, dtype="float64"),
+            ]
+            if dynamic_batch
+            else None
+        )
+        paddle.jit.to_static(fn, input_spec=spec, full_graph=True)(x_s, y_s).backward()
+
+        np.testing.assert_allclose(x_s.grad.numpy(), x_e.grad.numpy(), rtol=0.0, atol=0.0)
+        np.testing.assert_allclose(y_s.grad.numpy(), y_e.grad.numpy(), rtol=0.0, atol=0.0)
+    finally:
+        if was_matmul_skipped:
+            core._add_skip_comp_ops("matmul_grad")
+        core._set_prim_backward_enabled(prev_bwd)
+
+
+# ---------------------------------------------------------------------------
+# CUDA Graph DeviceContext::GetAllocator GOT hook (libphi_gpu.so)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.gpu
+@pytest.mark.skipif(not _HAS_CUDA, reason="CUDA required")
+@pytest.mark.skipif(
+    os.environ.get("PPSSCI_TEST_GPU_SHARED") == "1",
+    reason="two xdist workers share this GPU; concurrent capture is unsafe",
+)
+@pytest.mark.parametrize("mode", ["thread_local", "relaxed"])
+def test_cuda_graph_allocator_patch_isolates_reduce_scratch_buffers(mode: str):
+    """Global ReduceGpuKernel scratch buffers stay inside graph pool and never corrupt main pool."""
+    assert paddle_patch.apply_cuda_graph_allocator_patch() is False
+
+    prev_device = paddle.device.get_device()
+    paddle.device.set_device("gpu")
+    try:
+        # Large 2D reduction triggers ReduceGpuKernel::ShouldReduceGlobal()
+        # (allocating temporary reduction buffer + 4-byte semaphore via dev_ctx.GetAllocator()).
+        x = paddle.arange(1, 256 * 256 + 1, dtype="float64").reshape([256, 256]) / 1e4
+        # Warm up global reduction before capture
+        _ = x.sum()
+        paddle.device.synchronize()
+
+        graph = paddle.device.cuda.graphs.CUDAGraph(mode=mode, keep_graph=True)
+        graph.capture_begin()
+        y = x.sum()
+        graph.capture_end()
+        paddle.device.synchronize()
+
+        # Allocate many small main-pool sentinel tensors of sizes overlapping
+        # typical global reduction scratch buffers (256B..4KB).
+        sentinels = [
+            paddle.full([n], 42.0, dtype="float64")
+            for _ in range(32)
+            for n in (1, 32, 64, 96, 128)
+        ]
+        for step in range(4):
+            x.scale_(1.0 + 1e-4 * (step + 1))
+            expected = x.sum().numpy()
+            graph.replay()
+            paddle.device.synchronize()
+            np.testing.assert_allclose(y.numpy(), expected, rtol=0.0, atol=0.0)
+            for idx, s in enumerate(sentinels):
+                np.testing.assert_array_equal(
+                    s.numpy(),
+                    np.full(s.shape, 42.0, dtype="float64"),
+                    err_msg=f"sentinel {idx} (shape={s.shape}) overwritten on replay {step}",
+                )
+    finally:
+        paddle.device.set_device(prev_device)
+
+
+# ---------------------------------------------------------------------------
+# CUDA Graph sync cudaMemcpy(D2D) / cudaMemset GOT hook (libphi_gpu.so)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.gpu
+@pytest.mark.skipif(not _HAS_CUDA, reason="CUDA required")
+@pytest.mark.skipif(
+    os.environ.get("PPSSCI_TEST_GPU_SHARED") == "1",
+    reason="two xdist workers share this GPU; concurrent capture is unsafe",
+)
+@pytest.mark.parametrize("mode", ["thread_local", "relaxed"])
+def test_cuda_graph_stream_patch_fixes_sync_memcpy_and_memset(mode: str):
+    """Sync cudaMemcpy(D2D) and cudaMemset in libphi_gpu.so redirect cleanly under capture."""
+    assert paddle_patch.apply_cuda_graph_stream_patch() is False
+
+    prev_device = paddle.device.get_device()
+    paddle.device.set_device("gpu")
+    try:
+        rng = np.random.default_rng(2026)
+        x = paddle.linspace(0.0, 1.0, 4, dtype="float32").reshape([4, 1])
+        x.stop_gradient = False
+        labels = paddle.to_tensor([0, 1, 2, 3], dtype="int64")
+        params_cg = [
+            paddle.to_tensor(rng.standard_normal(shape).astype("float32"))
+            for shape in ([1, 8], [8, 1], [3], [1, 1, 5, 5], [4, 5])
+        ]
+        for p in params_cg:
+            p.stop_gradient = False
+
+        def _run_step(x_in, params, lbls, *, retain_graph: bool = False):
+            w1, w2, bias, grid, logits = params
+            # 1. Higher-order 1-element slicing (StridedCopyKernel output_numel == 1)
+            u = paddle.tanh(x_in @ w1) @ w2
+            du = paddle.grad(u.sum(), x_in, create_graph=True)[0]
+            d2u = paddle.grad(du.sum(), x_in, create_graph=True)[0]
+            d3u = paddle.grad(d2u.sum(), x_in, create_graph=True)[0]
+            l_euler = (
+                u[0:1] ** 2 + du[1:2] ** 2 + d2u[2:3] ** 2 + d3u[3:4] ** 2
+            ).sum()
+
+            # 2. 0-D indexing backward (SliceGradStridedKernel -> output_numel == 1)
+            l_bias = (
+                (bias[0] * 1.5) ** 2 + (bias[1] * 2.5) ** 2 + (bias[2] * 3.5) ** 2
+            )
+
+            # 3. 1-element in-place slice assignment (SetTensorValueKernel + SliceGrad)
+            y = grid * 2.0
+            y[:, 0, 0, 0] = 0.5 * (y[:, 0, 0, 1] + y[:, 0, 1, 0])
+            l_grid = (y**2).sum()
+
+            # 4. Synchronous cudaMemset in nll_loss & nll_loss_grad
+            l_nll = F.nll_loss(F.log_softmax(logits), lbls)
+
+            loss = l_euler + l_bias + l_grid + l_nll
+            loss.backward(retain_graph=retain_graph)
+            return loss
+
+        # Warmup before capture
+        _run_step(x, params_cg, labels)
+        for p in params_cg:
+            p.clear_gradient(set_to_zero=False)
+        paddle.device.synchronize()
+
+        graph = paddle.device.cuda.graphs.CUDAGraph(mode=mode, keep_graph=True)
+        graph.capture_begin()
+        loss_cg = _run_step(x, params_cg, labels, retain_graph=True)
+        graph.capture_end()
+        paddle.device.synchronize()
+
+        # Verify bit-exact match across multiple replays with mutated inputs
+        for rep in range(3):
+            scale = 1.0 + 0.1 * rep
+            with paddle.no_grad():
+                for p in params_cg:
+                    p.scale_(scale)
+                    # Poison captured grad buffers to verify replay overwrites them.
+                    assert p.grad is not None
+                    p.grad.fill_(9999.0)
+
+            graph.replay()
+            paddle.device.synchronize()
+            cg_loss_val = loss_cg.numpy().copy()
+            cg_grads = [p.grad.numpy().copy() for p in params_cg]
+
+            x_ref = x.detach().clone()
+            x_ref.stop_gradient = False
+            ref_params = [p.detach().clone() for p in params_cg]
+            for p in ref_params:
+                p.stop_gradient = False
+            loss_ref = _run_step(x_ref, ref_params, labels)
+            paddle.device.synchronize()
+
+            np.testing.assert_allclose(
+                cg_loss_val,
+                loss_ref.numpy(),
+                rtol=0.0,
+                atol=0.0,
+                err_msg=f"loss mismatch on replay {rep} (mode={mode})",
+            )
+            for idx, (g_cg, p_r) in enumerate(zip(cg_grads, ref_params)):
+                np.testing.assert_allclose(
+                    g_cg,
+                    p_r.grad.numpy(),
+                    rtol=0.0,
+                    atol=0.0,
+                    err_msg=f"grad {idx} mismatch on replay {rep} (mode={mode})",
+                )
+    finally:
+        paddle.device.set_device(prev_device)
+
+
+@pytest.mark.gpu
+@pytest.mark.skipif(
+    not _HAS_CUDA or paddle.device.cuda.device_count() < 2,
+    reason=">=2 CUDA GPUs required",
+)
+@pytest.mark.skipif(
+    os.environ.get("PPSSCI_TEST_GPU_SHARED") == "1",
+    reason="two xdist workers share this GPU; concurrent capture is unsafe",
+)
+def test_cuda_graph_stream_patch_multi_gpu_and_concurrent_thread_local():
+    """Verify non-zero GPU capture and concurrent thread_local capture/end safety."""
+    import ctypes
+    import threading
+
+    assert paddle_patch.apply_cuda_graph_stream_patch() is False
+
+    prev_device = paddle.device.get_device()
+    try:
+        # 1. Verify capture & replay on non-zero GPU (gpu:1).
+        paddle.device.set_device("gpu:1")
+        w1 = paddle.to_tensor([1.0, 2.0, 3.0], dtype="float32")
+        w1.stop_gradient = False
+        (w1[0:1] ** 2).sum().backward()
+        w1.clear_gradient(set_to_zero=False)
+        paddle.device.synchronize()
+
+        g1 = paddle.device.cuda.graphs.CUDAGraph(
+            place=paddle.CUDAPlace(1), mode="thread_local", keep_graph=True
+        )
+        g1.capture_begin()
+        out1 = (w1[0:1] ** 2).sum()
+        out1.backward(retain_graph=True)
+        g1.capture_end()
+        with paddle.no_grad():
+            assert w1.grad is not None
+            w1.grad.fill_(9999.0)
+        g1.replay()
+        paddle.device.synchronize()
+        np.testing.assert_allclose(
+            w1.grad.numpy(),
+            np.array([2.0, 0.0, 0.0], dtype="float32"),
+            rtol=0.0,
+            atol=0.0,
+        )
+        g1.reset()
+
+        # 2. Stress concurrent thread_local BeginCapture/EndCapture on gpu:0 while
+        #    another thread runs sync-D2D kernels on gpu:1 (no SIGSEGV / hijack).
+        paddle.device.set_device("gpu:1")
+        b_other = paddle.to_tensor([2.0, 4.0, 6.0], dtype="float32")
+        b_other.stop_gradient = False
+        og_other = paddle.to_tensor([3.0], dtype="float32")
+        _ = paddle.grad(b_other[0:1], b_other, grad_outputs=og_other)[0]
+        paddle.device.synchronize(paddle.CUDAPlace(1))
+
+        paddle.device.set_device("gpu:0")
+        w_main = paddle.to_tensor([1.0, 2.0, 3.0], dtype="float32")
+        w_main.stop_gradient = False
+        (w_main[0:1] ** 2).sum().backward()
+        w_main.clear_gradient(set_to_zero=False)
+        paddle.device.synchronize(paddle.CUDAPlace(0))
+
+        cudart = ctypes.CDLL(
+            os.path.join(paddle.sysconfig.get_lib(), "libphi_gpu.so"),
+            mode=os.RTLD_LAZY | os.RTLD_NOLOAD,
+        )
+        cudart.cudaSetDevice.argtypes = [ctypes.c_int]
+        cudart.cudaSetDevice.restype = ctypes.c_int
+
+        stop_event = threading.Event()
+        worker_errors: list = []
+        worker_iters = [0]
+
+        def _worker():
+            try:
+                assert cudart.cudaSetDevice(1) == 0
+                while not stop_event.is_set():
+                    g_other = paddle.grad(
+                        b_other[0:1], b_other, grad_outputs=og_other
+                    )[0]
+                    paddle.device.synchronize(paddle.CUDAPlace(1))
+                    np.testing.assert_allclose(
+                        g_other.numpy(),
+                        np.array([3.0, 0.0, 0.0], dtype="float32"),
+                        rtol=0.0,
+                        atol=0.0,
+                    )
+                    worker_iters[0] += 1
+            except BaseException as exc:  # noqa: BLE001
+                worker_errors.append(exc)
+
+        t = threading.Thread(target=_worker, daemon=True)
+        t.start()
+        try:
+            for _ in range(30):
+                w_main.clear_gradient(set_to_zero=False)
+                graph = paddle.device.cuda.graphs.CUDAGraph(
+                    place=paddle.CUDAPlace(0), mode="thread_local", keep_graph=True
+                )
+                graph.capture_begin()
+                out = (w_main[0:1] ** 2).sum()
+                out.backward(retain_graph=True)
+                graph.capture_end()
+                with paddle.no_grad():
+                    assert w_main.grad is not None
+                    w_main.grad.fill_(9999.0)
+                graph.replay()
+                paddle.device.synchronize(paddle.CUDAPlace(0))
+                np.testing.assert_allclose(
+                    w_main.grad.numpy(),
+                    np.array([2.0, 0.0, 0.0], dtype="float32"),
+                    rtol=0.0,
+                    atol=0.0,
+                )
+                graph.reset()
+        finally:
+            stop_event.set()
+            t.join(timeout=30)
+            assert not t.is_alive(), "concurrent worker thread timed out"
+
+        assert not worker_errors, f"worker thread failed: {worker_errors[0]!r}"
+        assert worker_iters[0] > 0, "worker thread did not execute any iterations"
+    finally:
+        paddle.device.set_device(prev_device)

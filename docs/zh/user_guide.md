@@ -1350,16 +1350,6 @@ PaddleScience 提供多种可单独开启也可叠加使用的训练加速方式
 
     编译加速、jet 和 CUDA Graph 均为实验性功能，建议先在小规模上对比 loss 和最终指标，确认与动态图一致后再长时间训练。
 
-    !!! warning "已知不支持的写法"
-
-        动态图下开启 `cuda_graph=1` 时，以下写法会在图捕获期间触发 `CUDA error(901) cudaErrorStreamCaptureInvalidated`：
-
-        - **高阶导数切片或 1-D 张量循环索引**（如 `lambda d: d["u"][0:1]`、`for w in weights`）：动态图下改用 `paddle.index_select` 或 `paddle.split` 即可正常捕获。[Euler Beam](./examples/euler_beam.md) 已用 `paddle.in_dynamic_mode()` 结合 `paddle.index_select` 适配，`HEDeepONets` 与 `SuzukiMiyauraModel` 已改用 `paddle.split`。
-        - **带梯度张量的原地切片赋值或 `ExpandGradNode`**（如 `output_v[:, 0, 0, 0] = ...`）：改为非原地 `paddle.nn.functional.pad` 或 `paddle.concat`（如 [PhyGeoNet](./examples/phygeonet.md)）即可正常捕获。
-
-        如暂不便改写对应代码，请先回退到 `cuda_graph=0`。
-
-
 ### 2.3 混合精度
 
 接下来介绍如何正确使用 PaddleScience 的自动混合精度功能。自动混合精度的原理可以参考：[Paddle-使用指南-性能调优-自动混合精度训练（AMP）](https://www.paddlepaddle.org.cn/documentation/docs/zh/develop/guides/performance_improving/amp_cn.html#amp)。

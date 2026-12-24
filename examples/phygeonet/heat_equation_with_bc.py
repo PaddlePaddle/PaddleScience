@@ -70,8 +70,8 @@ def train(cfg: DictConfig):
         dxdeta = _input["dxdetas"]
         dydeta = _input["dydetas"]
         Para = _input["coords"]
-        # Impose periodic top/bottom and Dirichlet left/right BCs out-of-place and detach Para
-        # to avoid CUDA Graph 901 on set_value_with_tensor_ and ExpandGradNode.
+        # Impose periodic top/bottom and Dirichlet left/right BCs out-of-place
+        # for vectorized batching and paddle.jit.to_static compatibility.
         pad = pad_singleside
         height = output_v.shape[2]
         interior = output_v[:, :, pad:-pad, pad:-pad]

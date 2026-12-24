@@ -68,7 +68,6 @@ class SuzukiMiyauraModel(base.Arch):
         )
 
     def weighted_average(self, features, weights):
-        # Split weights instead of iterating over the 1-D tensor to avoid CUDA Graph 901 on 0-D indexing.
         weight_list = paddle.split(weights, len(features), axis=0)
         weighted_sum = paddle.add_n([f * w for f, w in zip(features, weight_list)])
         total_weight = weights.sum()

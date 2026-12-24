@@ -13,7 +13,6 @@
 # limitations under the License.
 
 import hydra
-import paddle
 from omegaconf import DictConfig
 
 import ppsci
@@ -46,22 +45,12 @@ def train(cfg: DictConfig):
         random="Hammersley",
         name="EQ",
     )
-    # Use paddle.index_select in dynamic mode to avoid CUDA Graph 901 on higher-order slice_grad.
-    bc_indices = [paddle.to_tensor([i], dtype="int64") for i in range(4)]
-
-    def _select_bc(tensor: paddle.Tensor, idx: int) -> paddle.Tensor:
-        if paddle.in_dynamic_mode():
-            return paddle.index_select(tensor, bc_indices[idx], axis=0)
-        return tensor[idx : idx + 1]
-
     bc = ppsci.constraint.BoundaryConstraint(
         {
-            "u0": lambda d: _select_bc(d["u"], 0),
-            "u__x": lambda d: _select_bc(jacobian(d["u"], d["x"]), 1),
-            "u__x__x": lambda d: _select_bc(hessian(d["u"], d["x"]), 2),
-            "u__x__x__x": lambda d: _select_bc(
-                jacobian(hessian(d["u"], d["x"]), d["x"]), 3
-            ),
+            "u0": lambda d: d["u"][0:1],
+            "u__x": lambda d: jacobian(d["u"], d["x"])[1:2],
+            "u__x__x": lambda d: hessian(d["u"], d["x"])[2:3],
+            "u__x__x__x": lambda d: jacobian(hessian(d["u"], d["x"]), d["x"])[3:4],
         },
         {"u0": 0, "u__x": 0, "u__x__x": 0, "u__x__x__x": 0},
         geom["interval"],

@@ -162,7 +162,7 @@ class HEDeepONets(base.Arch):
         # Trunk net to encode the domain of the output function
         y_features = self.trunk_net(x)[self.trunk_net.output_keys[0]]
         y_features = self.trunk_act(y_features)
-        # Dot product (split instead of slice avoids CUDA Graph 901 on dynamic higher-order slice_grad)
+        # Dot product
         heat_h, heat_c, heat_w = paddle.split(heat_features, 3, axis=1)
         cold_h, cold_c, cold_w = paddle.split(cold_features, 3, axis=1)
         y_h, y_c, y_w = paddle.split(y_features, 3, axis=1)
@@ -171,8 +171,6 @@ class HEDeepONets(base.Arch):
         G_u_w = paddle.sum(heat_w * y_w * cold_w, axis=1, keepdim=True)
         # Add bias
         if self.use_bias:
-            # split instead of integer index or slice: preserves 1-D shape under
-            # paddle.jit.to_static and avoids CUDA Graph 901 under dynamic capture
             b_h, b_c, b_w = paddle.split(self.b, 3, axis=0)
             G_u_h = G_u_h + b_h
             G_u_c = G_u_c + b_c

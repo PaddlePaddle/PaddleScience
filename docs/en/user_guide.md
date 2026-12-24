@@ -1355,15 +1355,6 @@ PaddleScience provides several training acceleration methods that can be enabled
 
     Graph compilation, jet, and CUDA Graph are experimental. Compare the loss and final metrics on a small scale first, and confirm they agree with eager execution before training for a long time.
 
-    !!! warning "Known unsupported patterns"
-
-        When `cuda_graph=1` runs in dynamic mode, the following patterns trigger `CUDA error(901) cudaErrorStreamCaptureInvalidated` during graph capture:
-
-        - **Slicing higher-order derivatives or iterating over a 1-D tensor** (for example, `lambda d: d["u"][0:1]` or `for w in weights`): replace the slice or iteration with `paddle.index_select` or `paddle.split` in dynamic mode ([Euler Beam](./examples/euler_beam.md) uses `paddle.in_dynamic_mode()` with `paddle.index_select`; `HEDeepONets` and `SuzukiMiyauraModel` use `paddle.split`).
-        - **In-place slice assignment on tensors with gradients or `ExpandGradNode`** (for example, `output_v[:, 0, 0, 0] = ...`): rewrite the update out-of-place with `paddle.nn.functional.pad` or `paddle.concat` (as in [PhyGeoNet](./examples/phygeonet.md)).
-
-        If you cannot rewrite the affected code yet, fall back to `cuda_graph=0`.
-
 ### 2.3 Automatic Mixed Precision Training
 
 Next, we introduce how to correctly use PaddleScience's automatic mixed precision function. The principle of automatic mixed precision can be found in: [Paddle - User Guide - Performance Tuning - Automatic Mixed Precision Training (AMP)](https://www.paddlepaddle.org.cn/documentation/docs/en/develop/guides/performance_improving/amp_en.html#amp).
