@@ -1327,21 +1327,37 @@ PaddleScience 提供多种可单独开启也可叠加使用的训练加速方式
 
     不开启 `jet` 时，四维方程的二阶反向图在 `cinn=1 cuda_graph=1` 下报 `CUDA error(905)`。开启 `jet=1` 后，三项加速方式稳定叠加，单步相对动态图提速 **33.07 倍**。完整训练总耗时从 8 分 08 秒（仅 `cuda_graph=1`）缩短至 4 分 38 秒。最终精度与仅 `cuda_graph=1` 一致（`l2_err` 为 `3.2004e-03` 对 `3.2491e-03`）。
 
+    [Euler Beam](./examples/euler_beam.md)（一维四阶）同样支持三项加速方式叠加。测试环境同上，按默认配置训练 10000 个 epoch，每 1000 个 epoch 评估一次。CUDA Graph 两组运行均关闭每步写盘（`TRAIN.save_latest=false`）；动态图与 `cinn=1 jet=1` 单步耗时引自 "jet 前向微分" 标签页：
+
+    | 模式 | 单步耗时（中位数） | 相对动态图加速 | 首个 iter 耗时 | 训练阶段总耗时 | 最终 loss | 最佳 L2Rel |
+    | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+    | 动态图（默认） | 24.85 ms | 1.00x | 0.70 s | — | — | 0.00084 |
+    | `cuda_graph=1` | 3.49 ms | **7.12x** | 0.70 s | 39 s | 0.00002 | 0.00084 |
+    | `cinn=1 jet=1` | 3.24 ms | 7.67x | 63 s（含编译） | — | — | 0.00031 |
+    | `cinn=1 jet=1 cuda_graph=1` | **0.78 ms** | **31.86x** | 64.53 s（含编译） | **11 s** | 0.00002 | **0.00031** |
+
+    叠加 `cuda_graph=1` 后，单步耗时相对动态图提速 **31.86 倍**，10000 个 epoch 的纯训练耗时缩短至 11 秒。两种模式下叠加 `cuda_graph=1` 前后的最佳 L2Rel（0.00084 与 0.00031）与最终 L2Rel（0.00182 与 0.00593）均完全一致。
+
     下面是各案例在最优开关组合下，相对动态图的单步耗时加速比（测试环境为单卡 NVIDIA A100 40GB、PaddlePaddle 3.5.0.dev20260914，详见对应标签页）：
 
     | 案例 | 最优开关组合 | 单步加速比 | 详见 |
     | :--- | :--- | :--- | :--- |
     | SPINN（Klein-Gordon 4D） | `cinn=1 jet=1 cuda_graph=1` | **33.07x** | CUDA Graph |
     | SPINN（Helmholtz3D） | `cinn=1 jet=1 cuda_graph=1` | **32.36x** | CUDA Graph |
+    | Euler Beam | `cinn=1 jet=1 cuda_graph=1` | **31.86x** | CUDA Graph |
     | gPINN 1D Poisson | `cinn=1 jet=1 cuda_graph=1` | **25.79x** | CUDA Graph |
     | Biharmonic2D | `cinn=1 jet=1 cuda_graph=1` | **9.02x** | CUDA Graph |
-    | Euler Beam | `cinn=1 jet=1` | **7.67x** | jet 前向微分 |
 
     编译加速、jet 和 CUDA Graph 均为实验性功能，建议先在小规模上对比 loss 和最终指标，确认与动态图一致后再长时间训练。
 
     !!! warning "已知不支持的写法"
 
-        约束的输出表达式中若对张量做切片索引（例如 `lambda d: d["u"][0:1]`），会在图捕获期间触发 `CUDA error(901) cudaErrorStreamCaptureInvalidated`。目前已确认 [Euler Beam](./examples/euler_beam.md) 的 BC 约束受此影响，开启 `cuda_graph` 会直接报错；将这类表达式改写为 `paddle.index_select` 后可以正常捕获。该问题属于 Paddle 侧 `slice` 算子在 CUDA Graph 下的行为，遇到时请先回退到 `cuda_graph=0`。
+        动态图下开启 `cuda_graph=1` 时，以下写法会在图捕获期间触发 `CUDA error(901) cudaErrorStreamCaptureInvalidated`：
+
+        - **高阶导数切片或 1-D 张量循环索引**（如 `lambda d: d["u"][0:1]`、`for w in weights`）：动态图下改用 `paddle.index_select` 或 `paddle.split` 即可正常捕获。[Euler Beam](./examples/euler_beam.md) 已用 `paddle.in_dynamic_mode()` 结合 `paddle.index_select` 适配，`HEDeepONets` 与 `SuzukiMiyauraModel` 已改用 `paddle.split`。
+        - **带梯度张量的原地切片赋值或 `ExpandGradNode`**（如 `output_v[:, 0, 0, 0] = ...`）：改为非原地 `paddle.nn.functional.pad` 或 `paddle.concat`（如 [PhyGeoNet](./examples/phygeonet.md)）即可正常捕获。
+
+        如暂不便改写对应代码，请先回退到 `cuda_graph=0`。
 
 
 ### 2.3 混合精度

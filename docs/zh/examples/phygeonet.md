@@ -140,7 +140,7 @@ examples/phygeonet/heat_equation.py:16:22
 
 ``` py linenums="54"
 --8<--
-examples/phygeonet/heat_equation.py:54:85
+examples/phygeonet/heat_equation.py:54:84
 --8<--
 ```
 
@@ -168,17 +168,17 @@ examples/phygeonet/heat_equation.py:26:26
 
 完成上述设置之后，只需要将上述实例化的对象按顺序传递给 `ppsci.solver.Solver`。
 
-``` py linenums="86"
+``` py linenums="85"
 --8<--
-examples/phygeonet/heat_equation.py:86:91
+examples/phygeonet/heat_equation.py:85:90
 --8<--
 ```
 
 最后启动训练即可：
 
-``` py linenums="92"
+``` py linenums="91"
 --8<--
-examples/phygeonet/heat_equation.py:92:92
+examples/phygeonet/heat_equation.py:91:91
 --8<--
 ```
 
@@ -186,9 +186,9 @@ examples/phygeonet/heat_equation.py:92:92
 
 在模型训练完成之后，可以使用 evaluate() 函数对训练好的模型进行评估，并可视化。
 
-``` py linenums="96"
+``` py linenums="95"
 --8<--
-examples/phygeonet/heat_equation.py:96:153
+examples/phygeonet/heat_equation.py:95:152
 --8<--
 ```
 

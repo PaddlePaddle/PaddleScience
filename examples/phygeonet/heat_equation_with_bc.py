@@ -70,15 +70,18 @@ def train(cfg: DictConfig):
         dxdeta = _input["dxdetas"]
         dydeta = _input["dydetas"]
         Para = _input["coords"]
-        for j in range(batch_size):
-            output_v[j, 0, -pad_singleside:, pad_singleside:-pad_singleside] = output_v[
-                j, 0, 1:2, pad_singleside:-pad_singleside
-            ]
-            output_v[j, 0, :pad_singleside, pad_singleside:-pad_singleside] = output_v[
-                j, 0, -2:-1, pad_singleside:-pad_singleside
-            ]
-            output_v[j, 0, :, -pad_singleside:] = 0
-            output_v[j, 0, :, 0:pad_singleside] = Para[j, 0, 0, 0]
+        # Impose periodic top/bottom and Dirichlet left/right BCs out-of-place and detach Para
+        # to avoid CUDA Graph 901 on set_value_with_tensor_ and ExpandGradNode.
+        pad = pad_singleside
+        height = output_v.shape[2]
+        interior = output_v[:, :, pad:-pad, pad:-pad]
+        top = output_v[:, :, -2:-1, pad:-pad]
+        bottom = output_v[:, :, 1:2, pad:-pad]
+        mid = paddle.concat([top, interior, bottom], axis=2)
+        zero_bc = paddle.zeros([batch_size, 1, height, pad], dtype=output_v.dtype)
+        left = zero_bc + Para.detach()[:, 0:1, 0:1, 0:1].astype(output_v.dtype)
+        right = zero_bc
+        output_v = paddle.concat([left, mid, right], axis=3)
         dvdx = utils.dfdx(output_v, dydeta, dydxi, jinv)
         d2vdx2 = utils.dfdx(dvdx, dydeta, dydxi, jinv)
         dvdy = utils.dfdy(output_v, dxdxi, dxdeta, jinv)

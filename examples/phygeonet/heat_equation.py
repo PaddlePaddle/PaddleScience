@@ -69,12 +69,11 @@ def train(cfg: DictConfig):
         dydxi = _input["dydxis"]
         dxdeta = _input["dxdetas"]
         dydeta = _input["dydetas"]
-        output_v[:, 0, -pad_singleside:, pad_singleside:-pad_singleside] = 0
-        output_v[:, 0, :pad_singleside, pad_singleside:-pad_singleside] = 1
-        output_v[:, 0, pad_singleside:-pad_singleside, -pad_singleside:] = 1
-        output_v[:, 0, pad_singleside:-pad_singleside, 0:pad_singleside] = 1
-        output_v[:, 0, 0, 0] = 0.5 * (output_v[:, 0, 0, 1] + output_v[:, 0, 1, 0])
-        output_v[:, 0, 0, -1] = 0.5 * (output_v[:, 0, 0, -2] + output_v[:, 0, 1, -1])
+        # Build padded boundaries out-of-place to avoid CUDA Graph 901 on set_value_with_tensor_
+        pad = pad_singleside
+        interior = output_v[:, :, pad:-pad, pad:-pad]
+        output_v = paddle.nn.functional.pad(interior, [pad, pad, pad, 0], value=1.0)
+        output_v = paddle.nn.functional.pad(output_v, [0, 0, 0, pad], value=0.0)
         dvdx = utils.dfdx(output_v, dydeta, dydxi, jinv)
         d2vdx2 = utils.dfdx(dvdx, dydeta, dydxi, jinv)
         dvdy = utils.dfdy(output_v, dxdxi, dxdeta, jinv)

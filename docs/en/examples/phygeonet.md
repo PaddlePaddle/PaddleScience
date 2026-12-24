@@ -140,7 +140,7 @@ This article is a forced boundary constraint. During training, the corresponding
 
 ``` py linenums="54"
 --8<--
-examples/phygeonet/heat_equation.py:54:85
+examples/phygeonet/heat_equation.py:54:84
 --8<--
 ```
 
@@ -168,17 +168,17 @@ examples/phygeonet/heat_equation.py:26:26
 
 After completing the above settings, you only need to pass the instantiated objects to `ppsci.solver.Solver`.
 
-``` py linenums="86"
+``` py linenums="85"
 --8<--
-examples/phygeonet/heat_equation.py:86:91
+examples/phygeonet/heat_equation.py:85:90
 --8<--
 ```
 
 Finally start training:
 
-``` py linenums="92"
+``` py linenums="91"
 --8<--
-examples/phygeonet/heat_equation.py:92:92
+examples/phygeonet/heat_equation.py:91:91
 --8<--
 ```
 
@@ -186,9 +186,9 @@ examples/phygeonet/heat_equation.py:92:92
 
 After the model training is completed, the evaluate() function can be used to evaluate and visualize the trained model.
 
-``` py linenums="96"
+``` py linenums="95"
 --8<--
-examples/phygeonet/heat_equation.py:96:153
+examples/phygeonet/heat_equation.py:95:152
 --8<--
 ```
 

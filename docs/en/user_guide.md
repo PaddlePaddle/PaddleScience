@@ -1332,21 +1332,37 @@ PaddleScience provides several training acceleration methods that can be enabled
 
     Without `jet`, the 4D double-backward graph fails under `cinn=1 cuda_graph=1` with `CUDA error(905)`. With `jet=1`, all three acceleration methods run together stably and reach **33.07x** per-step speedup over eager execution. Full 20-epoch total time decreases from 8 min 08 s (`cuda_graph=1` alone) to 4 min 38 s. Final accuracy matches `cuda_graph=1` (`l2_err = 3.2004e-03` vs. `3.2491e-03`).
 
+    [Euler Beam](./examples/euler_beam.md) (1D fourth order) also supports all three acceleration methods together. This benchmark uses the same test environment and the default 10000 epochs, evaluated every 1000 epochs. Both CUDA Graph runs set `TRAIN.save_latest=false` to avoid per-epoch checkpoint I/O; eager and `cinn=1 jet=1` per-step times are taken from the "jet Forward-Mode Differentiation" tab:
+
+    | Mode | Per-step time (median) | Speedup vs. eager | First iter time | Total training time | Final loss | Best L2Rel |
+    | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+    | Eager (default) | 24.85 ms | 1.00x | 0.70 s | — | — | 0.00084 |
+    | `cuda_graph=1` | 3.49 ms | **7.12x** | 0.70 s | 39 s | 0.00002 | 0.00084 |
+    | `cinn=1 jet=1` | 3.24 ms | 7.67x | 63 s (incl. compilation) | — | — | 0.00031 |
+    | `cinn=1 jet=1 cuda_graph=1` | **0.78 ms** | **31.86x** | 64.53 s (incl. compilation) | **11 s** | 0.00002 | **0.00031** |
+
+    With `cuda_graph=1` enabled, per-step training runs **31.86x** faster than eager execution, and total training time for 10000 epochs drops to 11 s. In both modes, best L2Rel (`0.00084` and `0.00031`) and final L2Rel (`0.00182` and `0.00593`) match the runs without `cuda_graph=1` exactly.
+
     The table below shows the per-step speedup over eager execution that each case achieves with its best switch combination (measured on a single NVIDIA A100 40GB GPU with PaddlePaddle 3.5.0.dev20260914; see the corresponding tab for details):
 
     | Case | Best switch combination | Per-step speedup | Details |
     | :--- | :--- | :--- | :--- |
     | SPINN (Klein-Gordon 4D) | `cinn=1 jet=1 cuda_graph=1` | **33.07x** | CUDA Graph |
     | SPINN (Helmholtz3D) | `cinn=1 jet=1 cuda_graph=1` | **32.36x** | CUDA Graph |
+    | Euler Beam | `cinn=1 jet=1 cuda_graph=1` | **31.86x** | CUDA Graph |
     | gPINN 1D Poisson | `cinn=1 jet=1 cuda_graph=1` | **25.79x** | CUDA Graph |
     | Biharmonic2D | `cinn=1 jet=1 cuda_graph=1` | **9.02x** | CUDA Graph |
-    | Euler Beam | `cinn=1 jet=1` | **7.67x** | jet Forward-Mode Differentiation |
 
     Graph compilation, jet, and CUDA Graph are experimental. Compare the loss and final metrics on a small scale first, and confirm they agree with eager execution before training for a long time.
 
-    !!! warning "Known unsupported pattern"
+    !!! warning "Known unsupported patterns"
 
-        If a constraint's output expression slices a tensor (e.g. `lambda d: d["u"][0:1]`), graph capture fails with `cudaErrorStreamCaptureInvalidated`. The BC constraint of [Euler Beam](./examples/euler_beam.md) is confirmed to be affected, and enabling `cuda_graph` raises an error directly; rewriting such expressions with `paddle.index_select` makes them capturable. This is the behavior of Paddle's `slice` operator under CUDA Graph; fall back to `cuda_graph=0` when you hit it.
+        When `cuda_graph=1` runs in dynamic mode, the following patterns trigger `CUDA error(901) cudaErrorStreamCaptureInvalidated` during graph capture:
+
+        - **Slicing higher-order derivatives or iterating over a 1-D tensor** (for example, `lambda d: d["u"][0:1]` or `for w in weights`): replace the slice or iteration with `paddle.index_select` or `paddle.split` in dynamic mode ([Euler Beam](./examples/euler_beam.md) uses `paddle.in_dynamic_mode()` with `paddle.index_select`; `HEDeepONets` and `SuzukiMiyauraModel` use `paddle.split`).
+        - **In-place slice assignment on tensors with gradients or `ExpandGradNode`** (for example, `output_v[:, 0, 0, 0] = ...`): rewrite the update out-of-place with `paddle.nn.functional.pad` or `paddle.concat` (as in [PhyGeoNet](./examples/phygeonet.md)).
+
+        If you cannot rewrite the affected code yet, fall back to `cuda_graph=0`.
 
 ### 2.3 Automatic Mixed Precision Training
 

@@ -69,9 +69,9 @@ $$
 
 In the above formula, $f$ is the MLP model itself, expressed in PaddleScience code as follows:
 
-``` py linenums="24"
+``` py linenums="25"
 --8<--
-examples/euler_beam/euler_beam.py:24:25
+examples/euler_beam/euler_beam.py:25:26
 --8<--
 ```
 
@@ -89,9 +89,9 @@ Then by specifying the number of layers and neurons of MLP, we instantiated a ne
 
 The equation construction of Euler Beam can directly use the `Biharmonic` built in PaddleScience, specifying the parameter `dim` of this class as 1, `q` as -1, and `D` as 1.
 
-``` py linenums="30"
+``` py linenums="31"
 --8<--
-examples/euler_beam/euler_beam.py:30:31
+examples/euler_beam/euler_beam.py:31:32
 --8<--
 ```
 
@@ -99,9 +99,9 @@ examples/euler_beam/euler_beam.py:30:31
 
 In this article, the Euler Beam problem acts on a one-dimensional area of (0.0, 1.0), so the spatial geometry `Interval` built in PaddleScience can be used directly as the computational domain.
 
-``` py linenums="27"
+``` py linenums="28"
 --8<--
-examples/euler_beam/euler_beam.py:27:28
+examples/euler_beam/euler_beam.py:28:29
 --8<--
 ```
 
@@ -121,9 +121,9 @@ examples/euler_beam/conf/euler_beam.yaml:45:55
 
 Taking `InteriorConstraint` acting on internal points as an example, the code is as follows:
 
-``` py linenums="33"
+``` py linenums="34"
 --8<--
-examples/euler_beam/euler_beam.py:33:47
+examples/euler_beam/euler_beam.py:34:48
 --8<--
 ```
 
@@ -131,9 +131,9 @@ examples/euler_beam/euler_beam.py:33:47
 
 Similarly, we also need to construct boundary constraints. However, unlike constructing `InteriorConstraint`, since the action area is the boundary, we use the `BoundaryConstraint` class, code as follows:
 
-``` py linenums="48"
+``` py linenums="49"
 --8<--
-examples/euler_beam/euler_beam.py:48:61
+examples/euler_beam/euler_beam.py:49:72
 --8<--
 ```
 
@@ -151,9 +151,9 @@ examples/euler_beam/conf/euler_beam.yaml:45:51
 
 The training process will call the optimizer to update model parameters. Here, the more commonly used `Adam` optimizer is selected.
 
-``` py linenums="68"
+``` py linenums="79"
 --8<--
-examples/euler_beam/euler_beam.py:68:69
+examples/euler_beam/euler_beam.py:79:80
 --8<--
 ```
 
@@ -161,9 +161,9 @@ examples/euler_beam/euler_beam.py:68:69
 
 Usually during the training process, the training status of the current model is evaluated using the validation set (test set) at a certain epoch interval, so `ppsci.validate.GeometryValidator` is used to construct the validator.
 
-``` py linenums="77"
+``` py linenums="88"
 --8<--
-examples/euler_beam/euler_beam.py:77:90
+examples/euler_beam/euler_beam.py:88:101
 --8<--
 ```
 
@@ -173,9 +173,9 @@ During model evaluation, if the evaluation result is data that can be visualized
 
 The output data in this article is a graph, so we only need to save the evaluated output data as a **png** file. The code is as follows:
 
-``` py linenums="92"
+``` py linenums="103"
 --8<--
-examples/euler_beam/euler_beam.py:92:105
+examples/euler_beam/euler_beam.py:103:116
 --8<--
 ```
 
@@ -183,9 +183,9 @@ examples/euler_beam/euler_beam.py:92:105
 
 After completing the above settings, you only need to pass the instantiated objects to `ppsci.solver.Solver` in order, and then start training, evaluation, and visualization.
 
-``` py linenums="107"
+``` py linenums="118"
 --8<--
-examples/euler_beam/euler_beam.py:107:123
+examples/euler_beam/euler_beam.py:118:134
 --8<--
 ```
 
