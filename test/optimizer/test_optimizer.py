@@ -142,6 +142,15 @@ def test_optimizer_list(device):
     (output**2).mean().backward()
     optimizer_list.step()
     optimizer_list.clear_grad()
+    for param in model.parameters():
+        assert param.grad is not None
+        assert float(param.grad.abs().max()) == 0.0
+
+    output = model(paddle.ones((2, 2), dtype="float32"))
+    (output**2).mean().backward()
+    optimizer_list.clear_grad(set_to_zero=False)
+    for param in model.parameters():
+        assert param.grad is None
 
 
 def test_optimizer_list_rejects_lbfgs(device):

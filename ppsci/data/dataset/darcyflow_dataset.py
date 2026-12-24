@@ -85,21 +85,27 @@ def get_grid_positional_encoding(
     return grid_x, grid_y
 
 
-def regular_grid(spatial_dims, grid_boundaries=[[0, 1], [0, 1]]):
+def regular_grid(spatial_dims, grid_boundaries=[[0, 1], [0, 1]], place=None):
     """
     Appends grid positional encoding to an input tensor, concatenating as additional dimensions along the channels
     """
     height, width = spatial_dims
 
-    xt = paddle.linspace(grid_boundaries[0][0], grid_boundaries[0][1], height + 1)[:-1]
-    yt = paddle.linspace(grid_boundaries[1][0], grid_boundaries[1][1], width + 1)[:-1]
+    # Build grid in NumPy and place explicitly to avoid mutating Paddle's
+    # process-global expected place from DataLoader worker threads.
+    xt = np.linspace(
+        grid_boundaries[0][0], grid_boundaries[0][1], height + 1, dtype="float64"
+    )[:-1]
+    yt = np.linspace(
+        grid_boundaries[1][0], grid_boundaries[1][1], width + 1, dtype="float64"
+    )[:-1]
 
-    grid_x, grid_y = paddle.meshgrid(xt, yt, indexing="ij")
-
-    grid_x = grid_x.tile((1, 1))
-    grid_y = grid_y.tile((1, 1))
-
-    return grid_x, grid_y
+    grid_x, grid_y = np.meshgrid(xt, yt, indexing="ij")
+    default_dtype = paddle.get_default_dtype()
+    return (
+        paddle.to_tensor(grid_x, dtype=default_dtype, place=place),
+        paddle.to_tensor(grid_y, dtype=default_dtype, place=place),
+    )
 
 
 class PositionalEmbedding2D:
@@ -108,21 +114,26 @@ class PositionalEmbedding2D:
         self._grid = None
         self._res = None
 
-    def grid(self, spatial_dims, dtype):
+    def grid(self, spatial_dims, dtype, place=None):
         """Grid generates 2D grid needed for pos encoding
         and caches the grid associated with MRU resolution
 
         Args:
             spatial_dims (tuple[int, ...]): Sizes of spatial resolution.
             dtype (str): Dtype to encode data.
+            place (Optional[paddle.Place]): Target place for the cached grid.
 
         Returns:
             paddle.Tensor: Output grids to concatenate
         """
         # handle case of multiple train resolutions
-        if self._grid is None or self._res != spatial_dims:
+        if (
+            self._grid is None
+            or self._res != spatial_dims
+            or (place is not None and self._grid[0].place != place)
+        ):
             grid_x, grid_y = regular_grid(
-                spatial_dims, grid_boundaries=self.grid_boundaries
+                spatial_dims, grid_boundaries=self.grid_boundaries, place=place
             )
 
             grid_x = grid_x.astype(dtype).unsqueeze(0).unsqueeze(0)
@@ -135,7 +146,7 @@ class PositionalEmbedding2D:
     def __call__(self, data):
         if data.ndim == 3:
             data = data.unsqueeze(0)
-        x, y = self.grid(data.shape[-2:], data.dtype)
+        x, y = self.grid(data.shape[-2:], data.dtype, place=data.place)
         out = paddle.concat(
             (data, x.expand([1, -1, -1, -1]), y.expand([1, -1, -1, -1])), axis=1
         )
@@ -257,12 +268,16 @@ class DarcyFlowDataset(io.Dataset):
         # load with numpy
         data = np.load(path, allow_pickle=True).item()
         x = (
-            paddle.to_tensor(data["x"])
+            paddle.to_tensor(data["x"], place=paddle.CPUPlace())
             .unsqueeze(self.channel_dim)
             .astype("float32")
             .clone()
         )
-        y = paddle.to_tensor(data["y"]).unsqueeze(self.channel_dim).clone()
+        y = (
+            paddle.to_tensor(data["y"], place=paddle.CPUPlace())
+            .unsqueeze(self.channel_dim)
+            .clone()
+        )
         del data
         return x, y
 

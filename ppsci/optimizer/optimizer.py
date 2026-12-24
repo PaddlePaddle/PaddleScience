@@ -604,9 +604,9 @@ class OptimizerList:
         for opt in self._opt_list:
             opt.step()
 
-    def clear_grad(self):
+    def clear_grad(self, set_to_zero: bool = True) -> None:
         for opt in self._opt_list:
-            opt.clear_grad()
+            opt.clear_grad(set_to_zero=set_to_zero)
 
     def get_lr(self) -> float:
         """Return learning rate of first optimizer"""

@@ -15,6 +15,7 @@
 from __future__ import annotations
 
 import copy
+import gc
 import os
 import time
 from typing import TYPE_CHECKING
@@ -491,15 +492,21 @@ class _CudaGraphStepRunner:
             # same model) so eager warmup backward does not accumulate onto them.
             solver.optimizer.clear_grad(set_to_zero=False)
 
-            # use the same retained-graph behavior required during capture
-            return self.forward_backward(
+            # Release warmup autograd buffers immediately so Step 2 capture does
+            # not overlap with Step 1 activations in memory.
+            total_loss, losses_constraint, total_loss_scaled = self.forward_backward(
                 solver,
                 expr_dicts,
                 input_dicts,
                 label_dicts,
                 weight_dicts,
                 timer,
-                retain_graph=True,
+                retain_graph=False,
+            )
+            return (
+                total_loss.detach(),
+                losses_constraint,
+                total_loss_scaled.detach() if total_loss_scaled is not None else None,
             )
 
         # Fall back to eager for a single step when batch shapes change (e.g. a
@@ -544,14 +551,25 @@ class _CudaGraphStepRunner:
                 and any(not p.stop_gradient for p in solver_params)
                 and all(p.grad is None for p in solver_params)
             ):
-                return self.forward_backward(
-                    solver,
-                    expr_dicts,
-                    input_dicts,
-                    label_dicts,
-                    weight_dicts,
-                    timer,
-                    retain_graph=True,
+                total_loss, losses_constraint, total_loss_scaled = (
+                    self.forward_backward(
+                        solver,
+                        expr_dicts,
+                        input_dicts,
+                        label_dicts,
+                        weight_dicts,
+                        timer,
+                        retain_graph=False,
+                    )
+                )
+                return (
+                    total_loss.detach(),
+                    losses_constraint,
+                    (
+                        total_loss_scaled.detach()
+                        if total_loss_scaled is not None
+                        else None
+                    ),
                 )
 
             from paddle.device.cuda import graphs
@@ -572,6 +590,11 @@ class _CudaGraphStepRunner:
             if self.update_freq == 1:
                 solver.optimizer.clear_grad(set_to_zero=False)
             started = time.perf_counter()
+
+            # Return warmup allocations to CUDA before CUDAGraphAllocator opens
+            # its private pool, preventing a 2x peak memory spike at capture.
+            gc.collect()
+            paddle.device.cuda.empty_cache()
 
             # capture forward computation, loss aggregation, and backward
             self.graph.capture_begin()

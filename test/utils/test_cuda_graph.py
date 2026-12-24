@@ -1957,5 +1957,107 @@ def test_cuda_graph_equation_learnable_params_matches_eager(tmp_path):
     assert not runner.gradient_handles_valid()
 
 
+def test_cuda_graph_optimizer_list_matches_eager(tmp_path):
+    """OptimizerList supports CUDA Graph capture and matches eager bit-for-bit."""
+    rng = np.random.default_rng(241)
+    x_np = rng.uniform(-1.0, 1.0, size=(32, 1)).astype("float32")
+    y_np = rng.uniform(-1.0, 1.0, size=(32, 1)).astype("float32")
+    u_np = np.sin(x_np) + 0.5 * y_np
+
+    def _run(use_cg: bool):
+        paddle.seed(241)
+        m1 = ppsci.arch.MLP(("x",), ("u1",), 1, 8)
+        m2 = ppsci.arch.MLP(("y",), ("u2",), 1, 8)
+        model = ppsci.arch.ModelList((m1, m2))
+        opt = ppsci.optimizer.OptimizerList(
+            [
+                ppsci.optimizer.Adam(1e-2)(m1),
+                ppsci.optimizer.Adam(5e-3)(m2),
+            ]
+        )
+        cst = _make_sup_constraint(
+            {"x": x_np, "y": y_np},
+            {"u": u_np},
+            output_expr={"u": lambda out: out["u1"] + out["u2"]},
+            batch_size=16,
+            stage_on_host=use_cg,
+            name="SUP",
+        )
+        solver = ppsci.solver.Solver(
+            model,
+            {"SUP": cst},
+            output_dir=str(tmp_path / f"optlist_{use_cg}"),
+            optimizer=opt,
+            epochs=2,
+            iters_per_epoch=2,
+            log_freq=100,
+            device="gpu",
+        )
+        if use_cg:
+            solver.cuda_graph = True
+        solver.train()
+        return solver
+
+    ref = _run(False)
+    got = _run(True)
+    assert got._cuda_graph_runner.graph is not None
+    assert got._cuda_graph_runner.gradient_handles_valid()
+    _assert_state_dicts_close(ref.model.state_dict(), got.model.state_dict())
+
+
+def test_cuda_graph_runner_warmup_releases_autograd_graph():
+    """Warmup step detaches returned losses and runs with retain_graph=False before capture."""
+    layer = paddle.nn.Linear(4, 2)
+    opt = paddle.optimizer.SGD(learning_rate=0.01, parameters=layer.parameters())
+    solver = SimpleNamespace(
+        model=layer,
+        optimizer=opt,
+        constraint={"SUP": None},
+        equation={},
+        device=paddle.CUDAPlace(0),
+        to_static=False,
+        use_amp=False,
+        scaler=None,
+    )
+    retain_flags = []
+
+    def _fwd_bwd(
+        _solver,
+        _expr_dicts,
+        input_dicts,
+        label_dicts,
+        _weight_dicts,
+        _timer,
+        retain_graph=False,
+    ):
+        retain_flags.append(retain_graph)
+        x = input_dicts[0]["x"]
+        target = label_dicts[0]["y"]
+        loss = paddle.mean((layer(x) - target) ** 2)
+        scaled = loss * 2.0
+        scaled.backward(retain_graph=retain_graph)
+        return loss, {"SUP": loss.detach()}, scaled
+
+    runner = cg._CudaGraphStepRunner(forward_backward=_fwd_bwd, update_freq=1)
+    timer = SimpleNamespace()
+    inp = [{"x": paddle.randn([8, 4])}]
+    lbl = [{"y": paddle.randn([8, 2])}]
+    wgt = [None]
+
+    warmup_loss, _, warmup_scaled = runner.run(solver, [{}], inp, lbl, wgt, timer)
+    assert runner.graph is None
+    assert retain_flags == [False]
+    assert warmup_loss.stop_gradient is True
+    assert warmup_scaled is not None and warmup_scaled.stop_gradient is True
+
+    opt.step()
+    opt.clear_grad()
+
+    runner.run(solver, [{}], inp, lbl, wgt, timer)
+    assert runner.graph is not None
+    assert retain_flags == [False, True]
+    assert runner.gradient_handles_valid()
+
+
 if __name__ == "__main__":
     pytest.main()

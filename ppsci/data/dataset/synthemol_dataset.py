@@ -603,17 +603,19 @@ class BatchMolGraph:
             self.n_atoms += mol_graph.n_atoms
             self.n_bonds += mol_graph.n_bonds
         self.max_num_bonds = max(1, max(len(in_bonds) for in_bonds in a2b))
-        self.f_atoms = paddle.to_tensor(data=f_atoms, dtype="float32")
-        self.f_bonds = paddle.to_tensor(data=f_bonds, dtype="float32")
+        cpu = paddle.CPUPlace()
+        self.f_atoms = paddle.to_tensor(data=f_atoms, dtype="float32", place=cpu)
+        self.f_bonds = paddle.to_tensor(data=f_bonds, dtype="float32", place=cpu)
         self.a2b = paddle.to_tensor(
             data=[
                 (a2b[a] + [0] * (self.max_num_bonds - len(a2b[a])))
                 for a in range(self.n_atoms)
             ],
             dtype="int64",
+            place=cpu,
         )
-        self.b2a = paddle.to_tensor(data=b2a, dtype="int64")
-        self.b2revb = paddle.to_tensor(data=b2revb, dtype="int64")
+        self.b2a = paddle.to_tensor(data=b2a, dtype="int64", place=cpu)
+        self.b2revb = paddle.to_tensor(data=b2revb, dtype="int64", place=cpu)
         self.b2b = None
         self.a2a = None
 
@@ -1477,7 +1479,7 @@ class DataLoader(io.DataLoader):
         super().__init__(
             dataset,
             feed_list=None,
-            places=None,
+            places=paddle.CPUPlace(),
             return_list=return_list,
             batch_sampler=batch_sampler,
             batch_size=batch_size,
