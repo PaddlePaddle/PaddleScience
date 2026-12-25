@@ -38,7 +38,7 @@
 
 ### 1.2 Python Environment Installation with uv [Optional]
 
-We recommend [uv](https://docs.astral.sh/uv/) for managing Python and the project virtual environment. uv can download the required Python version and create a lightweight `.venv` in the project directory without an additional environment manager.
+PaddleScience 2.0 requires Python >= 3.11 (Python 3.10 is no longer supported). Official wheels are provided for Python 3.11 and 3.12 by default. We recommend [uv](https://docs.astral.sh/uv/) for managing Python and the project virtual environment. uv can download the required Python version and create a lightweight `.venv` in the project directory without an additional environment manager.
 
 Install uv with the system Python's pip, then create and activate a Python 3.12 virtual environment from the PaddleScience project root. uv downloads Python 3.12 automatically when it is not installed.
 
@@ -141,12 +141,12 @@ PaddleScience provides two complex geometry types, as shown below:
         exit 1
     }
 
-    # Verify that a Python 3.10-3.12 uv environment with development headers is active.
+    # Verify that a Python 3.11-3.12 uv environment with development headers is active.
     python -V
     PYTHON_VERSION="$(python -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')"
     case "$PYTHON_VERSION" in
-        3.10|3.11|3.12) ;;
-        *) echo "Expected Python 3.10, 3.11 or 3.12." >&2; exit 1 ;;
+        3.11|3.12) ;;
+        *) echo "Expected Python 3.11 or 3.12." >&2; exit 1 ;;
     esac
     python -c 'import sys; assert sys.prefix != sys.base_prefix, "Activate a uv virtual environment first"'
     python -c 'import sysconfig; from pathlib import Path; p = Path(sysconfig.get_path("include"), "Python.h"); assert p.is_file(), p'
@@ -247,7 +247,7 @@ PaddleScience provides two complex geometry types, as shown below:
 
     !!! warning "Installation Precautions"
 
-        1. PyMesh's test suite depends on `nose`, which is not compatible with Python>=3.10, so do not run `pymesh.test()`. This does not affect `import pymesh` or normal use.
+        1. PyMesh's test suite depends on `nose`, which is not compatible with Python >= 3.11, so do not run `pymesh.test()`. This does not affect `import pymesh` or normal use.
 
         2. The manual installation flow currently targets Linux x86_64. On other platforms, first adjust the system dependencies and CMake platform parameters according to `install_mesh.sh`.
 
@@ -283,17 +283,12 @@ PaddleScience provides a variety of third-party libraries for users to use durin
 
     === "open3d"
 
-        Prebuilt wheels support Python 3.10 only. If you use Python 3.12, build Open3D from source.
+        On Python >= 3.11, build Open3D from source:
 
         ``` sh
         cd PaddleScience
         git submodule update --init ppsci/externals/Open3D
-        # Build from source (recommended for Python 3.12): https://github.com/PFCCLab/Open3D?tab=readme-ov-file#build-and-install
-
-        # Prebuilt wheel (Python 3.10 only, CUDA 11.8)
-        uv pip install https://paddle-qa.bj.bcebos.com/Open3D/whl/cuda11.8/latest/open3d-0.18.0-cp310-cp310-linux_x86_64.whl
-        # Prebuilt wheel (Python 3.10 only, CUDA 12.3)
-        uv pip install https://paddle-qa.bj.bcebos.com/Open3D/whl/cuda12.3/latest/open3d-0.18.0-cp310-cp310-linux_x86_64.whl
+        # Build from source: https://github.com/PFCCLab/Open3D?tab=readme-ov-file#build-and-install
         ```
 
     === "paddle_harmonics"

@@ -38,7 +38,7 @@
 
 ### 1.2 Python 环境安装[可选]
 
-推荐使用 [uv](https://docs.astral.sh/uv/) 管理 Python 和项目虚拟环境。uv 可以自动下载所需的 Python 版本，并在项目目录中创建轻量的 `.venv`，无需额外的环境管理器。
+PaddleScience 2.0 要求 Python >= 3.11（不再支持 Python 3.10）。官方 whl 包默认仅提供 Python 3.11 / 3.12 版本。推荐使用 [uv](https://docs.astral.sh/uv/) 管理 Python 和项目虚拟环境。uv 可以自动下载所需的 Python 版本，并在项目目录中创建轻量的 `.venv`，无需额外的环境管理器。
 
 使用系统 Python 自带的 pip 安装 uv，然后在 PaddleScience 项目根目录创建 Python 3.12 虚拟环境并激活。如果本机没有 Python 3.12，uv 会自动下载。
 
@@ -142,12 +142,12 @@ PaddleScience 提供了两种复杂几何类型，如下所示：
         exit 1
     }
 
-    # 确认已激活 Python 3.10～3.12 的 uv 虚拟环境，并具备 Python 开发头文件。
+    # 确认已激活 Python 3.11～3.12 的 uv 虚拟环境，并具备 Python 开发头文件。
     python -V
     PYTHON_VERSION="$(python -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')"
     case "$PYTHON_VERSION" in
-        3.10|3.11|3.12) ;;
-        *) echo "Expected Python 3.10, 3.11 or 3.12." >&2; exit 1 ;;
+        3.11|3.12) ;;
+        *) echo "Expected Python 3.11 or 3.12." >&2; exit 1 ;;
     esac
     python -c 'import sys; assert sys.prefix != sys.base_prefix, "Activate a uv virtual environment first"'
     python -c 'import sysconfig; from pathlib import Path; p = Path(sysconfig.get_path("include"), "Python.h"); assert p.is_file(), p'
@@ -248,7 +248,7 @@ PaddleScience 提供了两种复杂几何类型，如下所示：
 
     !!! warning "安装注意事项"
 
-        1. PyMesh 的测试依赖 `nose`，它未适配 Python>=3.10，因此不要执行 `pymesh.test()`；这不影响 `import pymesh` 和正常使用。
+        1. PyMesh 的测试依赖 `nose`，它未适配 Python >= 3.11，因此不要执行 `pymesh.test()`；这不影响 `import pymesh` 和正常使用。
 
         2. 手动安装流程当前仅适用于 Linux x86_64。其他平台建议先参考 `install_mesh.sh` 调整系统依赖和 CMake 平台参数。
 
@@ -284,17 +284,12 @@ PaddleScience 提供了多种第三方库供用户在开发时使用，这些库
 
     === "open3d"
 
-        预编译 whl 仅支持 Python 3.10。如果使用 Python 3.12，从源码编译安装。
+        Python >= 3.11 环境请从源码编译安装 Open3D：
 
         ``` sh
         cd PaddleScience
         git submodule update --init ppsci/externals/Open3D
-        # 源码编译安装（Python 3.12 推荐）: https://github.com/PFCCLab/Open3D?tab=readme-ov-file#build-and-install
-
-        # 预编译 whl（仅支持 Python 3.10，CUDA 11.8）
-        uv pip install https://paddle-qa.bj.bcebos.com/Open3D/whl/cuda11.8/latest/open3d-0.18.0-cp310-cp310-linux_x86_64.whl
-        # 预编译 whl（仅支持 Python 3.10，CUDA 12.3）
-        uv pip install https://paddle-qa.bj.bcebos.com/Open3D/whl/cuda12.3/latest/open3d-0.18.0-cp310-cp310-linux_x86_64.whl
+        # 从源码编译安装: https://github.com/PFCCLab/Open3D?tab=readme-ov-file#build-and-install
         ```
 
     === "paddle_harmonics"

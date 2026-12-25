@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-# Install PyMesh into the active Python 3.10, 3.11, or 3.12 environment.
+# Install PyMesh into the active Python 3.11 or 3.12 environment.
 #
 # Usage:
 #   source .venv/bin/activate
@@ -35,10 +35,10 @@ PYTHON_BIN="$(command -v "${requested_python}")"
 PYTHON_VERSION="$("${PYTHON_BIN}" -c \
     'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')"
 case "${PYTHON_VERSION}" in
-    3.10|3.11|3.12)
+    3.11|3.12)
         ;;
     *)
-        die "Unsupported Python ${PYTHON_VERSION}; expected Python 3.10, 3.11, or 3.12."
+        die "Unsupported Python ${PYTHON_VERSION}; expected Python 3.11 or 3.12."
         ;;
 esac
 

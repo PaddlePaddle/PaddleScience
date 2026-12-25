@@ -49,7 +49,7 @@ PaddleScience is a deep-learning toolkit for scientific computing built on [Padd
 
 ### 1. Create a Python 3.12 Environment
 
-Use [uv](https://docs.astral.sh/uv/) to create and activate a Python 3.12 virtual environment:
+PaddleScience 2.0 requires Python >= 3.11 (Python 3.10 is no longer supported). Official wheels are provided for Python 3.11 and 3.12 by default, and Python 3.12 is recommended. Use [uv](https://docs.astral.sh/uv/) to create and activate a Python 3.12 virtual environment:
 
 ``` shell
 python3 -m pip install --user uv  # Windows PowerShell: py -m pip install --user uv

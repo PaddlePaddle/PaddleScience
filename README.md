@@ -49,7 +49,7 @@ PaddleScience 是基于 [PaddlePaddle](https://www.paddlepaddle.org.cn/) 的科�
 
 ### 1. 创建 Python 3.12 环境
 
-使用 [uv](https://docs.astral.sh/uv/) 创建并激活 Python 3.12 虚拟环境：
+PaddleScience 2.0 要求 Python >= 3.11（不再支持 Python 3.10）。官方 whl 包默认仅提供 Python 3.11 / 3.12 版本，推荐使用 Python 3.12。使用 [uv](https://docs.astral.sh/uv/) 创建并激活 Python 3.12 虚拟环境：
 
 ``` shell
 python3 -m pip install --user uv  # Windows PowerShell: py -m pip install --user uv
