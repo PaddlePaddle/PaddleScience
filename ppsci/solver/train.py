@@ -182,10 +182,8 @@ def _fetch_batch(solver: "solver.Solver", timer: _StepTimer):
                     _move_batch_to_device(_dict, solver.device)
 
         for v in input_dict.values():
-            if hasattr(v, "stop_gradient") and (
-                not paddle.is_tensor(v)
-                or paddle.is_floating_point(v)
-                or paddle.is_complex(v)
+            if paddle.is_tensor(v) and (
+                paddle.is_floating_point(v) or paddle.is_complex(v)
             ):
                 v.stop_gradient = False
 

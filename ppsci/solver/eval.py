@@ -116,10 +116,8 @@ def _eval_by_dataset(
             reader_cost = time.perf_counter() - reader_tic
 
             for v in input_dict.values():
-                if hasattr(v, "stop_gradient") and (
-                    not paddle.is_tensor(v)
-                    or paddle.is_floating_point(v)
-                    or paddle.is_complex(v)
+                if paddle.is_tensor(v) and (
+                    paddle.is_floating_point(v) or paddle.is_complex(v)
                 ):
                     v.stop_gradient = False
 
@@ -240,10 +238,8 @@ def _eval_by_batch(
 
             batch_size = _compute_batch_size(input_dict)
             for v in input_dict.values():
-                if hasattr(v, "stop_gradient") and (
-                    not paddle.is_tensor(v)
-                    or paddle.is_floating_point(v)
-                    or paddle.is_complex(v)
+                if paddle.is_tensor(v) and (
+                    paddle.is_floating_point(v) or paddle.is_complex(v)
                 ):
                     v.stop_gradient = False
 
