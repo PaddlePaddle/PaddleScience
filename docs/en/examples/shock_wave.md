@@ -115,9 +115,9 @@ $$
 
 In the above formula, $g$ is the MLP model itself, expressed in PaddleScience code as follows
 
-``` py linenums="247"
+``` py linenums="199"
 --8<--
-examples/shock_wave/shock_wave.py:247:248
+examples/shock_wave/shock_wave.py:199:200
 --8<--
 ```
 
@@ -131,13 +131,13 @@ This case involves two-dimensional Euler equations and equations on the boundary
 
 ``` py linenums="30"
 --8<--
-examples/shock_wave/shock_wave.py:30:216
+examples/shock_wave/shock_wave.py:30:168
 --8<--
 ```
 
-``` py linenums="250"
+``` py linenums="202"
 --8<--
-examples/shock_wave/shock_wave.py:250:251
+examples/shock_wave/shock_wave.py:202:203
 --8<--
 ```
 
@@ -163,15 +163,15 @@ examples/shock_wave/conf/shock_wave_Ma2.0.yaml:41:41
 --8<--
 ```
 
-``` py linenums="253"
+``` py linenums="205"
 --8<--
-examples/shock_wave/shock_wave.py:253:269
+examples/shock_wave/shock_wave.py:205:222
 --8<--
 ```
 
-``` py linenums="332"
+``` py linenums="286"
 --8<--
-examples/shock_wave/shock_wave.py:332:345
+examples/shock_wave/shock_wave.py:286:299
 --8<--
 ```
 
@@ -185,15 +185,15 @@ examples/shock_wave/conf/shock_wave_Ma2.0.yaml:42:42
 --8<--
 ```
 
-``` py linenums="271"
+``` py linenums="224"
 --8<--
-examples/shock_wave/shock_wave.py:271:304
+examples/shock_wave/shock_wave.py:224:258
 --8<--
 ```
 
-``` py linenums="358"
+``` py linenums="312"
 --8<--
-examples/shock_wave/shock_wave.py:358:382
+examples/shock_wave/shock_wave.py:312:336
 --8<--
 ```
 
@@ -201,23 +201,23 @@ examples/shock_wave/shock_wave.py:358:382
 
 We apply boundary conditions to the points at the initial time of the computational domain, and also use the Latin HyperCube Sampling (LHS) method to sample a total of `N_BOUNDARY` training points in the computational domain at the initial time. The code is as follows:
 
-``` py linenums="306"
+``` py linenums="260"
 --8<--
-examples/shock_wave/shock_wave.py:306:330
+examples/shock_wave/shock_wave.py:260:284
 --8<--
 ```
 
-``` py linenums="346"
+``` py linenums="300"
 --8<--
-examples/shock_wave/shock_wave.py:346:357
+examples/shock_wave/shock_wave.py:300:311
 --8<--
 ```
 
 After the above three constraints are constructed, they need to be wrapped into a dictionary to facilitate subsequent passing as parameters
 
-``` py linenums="383"
+``` py linenums="337"
 --8<--
-examples/shock_wave/shock_wave.py:383:388
+examples/shock_wave/shock_wave.py:337:342
 --8<--
 ```
 
@@ -235,9 +235,9 @@ examples/shock_wave/conf/shock_wave_Ma2.0.yaml:62:62
 
 The training process will call the optimizer to update model parameters. Here, the `L-BFGS` optimizer is selected and `max_iter` is set to 100.
 
-``` py linenums="390"
+``` py linenums="344"
 --8<--
-examples/shock_wave/shock_wave.py:390:393
+examples/shock_wave/shock_wave.py:344:347
 --8<--
 ```
 
@@ -245,33 +245,33 @@ examples/shock_wave/shock_wave.py:390:393
 
 After completing the above settings, you only need to pass the instantiated objects to `ppsci.solver.Solver` in order.
 
-``` py linenums="395"
+``` py linenums="349"
 --8<--
-examples/shock_wave/shock_wave.py:395:402
+examples/shock_wave/shock_wave.py:349:356
 --8<--
 ```
 
-This case needs to calculate the weight coefficient `relu` in PDE and BC equations based on the epoch value of each training round. Therefore, after the solver instantiation is completed, it needs to be additionally passed to the equation itself. The code is as follows:
+This case updates the `relu` input tensor in the PDE and BC constraints before each iteration based on the current epoch. The code is as follows:
 
-``` py linenums="403"
+``` py linenums="357"
 --8<--
-examples/shock_wave/shock_wave.py:403:406
+examples/shock_wave/shock_wave.py:357:367
 --8<--
 ```
 
 Finally, start training:
 
-``` py linenums="408"
+``` py linenums="369"
 --8<--
-examples/shock_wave/shock_wave.py:408:409
+examples/shock_wave/shock_wave.py:369:370
 --8<--
 ```
 
 After training, we visualize the shock wave with a resolution of 600x600 in the computational domain at the last moment, totaling 360,000 points. The code is as follows:
 
-``` py linenums="422"
+``` py linenums="383"
 --8<--
-examples/shock_wave/shock_wave.py:422:493
+examples/shock_wave/shock_wave.py:383:454
 --8<--
 ```
 

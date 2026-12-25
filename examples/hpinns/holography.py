@@ -41,6 +41,11 @@ def train(cfg: DictConfig):
 
     # initialize params
     func_module.train_mode = cfg.TRAIN_MODE
+    train_dict = ppsci.utils.reader.load_mat_file(
+        cfg.DATASET_PATH, ("x", "y", "bound")
+    )
+    func_module.bound = int(np.asarray(train_dict["bound"]).item())
+    func_module.init_lambda(train_dict, func_module.bound)
     loss_log_obj = []
 
     # register transform
@@ -224,18 +229,14 @@ def train(cfg: DictConfig):
 
     # penalty and augmented Lagrangian, difference between the two is updating of lambda
     if cfg.TRAIN_MODE != "soft":
-        train_dict = ppsci.utils.reader.load_mat_file(
-            cfg.DATASET_PATH, ("x", "y", "bound")
-        )
         in_dict = {"x": train_dict["x"], "y": train_dict["y"]}
         expr_dict = output_expr.copy()
         expr_dict.pop("bound")
 
-        func_module.init_lambda(in_dict, int(train_dict["bound"]))
         func_module.lambda_log.append(
             [
-                func_module.lambda_re.copy().squeeze(),
-                func_module.lambda_im.copy().squeeze(),
+                func_module.lambda_re.numpy().squeeze(),
+                func_module.lambda_im.numpy().squeeze(),
             ]
         )
 
@@ -246,7 +247,7 @@ def train(cfg: DictConfig):
                 batch_size=np.shape(train_dict["x"])[0],
                 no_grad=False,
             )
-            func_module.update_lambda(pred_dict, int(train_dict["bound"]))
+            func_module.update_lambda(pred_dict, func_module.bound)
 
             func_module.update_mu()
             logger.message(f"Iteration {i}: mu = {func_module.mu}\n")

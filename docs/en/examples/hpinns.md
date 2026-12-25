@@ -143,17 +143,17 @@ Note that the input variables here are much more than the two variables $(x, y)$
 
 The transform of the input is the transformation of variables $(x, y)$ to $(\cos(\omega x),\sin(\omega x),...,\cos(6 \omega x),\sin(6 \omega x),y,\cos(\omega y),\sin(\omega y))$, and the output transform is the hard constraint on $(\mathfrak{R} [E], \mathfrak{I} [E], \varepsilon)$ respectively. The code is as follows
 
-``` py linenums="49"
+``` py linenums="50"
 --8<--
-examples/hpinns/functions.py:49:92
+examples/hpinns/functions.py:50:93
 --8<--
 ```
 
 The corresponding transform needs to be registered for each MLP model separately, and then the 3 MLP models are formed into a Model List.
 
-``` py linenums="46"
+``` py linenums="51"
 --8<--
-examples/hpinns/holography.py:46:55
+examples/hpinns/holography.py:51:60
 --8<--
 ```
 
@@ -171,13 +171,13 @@ examples/hpinns/holography.py:35:36
 
 ``` py linenums="42"
 --8<--
-examples/hpinns/holography.py:42:44
+examples/hpinns/holography.py:42:49
 --8<--
 ```
 
 ``` py linenums="28"
 --8<--
-examples/hpinns/functions.py:28:46
+examples/hpinns/functions.py:28:47
 --8<--
 ```
 
@@ -197,15 +197,15 @@ examples/hpinns/conf/hpinns.yaml:56:64
 
 The training is divided into two stages. First, use the Adam optimizer for rough training, and then use the LBFGS optimizer to approximate the optimal point. Therefore, two optimizers are required, which also corresponds to the two `EPOCHS` values in the hyperparameters in the previous section.
 
-``` py linenums="58"
+``` py linenums="63"
 --8<--
-examples/hpinns/holography.py:58:60
+examples/hpinns/holography.py:63:65
 --8<--
 ```
 
-``` py linenums="194"
+``` py linenums="199"
 --8<--
-examples/hpinns/holography.py:194:196
+examples/hpinns/holography.py:199:201
 --8<--
 ```
 
@@ -215,9 +215,9 @@ This problem adopts unsupervised learning, and the constraint is that the result
 
 Although we are not training in a supervised learning manner, we can still use the supervised constraint `SupervisedConstraint`. Before defining constraints, we need to specify data reading configurations such as file paths for supervised constraints. Because there is no label data in the dataset, we need to use training data as label data when reading data, and pay attention not to use this part of "fake" label data later.
 
-``` py linenums="98"
+``` py linenums="103"
 --8<--
-examples/hpinns/holography.py:98:103
+examples/hpinns/holography.py:103:108
 --8<--
 ```
 
@@ -225,9 +225,9 @@ As above, all output labels will read the value of input `x`.
 
 The following are specific contents such as constraints. Pay attention to the "fake" label data given as mentioned above:
 
-``` py linenums="62"
+``` py linenums="67"
 --8<--
-examples/hpinns/holography.py:62:123
+examples/hpinns/holography.py:67:128
 --8<--
 ```
 
@@ -247,9 +247,9 @@ The fourth parameter is the name of the constraint condition. We need to name ea
 
 After the constraint is constructed, encapsulate it into a dictionary with the name we just named as the key for subsequent access.
 
-``` py linenums="124"
+``` py linenums="129"
 --8<--
-examples/hpinns/holography.py:124:127
+examples/hpinns/holography.py:129:132
 --8<--
 ```
 
@@ -257,9 +257,9 @@ examples/hpinns/holography.py:124:127
 
 Similar to constraints, although this problem uses unsupervised learning, `ppsci.validate.SupervisedValidator` can still be used to construct a validator. There are two sampling point regions in this problem, one is a larger complete definition region, and the other is an objective region in the domain. The validator evaluates these two regions separately, so two validators need to be constructed. `opt` corresponds to the objective region, and `val` corresponds to the entire domain.
 
-``` py linenums="129"
+``` py linenums="134"
 --8<--
-examples/hpinns/holography.py:129:177
+examples/hpinns/holography.py:134:182
 --8<--
 ```
 
@@ -273,15 +273,15 @@ Since this problem adopts unsupervised learning and there is no label data in th
 
 Note that the input and output parameters of custom loss and metric functions need to be consistent with other functions such as `MSE` in PaddleScience, that is, input is model output `output_dict` and other dictionary variables, loss function output is loss value `paddle.Tensor`, metric function output is dictionary `Dict[str, paddle.Tensor]`.
 
-``` py linenums="237"
+``` py linenums="246"
 --8<--
-examples/hpinns/functions.py:237:324
+examples/hpinns/functions.py:246:344
 --8<--
 ```
 
-``` py linenums="327"
+``` py linenums="347"
 --8<--
-examples/hpinns/functions.py:327:343
+examples/hpinns/functions.py:347:363
 --8<--
 ```
 
@@ -289,9 +289,9 @@ examples/hpinns/functions.py:327:343
 
 After completing the above settings, you only need to pass the instantiated objects to `ppsci.solver.Solver`, and then start training and evaluation.
 
-``` py linenums="179"
+``` py linenums="184"
 --8<--
-examples/hpinns/holography.py:179:191
+examples/hpinns/holography.py:184:196
 --8<--
 ```
 
@@ -301,9 +301,9 @@ Since there are multiple training modes in this problem, $[2,1+k]$ complete trai
 
 PaddleScience provides a visualizer, but due to the large number of pictures and complexity of this problem, a visualization function is customized in the code. Visualization can be achieved by calling the custom function.
 
-``` py linenums="278"
+``` py linenums="279"
 --8<--
-examples/hpinns/holography.py:278:291
+examples/hpinns/holography.py:279:292
 --8<--
 ```
 

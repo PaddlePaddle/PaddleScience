@@ -115,9 +115,9 @@ $$
 
 上式中 $g$ 即为 MLP 模型本身，用 PaddleScience 代码表示如下
 
-``` py linenums="247"
+``` py linenums="199"
 --8<--
-examples/shock_wave/shock_wave.py:247:248
+examples/shock_wave/shock_wave.py:199:200
 --8<--
 ```
 
@@ -131,13 +131,13 @@ examples/shock_wave/shock_wave.py:247:248
 
 ``` py linenums="30"
 --8<--
-examples/shock_wave/shock_wave.py:30:216
+examples/shock_wave/shock_wave.py:30:168
 --8<--
 ```
 
-``` py linenums="250"
+``` py linenums="202"
 --8<--
-examples/shock_wave/shock_wave.py:250:251
+examples/shock_wave/shock_wave.py:202:203
 --8<--
 ```
 
@@ -163,15 +163,15 @@ examples/shock_wave/conf/shock_wave_Ma2.0.yaml:41:41
 --8<--
 ```
 
-``` py linenums="253"
+``` py linenums="205"
 --8<--
-examples/shock_wave/shock_wave.py:253:269
+examples/shock_wave/shock_wave.py:205:222
 --8<--
 ```
 
-``` py linenums="332"
+``` py linenums="286"
 --8<--
-examples/shock_wave/shock_wave.py:332:345
+examples/shock_wave/shock_wave.py:286:299
 --8<--
 ```
 
@@ -185,15 +185,15 @@ examples/shock_wave/conf/shock_wave_Ma2.0.yaml:42:42
 --8<--
 ```
 
-``` py linenums="271"
+``` py linenums="224"
 --8<--
-examples/shock_wave/shock_wave.py:271:304
+examples/shock_wave/shock_wave.py:224:258
 --8<--
 ```
 
-``` py linenums="358"
+``` py linenums="312"
 --8<--
-examples/shock_wave/shock_wave.py:358:382
+examples/shock_wave/shock_wave.py:312:336
 --8<--
 ```
 
@@ -201,23 +201,23 @@ examples/shock_wave/shock_wave.py:358:382
 
 我们将边界条件施加在计算域的初始时刻的点上，同样使用拉丁超立方(Latin HyperCube Sampling, LHS)方法在初始时刻的计算域内采样共 `N_BOUNDARY` 个训练点，代码如下所示：
 
-``` py linenums="306"
+``` py linenums="260"
 --8<--
-examples/shock_wave/shock_wave.py:306:330
+examples/shock_wave/shock_wave.py:260:284
 --8<--
 ```
 
-``` py linenums="346"
+``` py linenums="300"
 --8<--
-examples/shock_wave/shock_wave.py:346:357
+examples/shock_wave/shock_wave.py:300:311
 --8<--
 ```
 
 在以上三个约束构建完毕之后，需要将他们包装成一个字典，方便后续作为参数传递
 
-``` py linenums="383"
+``` py linenums="337"
 --8<--
-examples/shock_wave/shock_wave.py:383:388
+examples/shock_wave/shock_wave.py:337:342
 --8<--
 ```
 
@@ -235,9 +235,9 @@ examples/shock_wave/conf/shock_wave_Ma2.0.yaml:62:62
 
 训练过程会调用优化器来更新模型参数，此处选择 `L-BFGS` 优化器并设定 `max_iter` 为 100。
 
-``` py linenums="390"
+``` py linenums="344"
 --8<--
-examples/shock_wave/shock_wave.py:390:393
+examples/shock_wave/shock_wave.py:344:347
 --8<--
 ```
 
@@ -245,33 +245,33 @@ examples/shock_wave/shock_wave.py:390:393
 
 完成上述设置之后，只需要将上述实例化的对象按顺序传递给 `ppsci.solver.Solver`。
 
-``` py linenums="395"
+``` py linenums="349"
 --8<--
-examples/shock_wave/shock_wave.py:395:402
+examples/shock_wave/shock_wave.py:349:356
 --8<--
 ```
 
-本案例需要根据每一轮训练的 epoch 值，计算PDE、BC方程内的权重系数 `relu`。因此在 solver 实例化完毕之后，需额外将其传递给方程本身，代码如下：
+本案例在每步迭代开始前，按当前 epoch 更新 PDE 和 BC 约束输入中的权重系数 `relu`。代码如下：
 
-``` py linenums="403"
+``` py linenums="357"
 --8<--
-examples/shock_wave/shock_wave.py:403:406
+examples/shock_wave/shock_wave.py:357:367
 --8<--
 ```
 
 最后启动训练即可：
 
-``` py linenums="408"
+``` py linenums="369"
 --8<--
-examples/shock_wave/shock_wave.py:408:409
+examples/shock_wave/shock_wave.py:369:370
 --8<--
 ```
 
 训练完毕后，我们可视化最后一个时刻的计算域内辨率为 600x600 的激波，共 360000 个点，代码如下：
 
-``` py linenums="422"
+``` py linenums="383"
 --8<--
-examples/shock_wave/shock_wave.py:422:493
+examples/shock_wave/shock_wave.py:383:454
 --8<--
 ```
 

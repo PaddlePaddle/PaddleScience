@@ -30,17 +30,8 @@ from ppsci.utils import misc
 class Euler2D(equation.PDE):
     def __init__(self):
         super().__init__()
-        # HACK: solver will be added here for tracking run-time epoch to
-        # compute loss factor `relu` dynamically.
-        self.solver: ppsci.solver.Solver = None
 
         def continuity_compute_func(out):
-            relu = max(
-                0.0,
-                (self.solver.global_step // self.solver.iters_per_epoch + 1)
-                / self.solver.epochs
-                - 0.05,
-            )
             t, x, y = out["t"], out["x"], out["y"]
             u, v, rho = out["u"], out["v"], out["rho"]
             rho__t = jacobian(rho, t)
@@ -53,19 +44,13 @@ class Euler2D(equation.PDE):
             v__y = jacobian(v, y)
             delta_u = u__x + v__y
             nab = paddle.abs(delta_u) - delta_u
-            lam = (0.1 * nab) * relu + 1
+            lam = (0.1 * nab) * out["relu"] + 1
             continuity = (rho__t + rho_u__x + rho_v__y) / lam
             return continuity
 
         self.add_equation("continuity", continuity_compute_func)
 
         def x_momentum_compute_func(out):
-            relu = max(
-                0.0,
-                (self.solver.global_step // self.solver.iters_per_epoch + 1)
-                / self.solver.epochs
-                - 0.05,
-            )
             t, x, y = out["t"], out["x"], out["y"]
             u, v, p, rho = out["u"], out["v"], out["p"], out["rho"]
             rho_u = rho * u
@@ -80,19 +65,13 @@ class Euler2D(equation.PDE):
             v__y = jacobian(v, y)
             delta_u = u__x + v__y
             nab = paddle.abs(delta_u) - delta_u
-            lam = (0.1 * nab) * relu + 1
+            lam = (0.1 * nab) * out["relu"] + 1
             x_momentum = (rho_u__t + u1__x + u2__y) / lam
             return x_momentum
 
         self.add_equation("x_momentum", x_momentum_compute_func)
 
         def y_momentum_compute_func(out):
-            relu = max(
-                0.0,
-                (self.solver.global_step // self.solver.iters_per_epoch + 1)
-                / self.solver.epochs
-                - 0.05,
-            )
             t, x, y = out["t"], out["x"], out["y"]
             u, v, p, rho = out["u"], out["v"], out["p"], out["rho"]
             rho_v = rho * v
@@ -107,19 +86,13 @@ class Euler2D(equation.PDE):
             v__y = jacobian(v, y)
             delta_u = u__x + v__y
             nab = paddle.abs(delta_u) - delta_u
-            lam = (0.1 * nab) * relu + 1
+            lam = (0.1 * nab) * out["relu"] + 1
             y_momentum = (rho_v__t + u2__x + u3__y) / lam
             return y_momentum
 
         self.add_equation("y_momentum", y_momentum_compute_func)
 
         def energy_compute_func(out):
-            relu = max(
-                0.0,
-                (self.solver.global_step // self.solver.iters_per_epoch + 1)
-                / self.solver.epochs
-                - 0.05,
-            )
             t, x, y = out["t"], out["x"], out["y"]
             u, v, p, rho = out["u"], out["v"], out["p"], out["rho"]
             e1 = (rho * 0.5 * (u**2 + v**2) + 3.5 * p) * u
@@ -134,7 +107,7 @@ class Euler2D(equation.PDE):
             v__y = jacobian(v, y)
             delta_u = u__x + v__y
             nab = paddle.abs(delta_u) - delta_u
-            lam = (0.1 * nab) * relu + 1
+            lam = (0.1 * nab) * out["relu"] + 1
             energy = (e__t + e1__x + e2__y) / lam
             return energy
 
@@ -144,17 +117,8 @@ class Euler2D(equation.PDE):
 class BC_EQ(equation.PDE):
     def __init__(self):
         super().__init__()
-        # HACK: solver will be added here for tracking run-time epoch to
-        # compute loss factor `relu` dynamically.
-        self.solver: ppsci.solver.Solver = None
 
         def item1_compute_func(out):
-            relu = max(
-                0.0,
-                (self.solver.global_step // self.solver.iters_per_epoch + 1)
-                / self.solver.epochs
-                - 0.05,
-            )
             x, y = out["x"], out["y"]
             u, v = out["u"], out["v"]
             sin, cos = out["sin"], out["cos"]
@@ -162,7 +126,7 @@ class BC_EQ(equation.PDE):
             v__y = jacobian(v, y)
             delta_u = u__x + v__y
 
-            lam = 0.1 * (paddle.abs(delta_u) - delta_u) * relu + 1
+            lam = 0.1 * (paddle.abs(delta_u) - delta_u) * out["relu"] + 1
             item1 = (u * cos + v * sin) / lam
 
             return item1
@@ -170,12 +134,6 @@ class BC_EQ(equation.PDE):
         self.add_equation("item1", item1_compute_func)
 
         def item2_compute_func(out):
-            relu = max(
-                0.0,
-                (self.solver.global_step // self.solver.iters_per_epoch + 1)
-                / self.solver.epochs
-                - 0.05,
-            )
             x, y = out["x"], out["y"]
             u, v, p = out["u"], out["v"], out["p"]
             sin, cos = out["sin"], out["cos"]
@@ -185,7 +143,7 @@ class BC_EQ(equation.PDE):
             v__y = jacobian(v, y)
             delta_u = u__x + v__y
 
-            lam = 0.1 * (paddle.abs(delta_u) - delta_u) * relu + 1
+            lam = 0.1 * (paddle.abs(delta_u) - delta_u) * out["relu"] + 1
             item2 = (p__x * cos + p__y * sin) / lam
 
             return item2
@@ -193,12 +151,6 @@ class BC_EQ(equation.PDE):
         self.add_equation("item2", item2_compute_func)
 
         def item3_compute_func(out):
-            relu = max(
-                0.0,
-                (self.solver.global_step // self.solver.iters_per_epoch + 1)
-                / self.solver.epochs
-                - 0.05,
-            )
             x, y = out["x"], out["y"]
             u, v, rho = out["u"], out["v"], out["rho"]
             sin, cos = out["sin"], out["cos"]
@@ -208,7 +160,7 @@ class BC_EQ(equation.PDE):
             rho__y = jacobian(rho, y)
             delta_u = u__x + v__y
 
-            lam = 0.1 * (paddle.abs(delta_u) - delta_u) * relu + 1
+            lam = 0.1 * (paddle.abs(delta_u) - delta_u) * out["relu"] + 1
             item3 = (rho__x * cos + rho__y * sin) / lam
 
             return item3
@@ -262,6 +214,7 @@ def train(cfg: DictConfig):
         )
     ]
     x_int_train_dict = misc.convert_to_dict(x_int_train, cfg.MODEL.input_keys)
+    x_int_train_dict["relu"] = np.zeros((len(x_int_train), 1), dtype)
 
     y_int_train = np.zeros([len(x_int_train), len(cfg.MODEL.output_keys)], dtype)
     y_int_train_dict = misc.convert_to_dict(
@@ -298,6 +251,7 @@ def train(cfg: DictConfig):
         np.concatenate([x_bcI_train, sin_bcI_train, cos_bcI_train], axis=1),
         cfg.MODEL.input_keys + ["sin", "cos"],
     )
+    x_bcI_train_dict["relu"] = np.zeros((len(x_bcI_train), 1), dtype)
     y_bcI_train_dict = misc.convert_to_dict(
         np.zeros((len(x_bcI_train), 3), dtype),
         ("item1", "item2", "item3"),
@@ -400,10 +354,17 @@ def train(cfg: DictConfig):
         equation=equation,
         cfg=cfg,
     )
-    # HACK: Given entire solver to euaqtion object for tracking run-time epoch
-    # to compute factor `relu` dynamically.
-    equation["Euler2D"].solver = solver
-    equation["BC_EQ"].solver = solver
+    # Update the `relu` input tensor before every iteration so eager,
+    # to_static/CINN, and CUDA Graph replay share identical epoch weights.
+    def update_relu(solver: ppsci.solver.Solver) -> None:
+        relu_val = max(
+            0.0,
+            (solver.global_step // solver.iters_per_epoch + 1) / solver.epochs - 0.05,
+        )
+        pde_constraint.data_loader.dataset.input["relu"].detach().fill_(relu_val)
+        bcI_constraint.data_loader.dataset.input["relu"].detach().fill_(relu_val)
+
+    solver.register_callback_on_iter_begin(update_relu)
 
     # train model
     solver.train()

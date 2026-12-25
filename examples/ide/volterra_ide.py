@@ -39,7 +39,7 @@ def train(cfg: DictConfig):
 
     # set equation
     def kernel_func(x, s):
-        return np.exp(s - x)
+        return paddle.exp(s - x)
 
     def func(out):
         x, u = out["x"], out["u"]
