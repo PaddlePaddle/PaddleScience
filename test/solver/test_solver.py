@@ -2976,5 +2976,93 @@ def test_solver_visualize_epoch_id_zero_writes_epoch_0_dir(tmp_path):
     assert saved_paths == [str(tmp_path / "visual" / "epoch_0" / "visu")]
 
 
+def test_solver_keeps_int_input_stop_gradient_true_in_train_and_eval(tmp_path):
+    """Integer and boolean input tensors must stay stop_gradient=True in train, eval, and predict."""
+    seen_train_flags = []
+    seen_eval_flags = []
+
+    class _ProbeModel(ppsci.arch.MLP):
+        def forward(self, x):
+            rec = (x["x"].stop_gradient, x["idx"].stop_gradient, x["mask"].stop_gradient)
+            if self.training:
+                seen_train_flags.append(rec)
+            else:
+                seen_eval_flags.append(rec)
+            return super().forward(x)
+
+    model = _ProbeModel(("x", "y"), ("u",), 1, 4)
+    data_in = {
+        "x": np.linspace(0.0, 1.0, 4, dtype=np.float32).reshape(4, 1),
+        "y": np.linspace(0.0, 1.0, 4, dtype=np.float32).reshape(4, 1),
+        "idx": np.array([[2], [2], [2], [2]], dtype=np.int64),
+        "mask": np.array([[True], [False], [True], [False]], dtype=np.bool_),
+    }
+    data_lbl = {"u": np.zeros((4, 1), dtype=np.float32)}
+    cst = ppsci.constraint.SupervisedConstraint(
+        {
+            "dataset": {
+                "name": "IterableNamedArrayDataset",
+                "input": data_in,
+                "label": data_lbl,
+            }
+        },
+        ppsci.loss.MSELoss("mean"),
+        {"u": lambda out: out["u"]},
+        name="sup",
+    )
+    for by_batch in (False, True):
+        val = ppsci.validate.SupervisedValidator(
+            {
+                "dataset": {
+                    "name": "IterableNamedArrayDataset",
+                    "input": data_in,
+                    "label": data_lbl,
+                }
+            },
+            ppsci.loss.MSELoss("mean"),
+            {"u": lambda out: out["u"]},
+            {"mse": ppsci.metric.MSE(keep_batch=by_batch)},
+            name="val",
+        )
+        seen_train_flags.clear()
+        seen_eval_flags.clear()
+        solver = ppsci.solver.Solver(
+            model,
+            {"sup": cst},
+            output_dir=str(tmp_path),
+            optimizer=ppsci.optimizer.LBFGS(max_iter=2)(model),
+            validator={"val": val},
+            epochs=1,
+            iters_per_epoch=1,
+            eval_with_no_grad=False,
+            compute_metric_by_batch=by_batch,
+            device="cpu",
+        )
+        solver.train()
+        solver.eval()
+        assert seen_train_flags and all(
+            (not float_sg) and int_sg and bool_sg
+            for float_sg, int_sg, bool_sg in seen_train_flags
+        )
+        assert seen_eval_flags and all(
+            (not float_sg) and int_sg and bool_sg
+            for float_sg, int_sg, bool_sg in seen_eval_flags
+        )
+
+    # Also verify Solver.predict(..., no_grad=False) with both numpy and tensor inputs
+    seen_eval_flags.clear()
+    solver.predict(data_in, {"u": lambda out: out["u"]}, batch_size=4, no_grad=False)
+    solver.predict(
+        {k: paddle.to_tensor(v) for k, v in data_in.items()},
+        {"u": lambda out: out["u"]},
+        batch_size=4,
+        no_grad=False,
+    )
+    assert len(seen_eval_flags) == 2 and all(
+        (not float_sg) and int_sg and bool_sg
+        for float_sg, int_sg, bool_sg in seen_eval_flags
+    )
+
+
 if __name__ == "__main__":
     pytest.main()

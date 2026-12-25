@@ -1,3 +1,4 @@
+import contextlib
 from typing import Dict
 from typing import List
 from typing import Optional
@@ -142,14 +143,23 @@ class SHT(nn.Layer):
         try:
             sht = self._SHT_cache[cache_key]
         except KeyError:
-            sht = paddle_sht.RealSHT(
-                nlat=height,
-                nlon=width,
-                lmax=modes_height,
-                mmax=modes_width,
-                grid=grid,
-                norm=norm,
-            ).to(dtype=self.dtype)
+            # Build quadrature tables eagerly during to_static tracing so the
+            # cache stores real Tensors (valid in subsequent eager eval())
+            # instead of dead pir.Values, without affecting pure static mode.
+            ctx = (
+                paddle.base.dygraph.guard()
+                if paddle.base.dygraph.base.in_to_static_mode()
+                else contextlib.nullcontext()
+            )
+            with ctx:
+                sht = paddle_sht.RealSHT(
+                    nlat=height,
+                    nlon=width,
+                    lmax=modes_height,
+                    mmax=modes_width,
+                    grid=grid,
+                    norm=norm,
+                ).to(dtype=self.dtype)
 
             if len(self._SHT_cache) >= self.max_cache_size:
                 del self._SHT_cache[next(iter(self._SHT_cache))]
@@ -173,14 +183,20 @@ class SHT(nn.Layer):
         try:
             isht = self._iSHT_cache[cache_key]
         except KeyError:
-            isht = paddle_sht.InverseRealSHT(
-                nlat=height,
-                nlon=width,
-                lmax=modes_height,
-                mmax=modes_width,
-                grid=grid,
-                norm=norm,
-            ).to(dtype=self.dtype)
+            ctx = (
+                paddle.base.dygraph.guard()
+                if paddle.base.dygraph.base.in_to_static_mode()
+                else contextlib.nullcontext()
+            )
+            with ctx:
+                isht = paddle_sht.InverseRealSHT(
+                    nlat=height,
+                    nlon=width,
+                    lmax=modes_height,
+                    mmax=modes_width,
+                    grid=grid,
+                    norm=norm,
+                ).to(dtype=self.dtype)
             if len(self._iSHT_cache) >= self.max_cache_size:
                 del self._iSHT_cache[next(iter(self._iSHT_cache))]
             self._iSHT_cache[cache_key] = isht

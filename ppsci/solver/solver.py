@@ -1053,10 +1053,21 @@ class Solver:
                 for key in batch_input_dict:
                     value = batch_input_dict[key]
                     if not paddle.is_tensor(value):
-                        batch_input_dict[key] = paddle.to_tensor(
-                            value, stop_gradient=no_grad
+                        tensor_val = paddle.to_tensor(value, stop_gradient=True)
+                        if not no_grad and (
+                            paddle.is_floating_point(tensor_val)
+                            or paddle.is_complex(tensor_val)
+                        ):
+                            tensor_val.stop_gradient = False
+                        batch_input_dict[key] = tensor_val
+                    elif (
+                        not no_grad
+                        and value.stop_gradient
+                        and (
+                            paddle.is_floating_point(value)
+                            or paddle.is_complex(value)
                         )
-                    elif not no_grad and value.stop_gradient:
+                    ):
                         value = value.detach()
                         value.stop_gradient = False
                         batch_input_dict[key] = value

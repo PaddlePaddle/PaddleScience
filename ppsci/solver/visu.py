@@ -62,7 +62,10 @@ def visualize_func(solver: "solver.Solver", epoch_id: Optional[int]):
                     )
                 else:
                     batch_input_dict[key] = input_dict[key][st:ed]
-                batch_input_dict[key].stop_gradient = False
+                if paddle.is_floating_point(
+                    batch_input_dict[key]
+                ) or paddle.is_complex(batch_input_dict[key]):
+                    batch_input_dict[key].stop_gradient = False
 
             # forward
             with solver.autocast_context_manager(

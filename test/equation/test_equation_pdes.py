@@ -650,5 +650,186 @@ def test_volterra_vectorized_int_matrix_and_cache():
         paddle.set_default_dtype(prev_dtype)
 
 
+def test_volterra_tensor_kernel_static_and_cuda_graph():
+    import os
+
+    from ppsci.autodiff import jacobian
+
+    def func(out):
+        return jacobian(out["u"], out["x"]) + out["u"]
+
+    prev_dtype = paddle.get_default_dtype()
+    try:
+        paddle.set_default_dtype("float32")
+        eq_np = equation.Volterra(0.0, 4, 8, lambda t, s: np.exp(s - t), func)
+        eq_pd = equation.Volterra(0.0, 4, 8, lambda t, s: paddle.exp(s - t), func)
+
+        x0 = paddle.to_tensor([[0.2], [0.5], [0.8], [1.1]], dtype="float32")
+        x_base = paddle.concat(
+            (x0, eq_pd.get_quad_points(x0).reshape([-1, 1])), axis=0
+        )
+
+        # 1) Eager parity vs NumPy reference (residual and backward gradient)
+        x_np_t = x_base.clone().detach()
+        x_pd_t = x_base.clone().detach()
+        x_np_t.stop_gradient = False
+        x_pd_t.stop_gradient = False
+        res_np = eq_np.equations["volterra"]({"x": x_np_t, "u": paddle.sin(x_np_t)})
+        res_pd = eq_pd.equations["volterra"]({"x": x_pd_t, "u": paddle.sin(x_pd_t)})
+        (res_np**2).sum().backward()
+        (res_pd**2).sum().backward()
+        # FP32 matmul vs elementwise sum-reduce accumulation differs by ~1 ULP.
+        np.testing.assert_allclose(res_pd.numpy(), res_np.numpy(), rtol=1e-6, atol=1e-6)
+        np.testing.assert_allclose(
+            x_pd_t.grad.numpy(), x_np_t.grad.numpy(), rtol=1e-6, atol=1e-6
+        )
+
+        # 1b) Tensor method-style kernel works in eager, while eager typos propagate natively
+        eq_method = equation.Volterra(0.0, 4, 8, lambda t, s: (s - t).exp(), func)
+        res_method = eq_method.equations["volterra"](
+            {"x": x_pd_t, "u": paddle.sin(x_pd_t)}
+        )
+        np.testing.assert_allclose(
+            res_method.numpy(), res_pd.numpy(), rtol=0.0, atol=0.0
+        )
+
+        eq_buggy = equation.Volterra(
+            0.0, 4, 8, lambda t, s: np.reshape(s - t, (999,)), func
+        )
+        with pytest.raises(ValueError):
+            eq_buggy.equations["volterra"]({"x": x_pd_t, "u": paddle.sin(x_pd_t)})
+        assert eq_buggy._use_tensor_kernel is False
+
+        eq_typo = equation.Volterra(0.0, 4, 8, lambda t, s: s.nonexistent(), func)
+        with pytest.raises(AttributeError):
+            eq_typo.equations["volterra"]({"x": x_pd_t, "u": paddle.sin(x_pd_t)})
+        assert eq_typo._use_tensor_kernel is False
+
+        # 2) Static PIR execution matches eager forward/backward and rejects NumPy-only kernels
+        paddle.seed(0)
+        model = arch.MLP(("x",), ("u",), 2, 8, "tanh")
+
+        @paddle.jit.to_static(full_graph=True)
+        def static_step(x_in):
+            out = model({"x": x_in})
+            out["x"] = x_in
+            res = eq_pd.equations["volterra"](out)
+            ppsci.autodiff.clear()
+            return (res**2).mean()
+
+        x_ref = x_base.clone().detach()
+        x_ref.stop_gradient = False
+        out_eager = model({"x": x_ref})
+        out_eager["x"] = x_ref
+        loss_eager = (eq_pd.equations["volterra"](out_eager) ** 2).mean()
+        ppsci.autodiff.clear()
+        loss_eager.backward()
+        grad_ref = x_ref.grad.numpy().copy()
+        model.clear_gradients()
+
+        x_st = x_base.clone().detach()
+        x_st.stop_gradient = False
+        loss_static = static_step(x_st)
+        loss_static.backward()
+        np.testing.assert_allclose(
+            loss_static.numpy(), loss_eager.numpy(), rtol=0.0, atol=0.0
+        )
+        # FP32 fused CINN backward reduction differs by ~7e-7 rel / ~4e-8 abs vs eager.
+        np.testing.assert_allclose(
+            x_st.grad.numpy(), grad_ref, rtol=1e-6, atol=1e-7
+        )
+        model.clear_gradients()
+
+        for bad_kernel in (
+            lambda t, s: np.heaviside(s - t, 0.0),
+            lambda t, s: np.ones_like(s),
+        ):
+            eq_bad = equation.Volterra(0.0, 4, 8, bad_kernel, func)
+
+            @paddle.jit.to_static(full_graph=True)
+            def bad_static_step(x_in):
+                out = model({"x": x_in})
+                out["x"] = x_in
+                return eq_bad.equations["volterra"](out)
+
+            with pytest.raises(TypeError, match="Volterra.kernel_func"):
+                bad_static_step(x_st)
+
+        # 3) CUDA Graph capture + replay (forward + backward across mutated input)
+        if (
+            paddle.is_compiled_with_cuda()
+            and paddle.device.cuda.device_count() > 0
+            and os.environ.get("PPSSCI_TEST_GPU_SHARED") != "1"
+        ):
+            with paddle.device.device_guard("gpu:0"):
+                eq_gpu = equation.Volterra(
+                    0.0, 4, 8, lambda t, s: paddle.exp(s - t), func
+                )
+                model_gpu = arch.MLP(("x",), ("u",), 2, 8, "tanh")
+                x0_gpu = paddle.to_tensor(
+                    [[0.2], [0.5], [0.8], [1.1]], dtype="float32"
+                )
+                x_cg = paddle.concat(
+                    (x0_gpu, eq_gpu.get_quad_points(x0_gpu).reshape([-1, 1])), axis=0
+                ).detach()
+                x_cg.stop_gradient = False
+
+                def cg_step():
+                    out = model_gpu({"x": x_cg})
+                    out["x"] = x_cg
+                    res = eq_gpu.equations["volterra"](out)
+                    ppsci.autodiff.clear()
+                    loss = (res**2).mean()
+                    loss.backward()
+                    return loss
+
+                # Warmup before capture
+                ref_loss_1 = cg_step().numpy().copy()
+                ref_grad_1 = x_cg.grad.numpy().copy()
+                x_cg.clear_grad()
+                model_gpu.clear_gradients()
+
+                g = paddle.device.cuda.graphs.CUDAGraph()
+                g.capture_begin()
+                cg_out = cg_step()
+                g.capture_end()
+                x_cg.clear_grad()
+                model_gpu.clear_gradients()
+
+                g.replay()
+                paddle.device.synchronize()
+                np.testing.assert_allclose(
+                    cg_out.numpy(), ref_loss_1, rtol=0.0, atol=0.0
+                )
+                np.testing.assert_allclose(
+                    x_cg.grad.numpy(), ref_grad_1, rtol=0.0, atol=0.0
+                )
+
+                # Mutate input in place and verify replay recomputes updated values
+                x0_mut = paddle.to_tensor(
+                    [[0.3], [0.6], [0.9], [1.2]], dtype="float32"
+                )
+                x_mut = paddle.concat(
+                    (x0_mut, eq_gpu.get_quad_points(x0_mut).reshape([-1, 1])), axis=0
+                )
+                x_cg.set_value(x_mut)
+                x_cg.clear_grad()
+                model_gpu.clear_gradients()
+                g.replay()
+                paddle.device.synchronize()
+                cg_loss_2 = cg_out.numpy().copy()
+                cg_grad_2 = x_cg.grad.numpy().copy()
+
+                x_cg.clear_grad()
+                model_gpu.clear_gradients()
+                ref_loss_2 = cg_step().numpy().copy()
+                ref_grad_2 = x_cg.grad.numpy().copy()
+                np.testing.assert_allclose(cg_loss_2, ref_loss_2, rtol=0.0, atol=0.0)
+                np.testing.assert_allclose(cg_grad_2, ref_grad_2, rtol=0.0, atol=0.0)
+    finally:
+        ppsci.autodiff.clear()
+        paddle.set_default_dtype(prev_dtype)
+
+
 if __name__ == "__main__":
     pytest.main()

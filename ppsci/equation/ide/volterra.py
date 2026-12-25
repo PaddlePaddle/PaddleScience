@@ -14,6 +14,7 @@
 
 from __future__ import annotations
 
+import math
 from typing import Callable
 from typing import Union
 
@@ -70,12 +71,27 @@ class Volterra(PDE):
         self.quad_x = paddle.to_tensor(self.quad_x)  # [Q, 1]
 
         self.quad_w = self.quad_w.astype(self.dtype)  # [Q, ]
+        self._quad_w_tensor = paddle.to_tensor(self.quad_w)  # [Q, ]
+        self._use_tensor_kernel = False
         self._cached_x_np = None
         self._cached_int_mat = None
 
         def compute_volterra_func(out):
             x, u = out["x"], out["u"]
             lhs = self.func(out)
+
+            use_tensor_path = not paddle.in_dynamic_mode() or (
+                isinstance(x, paddle.Tensor)
+                and (
+                    self._use_tensor_kernel
+                    or paddle.base.core.is_cuda_graph_capturing()
+                )
+            )
+            if use_tensor_path:
+                return lhs[: self.num_points] - self._compute_rhs_tensor(x, u)
+
+            if self._quad_w_tensor.place != u.place:
+                self._quad_w_tensor = self._quad_w_tensor.to(u.place)
 
             x_np = x.numpy() if isinstance(x, paddle.Tensor) else np.asarray(x)
             if (
@@ -84,8 +100,16 @@ class Volterra(PDE):
                 or self._cached_int_mat.place != u.place
                 or not np.array_equal(self._cached_x_np, x_np)
             ):
+                try:
+                    int_mat = self._get_int_matrix(x_np)
+                except (TypeError, AttributeError, ValueError):
+                    if not isinstance(x, paddle.Tensor):
+                        raise
+                    rhs = self._compute_rhs_tensor(x, u)
+                    self._use_tensor_kernel = True
+                    return lhs[: self.num_points] - rhs
                 self._cached_int_mat = paddle.to_tensor(
-                    self._get_int_matrix(x_np),
+                    int_mat,
                     dtype=u.dtype,
                     place=u.place,
                     stop_gradient=True,
@@ -93,7 +117,7 @@ class Volterra(PDE):
                 self._cached_x_np = x_np.copy()
             rhs = paddle.mm(self._cached_int_mat, u)  # (N, 1)
 
-            volterra = lhs[: len(rhs)] - rhs
+            volterra = lhs[: self.num_points] - rhs
             return volterra
 
         self.add_equation("volterra", compute_volterra_func)
@@ -128,6 +152,61 @@ class Volterra(PDE):
         """
         a, b = self.bound, t
         return (b - a) / 2 * self.quad_w
+
+    def _compute_rhs_tensor(self, x, u):
+        n = self.num_points
+        q = self.quad_deg
+        x_det = x.detach()
+        t = x_det[:n].reshape([n, 1])
+        t_rep = t.expand([n, q]).reshape([n * q, 1])
+        s = x_det[n : n + n * q].reshape([n * q, 1])
+        require_tensor_kernel = (
+            not paddle.in_dynamic_mode()
+            or paddle.base.core.is_cuda_graph_capturing()
+        )
+        try:
+            K = self.kernel_func(t_rep, s)
+        except (TypeError, AttributeError, ValueError) as e:
+            if require_tensor_kernel:
+                raise TypeError(
+                    "Volterra.kernel_func must use Paddle tensor operations "
+                    "(e.g. paddle.exp instead of np.exp) under static graph / CUDA Graph mode."
+                ) from e
+            raise
+        if isinstance(K, np.ndarray):
+            raise TypeError(
+                "Volterra.kernel_func must return a Paddle Tensor or scalar "
+                "(not np.ndarray) under static graph / CUDA Graph mode."
+            )
+        if paddle.is_tensor(K) or isinstance(K, paddle.pir.Value):
+            if (
+                paddle.in_dynamic_mode()
+                and not paddle.base.core.is_cuda_graph_capturing()
+                and K.place != u.place
+            ):
+                K = K.to(u.place)
+            if K.dtype != u.dtype:
+                K = K.astype(u.dtype)
+            is_scalar = (
+                all(isinstance(d, int) and d >= 0 for d in K.shape)
+                and math.prod(K.shape) == 1
+            )
+            K = K.reshape([1, 1]) if is_scalar else K.reshape([n, q])
+        else:
+            K = float(K)
+        if paddle.in_dynamic_mode():
+            quad_w = self._quad_w_tensor
+            if quad_w.place != u.place:
+                quad_w = quad_w.to(u.place)
+                self._quad_w_tensor = quad_w
+            if quad_w.dtype != u.dtype:
+                quad_w = quad_w.astype(u.dtype)
+        else:
+            quad_w = paddle.to_tensor(self.quad_w, dtype=u.dtype)
+        t_cast = t.astype(u.dtype) if t.dtype != u.dtype else t
+        weights = ((t_cast - self.bound) / 2) * quad_w
+        u_quad = u[n : n + n * q].reshape([n, q])
+        return paddle.sum(weights * K * u_quad, axis=1, keepdim=True)
 
     def _get_int_matrix(self, x: np.ndarray) -> np.ndarray:
         n = self.num_points
