@@ -3795,7 +3795,7 @@ def apply_cinn_cpu_kernel_patch() -> bool:
 
 
 # ---------------------------------------------------------------------------
-# Shared libphi_gpu.so native GOT hook helpers (used by 8c and 8d)
+# Shared libphi_gpu.so / libphi_core.so native GOT hook helpers (8c, 8d, 8e)
 # ---------------------------------------------------------------------------
 
 
@@ -3909,7 +3909,7 @@ def _install_libphi_gpu_hook(
     install_symbol: str,
     required_headers: Sequence[Tuple[str, ...]],
 ) -> bool:
-    """Build, load, and install a libphi_gpu.so .got.plt hook idempotently."""
+    """Build, load, and install a libphi_gpu.so/libphi_core.so .got.plt hook idempotently."""
     paddle, _, _, _ = _paddle_mods()
     state = _get_state()
     if patch_name in state["applied"]:
@@ -4481,6 +4481,761 @@ def apply_cuda_graph_stream_patch() -> bool:
 
 
 # ---------------------------------------------------------------------------
+# 8e. CUDA Graph DistributionKernel Philox RNG replay GOT hook
+# ---------------------------------------------------------------------------
+
+_CUDA_GRAPH_RNG_HOOK_SRC = (
+    _LINUX_GOT_PATCH_HELPERS_SRC
+    + r"""
+#include <atomic>
+#include <cstdint>
+#include <cstring>
+#include <memory>
+#include <mutex>
+#include <thread>
+#include <type_traits>
+#include <unordered_map>
+#include <utility>
+#include <vector>
+
+#include "paddle/utils/optional.h"
+
+namespace {
+
+constexpr int kCudaSuccess = 0;
+constexpr int kCudaErrorUnknown = 999;
+constexpr int kCudaStreamCaptureStatusActive = 1;
+constexpr int kCuGraphNodeTypeKernel = 0;
+
+constexpr char kDistKernelPrefix[] = "_ZN3phi5funcs18DistributionKernel";
+
+constexpr const char* kCapturingGraphSym =
+    "_ZN3phi8backends3gpu9CUDAGraph16capturing_graph_E";
+constexpr const char* kCapturingThreadIdSym =
+    "_ZN3phi8backends3gpu9CUDAGraph20capturing_thread_id_E";
+constexpr const char* kIncrementOffsetSym =
+    "_ZN3phi9Generator15IncrementOffsetEm";
+constexpr const char* kGetStateIndexSym =
+    "_ZN3phi9Generator13GetStateIndexEv";
+constexpr const char* kSetStateIndexSym =
+    "_ZN3phi9Generator13SetStateIndexEm";
+
+struct CudaDim3 {
+  unsigned int x;
+  unsigned int y;
+  unsigned int z;
+};
+
+// Matches CUDA_KERNEL_NODE_PARAMS_v2 in cuda.h (leading 56 bytes also match v1).
+struct CudaKernelNodeParamsV2 {
+  void* func;
+  unsigned int gridDimX;
+  unsigned int gridDimY;
+  unsigned int gridDimZ;
+  unsigned int blockDimX;
+  unsigned int blockDimY;
+  unsigned int blockDimZ;
+  unsigned int sharedMemBytes;
+  void** kernelParams;
+  void** extra;
+  void* kern;
+  void* ctx;
+};
+
+using SeedOffsetPair = std::pair<uint64_t, uint64_t>;
+static_assert(sizeof(SeedOffsetPair) == 16 &&
+                  std::is_trivially_copy_constructible_v<SeedOffsetPair> &&
+                  std::is_trivially_destructible_v<SeedOffsetPair>,
+              "std::pair<uint64_t, uint64_t> must match 16-byte register ABI");
+static_assert(sizeof(std::unique_ptr<char>) == sizeof(void*),
+              "std::unique_ptr expected to be pointer-sized");
+static_assert(sizeof(CudaDim3) == 12, "CudaDim3 must match CUDA dim3");
+
+using IncrementOffsetFn = SeedOffsetPair (*)(void*, uint64_t);
+using GetStateIndexFn = uint64_t (*)(void*);
+using SetStateIndexFn = void (*)(void*, uint64_t);
+using CudaLaunchKernelFn = int (*)(const void*, CudaDim3, CudaDim3, void**,
+                                   size_t, void*);
+using CudaStreamBeginCaptureFn = int (*)(void*, int);
+using CudaStreamGetCaptureInfoFn = int (*)(void*, int*, unsigned long long*);
+using CudaGetFuncBySymbolFn = int (*)(void**, const void*);
+using CudaGraphGetNodesFn = int (*)(void*, void**, size_t*);
+// SysV ABI register-compatible passthrough supporting both CUDA 11's 5-arg
+// (pGraphExec, graph, pErrorNode, pLogBuffer, bufferSize) and CUDA 12's 3-arg
+// (pGraphExec, graph, flags) signatures without branch logic.
+using CudaGraphInstantiateFn = int (*)(void**, void*, unsigned long long, void*,
+                                       size_t);
+using CudaGraphInstantiateWithFlagsFn = int (*)(void**, void*,
+                                                unsigned long long);
+using CudaGraphLaunchFn = int (*)(void*, void*);
+using CudaGraphExecDestroyFn = int (*)(void*);
+using CuGraphNodeGetTypeFn = int (*)(void*, int*);
+using CuGraphKernelNodeGetParamsFn = int (*)(void*, CudaKernelNodeParamsV2*);
+using CuGraphExecKernelNodeSetParamsFn =
+    int (*)(void*, void*, const CudaKernelNodeParamsV2*);
+
+struct CgRngFuncs {
+  IncrementOffsetFn orig_increment_offset;
+  GetStateIndexFn get_state_index;
+  SetStateIndexFn set_state_index;
+  CudaLaunchKernelFn orig_launch_kernel;
+  CudaStreamBeginCaptureFn orig_stream_begin_capture;
+  CudaStreamGetCaptureInfoFn stream_get_capture_info;
+  CudaGetFuncBySymbolFn get_func_by_symbol;
+  CudaGraphGetNodesFn graph_get_nodes;
+  CudaGraphInstantiateFn orig_graph_instantiate;
+  CudaGraphInstantiateWithFlagsFn orig_graph_instantiate_with_flags;
+  CudaGraphLaunchFn orig_graph_launch;
+  CudaGraphExecDestroyFn orig_graph_exec_destroy;
+  CuGraphNodeGetTypeFn cu_graph_node_get_type;
+  CuGraphKernelNodeGetParamsFn cu_graph_kernel_node_get_params;
+  CuGraphExecKernelNodeSetParamsFn cu_graph_exec_kernel_node_set_params;
+  const std::unique_ptr<char>* capturing_graph;
+  const paddle::optional<std::thread::id>* capturing_thread_id;
+};
+
+struct LastIncrement {
+  uint64_t epoch = 0;
+  void* gen = nullptr;
+  uint64_t state_index = 0;
+  uint64_t increment = 0;
+  uint64_t seed = 0;
+  uint64_t offset = 0;
+  bool valid = false;
+};
+
+struct PendingRngLaunch {
+  void* cu_func = nullptr;
+  void* gen = nullptr;
+  uint64_t state_index = 0;
+  uint64_t increment = 0;
+  uint64_t size = 0;
+  uint64_t seed = 0;
+  uint64_t offset = 0;
+};
+
+struct RngNodeHook {
+  void* node = nullptr;
+  CudaKernelNodeParamsV2 params{};
+  void* gen = nullptr;
+  uint64_t state_index = 0;
+  uint64_t increment = 0;
+};
+
+struct ExecGraphEntry {
+  std::vector<RngNodeHook> nodes;
+  bool is_first_run = true;
+};
+
+CgRngFuncs g_cg_rng{};
+std::atomic<const CgRngFuncs*> g_cg_rng_ptr{nullptr};
+std::mutex g_cg_rng_install_mutex;
+bool g_cg_rng_installed = false;
+// Retains an open handle to libcuda.so.1 for process lifetime once the hook
+// is active so driver function pointers in g_cg_rng cannot be unloaded.
+void* g_cuda_driver_handle = nullptr;
+
+std::mutex g_dist_cache_mutex;
+std::unordered_map<const void*, bool> g_dist_kernel_cache;
+
+// Pending launches are scoped to a monotonic capture epoch and exact CUDA
+// stream capture ID (shared across PirInterpreter worker threads and the main
+// thread calling cudaGraphInstantiate), while g_tls_last_inc stays thread-local
+// to pair IncrementOffset with the immediately following cudaLaunchKernel.
+std::atomic<uint64_t> g_capture_epoch{0};
+std::atomic<unsigned long long> g_active_capture_id{0};
+std::mutex g_pending_mutex;
+uint64_t g_pending_epoch = 0;
+std::vector<PendingRngLaunch> g_pending_launches;
+
+std::mutex g_exec_graphs_mutex;
+std::unordered_map<void*, ExecGraphEntry> g_exec_graphs;
+std::atomic<bool> g_has_rng_graphs{false};
+
+thread_local LastIncrement g_tls_last_inc;
+
+bool has_active_capture(const CgRngFuncs* f) {
+  return __atomic_load_n(reinterpret_cast<void* const*>(f->capturing_graph),
+                         __ATOMIC_ACQUIRE) != nullptr;
+}
+
+bool is_distribution_kernel(const void* func) {
+  if (!func) {
+    return false;
+  }
+  {
+    std::lock_guard<std::mutex> lk(g_dist_cache_mutex);
+    auto it = g_dist_kernel_cache.find(func);
+    if (it != g_dist_kernel_cache.end()) {
+      return it->second;
+    }
+  }
+  Dl_info info{};
+  bool matched = false;
+  // Require exact symbol address match so non-exported kernels located after a
+  // DistributionKernel symbol in .text are never misclassified.
+  if (dladdr(func, &info) != 0 && info.dli_sname != nullptr &&
+      info.dli_saddr == func) {
+    matched = std::strncmp(info.dli_sname, kDistKernelPrefix,
+                           sizeof(kDistKernelPrefix) - 1) == 0;
+  }
+  std::lock_guard<std::mutex> lk(g_dist_cache_mutex);
+  g_dist_kernel_cache.emplace(func, matched);
+  return matched;
+}
+
+int custom_cuda_stream_begin_capture(void* stream, int mode) {
+  const CgRngFuncs* f = g_cg_rng_ptr.load(std::memory_order_acquire);
+  const int rc = f->orig_stream_begin_capture(stream, mode);
+  if (rc == kCudaSuccess) {
+    int status = 0;
+    unsigned long long cap_id = 0;
+    if (f->stream_get_capture_info(stream, &status, &cap_id) == kCudaSuccess &&
+        status == kCudaStreamCaptureStatusActive && cap_id != 0) {
+      std::lock_guard<std::mutex> lk(g_pending_mutex);
+      const uint64_t next_epoch =
+          g_capture_epoch.load(std::memory_order_relaxed) + 1;
+      g_pending_epoch = next_epoch;
+      g_pending_launches.clear();
+      g_active_capture_id.store(cap_id, std::memory_order_release);
+      g_capture_epoch.store(next_epoch, std::memory_order_release);
+    }
+  }
+  return rc;
+}
+
+SeedOffsetPair custom_increment_offset(void* gen, uint64_t increment) {
+  const CgRngFuncs* f = g_cg_rng_ptr.load(std::memory_order_acquire);
+  const SeedOffsetPair res = f->orig_increment_offset(gen, increment);
+  if (__builtin_expect(has_active_capture(f), 0)) {
+    const uint64_t epoch = g_capture_epoch.load(std::memory_order_acquire);
+    if (epoch != 0) {
+      g_tls_last_inc.epoch = epoch;
+      g_tls_last_inc.gen = gen;
+      g_tls_last_inc.state_index = f->get_state_index(gen);
+      g_tls_last_inc.increment = increment;
+      g_tls_last_inc.seed = res.first;
+      g_tls_last_inc.offset = res.second;
+      g_tls_last_inc.valid = true;
+    }
+  }
+  return res;
+}
+
+int custom_cuda_launch_kernel(const void* func,
+                              CudaDim3 grid_dim,
+                              CudaDim3 block_dim,
+                              void** args,
+                              size_t shared_mem,
+                              void* stream) {
+  const CgRngFuncs* f = g_cg_rng_ptr.load(std::memory_order_acquire);
+  if (__builtin_expect(has_active_capture(f), 0) && g_tls_last_inc.valid) {
+    const LastIncrement last = g_tls_last_inc;
+    // Consume immediately so unrelated kernels never borrow a prior offset.
+    g_tls_last_inc.valid = false;
+    const uint64_t cur_epoch = g_capture_epoch.load(std::memory_order_acquire);
+    int capture_status = 0;
+    unsigned long long cap_id = 0;
+    // Verify DistributionKernel identity and exact active capture ID before
+    // dereferencing args[0..2] so shorter-arity kernels never read OOB.
+    if (cur_epoch != 0 && last.epoch == cur_epoch &&
+        is_distribution_kernel(func) &&
+        f->stream_get_capture_info(stream, &capture_status, &cap_id) ==
+            kCudaSuccess &&
+        capture_status == kCudaStreamCaptureStatusActive && cap_id != 0 &&
+        cap_id == g_active_capture_id.load(std::memory_order_acquire) &&
+        args != nullptr && args[0] != nullptr && args[1] != nullptr &&
+        args[2] != nullptr) {
+      const uint64_t size = *reinterpret_cast<const uint64_t*>(args[0]);
+      const uint64_t seed = *reinterpret_cast<const uint64_t*>(args[1]);
+      const uint64_t offset = *reinterpret_cast<const uint64_t*>(args[2]);
+      if (seed == last.seed && offset == last.offset) {
+        void* cu_func = nullptr;
+        if (f->get_func_by_symbol(&cu_func, func) == kCudaSuccess &&
+            cu_func != nullptr) {
+          PendingRngLaunch pending{};
+          pending.cu_func = cu_func;
+          pending.gen = last.gen;
+          pending.state_index = last.state_index;
+          pending.increment = last.increment;
+          pending.size = size;
+          pending.seed = seed;
+          pending.offset = offset;
+          std::lock_guard<std::mutex> lk(g_pending_mutex);
+          if (g_pending_epoch == last.epoch) {
+            g_pending_launches.push_back(pending);
+          }
+        }
+      }
+    }
+  }
+  return f->orig_launch_kernel(func, grid_dim, block_dim, args, shared_mem,
+                               stream);
+}
+
+void clear_pending_launches_for_current_epoch() {
+  const uint64_t cur_epoch = g_capture_epoch.load(std::memory_order_acquire);
+  std::lock_guard<std::mutex> lk(g_pending_mutex);
+  if (g_pending_epoch == cur_epoch) {
+    g_pending_launches.clear();
+  }
+  g_tls_last_inc.valid = false;
+}
+
+void register_rng_nodes_for_exec_graph(const CgRngFuncs* f,
+                                       void* graph,
+                                       void* exec_graph) {
+  if (!has_active_capture(f)) {
+    return;
+  }
+  const auto& tid = *f->capturing_thread_id;
+  if (tid.is_initialized() && tid.get() != std::this_thread::get_id()) {
+    return;
+  }
+
+  const uint64_t cur_epoch = g_capture_epoch.load(std::memory_order_acquire);
+  std::vector<PendingRngLaunch> pending;
+  {
+    std::lock_guard<std::mutex> lk(g_pending_mutex);
+    if (cur_epoch == 0 || g_pending_epoch != cur_epoch ||
+        g_pending_launches.empty()) {
+      return;
+    }
+    pending.swap(g_pending_launches);
+  }
+  g_tls_last_inc.valid = false;
+
+  size_t num_nodes = 0;
+  if (f->graph_get_nodes(graph, nullptr, &num_nodes) != kCudaSuccess ||
+      num_nodes == 0) {
+    return;
+  }
+  std::vector<void*> nodes(num_nodes, nullptr);
+  if (f->graph_get_nodes(graph, nodes.data(), &num_nodes) != kCudaSuccess) {
+    return;
+  }
+
+  // Preserve exact capture launch order (pending[0..n-1]) instead of
+  // cudaGraphGetNodes' arbitrary node order so multiple RNG ops in one graph
+  // consume Philox offsets identically to eager execution.
+  std::vector<RngNodeHook> ordered_hooks(pending.size());
+  size_t remaining = pending.size();
+  for (void* node : nodes) {
+    if (remaining == 0) {
+      break;
+    }
+    int node_type = -1;
+    if (f->cu_graph_node_get_type(node, &node_type) != 0 ||
+        node_type != kCuGraphNodeTypeKernel) {
+      continue;
+    }
+    CudaKernelNodeParamsV2 params{};
+    if (f->cu_graph_kernel_node_get_params(node, &params) != 0 ||
+        params.func == nullptr || params.kernelParams == nullptr) {
+      continue;
+    }
+    // Only inspect kernelParams[0..2] after confirming params.func matches an
+    // unmatched DistributionKernel CUfunction.
+    bool func_is_pending = false;
+    for (size_t i = 0; i < pending.size(); ++i) {
+      if (ordered_hooks[i].node == nullptr &&
+          pending[i].cu_func == params.func) {
+        func_is_pending = true;
+        break;
+      }
+    }
+    if (!func_is_pending || params.kernelParams[0] == nullptr ||
+        params.kernelParams[1] == nullptr ||
+        params.kernelParams[2] == nullptr) {
+      continue;
+    }
+    const uint64_t size =
+        *reinterpret_cast<const uint64_t*>(params.kernelParams[0]);
+    const uint64_t seed =
+        *reinterpret_cast<const uint64_t*>(params.kernelParams[1]);
+    const uint64_t offset =
+        *reinterpret_cast<const uint64_t*>(params.kernelParams[2]);
+    for (size_t i = 0; i < pending.size(); ++i) {
+      if (ordered_hooks[i].node == nullptr &&
+          pending[i].cu_func == params.func && pending[i].size == size &&
+          pending[i].seed == seed && pending[i].offset == offset) {
+        ordered_hooks[i].node = node;
+        ordered_hooks[i].params = params;
+        ordered_hooks[i].gen = pending[i].gen;
+        ordered_hooks[i].state_index = pending[i].state_index;
+        ordered_hooks[i].increment = pending[i].increment;
+        --remaining;
+        break;
+      }
+    }
+  }
+
+  if (remaining == pending.size()) {
+    return;
+  }
+  if (remaining > 0) {
+    size_t write_idx = 0;
+    for (size_t i = 0; i < ordered_hooks.size(); ++i) {
+      if (ordered_hooks[i].node != nullptr) {
+        if (write_idx != i) {
+          ordered_hooks[write_idx] = ordered_hooks[i];
+        }
+        ++write_idx;
+      }
+    }
+    ordered_hooks.resize(write_idx);
+  }
+
+  std::lock_guard<std::mutex> lk(g_exec_graphs_mutex);
+  ExecGraphEntry entry{};
+  entry.nodes = std::move(ordered_hooks);
+  entry.is_first_run = true;
+  g_exec_graphs[exec_graph] = std::move(entry);
+  g_has_rng_graphs.store(true, std::memory_order_release);
+}
+
+// Forward all 5 register arguments so one wrapper works for both CUDA 12's
+// 3-arg cudaGraphInstantiate(pGraphExec, graph, flags) and CUDA 11's 5-arg
+// cudaGraphInstantiate(pGraphExec, graph, pErrorNode, pLogBuffer, bufferSize).
+int custom_cuda_graph_instantiate(void** p_graph_exec,
+                                  void* graph,
+                                  unsigned long long flags_or_err_node,
+                                  void* log_buffer,
+                                  size_t buffer_size) {
+  const CgRngFuncs* f = g_cg_rng_ptr.load(std::memory_order_acquire);
+  const int rc = f->orig_graph_instantiate(p_graph_exec, graph,
+                                           flags_or_err_node, log_buffer,
+                                           buffer_size);
+  if (rc == kCudaSuccess && p_graph_exec != nullptr &&
+      *p_graph_exec != nullptr) {
+    register_rng_nodes_for_exec_graph(f, graph, *p_graph_exec);
+  } else {
+    clear_pending_launches_for_current_epoch();
+  }
+  return rc;
+}
+
+int custom_cuda_graph_instantiate_with_flags(void** p_graph_exec,
+                                             void* graph,
+                                             unsigned long long flags) {
+  const CgRngFuncs* f = g_cg_rng_ptr.load(std::memory_order_acquire);
+  const int rc =
+      f->orig_graph_instantiate_with_flags(p_graph_exec, graph, flags);
+  if (rc == kCudaSuccess && p_graph_exec != nullptr &&
+      *p_graph_exec != nullptr) {
+    register_rng_nodes_for_exec_graph(f, graph, *p_graph_exec);
+  } else {
+    clear_pending_launches_for_current_epoch();
+  }
+  return rc;
+}
+
+int custom_cuda_graph_launch(void* exec_graph, void* stream) {
+  const CgRngFuncs* f = g_cg_rng_ptr.load(std::memory_order_acquire);
+  if (__builtin_expect(g_has_rng_graphs.load(std::memory_order_acquire), 0)) {
+    std::lock_guard<std::mutex> lk(g_exec_graphs_mutex);
+    auto it = g_exec_graphs.find(exec_graph);
+    if (it != g_exec_graphs.end()) {
+      ExecGraphEntry& entry = it->second;
+      if (entry.is_first_run) {
+        // Match Paddle's CUDAGraph::Replay(): capture already consumed the
+        // first offset, so replay #1 uses it and replay #2+ advances.
+        entry.is_first_run = false;
+      } else {
+        for (auto& hook : entry.nodes) {
+          const uint64_t prev_idx = f->get_state_index(hook.gen);
+          if (prev_idx != hook.state_index) {
+            f->set_state_index(hook.gen, hook.state_index);
+          }
+          const SeedOffsetPair next_so =
+              f->orig_increment_offset(hook.gen, hook.increment);
+          if (prev_idx != hook.state_index) {
+            f->set_state_index(hook.gen, prev_idx);
+          }
+          *reinterpret_cast<uint64_t*>(hook.params.kernelParams[1]) =
+              next_so.first;
+          *reinterpret_cast<uint64_t*>(hook.params.kernelParams[2]) =
+              next_so.second;
+          if (f->cu_graph_exec_kernel_node_set_params(
+                  exec_graph, hook.node, &hook.params) != 0) {
+            return kCudaErrorUnknown;
+          }
+        }
+      }
+    }
+  }
+  return f->orig_graph_launch(exec_graph, stream);
+}
+
+int custom_cuda_graph_exec_destroy(void* exec_graph) {
+  const CgRngFuncs* f = g_cg_rng_ptr.load(std::memory_order_acquire);
+  if (__builtin_expect(g_has_rng_graphs.load(std::memory_order_acquire), 0)) {
+    std::lock_guard<std::mutex> lk(g_exec_graphs_mutex);
+    g_exec_graphs.erase(exec_graph);
+    if (g_exec_graphs.empty()) {
+      g_has_rng_graphs.store(false, std::memory_order_release);
+    }
+  }
+  return f->orig_graph_exec_destroy(exec_graph);
+}
+
+}  // namespace
+
+extern "C" __attribute__((visibility("default"))) int
+install_cuda_graph_rng_hook(const char* libphi_core_path,
+                            const char* libphi_gpu_path,
+                            char* err_buf,
+                            size_t err_buf_len) {
+  std::lock_guard<std::mutex> lock(g_cg_rng_install_mutex);
+  if (err_buf && err_buf_len > 0) {
+    err_buf[0] = '\0';
+  }
+  if (g_cg_rng_installed) {
+    return 0;
+  }
+  if (!libphi_core_path || libphi_core_path[0] == '\0' || !libphi_gpu_path ||
+      libphi_gpu_path[0] == '\0') {
+    ppsci_got_patch::set_err(err_buf, err_buf_len,
+                             "libphi_core_path or libphi_gpu_path is empty");
+    return -1;
+  }
+
+  void* core_handle = dlopen(libphi_core_path, RTLD_LAZY | RTLD_NOLOAD);
+  if (!core_handle) {
+    const char* dl_err = dlerror();
+    if (err_buf && err_buf_len > 0) {
+      std::snprintf(err_buf, err_buf_len,
+                    "dlopen(RTLD_NOLOAD) failed for %s: %s", libphi_core_path,
+                    dl_err ? dl_err : "unknown error");
+    }
+    return -2;
+  }
+  void* gpu_handle = dlopen(libphi_gpu_path, RTLD_LAZY | RTLD_NOLOAD);
+  if (!gpu_handle) {
+    const char* dl_err = dlerror();
+    dlclose(core_handle);
+    if (err_buf && err_buf_len > 0) {
+      std::snprintf(err_buf, err_buf_len,
+                    "dlopen(RTLD_NOLOAD) failed for %s: %s", libphi_gpu_path,
+                    dl_err ? dl_err : "unknown error");
+    }
+    return -2;
+  }
+  void* cuda_handle = dlopen("libcuda.so.1", RTLD_LAZY | RTLD_NOLOAD);
+  if (!cuda_handle) {
+    cuda_handle = dlopen("libcuda.so.1", RTLD_LAZY | RTLD_LOCAL);
+  }
+  if (!cuda_handle) {
+    const char* dl_err = dlerror();
+    dlclose(gpu_handle);
+    dlclose(core_handle);
+    if (err_buf && err_buf_len > 0) {
+      std::snprintf(err_buf, err_buf_len, "dlopen failed for libcuda.so.1: %s",
+                    dl_err ? dl_err : "unknown error");
+    }
+    return -2;
+  }
+
+  CgRngFuncs resolved{};
+  bool ok =
+      ppsci_got_patch::resolve_sym(core_handle, kIncrementOffsetSym,
+                                   &resolved.orig_increment_offset, err_buf,
+                                   err_buf_len) &&
+      ppsci_got_patch::resolve_sym(core_handle, kGetStateIndexSym,
+                                   &resolved.get_state_index, err_buf,
+                                   err_buf_len) &&
+      ppsci_got_patch::resolve_sym(core_handle, kSetStateIndexSym,
+                                   &resolved.set_state_index, err_buf,
+                                   err_buf_len) &&
+      ppsci_got_patch::resolve_sym(gpu_handle, "cudaLaunchKernel",
+                                   &resolved.orig_launch_kernel, err_buf,
+                                   err_buf_len) &&
+      ppsci_got_patch::resolve_sym(core_handle, "cudaStreamBeginCapture",
+                                   &resolved.orig_stream_begin_capture, err_buf,
+                                   err_buf_len) &&
+      ppsci_got_patch::resolve_sym(gpu_handle, "cudaStreamGetCaptureInfo",
+                                   &resolved.stream_get_capture_info, err_buf,
+                                   err_buf_len) &&
+      ppsci_got_patch::resolve_sym(gpu_handle, "cudaGetFuncBySymbol",
+                                   &resolved.get_func_by_symbol, err_buf,
+                                   err_buf_len) &&
+      ppsci_got_patch::resolve_sym(core_handle, "cudaGraphGetNodes",
+                                   &resolved.graph_get_nodes, err_buf,
+                                   err_buf_len) &&
+      ppsci_got_patch::resolve_sym(core_handle, "cudaGraphInstantiate",
+                                   &resolved.orig_graph_instantiate, err_buf,
+                                   err_buf_len) &&
+      ppsci_got_patch::resolve_sym(core_handle, "cudaGraphLaunch",
+                                   &resolved.orig_graph_launch, err_buf,
+                                   err_buf_len) &&
+      ppsci_got_patch::resolve_sym(core_handle, "cudaGraphExecDestroy",
+                                   &resolved.orig_graph_exec_destroy, err_buf,
+                                   err_buf_len) &&
+      ppsci_got_patch::resolve_sym(core_handle, kCapturingGraphSym,
+                                   &resolved.capturing_graph, err_buf,
+                                   err_buf_len) &&
+      ppsci_got_patch::resolve_sym(core_handle, kCapturingThreadIdSym,
+                                   &resolved.capturing_thread_id, err_buf,
+                                   err_buf_len) &&
+      ppsci_got_patch::resolve_sym(cuda_handle, "cuGraphNodeGetType",
+                                   &resolved.cu_graph_node_get_type, err_buf,
+                                   err_buf_len);
+
+  if (ok) {
+    char ignore_err[128] = {};
+    if (!ppsci_got_patch::resolve_sym(cuda_handle,
+                                      "cuGraphKernelNodeGetParams_v2",
+                                      &resolved.cu_graph_kernel_node_get_params,
+                                      ignore_err, sizeof(ignore_err))) {
+      ok = ppsci_got_patch::resolve_sym(
+          cuda_handle, "cuGraphKernelNodeGetParams",
+          &resolved.cu_graph_kernel_node_get_params, err_buf, err_buf_len);
+    }
+  }
+  if (ok) {
+    char ignore_err[128] = {};
+    if (!ppsci_got_patch::resolve_sym(
+            cuda_handle, "cuGraphExecKernelNodeSetParams_v2",
+            &resolved.cu_graph_exec_kernel_node_set_params, ignore_err,
+            sizeof(ignore_err))) {
+      ok = ppsci_got_patch::resolve_sym(
+          cuda_handle, "cuGraphExecKernelNodeSetParams",
+          &resolved.cu_graph_exec_kernel_node_set_params, err_buf, err_buf_len);
+    }
+  }
+  if (ok) {
+    // Optional on older CUDA runtimes (< 11.4).
+    char ignore_err[128] = {};
+    ppsci_got_patch::resolve_sym(core_handle, "cudaGraphInstantiateWithFlags",
+                                 &resolved.orig_graph_instantiate_with_flags,
+                                 ignore_err, sizeof(ignore_err));
+  }
+
+  dlclose(gpu_handle);
+  dlclose(core_handle);
+  if (!ok) {
+    dlclose(cuda_handle);
+    return -3;
+  }
+
+  g_cg_rng = resolved;
+  g_cg_rng_ptr.store(&g_cg_rng, std::memory_order_release);
+
+  struct PatchedSlot {
+    const char* target;
+    const char* sym;
+    void* orig_fn;
+  };
+  std::vector<PatchedSlot> patched_slots;
+  auto patch_one = [&](const char* target, const char* sym, void* new_fn,
+                       void* orig_fn, bool required) -> bool {
+    ppsci_got_patch::GotPatchCtx ctx{};
+    ctx.target_path = target;
+    ctx.symbol_name = sym;
+    ctx.new_fn = new_fn;
+    ctx.err_buf = err_buf;
+    ctx.err_buf_len = err_buf_len;
+    dl_iterate_phdr(&ppsci_got_patch::patch_got_callback, &ctx);
+    if (ctx.failed) {
+      return false;
+    }
+    if (!ctx.patched) {
+      if (!required) {
+        return true;
+      }
+      if (err_buf && err_buf_len > 0 && err_buf[0] == '\0') {
+        std::snprintf(err_buf, err_buf_len, "JUMP_SLOT %s not found in %s", sym,
+                      target);
+      }
+      return false;
+    }
+    patched_slots.push_back({target, sym, orig_fn});
+    return true;
+  };
+
+  auto rollback = [&]() {
+    char rb_err[256] = {};
+    for (auto it = patched_slots.rbegin(); it != patched_slots.rend(); ++it) {
+      ppsci_got_patch::GotPatchCtx ctx{};
+      ctx.target_path = it->target;
+      ctx.symbol_name = it->sym;
+      ctx.new_fn = it->orig_fn;
+      ctx.err_buf = rb_err;
+      ctx.err_buf_len = sizeof(rb_err);
+      dl_iterate_phdr(&ppsci_got_patch::patch_got_callback, &ctx);
+    }
+  };
+
+  bool all_ok =
+      patch_one(libphi_gpu_path, kIncrementOffsetSym,
+                reinterpret_cast<void*>(&custom_increment_offset),
+                reinterpret_cast<void*>(resolved.orig_increment_offset),
+                true) &&
+      patch_one(libphi_gpu_path, "cudaLaunchKernel",
+                reinterpret_cast<void*>(&custom_cuda_launch_kernel),
+                reinterpret_cast<void*>(resolved.orig_launch_kernel), true) &&
+      patch_one(libphi_core_path, "cudaStreamBeginCapture",
+                reinterpret_cast<void*>(&custom_cuda_stream_begin_capture),
+                reinterpret_cast<void*>(resolved.orig_stream_begin_capture),
+                true) &&
+      patch_one(libphi_core_path, "cudaGraphInstantiate",
+                reinterpret_cast<void*>(&custom_cuda_graph_instantiate),
+                reinterpret_cast<void*>(resolved.orig_graph_instantiate),
+                true) &&
+      (resolved.orig_graph_instantiate_with_flags == nullptr ||
+       patch_one(
+           libphi_core_path, "cudaGraphInstantiateWithFlags",
+           reinterpret_cast<void*>(&custom_cuda_graph_instantiate_with_flags),
+           reinterpret_cast<void*>(resolved.orig_graph_instantiate_with_flags),
+           false)) &&
+      patch_one(libphi_core_path, "cudaGraphLaunch",
+                reinterpret_cast<void*>(&custom_cuda_graph_launch),
+                reinterpret_cast<void*>(resolved.orig_graph_launch), true) &&
+      patch_one(libphi_core_path, "cudaGraphExecDestroy",
+                reinterpret_cast<void*>(&custom_cuda_graph_exec_destroy),
+                reinterpret_cast<void*>(resolved.orig_graph_exec_destroy),
+                true);
+
+  if (!all_ok) {
+    rollback();
+    dlclose(cuda_handle);
+    return -4;
+  }
+
+  g_cuda_driver_handle = cuda_handle;
+  g_cg_rng_installed = true;
+  return 0;
+}
+"""
+)
+
+
+def apply_cuda_graph_rng_patch() -> bool:
+    """Patch DistributionKernel RNG replay under CUDA Graph via .got.plt.
+
+    Fixes:
+    - Upstream Paddle `phi::funcs::distribution_and_transform` (powering
+      `paddle.randn`, `paddle.rand`, `paddle.uniform`, `paddle.normal`,
+      `paddle.randint`, `paddle.exponential`, `F.dropout2d`, and `F.dropout3d`)
+      launches `DistributionKernel(size, seed, offset, ...)` directly without
+      registering with `CUDAGraphNodeLauncher`.
+    - Every `CUDAGraph.replay()` therefore reuses the capture-time Philox
+      `(seed, offset)` and produces identical frozen random tensors forever.
+    - Recording captured `DistributionKernel` launches and advancing their
+      `(seed, offset)` kernel node parameters via `Generator::IncrementOffset`
+      and `cuGraphExecKernelNodeSetParams` before replay #2+ restores bit-exact
+      parity with eager execution while keeping zero overhead outside capture
+      and for non-RNG graphs.
+    """
+    return _install_libphi_gpu_hook(
+        patch_name="cuda_graph_rng",
+        source_code=_CUDA_GRAPH_RNG_HOOK_SRC,
+        install_symbol="install_cuda_graph_rng_hook",
+        required_headers=(("paddle", "utils", "optional.h"),),
+    )
+
+
+# ---------------------------------------------------------------------------
 # 9. square / pow / elementwise_pow patch (PIR / CINN)
 # ---------------------------------------------------------------------------
 
@@ -4739,6 +5494,161 @@ def apply_mse_loss_patch() -> bool:
 
 
 # ---------------------------------------------------------------------------
+# 11. F.dropout / dropout1d / dropout2d / dropout3d static-shape patch
+# ---------------------------------------------------------------------------
+
+
+def apply_dropout_static_shape_patch() -> bool:
+    """Patch F.dropout(axis=...) to preserve static mask dimensions in PIR mode.
+
+    Fixes:
+    - Upstream `paddle.nn.functional.common.dropout` (used by `dropout1d`,
+      `dropout2d`, and `dropout3d`) builds `mask_shape[i] = paddle.shape(x)[i]`
+      whenever `not in_dynamic_mode()`, even when `x.shape[i]` is a statically
+      known non-negative int.
+    - Passing GPU shape tensors into `paddle.uniform(mask_shape, ...)` forces
+      `UniformKernel` to copy the IntArray D2H synchronously on legacy stream 0
+      (`GpuMemcpySync`), failing CUDA Graph capture under `to_static`/`CINN`
+      with `CUDA error(906)`.
+    - Using static ints for statically known axes and falling back to
+      `paddle.shape(x)[i]` only for dynamic (`< 0`) axes avoids the D2H sync
+      while keeping identical mask semantics.
+    """
+    paddle, _, pir, _ = _paddle_mods()
+    state = _get_state()
+    if "dropout_static_shape" in state["applied"]:
+        return False
+
+    from paddle.base.data_feeder import check_variable_and_dtype
+    from paddle.base.framework import Variable
+    from paddle.framework import in_dynamic_mode
+    from paddle.nn.functional import common as F_common
+    from paddle.utils.decorator_utils import param_one_alias
+
+    def _wrap_dropout(orig_dropout: Callable[..., Any]) -> Callable[..., Any]:
+        @param_one_alias(["x", "input"])
+        def _patched_dropout(
+            x: Any,
+            p: Any = 0.5,
+            axis: Any = None,
+            training: bool = True,
+            inplace: bool = False,
+            mode: str = "upscale_in_train",
+            name: Optional[str] = None,
+        ) -> Any:
+            valid_static_dropout_nd = (
+                not in_dynamic_mode()
+                and axis is not None
+                and training
+                and not inplace
+                and hasattr(x, "shape")
+                and isinstance(p, (float, int, Variable, pir.Value))
+                and not (isinstance(p, (int, float)) and (p <= 0 or p >= 1))
+                and mode in ("downscale_in_infer", "upscale_in_train")
+                and isinstance(axis, (int, list, tuple))
+            )
+            if valid_static_dropout_nd:
+                input_shape = x.shape
+                drop_axes = [axis] if isinstance(axis, int) else list(axis)
+                valid_static_dropout_nd = (
+                    len(drop_axes) > 0
+                    and min(drop_axes) >= 0
+                    and max(drop_axes) < len(input_shape)
+                    and len(drop_axes) <= len(input_shape)
+                )
+            if not valid_static_dropout_nd:
+                return orig_dropout(
+                    x,
+                    p=p,
+                    axis=axis,
+                    training=training,
+                    inplace=inplace,
+                    mode=mode,
+                    name=name,
+                )
+
+            check_variable_and_dtype(
+                x, "x", ["float16", "uint16", "float32", "float64"], "dropout"
+            )
+            dtype = x.dtype
+            keep_prob = 1 - p
+            scale_input = (
+                paddle.scale(x, scale=1 / keep_prob)
+                if mode == "upscale_in_train"
+                else x
+            )
+            input_shape_tensor = None
+            mask_shape: List[Any] = [1] * len(input_shape)
+            for i in drop_axes:
+                if isinstance(input_shape[i], int) and input_shape[i] >= 0:
+                    mask_shape[i] = input_shape[i]
+                else:
+                    if input_shape_tensor is None:
+                        input_shape_tensor = paddle.shape(x)
+                    mask_shape[i] = input_shape_tensor[i]
+
+            random_tensor = paddle.uniform(
+                mask_shape, dtype="float32", min=0.0, max=1.0
+            )
+            p_tensor = paddle.full(shape=[1], fill_value=p, dtype="float32")
+            keep_mask = paddle.greater_equal(random_tensor, p_tensor)
+            scale_input = paddle.cast(scale_input, dtype)
+            keep_mask = paddle.cast(keep_mask, dtype)
+            return paddle.multiply(scale_input, keep_mask, name=name)
+
+        for attr in ("__name__", "__qualname__", "__module__", "__doc__"):
+            val = getattr(orig_dropout, attr, None)
+            if val is not None:
+                setattr(_patched_dropout, attr, val)
+        return _patched_dropout
+
+    _patch_symbol(F_common, "dropout", _wrap_dropout, "dropout_static_shape")
+    state["applied"].add("dropout_static_shape")
+    return True
+
+
+def apply_cinn_parallel_matmul_patch() -> bool:
+    """Disable upstream CINN `fuse_parallel_matmul_pass` which can form cycles.
+
+    Upstream `MergeParallelMatmulPattern` / `MergeParallelLinearPattern`
+    (`paddle/cinn/hlir/dialect/operator/transforms/fuse_parallel_matmul_pass.cc`)
+    merges all `pd_op.matmul` / `pd_op.fused_gemm_epilogue` ops sharing
+    `operand_source(0)` without checking data dependencies between them.
+    Sequential applications of the same matrix (e.g. `y = A @ x; z = A @ y`
+    in multi-hop GNNs like TGCN) are rewritten into a cyclic
+    `concat -> matmul -> slice -> concat` graph, failing `SubgraphDetector`
+    with `PreconditionNotMet: Circles detected in subgraphs` and aborting in
+    `pir::Program::~Program()`.
+
+    Returns:
+        bool: True if the flag was newly disabled, False if already applied,
+            explicitly set via environment variable, or unavailable.
+    """
+    state = _get_state()
+    if "cinn_parallel_matmul" in state["applied"]:
+        return False
+
+    flag_name = "FLAGS_enable_fuse_parallel_matmul_pass"
+    if flag_name in os.environ:
+        return False
+
+    import paddle
+
+    try:
+        flags = paddle.get_flags([flag_name])
+    except ValueError:
+        return False
+
+    if not flags[flag_name]:
+        state["applied"].add("cinn_parallel_matmul")
+        return False
+
+    paddle.set_flags({flag_name: False})
+    state["applied"].add("cinn_parallel_matmul")
+    return True
+
+
+# ---------------------------------------------------------------------------
 # Unified entrypoint & lazy import hook
 # ---------------------------------------------------------------------------
 
@@ -4790,6 +5700,7 @@ def apply_all_paddle_patches(
         ("cinn_cpu_kernel", apply_cinn_cpu_kernel_patch),
         ("cuda_graph_allocator", apply_cuda_graph_allocator_patch),
         ("cuda_graph_stream", apply_cuda_graph_stream_patch),
+        ("cuda_graph_rng", apply_cuda_graph_rng_patch),
         ("p_norm", apply_p_norm_patch),
         ("sum_grad", apply_sum_grad_patch),
         ("reduce_as_grad", apply_reduce_as_grad_patch),
@@ -4798,6 +5709,8 @@ def apply_all_paddle_patches(
         ("slice_grad", apply_slice_grad_patch),
         ("square_pow", apply_square_pow_patch),
         ("mse_loss", apply_mse_loss_patch),
+        ("dropout_static_shape", apply_dropout_static_shape_patch),
+        ("cinn_parallel_matmul", apply_cinn_parallel_matmul_patch),
     ]
     if include_eager_linear:
         patch_funcs.append(("linear_double_grad", apply_linear_double_grad_patch))
@@ -4932,6 +5845,7 @@ __all__ = [
     "apply_cinn_cpu_kernel_patch",
     "apply_cuda_graph_allocator_patch",
     "apply_cuda_graph_stream_patch",
+    "apply_cuda_graph_rng_patch",
     "apply_p_norm_patch",
     "apply_sum_grad_patch",
     "apply_reduce_as_grad_patch",
@@ -4940,6 +5854,8 @@ __all__ = [
     "apply_slice_grad_patch",
     "apply_square_pow_patch",
     "apply_mse_loss_patch",
+    "apply_dropout_static_shape_patch",
+    "apply_cinn_parallel_matmul_patch",
     "apply_linear_double_grad_patch",
     "apply_all_paddle_patches",
     "install_paddle_patch_hook",

@@ -225,9 +225,12 @@ def test_idempotency_and_module_reload():
     assert paddle_patch.apply_cinn_cpu_kernel_patch() is False
     assert paddle_patch.apply_cuda_graph_allocator_patch() is False
     assert paddle_patch.apply_cuda_graph_stream_patch() is False
+    assert paddle_patch.apply_cuda_graph_rng_patch() is False
     assert paddle_patch.apply_complex_prim_patch() is False
     assert paddle_patch.apply_square_pow_patch() is False
     assert paddle_patch.apply_mse_loss_patch() is False
+    assert paddle_patch.apply_dropout_static_shape_patch() is False
+    assert paddle_patch.apply_cinn_parallel_matmul_patch() is False
     assert paddle_patch.apply_all_paddle_patches(verbose=False) == []
 
     reloaded = importlib.reload(paddle_patch)
@@ -235,9 +238,12 @@ def test_idempotency_and_module_reload():
     assert reloaded.apply_cinn_cpu_kernel_patch() is False
     assert reloaded.apply_cuda_graph_allocator_patch() is False
     assert reloaded.apply_cuda_graph_stream_patch() is False
+    assert reloaded.apply_cuda_graph_rng_patch() is False
     assert reloaded.apply_complex_prim_patch() is False
     assert reloaded.apply_square_pow_patch() is False
     assert reloaded.apply_mse_loss_patch() is False
+    assert reloaded.apply_dropout_static_shape_patch() is False
+    assert reloaded.apply_cinn_parallel_matmul_patch() is False
     assert reloaded.apply_all_paddle_patches(verbose=False) == []
     _assert_silu_patch_active_via_3rd_grad()
 
@@ -677,7 +683,7 @@ def test_concurrent_cold_cache_compile_safety(tmp_path):
     expected_so_count = (
         1
         + int(paddle.is_compiled_with_cinn())
-        + 2 * int(paddle.is_compiled_with_cuda())
+        + 3 * int(paddle.is_compiled_with_cuda())
     )
     assert (
         len(so_files) == expected_so_count
@@ -2354,3 +2360,476 @@ def test_cuda_graph_stream_patch_multi_gpu_and_concurrent_thread_local():
         assert worker_iters[0] > 0, "worker thread did not execute any iterations"
     finally:
         paddle.device.set_device(prev_device)
+
+
+# ---------------------------------------------------------------------------
+# CUDA Graph DistributionKernel RNG replay & F.dropout static-shape patches
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.gpu
+@pytest.mark.skipif(not _HAS_CUDA, reason="CUDA required")
+@pytest.mark.skipif(
+    os.environ.get("PPSSCI_TEST_GPU_SHARED") == "1",
+    reason="two xdist workers share this GPU; concurrent capture is unsafe",
+)
+@pytest.mark.parametrize("mode", ["thread_local", "relaxed"])
+def test_cuda_graph_rng_patch_advances_eager_bit_exact(mode: str):
+    """Multiple DistributionKernel RNG ops in a CUDA Graph advance in launch order bit-exact with eager."""
+    assert paddle_patch.apply_cuda_graph_rng_patch() is False
+
+    prev_device = paddle.device.get_device()
+    paddle.device.set_device("gpu")
+    try:
+        x = paddle.ones([4, 3, 2, 2], dtype="float32")
+
+        def _run_sequence(use_cg: bool):
+            paddle.seed(1234)
+            out_n = paddle.zeros([4, 2], dtype="float32")
+            out_u = paddle.zeros([4, 1], dtype="float32")
+            out_d1 = paddle.zeros_like(x)
+            out_d2 = paddle.zeros_like(x)
+
+            def _step():
+                out_n.copy_(paddle.randn([4, 2]), blocking=False)
+                out_u.copy_(paddle.rand([4, 1]), blocking=False)
+                # Two identical-shape dropout2d calls verify launch-order preservation.
+                out_d1.copy_(F.dropout2d(x, p=0.4, training=True), blocking=False)
+                out_d2.copy_(F.dropout2d(x, p=0.4, training=True), blocking=False)
+
+            results = []
+            if not use_cg:
+                for _ in range(5):
+                    _step()
+                    paddle.device.synchronize()
+                    results.append(
+                        (
+                            out_n.numpy().copy(),
+                            out_u.numpy().copy(),
+                            out_d1.numpy().copy(),
+                            out_d2.numpy().copy(),
+                        )
+                    )
+            else:
+                # Warmup step 1
+                _step()
+                paddle.device.synchronize()
+                results.append(
+                    (
+                        out_n.numpy().copy(),
+                        out_u.numpy().copy(),
+                        out_d1.numpy().copy(),
+                        out_d2.numpy().copy(),
+                    )
+                )
+                # Capture step 2 and replay steps 2..5
+                graph = paddle.device.cuda.graphs.CUDAGraph(mode=mode, keep_graph=True)
+                graph.capture_begin()
+                _step()
+                graph.capture_end()
+                for _ in range(4):
+                    graph.replay()
+                    paddle.device.synchronize()
+                    results.append(
+                        (
+                            out_n.numpy().copy(),
+                            out_u.numpy().copy(),
+                            out_d1.numpy().copy(),
+                            out_d2.numpy().copy(),
+                        )
+                    )
+                graph.reset()
+            return results
+
+        eager_res = _run_sequence(False)
+        cg_res = _run_sequence(True)
+        for step_idx in range(5):
+            for name, a, b in zip(
+                ("randn", "rand", "dropout2d_1", "dropout2d_2"),
+                eager_res[step_idx],
+                cg_res[step_idx],
+            ):
+                np.testing.assert_allclose(
+                    b,
+                    a,
+                    rtol=0.0,
+                    atol=0.0,
+                    err_msg=f"step {step_idx + 1} {name} mismatch (mode={mode})",
+                )
+            if step_idx > 0:
+                assert not np.array_equal(cg_res[step_idx][0], cg_res[step_idx - 1][0])
+                assert not np.array_equal(cg_res[step_idx][1], cg_res[step_idx - 1][1])
+    finally:
+        paddle.device.set_device(prev_device)
+
+
+@pytest.mark.gpu
+@pytest.mark.skipif(
+    not (_HAS_CUDA and paddle.is_compiled_with_cinn()),
+    reason="CUDA + CINN required",
+)
+@pytest.mark.skipif(
+    os.environ.get("PPSSCI_TEST_GPU_SHARED") == "1",
+    reason="two xdist workers share this GPU; concurrent capture is unsafe",
+)
+@pytest.mark.parametrize("mode", ["thread_local", "relaxed"])
+def test_cuda_graph_rng_and_dropout_static_shape_under_cinn(mode: str):
+    """CINN + CUDA Graph captures F.dropout2d without CUDA 906 and matches CINN-eager RNG bit-exact."""
+    assert paddle_patch.apply_cuda_graph_rng_patch() is False
+    assert paddle_patch.apply_dropout_static_shape_patch() is False
+
+    prev_device = paddle.device.get_device()
+    paddle.device.set_device("gpu")
+    try:
+
+        def _fn(x):
+            return (
+                F.dropout2d(x, p=0.3, training=True)
+                + paddle.randn([4, 3, 2, 2])
+                + paddle.rand([4, 1, 1, 1])
+            )
+
+        static_fn = paddle.jit.to_static(_fn, backend="CINN", full_graph=True)
+        x = paddle.ones([4, 3, 2, 2], dtype="float32")
+
+        paddle.seed(77)
+        cinn_outs = [static_fn(x).numpy().copy() for _ in range(5)]
+
+        paddle.seed(77)
+        out = paddle.zeros_like(x)
+        cg_outs = []
+        # Warmup step 1
+        out.copy_(static_fn(x), blocking=False)
+        paddle.device.synchronize()
+        cg_outs.append(out.numpy().copy())
+        # Capture step 2 and replay steps 2..5
+        graph = paddle.device.cuda.graphs.CUDAGraph(mode=mode, keep_graph=True)
+        graph.capture_begin()
+        out.copy_(static_fn(x), blocking=False)
+        graph.capture_end()
+        for _ in range(4):
+            graph.replay()
+            paddle.device.synchronize()
+            cg_outs.append(out.numpy().copy())
+        graph.reset()
+
+        for step_idx in range(5):
+            np.testing.assert_allclose(
+                cg_outs[step_idx],
+                cinn_outs[step_idx],
+                rtol=0.0,
+                atol=0.0,
+                err_msg=f"CINN+CG RNG mismatch at step {step_idx + 1} (mode={mode})",
+            )
+            if step_idx > 0:
+                assert not np.array_equal(cg_outs[step_idx], cg_outs[step_idx - 1])
+    finally:
+        paddle.device.set_device(prev_device)
+
+
+@pytest.mark.gpu
+@pytest.mark.skipif(not _HAS_CUDA, reason="CUDA required")
+@pytest.mark.skipif(
+    os.environ.get("PPSSCI_TEST_GPU_SHARED") == "1",
+    reason="two xdist workers share this GPU; concurrent capture is unsafe",
+)
+def test_cuda_graph_rng_aborted_capture_and_mixed_dropout_safety():
+    """Discarded/empty captures do not pollute the next capture, and mixing F.dropout(axis=None) with randn stays safe."""
+    assert paddle_patch.apply_cuda_graph_rng_patch() is False
+
+    prev_device = paddle.device.get_device()
+    paddle.device.set_device("gpu")
+    try:
+        # 1. Capture and discard a graph with DistributionKernel (no replay),
+        #    plus an empty capture (0 nodes -> skips cudaGraphInstantiate), so
+        #    freed CUDAGraph heap slots and pending epochs are exercised cleanly.
+        discarded = paddle.device.cuda.graphs.CUDAGraph(
+            mode="thread_local", keep_graph=True
+        )
+        discarded.capture_begin()
+        _ = paddle.randn([8, 4])
+        discarded.capture_end()
+        discarded.reset()
+        del discarded
+
+        empty_g = paddle.device.cuda.graphs.CUDAGraph(
+            mode="thread_local", keep_graph=True
+        )
+        empty_g.capture_begin()
+        empty_g.capture_end()
+        empty_g.reset()
+        del empty_g
+
+        # 2. Retry capture with the same seed and verify bit-exact parity with eager.
+        def _run_retry(use_cg: bool):
+            paddle.seed(909)
+            out = paddle.zeros([8, 4], dtype="float32")
+            res = []
+            if not use_cg:
+                for _ in range(4):
+                    out.copy_(paddle.randn([8, 4]), blocking=False)
+                    paddle.device.synchronize()
+                    res.append(out.numpy().copy())
+            else:
+                out.copy_(paddle.randn([8, 4]), blocking=False)
+                paddle.device.synchronize()
+                res.append(out.numpy().copy())
+                g = paddle.device.cuda.graphs.CUDAGraph(mode="thread_local", keep_graph=True)
+                g.capture_begin()
+                out.copy_(paddle.randn([8, 4]), blocking=False)
+                g.capture_end()
+                for _ in range(3):
+                    g.replay()
+                    paddle.device.synchronize()
+                    res.append(out.numpy().copy())
+                g.reset()
+            return res
+
+        for step_idx, (a, b) in enumerate(zip(_run_retry(False), _run_retry(True))):
+            np.testing.assert_allclose(
+                b, a, rtol=0.0, atol=0.0, err_msg=f"post-abort step {step_idx + 1}"
+            )
+
+        # 3. Mix F.dropout(axis=None) (CUDAGraphNodeLauncher) and paddle.randn
+        #    (DistributionKernel) in one graph; both must advance every replay.
+        x = paddle.ones([16, 16], dtype="float32")
+        out_drop = paddle.zeros_like(x)
+        out_norm = paddle.zeros([8, 4], dtype="float32")
+        _ = F.dropout(x, p=0.5, training=True) + paddle.randn([16, 16])
+        paddle.device.synchronize()
+
+        g_mix = paddle.device.cuda.graphs.CUDAGraph(mode="thread_local", keep_graph=True)
+        g_mix.capture_begin()
+        out_drop.copy_(F.dropout(x, p=0.5, training=True), blocking=False)
+        out_norm.copy_(paddle.randn([8, 4]), blocking=False)
+        g_mix.capture_end()
+        drop_seq, norm_seq = [], []
+        for _ in range(3):
+            g_mix.replay()
+            paddle.device.synchronize()
+            drop_seq.append(out_drop.numpy().copy())
+            norm_seq.append(out_norm.numpy().copy())
+        g_mix.reset()
+        assert not np.array_equal(drop_seq[0], drop_seq[1])
+        assert not np.array_equal(drop_seq[1], drop_seq[2])
+        assert not np.array_equal(norm_seq[0], norm_seq[1])
+        assert not np.array_equal(norm_seq[1], norm_seq[2])
+    finally:
+        paddle.device.set_device(prev_device)
+
+
+@pytest.mark.gpu
+@pytest.mark.skipif(
+    not _HAS_CUDA or paddle.device.cuda.device_count() < 2,
+    reason=">=2 CUDA GPUs required",
+)
+@pytest.mark.skipif(
+    os.environ.get("PPSSCI_TEST_GPU_SHARED") == "1",
+    reason="two xdist workers share this GPU; concurrent capture is unsafe",
+)
+def test_cuda_graph_rng_concurrent_other_gpu_isolation():
+    """Non-capturing paddle.randn on gpu:1 during gpu:0 capture does not pollute gpu:0 hooks."""
+    import ctypes
+    import threading
+
+    assert paddle_patch.apply_cuda_graph_rng_patch() is False
+
+    prev_device = paddle.device.get_device()
+    try:
+        cudart = ctypes.CDLL(
+            os.path.join(paddle.sysconfig.get_lib(), "libphi_gpu.so"),
+            mode=os.RTLD_LAZY | os.RTLD_NOLOAD,
+        )
+        cudart.cudaSetDevice.argtypes = [ctypes.c_int]
+        cudart.cudaSetDevice.restype = ctypes.c_int
+
+        paddle.device.set_device("gpu:1")
+        _ = paddle.randn([8, 4])
+        paddle.device.synchronize(paddle.CUDAPlace(1))
+
+        paddle.device.set_device("gpu:0")
+        out0 = paddle.zeros([8, 4], dtype="float32")
+        _ = paddle.randn([8, 4])
+        paddle.device.synchronize(paddle.CUDAPlace(0))
+
+        stop_event = threading.Event()
+        worker_errors: list = []
+        worker_iters = [0]
+
+        def _worker():
+            try:
+                assert cudart.cudaSetDevice(1) == 0
+                place1 = paddle.CUDAPlace(1)
+                while not stop_event.is_set():
+                    _ = paddle.randn([8, 4], device=place1)
+                    paddle.device.synchronize(place1)
+                    worker_iters[0] += 1
+            except BaseException as exc:  # noqa: BLE001
+                worker_errors.append(exc)
+
+        t = threading.Thread(target=_worker, daemon=True)
+        t.start()
+        try:
+            for _ in range(10):
+                paddle.seed(555)
+                out0.copy_(paddle.randn([8, 4]), blocking=False)
+                paddle.device.synchronize(paddle.CUDAPlace(0))
+                g = paddle.device.cuda.graphs.CUDAGraph(
+                    place=paddle.CUDAPlace(0), mode="thread_local", keep_graph=True
+                )
+                g.capture_begin()
+                out0.copy_(paddle.randn([8, 4]), blocking=False)
+                g.capture_end()
+                seq = []
+                for _ in range(3):
+                    g.replay()
+                    paddle.device.synchronize(paddle.CUDAPlace(0))
+                    seq.append(out0.numpy().copy())
+                g.reset()
+
+                paddle.seed(555)
+                _ = paddle.randn([8, 4])
+                for step_idx, got in enumerate(seq):
+                    expected = paddle.randn([8, 4]).numpy()
+                    np.testing.assert_allclose(
+                        got,
+                        expected,
+                        rtol=0.0,
+                        atol=0.0,
+                        err_msg=f"gpu:0 replay {step_idx + 1} polluted by gpu:1",
+                    )
+        finally:
+            stop_event.set()
+            t.join(timeout=30)
+            assert not t.is_alive(), "concurrent worker thread timed out"
+
+        assert not worker_errors, f"worker thread failed: {worker_errors[0]!r}"
+        assert worker_iters[0] > 0, "worker thread did not execute any iterations"
+    finally:
+        paddle.device.set_device(prev_device)
+
+
+def test_dropout_static_shape_patch_static_and_dynamic_pir():
+    """F.dropout(axis=...) omits pd_op.shape for static dims and handles dynamic dims and PIR edge cases."""
+    assert paddle_patch.apply_dropout_static_shape_patch() is False
+
+    # 1. Static-shape PIR program should not emit pd_op.shape for dropout2d.
+    def _static_fn(x):
+        return F.dropout2d(x, p=0.2, training=True)
+
+    static_prog = paddle.jit.to_static(
+        _static_fn,
+        input_spec=[paddle.static.InputSpec(shape=[4, 3, 2, 2], dtype="float32")],
+        full_graph=True,
+    )
+    concrete, _ = static_prog.get_concrete_program(
+        paddle.static.InputSpec(shape=[4, 3, 2, 2], dtype="float32")
+    )
+    op_names = [op.name() for op in concrete.main_program.global_block().ops]
+    assert "pd_op.shape" not in op_names
+    assert "pd_op.shape64" not in op_names
+
+    # 2. Mixed dynamic batch + static channel dim works across varying batch sizes.
+    dyn_prog = paddle.jit.to_static(
+        _static_fn,
+        input_spec=[paddle.static.InputSpec(shape=[None, 3, 2, 2], dtype="float32")],
+        full_graph=True,
+    )
+    for batch_size in (2, 5):
+        y = dyn_prog(paddle.ones([batch_size, 3, 2, 2], dtype="float32"))
+        assert list(y.shape) == [batch_size, 3, 2, 2]
+
+    # 3. PIR edge-case guards: training=False, p=0.0, p=1.0, axis=0, input= alias,
+    #    and mode="downscale_in_infer" all work under to_static.
+    x = paddle.ones([2, 3, 2, 2], dtype="float32")
+
+    @paddle.jit.to_static(full_graph=True)
+    def _eval_fn(t):
+        return F.dropout2d(t, p=0.2, training=False)
+
+    @paddle.jit.to_static(full_graph=True)
+    def _p0_fn(t):
+        return F.dropout(input=t, p=0.0, axis=0, training=True)
+
+    @paddle.jit.to_static(full_graph=True)
+    def _p1_fn(t):
+        return F.dropout(t, p=1.0, axis=[0, 1], training=True)
+
+    @paddle.jit.to_static(full_graph=True)
+    def _downscale_fn(t):
+        return F.dropout(input=t, p=0.25, axis=0, training=True, mode="downscale_in_infer")
+
+    np.testing.assert_allclose(_eval_fn(x).numpy(), x.numpy(), rtol=0.0, atol=0.0)
+    np.testing.assert_allclose(_p0_fn(x).numpy(), x.numpy(), rtol=0.0, atol=0.0)
+    np.testing.assert_allclose(
+        _p1_fn(x).numpy(), np.zeros_like(x.numpy()), rtol=0.0, atol=0.0
+    )
+    y_down = _downscale_fn(x).numpy()
+    assert set(np.unique(y_down).tolist()).issubset({0.0, 1.0})
+
+
+def test_cinn_parallel_matmul_patch_env_override_and_sequential_matmul():
+    """Disabling fuse_parallel_matmul_pass prevents cyclic PIR graphs on sequential matmuls."""
+    assert paddle_patch.apply_cinn_parallel_matmul_patch() is False
+    assert (
+        paddle.get_flags(["FLAGS_enable_fuse_parallel_matmul_pass"])[
+            "FLAGS_enable_fuse_parallel_matmul_pass"
+        ]
+        is False
+    )
+
+    # Explicit environment override must be respected.
+    code = (
+        "import paddle, ppsci; "
+        "from ppsci.utils import paddle_patch; "
+        "assert paddle.get_flags(['FLAGS_enable_fuse_parallel_matmul_pass'])"
+        "['FLAGS_enable_fuse_parallel_matmul_pass'] is True; "
+        "assert paddle_patch.apply_cinn_parallel_matmul_patch() is False"
+    )
+    proc = _run_python(
+        code,
+        {
+            "FLAGS_enable_fuse_parallel_matmul_pass": "1",
+            "CUDA_VISIBLE_DEVICES": "",
+        },
+    )
+    assert proc.returncode == 0, f"stderr:\n{proc.stderr}"
+
+    if not _HAS_CINN:
+        return
+
+    # Sequential shared-LHS matmul (e.g. TGCN multi-hop graph_conv) must not form a CINN cycle.
+    with paddle.device.device_guard("gpu"):
+        paddle.seed(7)
+        adj = paddle.randn([12, 12], dtype="float32")
+        w = paddle.create_parameter([3, 3, 1, 1], dtype="float32")
+        x_eager = paddle.randn([2, 1, 12, 4], dtype="float32")
+        x_cinn = x_eager.clone().detach()
+        x_eager.stop_gradient = False
+        x_cinn.stop_gradient = False
+
+        def _seq_matmul(inp):
+            y1 = paddle.matmul(adj, inp)
+            y2 = paddle.matmul(adj, y1)
+            h = paddle.concat([inp, y1, y2], axis=1)
+            return F.conv2d(h, w).mean()
+
+        loss_eager = _seq_matmul(x_eager)
+        loss_eager.backward()
+        grad_x_eager = x_eager.grad.numpy().copy()
+        grad_w_eager = w.grad.numpy().copy()
+        w.clear_grad()
+
+        cinn_fn = paddle.jit.to_static(_seq_matmul, full_graph=True, backend="CINN")
+        loss_cinn = cinn_fn(x_cinn)
+        loss_cinn.backward()
+        # FP32 fused CINN reduction on loss differs by ~1 ULP (~1.2e-7) vs eager.
+        np.testing.assert_allclose(
+            loss_cinn.numpy(), loss_eager.numpy(), rtol=1e-6, atol=1e-7
+        )
+        np.testing.assert_allclose(
+            x_cinn.grad.numpy(), grad_x_eager, rtol=0.0, atol=0.0
+        )
+        np.testing.assert_allclose(
+            w.grad.numpy(), grad_w_eager, rtol=0.0, atol=0.0
+        )
