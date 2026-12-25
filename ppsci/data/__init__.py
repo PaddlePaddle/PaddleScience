@@ -47,20 +47,39 @@ __all__ = [
 ]
 
 
-def worker_init_fn(worker_id: int, num_workers: int, rank: int, base_seed: int) -> None:
-    """Callback function on each worker subprocess after seeding and before data loading.
+def worker_init_fn(
+    worker_id: int,
+    num_workers: int,
+    rank: int,
+    base_seed: Optional[int] = None,
+) -> None:
+    """Seed NumPy, Python, and Paddle RNGs for a DataLoader worker subprocess.
+
+    This function combines the per-epoch worker seed from Paddle, ``rank``,
+    ``worker_id``, and optional ``base_seed`` with ``numpy.random.SeedSequence``.
+    Each epoch, rank, and worker receives an independent, deterministic RNG
+    state. If ``paddle.io.get_worker_info()`` returns ``None``, this function
+    uses ``0`` as the epoch seed.
 
     Args:
-        worker_id (int): Worker id in [0, num_workers - 1].
-        num_workers (int): Number of subprocesses to use for data loading.
-        rank (int): Rank of process in distributed environment. If in non-distributed
-            environment, it is a constant number `0`.
-        base_seed (int): Base random seed.
+        worker_id (int): Worker ID in ``[0, num_workers - 1]``.
+        num_workers (int): Number of worker subprocesses. The signature keeps
+            this unused parameter for call compatibility.
+        rank (int): Process rank in a distributed environment (``0`` in
+            single-process runs).
+        base_seed (Optional[int], optional): Dataloader-level seed that
+            separates RNG streams across loaders when set. Defaults to None.
     """
-    # The seed of each worker equals to: user_seed + num_worker * rank + worker_id
-    worker_seed = base_seed + num_workers * rank + worker_id
-    np.random.seed(worker_seed)
-    random.seed(worker_seed)
+    worker_info = io.get_worker_info()
+    epoch_seed = worker_info.seed if worker_info is not None else 0
+    spawn_key = (
+        (rank, worker_id) if base_seed is None else (rank, worker_id, base_seed)
+    )
+    seed_seq = np.random.SeedSequence(epoch_seed, spawn_key=spawn_key)
+    np_seed, py_seed, pd_seed = seed_seq.generate_state(3, dtype=np.uint32)
+    np.random.seed(int(np_seed))
+    random.seed(int(py_seed))
+    paddle.seed(int(pd_seed))
 
 
 def build_dataloader(_dataset, cfg, *, stage_on_host: bool = False):
@@ -133,12 +152,11 @@ def build_dataloader(_dataset, cfg, *, stage_on_host: bool = False):
 
     # build init function
     _DEFAULT_NUM_WORKERS = 1
-    _DEFAULT_SEED = 42
     init_fn = partial(
         worker_init_fn,
         num_workers=cfg.get("num_workers", _DEFAULT_NUM_WORKERS),
         rank=dist.get_rank(),
-        base_seed=cfg.get("seed", _DEFAULT_SEED),
+        base_seed=cfg.get("seed", None),
     )
 
     # resolve output place once, at construction time
