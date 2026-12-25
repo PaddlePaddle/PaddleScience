@@ -1189,15 +1189,16 @@ def test_cinn_cpu_kernel_patch_preserves_int_bool_control_flow():
             shape_const = paddle.full([2], 4, dtype="int64")
             return paddle.reshape(y, shape_const)
 
-    @paddle.jit.to_static(backend="CINN", full_graph=True)
-    def zero_input_bool():
-        return paddle.logical_not(paddle.full([1], False, dtype="bool"))
-
-    @paddle.jit.to_static(backend="CINN", full_graph=True)
-    def zero_input_float():
-        return paddle.scale(paddle.full([1, 1], 1.0, dtype="float32"), 2.0)
-
     with paddle.device.device_guard("gpu"):
+
+        @paddle.jit.to_static(backend="CINN", full_graph=True)
+        def zero_input_bool():
+            return paddle.logical_not(paddle.full([1], False, dtype="bool"))
+
+        @paddle.jit.to_static(backend="CINN", full_graph=True)
+        def zero_input_float():
+            return paddle.scale(paddle.full([1, 1], 1.0, dtype="float32"), 2.0)
+
         out_bool = zero_input_bool()
         assert out_bool.place.is_cpu_place(), f"expected CPU place, got {out_bool.place}"
         np.testing.assert_array_equal(out_bool.numpy(), np.array([True]))

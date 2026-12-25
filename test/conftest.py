@@ -99,7 +99,8 @@ import pytest  # noqa: E402
 
 @pytest.fixture(autouse=True)
 def reset_random_state():
-    """Reset RNG state before every test and clear autodiff caches after."""
+    """Reset RNG state before every test and restore device and autodiff state after."""
+    prev_device = paddle.device.get_device()
     random.seed(1024)
     np.random.seed(1024)
     paddle.seed(1024)
@@ -109,6 +110,8 @@ def reset_random_state():
         ad = sys.modules.get("ppsci.autodiff")
         if ad is not None:
             ad.clear()
+        if paddle.device.get_device() != prev_device:
+            paddle.device.set_device(prev_device)
 
 
 def _has_cuda() -> bool:
