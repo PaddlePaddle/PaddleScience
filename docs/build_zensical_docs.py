@@ -89,10 +89,36 @@ class _MkDocsLoader(yaml.SafeLoader):
     pass
 
 
+def _construct_env_tag(loader: yaml.SafeLoader, node: yaml.Node) -> Any:
+    default = None
+    if isinstance(node, yaml.ScalarNode):
+        var_names = [loader.construct_scalar(node)]
+    elif isinstance(node, yaml.SequenceNode):
+        child_nodes = node.value
+        if len(child_nodes) > 1:
+            default = loader.construct_object(child_nodes[-1])
+            child_nodes = child_nodes[:-1]
+        var_names = [loader.construct_scalar(child) for child in child_nodes]
+    else:
+        raise yaml.constructor.ConstructorError(
+            None,
+            None,
+            f"expected scalar or sequence for !ENV, found {node.id}",
+            node.start_mark,
+        )
+    for var in var_names:
+        if var in os.environ:
+            value = os.environ[var]
+            tag = loader.resolve(yaml.ScalarNode, value, (True, False))
+            return loader.construct_object(yaml.ScalarNode(tag, value))
+    return default
+
+
 _MkDocsLoader.add_multi_constructor(
     "tag:yaml.org,2002:python/name:",
     lambda loader, suffix, node: f"{PYNAME_SENTINEL}{suffix}",
 )
+_MkDocsLoader.add_constructor("!ENV", _construct_env_tag)
 
 
 def _dump_mkdocs_yaml(data: dict[str, Any]) -> str:
@@ -890,10 +916,18 @@ def serve_locales(
             cfg["site_dir"] = f".zensical_serve_site_{locale}"
 
             other_locales = [loc for loc in lang_map if loc != locale]
-            exclude_patterns = [f"{loc}/**" for loc in other_locales] + [
-                "build_zensical_docs.py",
-                "requirements.txt",
+            existing_excludes = [
+                line.strip()
+                for line in (cfg.get("exclude_docs") or "").splitlines()
+                if line.strip()
             ]
+            exclude_patterns = list(
+                dict.fromkeys(
+                    [f"{loc}/**" for loc in other_locales]
+                    + existing_excludes
+                    + ["build_zensical_docs.py", "requirements.txt", "__pycache__/"]
+                )
+            )
             cfg["exclude_docs"] = "\n".join(exclude_patterns) + "\n"
 
             plugins = _filter_plugins(cfg.get("plugins", []))

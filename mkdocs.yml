@@ -16,7 +16,7 @@
 site_name: PaddleScience Docs
 site_description: An out-of-the-box open source library for scientific computing based on deep learning.
 site_author: PaddlePaddle
-site_url: "https://paddlepaddle.github.io/PaddleScience/"
+site_url: !ENV [READTHEDOCS_CANONICAL_URL, "https://paddlescience-docs.readthedocs.io/zh-cn/latest/"]
 edit_uri: edit/develop/docs/
 strict: false
 
@@ -289,7 +289,6 @@ plugins:
       enable_creation_date: true
       fallback_to_build_date: true
       type: date
-  - mike
 
 # Extensions
 markdown_extensions:
@@ -330,8 +329,7 @@ extra_javascript:
 extra_css:
   - stylesheets/extra.css
 
-# Extra
-extra:
-  version:
-    provider: mike
-    alias: true
+exclude_docs: |
+  build_zensical_docs.py
+  requirements.txt
+  __pycache__/

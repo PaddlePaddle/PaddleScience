@@ -3,13 +3,12 @@ name: Deploy Zensical Docs
 on:
   push:
     branches:
-      - feat/v2.0
       - develop
       - "release/*"
   workflow_dispatch:
     inputs:
       version:
-        description: "Target version name (e.g. v1.5, develop). Auto-derived from branch if empty."
+        description: "Target version name (e.g. v2.0, develop). Auto-derived from branch if empty."
         required: false
         default: ""
       alias:
@@ -31,7 +30,7 @@ permissions:
 
 concurrency:
   group: deploy-docs-zensical
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build-and-deploy:
@@ -77,25 +76,31 @@ jobs:
           REPO_URL="https://github.com/${GITHUB_REPOSITORY}"
 
           # Determine target version / alias / default
-          BRANCH="${GITHUB_REF_NAME}"
+          BRANCH="${INPUT_REF:-${GITHUB_REF_NAME}}"
           VERSION="${INPUT_VERSION}"
           ALIAS="${INPUT_ALIAS}"
           DEFAULT_VER=""
-          CLEAN_ROOT=""
 
           if [ -z "${VERSION}" ]; then
             case "${BRANCH}" in
-              feat/v2.0)
-                VERSION="feat-v2.0"
-                ALIAS="${ALIAS:-latest}"
-                DEFAULT_VER="feat-v2.0"
-                CLEAN_ROOT="--clean-root"
-                ;;
               develop)
                 VERSION="develop"
                 ;;
               release/*)
-                VERSION="v${BRANCH#release/}"
+                RELEASE_NUM="${BRANCH#release/}"
+                VERSION="v${RELEASE_NUM}"
+                LATEST_RELEASE=$(
+                  git for-each-ref \
+                    --format='%(refname:lstrip=4)' \
+                    --sort=version:refname \
+                    'refs/remotes/origin/release/*' \
+                    | awk '/^[0-9]+(\.[0-9]+)*$/' \
+                    | tail -n 1
+                )
+                if [ -n "${LATEST_RELEASE}" ] && [ "${RELEASE_NUM}" = "${LATEST_RELEASE}" ]; then
+                  ALIAS="${ALIAS:-latest}"
+                  DEFAULT_VER="${VERSION}"
+                fi
                 ;;
               *)
                 VERSION="${BRANCH//\//-}"
@@ -107,36 +112,20 @@ jobs:
             DEFAULT_VER="${VERSION}"
           fi
 
-          # On first multi-version deployment from feat/v2.0, also
-          # publish origin/develop as a second version so version switching works immediately.
-          if [ "${BRANCH}" = "feat/v2.0" ] && [ ! -f "/tmp/gh-pages/zh/develop/javascripts/contributors.json" ]; then
-            if git rev-parse --verify origin/develop >/dev/null 2>&1; then
-              git worktree add --detach /tmp/wt-develop origin/develop
-              python docs/build_zensical_docs.py \
-                --source-dir /tmp/wt-develop \
-                --site-url "${SITE_URL}" \
-                --repo-url "${REPO_URL}" \
-                --output-dir /tmp/gh-pages \
-                --version develop \
-                --title develop \
-                --edit-branch develop \
-                --override-extra-css "${GITHUB_WORKSPACE}/docs/stylesheets/extra.css" \
-                --clean-root
-              git worktree remove --force /tmp/wt-develop
-              CLEAN_ROOT=""
-            fi
-          fi
-
           SOURCE_DIR="${GITHUB_WORKSPACE}"
-          EDIT_BRANCH="${BRANCH}"
           EXTRA_ARGS=()
 
           if [ -n "${INPUT_REF}" ]; then
             git worktree add --detach /tmp/wt-target "origin/${INPUT_REF}" 2>/dev/null \
               || git worktree add --detach /tmp/wt-target "${INPUT_REF}"
             SOURCE_DIR="/tmp/wt-target"
-            EDIT_BRANCH="${INPUT_REF}"
             EXTRA_ARGS+=(--override-extra-css "${GITHUB_WORKSPACE}/docs/stylesheets/extra.css")
+          fi
+
+          # Clean legacy single-root files (e.g. old mike layout) on first
+          # bilingual multi-version deployment.
+          if [ ! -f "/tmp/gh-pages/zh/versions.json" ]; then
+            EXTRA_ARGS+=(--clean-root)
           fi
 
           if [ -n "${ALIAS}" ]; then
@@ -144,9 +133,6 @@ jobs:
           fi
           if [ -n "${DEFAULT_VER}" ]; then
             EXTRA_ARGS+=(--default-version "${DEFAULT_VER}")
-          fi
-          if [ -n "${CLEAN_ROOT}" ]; then
-            EXTRA_ARGS+=("${CLEAN_ROOT}")
           fi
 
           echo "Building version='${VERSION}' from '${SOURCE_DIR}' for ${SITE_URL}"
@@ -157,7 +143,7 @@ jobs:
             --output-dir /tmp/gh-pages \
             --version "${VERSION}" \
             --title "${VERSION}" \
-            --edit-branch "${EDIT_BRANCH}" \
+            --edit-branch "${BRANCH}" \
             "${EXTRA_ARGS[@]}"
 
           if [ "${SOURCE_DIR}" = "/tmp/wt-target" ]; then
