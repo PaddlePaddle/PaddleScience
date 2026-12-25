@@ -487,23 +487,27 @@ class CylinderEmbedding(base.Arch):
         return x
 
     def get_koopman_matrix(self, g: paddle.Tensor, visc: paddle.Tensor):
-        # # Koopman operator
-        kMatrix = paddle.zeros([g.shape[0], self.embed_size, self.embed_size])
-        kMatrix.stop_gradient = False
-        # Populate the off diagonal terms
+        # Allocate [embed_size, embed_size, B] directly so kMatrix is contiguous,
+        # because Paddle eager index_put_ ignores transpose view strides.
+        # Use paddle.index_put directly so PIR does not emit extra set_value ops.
         kMatrixUT_data = self.k_ut_net(100 * visc)
         kMatrixLT_data = self.k_lt_net(100 * visc)
+        kMatrix = kMatrixUT_data.new_zeros(
+            [self.embed_size, self.embed_size, g.shape[0]]
+        )
 
-        kMatrix = kMatrix.transpose([1, 2, 0])
-        kMatrixUT_data_t = kMatrixUT_data.transpose([1, 0])
-        kMatrixLT_data_t = kMatrixLT_data.transpose([1, 0])
-        kMatrix[self.xidx, self.yidx] = kMatrixUT_data_t
-        kMatrix[self.yidx, self.xidx] = kMatrixLT_data_t
+        kMatrix = paddle.index_put(
+            kMatrix, [self.xidx, self.yidx], kMatrixUT_data.transpose([1, 0])
+        )
+        kMatrix = paddle.index_put(
+            kMatrix, [self.yidx, self.xidx], kMatrixLT_data.transpose([1, 0])
+        )
 
         # Populate the diagonal
         kMatrixDiag = self.k_diag_net(100 * visc)
-        kMatrixDiag_t = kMatrixDiag.transpose([1, 0])
-        kMatrix[self.diag_idx, self.diag_idx] = kMatrixDiag_t
+        kMatrix = paddle.index_put(
+            kMatrix, [self.diag_idx, self.diag_idx], kMatrixDiag.transpose([1, 0])
+        )
         return kMatrix.transpose([2, 0, 1])
 
     def koopman_operation(self, embed_data: paddle.Tensor, k_matrix: paddle.Tensor):

@@ -934,29 +934,98 @@ def test_cylinder_embedding_diag_idx_buffer_and_koopman_parity(monkeypatch):
     g = paddle.randn([3, 128], dtype="float32")
     visc = paddle.rand([3, 1], dtype="float32")
 
-    # Compute exact reference before blocking np.diag_indices.
+    # Compute independent NumPy ground truth.
     with paddle.no_grad():
-        k_ref = paddle.zeros([3, 128, 128], dtype="float32").transpose([1, 2, 0])
-        k_ref[model.xidx, model.yidx] = model.k_ut_net(100 * visc).transpose([1, 0])
-        k_ref[model.yidx, model.xidx] = model.k_lt_net(100 * visc).transpose([1, 0])
-        ind = paddle.to_tensor(np.diag_indices(128), dtype="int64")
-        k_ref[ind[0], ind[1]] = model.k_diag_net(100 * visc).transpose([1, 0])
-        k_ref = k_ref.transpose([2, 0, 1])
+        xidx_np = model.xidx.numpy()
+        yidx_np = model.yidx.numpy()
+        diag_np = np.arange(128, dtype=np.int64)
+        k_ref = np.zeros((3, 128, 128), dtype=np.float32)
+        k_ref[:, xidx_np, yidx_np] = model.k_ut_net(100 * visc).numpy()
+        k_ref[:, yidx_np, xidx_np] = model.k_lt_net(100 * visc).numpy()
+        k_ref[:, diag_np, diag_np] = model.k_diag_net(100 * visc).numpy()
 
     def _forbid_diag_indices(*args, **kwargs):
         raise AssertionError("np.diag_indices must not be called")
 
     monkeypatch.setattr(np, "diag_indices", _forbid_diag_indices)
 
-    k_out = model.get_koopman_matrix(g, visc)
-    assert tuple(k_out.shape) == (3, 128, 128)
-    np.testing.assert_allclose(k_out.numpy(), k_ref.numpy(), rtol=0.0, atol=0.0)
-
-    k_out.sum().backward()
-    for net in (model.k_diag_net, model.k_ut_net, model.k_lt_net):
-        for param in net.parameters():
+    # Compute independent analytical gradient reference without index_put.
+    grad_weight = paddle.randn([3, 128, 128], dtype="float32")
+    w_np = grad_weight.numpy()
+    loss_ref = (
+        (model.k_ut_net(100 * visc) * paddle.to_tensor(w_np[:, xidx_np, yidx_np])).sum()
+        + (
+            model.k_lt_net(100 * visc) * paddle.to_tensor(w_np[:, yidx_np, xidx_np])
+        ).sum()
+        + (
+            model.k_diag_net(100 * visc) * paddle.to_tensor(w_np[:, diag_np, diag_np])
+        ).sum()
+    )
+    loss_ref.backward()
+    ref_grads = {}
+    for net_name, net in (
+        ("k_diag_net", model.k_diag_net),
+        ("k_ut_net", model.k_ut_net),
+        ("k_lt_net", model.k_lt_net),
+    ):
+        for p_name, param in net.named_parameters():
             assert param.grad is not None
             assert bool(paddle.isfinite(param.grad).all())
+            ref_grads[f"{net_name}.{p_name}"] = param.grad.numpy().copy()
+
+    model.clear_gradients()
+    k_out = model.get_koopman_matrix(g, visc)
+    assert tuple(k_out.shape) == (3, 128, 128)
+    np.testing.assert_allclose(k_out.numpy(), k_ref, rtol=0.0, atol=0.0)
+
+    (k_out * grad_weight).sum().backward()
+    for net_name, net in (
+        ("k_diag_net", model.k_diag_net),
+        ("k_ut_net", model.k_ut_net),
+        ("k_lt_net", model.k_lt_net),
+    ):
+        for p_name, param in net.named_parameters():
+            assert param.grad is not None
+            np.testing.assert_allclose(
+                param.grad.numpy(),
+                ref_grads[f"{net_name}.{p_name}"],
+                rtol=0.0,
+                atol=0.0,
+            )
+
+    model.clear_gradients()
+    static_fn = paddle.jit.to_static(
+        model.get_koopman_matrix, full_graph=True, backend=None
+    )
+    k_static = static_fn(g, visc)
+    np.testing.assert_allclose(k_static.numpy(), k_ref, rtol=0.0, atol=0.0)
+    (k_static * grad_weight).sum().backward()
+    for net_name, net in (
+        ("k_diag_net", model.k_diag_net),
+        ("k_ut_net", model.k_ut_net),
+        ("k_lt_net", model.k_lt_net),
+    ):
+        for p_name, param in net.named_parameters():
+            assert param.grad is not None
+            np.testing.assert_allclose(
+                param.grad.numpy(),
+                ref_grads[f"{net_name}.{p_name}"],
+                rtol=0.0,
+                atol=0.0,
+            )
+
+    # Verify non-default float64 dtype matches parameter dtype under float32 default.
+    model_f64 = model.to(dtype="float64")
+    g_f64 = g.astype("float64")
+    visc_f64 = visc.astype("float64")
+    with paddle.no_grad():
+        k_ref_f64 = np.zeros((3, 128, 128), dtype=np.float64)
+        k_ref_f64[:, xidx_np, yidx_np] = model_f64.k_ut_net(100 * visc_f64).numpy()
+        k_ref_f64[:, yidx_np, xidx_np] = model_f64.k_lt_net(100 * visc_f64).numpy()
+        k_ref_f64[:, diag_np, diag_np] = model_f64.k_diag_net(100 * visc_f64).numpy()
+        k_out_f64 = model_f64.get_koopman_matrix(g_f64, visc_f64)
+    assert k_out_f64.dtype == paddle.float64
+    np.testing.assert_allclose(k_out_f64.numpy(), k_ref_f64, rtol=0.0, atol=0.0)
 
 
 def test_kan_linear_curve2coeff_single_bspline_and_update_grid(monkeypatch):
