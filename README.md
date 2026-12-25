@@ -1,7 +1,7 @@
 <!-- --8<-- [start:status] -->
 <div align="center" markdown="1">
 
-<a href="https://github.com/PaddlePaddle/PaddleScience"><img class="off-glb" src="https://paddle-org.bj.bcebos.com/paddlescience/docs/paddlescience_logo.svg" alt="PaddleScience" width="460"></a>
+<a href="https://github.com/PaddlePaddle/PaddleScience"><img class="off-glb" src="https://paddle-org.bj.bcebos.com/paddlescience/docs/paddlescience_logo.svg" alt="PaddleScience" width="760"></a>
 
 *基于 [PaddlePaddle](https://www.paddlepaddle.org.cn/) 开发*
 

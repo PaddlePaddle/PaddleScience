@@ -66,9 +66,6 @@ fallback_version = "0.0.0.dev0"
 [tool.setuptools.dynamic]
 dependencies = { file = ["requirements.txt"] }
 
-[tool.setuptools.package-data]
-"ppsci.arch.aurora" = ["LICENSE.txt"]
-
 [tool.isort]
 profile = "black"
 multi_line_output = 7
