@@ -3064,5 +3064,88 @@ def test_solver_keeps_int_input_stop_gradient_true_in_train_and_eval(tmp_path):
     )
 
 
+def test_solver_skips_input_stop_gradient_when_eval_with_no_grad(tmp_path):
+    """eval and visualize must keep input stop_gradient=True when eval_with_no_grad=True."""
+    seen_flags = []
+
+    class _ProbeModel(ppsci.arch.MLP):
+        def forward(self, x):
+            seen_flags.append(tuple(v.stop_gradient for v in x.values()))
+            return super().forward(x)
+
+    class _ProbeVisualizer:
+        def __init__(self, input_dict):
+            self.input_dict = input_dict
+            self.output_expr = {"u": lambda out: out["u"]}
+            self.batch_size = 2
+            self.num_timestamps = 1
+            self.prefix = "visu"
+
+        def save(self, path, data_dict):
+            pass
+
+    model = _ProbeModel(("x", "y"), ("u",), 1, 4)
+    float_in = {
+        "x": np.linspace(0.0, 1.0, 4, dtype=np.float32).reshape(4, 1),
+        "y": np.linspace(0.0, 1.0, 4, dtype=np.float32).reshape(4, 1),
+    }
+    data_in = {
+        **float_in,
+        "z": (
+            np.ones((4, 1), dtype=np.float32) + 1j * np.ones((4, 1), dtype=np.float32)
+        ).astype(np.complex64),
+    }
+    data_lbl = {"u": np.zeros((4, 1), dtype=np.float32)}
+
+    # 1. eval_func: both _eval_by_dataset (by_batch=False) and _eval_by_batch (by_batch=True)
+    for by_batch in (False, True):
+        val = ppsci.validate.SupervisedValidator(
+            {
+                "dataset": {
+                    "name": "IterableNamedArrayDataset",
+                    "input": data_in,
+                    "label": data_lbl,
+                }
+            },
+            ppsci.loss.MSELoss("mean"),
+            {"u": lambda out: out["u"]},
+            {"mse": ppsci.metric.MSE(keep_batch=by_batch)},
+            name="val",
+        )
+        seen_flags.clear()
+        solver = ppsci.solver.Solver(
+            model,
+            output_dir=str(tmp_path),
+            validator={"val": val},
+            eval_with_no_grad=True,
+            compute_metric_by_batch=by_batch,
+            device="cpu",
+        )
+        solver.eval()
+        assert seen_flags and all(
+            all(flags) for flags in seen_flags
+        ), f"Expected all input stop_gradient=True in eval (by_batch={by_batch}), got {seen_flags}"
+
+    # 2. visualize_func: numpy inputs and Tensor inputs with eval_with_no_grad=True vs False
+    tensor_in = {k: paddle.to_tensor(v) for k, v in data_in.items()}
+    for eval_with_no_grad in (True, False):
+        for visu_in in (float_in, tensor_in):
+            seen_flags.clear()
+            solver = ppsci.solver.Solver(
+                model,
+                output_dir=str(tmp_path),
+                visualizer={"v0": _ProbeVisualizer(visu_in)},
+                eval_with_no_grad=eval_with_no_grad,
+                device="cpu",
+            )
+            solver.visualize(epoch_id=0)
+            assert len(seen_flags) == 2 and all(
+                all(sg is eval_with_no_grad for sg in flags) for flags in seen_flags
+            ), (
+                f"Unexpected stop_gradient flags for eval_with_no_grad={eval_with_no_grad}: "
+                f"{seen_flags}"
+            )
+
+
 if __name__ == "__main__":
     pytest.main()

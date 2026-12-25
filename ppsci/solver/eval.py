@@ -115,11 +115,12 @@ def _eval_by_dataset(
             input_dict, label_dict, weight_dict = batch
             reader_cost = time.perf_counter() - reader_tic
 
-            for v in input_dict.values():
-                if paddle.is_tensor(v) and (
-                    paddle.is_floating_point(v) or paddle.is_complex(v)
-                ):
-                    v.stop_gradient = False
+            if not solver.eval_with_no_grad:
+                for v in input_dict.values():
+                    if paddle.is_tensor(v) and (
+                        paddle.is_floating_point(v) or paddle.is_complex(v)
+                    ):
+                        v.stop_gradient = False
 
             # forward
             with solver.autocast_context_manager(
@@ -237,11 +238,12 @@ def _eval_by_batch(
             reader_cost = time.perf_counter() - reader_tic
 
             batch_size = _compute_batch_size(input_dict)
-            for v in input_dict.values():
-                if paddle.is_tensor(v) and (
-                    paddle.is_floating_point(v) or paddle.is_complex(v)
-                ):
-                    v.stop_gradient = False
+            if not solver.eval_with_no_grad:
+                for v in input_dict.values():
+                    if paddle.is_tensor(v) and (
+                        paddle.is_floating_point(v) or paddle.is_complex(v)
+                    ):
+                        v.stop_gradient = False
 
             # forward
             with solver.autocast_context_manager(
