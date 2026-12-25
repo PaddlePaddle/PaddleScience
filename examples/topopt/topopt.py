@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+from functools import partial
 from os import path as osp
 from typing import Dict
 
@@ -45,38 +46,43 @@ def train(cfg: DictConfig):
         data_iters, data_targets, cfg.train_test_ratio, cfg.n_samples
     )
 
-    # set constraints
-    sup_constraint = ppsci.constraint.SupervisedConstraint(
-        {
-            "dataset": {
-                "name": "NamedArrayDataset",
-                "input": {"input": inputs_train},
-                "label": {"output": labels_train},
-                "transforms": (
-                    {
-                        "FunctionalTransform": {
-                            "transform_func": func_module.augmentation,
-                        },
-                    },
-                ),
-            },
-            "batch_size": cfg.TRAIN.batch_size,
-            "sampler": {
-                "name": "BatchSampler",
-                "drop_last": False,
-                "shuffle": True,
-            },
-        },
-        ppsci.loss.FunctionalLoss(loss_wrapper(cfg)),
-        name="sup_constraint",
-    )
-    constraint = {sup_constraint.name: sup_constraint}
-
     # train models for 4 cases
     for sampler_key, num in cfg.CASE_PARAM:
-
-        # initialize SIMP iteration stop time sampler
-        SIMP_stop_point_sampler = func_module.generate_sampler(sampler_key, num)
+        # set constraints
+        sup_constraint = ppsci.constraint.SupervisedConstraint(
+            {
+                "dataset": {
+                    "name": "NamedArrayDataset",
+                    "input": {"input": inputs_train},
+                    "label": {"output": labels_train},
+                    "transforms": (
+                        {
+                            "FunctionalTransform": {
+                                "transform_func": partial(
+                                    func_module.sample_channel,
+                                    sampler_type=sampler_key,
+                                    num=num,
+                                ),
+                            },
+                        },
+                        {
+                            "FunctionalTransform": {
+                                "transform_func": func_module.augmentation,
+                            },
+                        },
+                    ),
+                },
+                "batch_size": cfg.TRAIN.batch_size,
+                "sampler": {
+                    "name": "BatchSampler",
+                    "drop_last": False,
+                    "shuffle": True,
+                },
+            },
+            ppsci.loss.FunctionalLoss(loss_wrapper(cfg)),
+            name="sup_constraint",
+        )
+        constraint = {sup_constraint.name: sup_constraint}
 
         # initialize logger for training
         sampler_name = sampler_key + str(num) if num else sampler_key
@@ -86,7 +92,7 @@ def train(cfg: DictConfig):
         logger.init_logger("ppsci", osp.join(OUTPUT_DIR, "train.log"), "info")
 
         # set model
-        model = TopOptNN(**cfg.MODEL, channel_sampler=SIMP_stop_point_sampler)
+        model = TopOptNN(**cfg.MODEL)
 
         # set optimizer
         optimizer = ppsci.optimizer.Adam(learning_rate=LEARNING_RATE, epsilon=1.0e-7)(
