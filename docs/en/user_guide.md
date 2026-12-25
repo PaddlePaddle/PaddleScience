@@ -1113,9 +1113,7 @@ PaddleScience provides several training acceleration methods that can be enabled
     cinn: true
     ```
 
-    When `cinn` is enabled, `Solver` automatically enables primitive operator decomposition, so `prim=True` is not required, and Paddle's default skip for `matmul_grad` Prim VJP decomposition is cleared to support some higher-order derivative models.
-
-    `cinn` also makes `InitCallback` disable DataLoader pinned memory to avoid repeated PIR FastGC warnings caused by checking CUDAPinned tensor lifetimes during asynchronous H2D copies.
+    When `cinn` is enabled, `Solver` enables operator decomposition automatically, so `prim=True` is not required.
 
     This feature is most suitable when:
 
@@ -1181,7 +1179,7 @@ PaddleScience provides several training acceleration methods that can be enabled
 
     !!! warning "Experimental feature"
 
-        `jet` is experimental and disabled by default. Standard models (`MLP`, `ModifiedMLP`, and `PirateNet`) activate `jet` only when the highest derivative order is at least 3. Below order 3, runtime falls back to reverse mode. This order counts derivatives of model outputs with respect to input coordinates, excluding parameter gradients. When `jet` is enabled, separable SPINN models activate `jet` from order 1. Before a long training job, compare loss and evaluation metrics against reverse mode over a short run.
+        `jet` is experimental and disabled by default. When conditions are not met, runtime falls back to reverse mode automatically. Before a long training job, compare loss and evaluation metrics against reverse mode over a short run.
 
     Higher-order derivatives in PINNs are computed by nested `paddle.grad` calls by default, each order running another backward pass on the graph of the previous one, so the graph grows with the order. PaddleScience experimentally supports Taylor-mode (jet) forward differentiation: every derivative of the model outputs w.r.t. the input coordinates, both pure ones (e.g. `u__x__x__x__x`) and mixed partials (e.g. `u__x__x__y__y`), is computed in a single forward pass, while gradients w.r.t. parameters still use reverse mode.
 
@@ -1201,8 +1199,7 @@ PaddleScience provides several training acceleration methods that can be enabled
 
     - It only applies to equations written as sympy expressions; constraints written as Python functions (e.g. a `lambda` calling `jacobian` or `hessian` directly) keep using reverse mode.
     - `MLP`, `ModifiedMLP`, `PirateNet`, and `SPINN` support `jet`. Supported activations are tanh, sigmoid, silu, sin, cos, siren, and identity. When a model does not support `jet`, PaddleScience prints a notice and falls back to reverse mode.
-    - Standard models activate `jet` only when the highest derivative order is at least 3, because reverse mode is usually faster for orders 1 and 2. Separable SPINN activates `jet` from order 1 and avoids nested reverse graphs. It runs 1D forward `jet` independently along each coordinate axis.
-    - Mixed partials need no extra handling. `lambdify` selects differentiation directions and combines Taylor coefficients to compute mixed partials such as $u_{xxyy}$.
+    - Applies to equations with 3rd-order or higher derivatives and SPINN models, supporting both pure derivatives and mixed partials (such as $u_{xxyy}$).
 
     The table below compares three modes on [Euler Beam](./examples/euler_beam.md) (fourth order), [Biharmonic2D](./examples/biharmonic2d.md) (2D fourth order), and [gPINN 1D Poisson](./examples/gpinn.md) (third order).
 
@@ -1268,10 +1265,8 @@ PaddleScience provides several training acceleration methods that can be enabled
     Limitations:
 
     - CUDA Graph supports AMP `O1` and `O2` (`use_amp=True`) and dynamic loss scaling. `L-BFGS`, `mtl.AGDA()`, and `mtl.PCGrad()` do not support AMP;
-    - CUDA Graph supports `mtl.Sum()`, `mtl.NTK()`, and `mtl.GradNorm()`. For `mtl.NTK()` and `mtl.GradNorm()`, weight-update steps (`step % update_freq == 0`) fall back to eager execution and update weights in place. Other steps replay the captured graph. `mtl.NTK()` and `mtl.GradNorm()` do not work with `cinn=1` (`to_static=True`). `Solver` raises an error during initialization for `mtl.Relobralo()`, `mtl.AGDA()`, and `mtl.PCGrad()`;
-    - CUDA Graph captures and replays batches matching the first batch shape. Steps with a different shape (for example, a shorter tail batch when `drop_last=False`) fall back to eager execution for that step. Subsequent matching batches continue to replay the captured graph.
-
-    When enabled, `Solver` builds every training constraint's DataLoader with a CPU output so that its background GPU prefetch does not run concurrently with graph capture, then moves each batch back to the GPU outside of the capture region; DataLoaders used for evaluation are unaffected and still output directly to the GPU. `cuda_graph` therefore adds one extra H2D copy per training batch, but that cost is far smaller than the dispatch time it saves.
+    - CUDA Graph supports `mtl.Sum()`, `mtl.NTK()`, and `mtl.GradNorm()`. `mtl.NTK()` and `mtl.GradNorm()` do not work with `cinn=1`. `Solver` raises an error during initialization for `mtl.Relobralo()`, `mtl.AGDA()`, and `mtl.PCGrad()`;
+    - CUDA Graph captures and replays batches matching the first batch shape; steps with a different shape (such as a tail batch when `drop_last=False`) fall back to eager execution for that step.
 
     The table below shows one full training run of the [gPINN 1D Poisson](./examples/gpinn.md) case with the default configuration (20000 epochs, evaluated every 1000 epochs). Test environment: single NVIDIA A100 40GB, PaddlePaddle 3.5.0.dev20260914:
 
@@ -1293,7 +1288,7 @@ PaddleScience provides several training acceleration methods that can be enabled
     - **CUDA Graph gives a significant speedup in both modes.** Adding it on top of eager mode speeds up each step by 7.67x, and on top of `cinn + jet` it still gives 3.53x, for a cumulative 25.79x over eager when all three are enabled.
     - **The gain diminishes as other optimizations are added.** Dispatch overhead accounts for a large share of the eager per-step time (12.12 ms), so removing it pays off most there; `cinn + jet` already brings the step down to 1.66 ms, leaving a smaller dispatch share, so the additional gain drops from 7.67x to 3.53x.
     - **No accuracy loss.** In both modes the final loss and best L2Rel are identical with and without CUDA Graph (0.00985 / 0.00345 and 0.00029 / 0.00339), and all 21 evaluations match bit for bit.
-    - **Compilation time also improves.** With CUDA Graph enabled the first iteration drops from 34.48 s to 25.67 s, because the capture phase reuses the static buffers built during warmup.
+    - **Compilation time also improves.** With CUDA Graph enabled, the first iteration drops from 34.48 s to 25.67 s.
 
     The improvement in total training time (248 s to 32 s, 43 s to 10 s) is consistent with the per-step speedup; compilation time (34.48 s) occurs only in the first iteration and is amortized over more iterations.
 
@@ -1308,7 +1303,7 @@ PaddleScience provides several training acceleration methods that can be enabled
 
     The final loss is identical in all four modes (0.01913), matching the value reported in the "jet Forward-Mode Differentiation" tab without `cuda_graph`; adding `cuda_graph` gives a further 1.39x per-step speedup.
 
-    With per-axis 1D `jet` support on [SPINN](./examples/spinn.md) (Helmholtz3D), you can combine all three acceleration methods. This benchmark uses the same test environment and the default 50 epochs (50000 iterations). Every row reports steady-state median per-step time and first-iteration time. The last two columns cover full 50-epoch runs (measured from the first log line to the last training log line, including compilation):
+    [SPINN](./examples/spinn.md) (Helmholtz3D) also supports combining all three acceleration methods. This benchmark uses the same test environment and the default 50 epochs (50000 iterations). Every row reports steady-state median per-step time and first-iteration time. The last two columns cover full 50-epoch runs (measured from the first log line to the last training log line, including compilation):
 
     | Mode | Per-step time (median) | Speedup vs. eager | First iter time | Full 50-epoch total time | Final accuracy (`l2_err` / `rmse`) |
     | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -1328,9 +1323,11 @@ PaddleScience provides several training acceleration methods that can be enabled
     | Eager (default) | 213.64 ms | 1.00x | 0.63 s | — | — |
     | `cuda_graph=1` | 24.19 ms | 8.83x | 0.91 s | 8 min 08 s | 3.2491e-03 / 2.4652e-03 |
     | `cinn=1 jet=1` | 20.40 ms | 10.47x | 134.86 s (incl. compilation) | — | — |
-    | `cinn=1 jet=1 cuda_graph=1` | **6.46 ms** | **33.07x** | 140.44 s (incl. compilation) | **4 min 38 s** (incl. compilation) | **3.2004e-03 / 2.4283e-03** |
+    | `jet=1 cuda_graph=1` | 13.15 ms | 16.25x | 0.61 s | **4 min 26 s** | 2.7594e-03 / 2.0937e-03 |
+    | `cinn=1 cuda_graph=1` | 8.50 ms | 25.13x | 198.27 s (incl. compilation) | 6 min 08 s (incl. compilation) | 2.6422e-03 / 2.0047e-03 |
+    | `cinn=1 jet=1 cuda_graph=1` | **6.46 ms** | **33.07x** | 140.44 s (incl. compilation) | 4 min 38 s (incl. compilation) | 3.2004e-03 / 2.4283e-03 |
 
-    Without `jet`, the 4D double-backward graph fails under `cinn=1 cuda_graph=1` with `CUDA error(905)`. With `jet=1`, all three acceleration methods run together stably and reach **33.07x** per-step speedup over eager execution. Full 20-epoch total time decreases from 8 min 08 s (`cuda_graph=1` alone) to 4 min 38 s. Final accuracy matches `cuda_graph=1` (`l2_err = 3.2004e-03` vs. `3.2491e-03`).
+    Compared with `cinn=1 cuda_graph=1`, adding `jet=1` reduces compilation time by 29% (198.27 s to 140.44 s) and cuts per-step time by another 24% (8.50 ms to 6.46 ms). With all three methods combined, per-step training runs **33.07x** faster than eager execution. Because 20 epochs is a shorter horizon, compile-free `jet=1 cuda_graph=1` achieves the shortest total wall-clock time (4 min 26 s vs. 4 min 38 s with compilation for `cinn=1 jet=1 cuda_graph=1`), while the full combination pulls ahead on longer runs. All four full-run modes reach consistent final accuracy (`l2_err` from `2.6422e-03` to `3.2491e-03`, `rmse` from `2.0047e-03` to `2.4652e-03`).
 
     [Euler Beam](./examples/euler_beam.md) (1D fourth order) also supports all three acceleration methods together. This benchmark uses the same test environment and the default 10000 epochs, evaluated every 1000 epochs. Both CUDA Graph runs set `TRAIN.save_latest=false` to avoid per-epoch checkpoint I/O; eager and `cinn=1 jet=1` per-step times are taken from the "jet Forward-Mode Differentiation" tab:
 

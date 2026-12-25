@@ -1109,9 +1109,7 @@ PaddleScience 提供多种可单独开启也可叠加使用的训练加速方式
     cinn: true
     ```
 
-    开启 `cinn` 后，`Solver` 会自动启用 Primitive 算子分解，因此不需要再额外设置 `prim=True`；同时会解除 Paddle 对 `matmul_grad` Prim VJP 分解的默认跳过，以支持部分高阶导数模型。
-
-    `cinn` 同时也会让 `InitCallback` 关闭 DataLoader 的 pinned memory，避免 PIR FastGC 在异步 H2D 拷贝期间对 CUDAPinned Tensor 的生命周期检查产生重复警告。
+    开启 `cinn` 后，`Solver` 会自动启用算子分解，无需再额外设置 `prim=True`。
 
     该功能主要适用于：
 
@@ -1177,7 +1175,7 @@ PaddleScience 提供多种可单独开启也可叠加使用的训练加速方式
 
     !!! warning "实验性功能"
 
-        `jet` 是实验性功能，默认关闭。MLP、ModifiedMLP 和 PirateNet 仅在 3 阶及以上导数启用 `jet`。低于 3 阶时，运行时自动回退为反向微分。该阶数指输出对输入坐标的求导阶数，不含参数梯度。开启 `jet` 时，SPINN 从 1 阶导数起生效。长时间训练前，对比少量步数与反向微分的 loss 和评估指标。
+        `jet` 是实验性功能，默认关闭。不满足条件时，运行时自动回退为反向微分。长时间训练前，对比少量步数与反向微分的 loss 和评估指标。
 
     PINN 的高阶导数默认通过多次嵌套 `paddle.grad` 计算，每求一阶都要在上一阶的反向图上再做一次反向，阶数越高，计算图越大。PaddleScience 实验性地支持了基于 jet（Taylor-mode）的前向微分：模型输出对输入坐标的各阶导数，包括纯导数（如 `u__x__x__x__x`）和混合偏导（如 `u__x__x__y__y`），可以在一次前向中全部算出，对参数的梯度仍走反向。
 
@@ -1197,8 +1195,7 @@ PaddleScience 提供多种可单独开启也可叠加使用的训练加速方式
 
     - 只对写成 sympy 表达式的方程生效，用 Python 函数写的约束（如 `lambda` 里直接调用 `jacobian`、`hessian`）仍走反向。
     - 目前 `MLP`、`ModifiedMLP`、`PirateNet` 和 `SPINN` 支持 `jet`。支持的激活函数限于 tanh、sigmoid、silu、sin、cos、siren 和 identity。模型不支持时，PaddleScience 打印提示并自动回退为反向微分。
-    - 常规模型仅在最高导数 >= 3 阶时启用 `jet`。1 阶和 2 阶导数使用反向微分通常更快。SPINN 从 1 阶导数起启用 `jet`，避免嵌套反向图。原因是 SPINN 沿各坐标轴独立执行一维前向 `jet`。
-    - 混合偏导无需额外处理。`lambdify` 选取求导方向并组合 Taylor 系数，算出 $u_{xxyy}$ 等混合偏导。
+    - 适用于 3 阶及以上高阶导数方程以及 SPINN 模型，同时支持纯导数与混合偏导（如 $u_{xxyy}$）。
 
     下表是 [Euler Beam](./examples/euler_beam.md)（四阶）、[Biharmonic2D](./examples/biharmonic2d.md)（二维四阶）和 [gPINN 1D Poisson](./examples/gpinn.md)（三阶）三个案例在三种模式下的对比。
 
@@ -1263,10 +1260,8 @@ PaddleScience 提供多种可单独开启也可叠加使用的训练加速方式
     使用限制：
 
     - CUDA Graph 支持 AMP `O1` 和 `O2` 级别（`use_amp=True`）和动态损失缩放。`L-BFGS`、`mtl.AGDA()` 和 `mtl.PCGrad()` 不支持 AMP；
-    - CUDA Graph 支持 `mtl.Sum()`、`mtl.NTK()` 和 `mtl.GradNorm()`。对 `mtl.NTK()` 和 `mtl.GradNorm()`，权重更新步（`step % update_freq == 0`）回退为动态图并原地更新权重。其余步继续重放已捕获的图。`mtl.NTK()` 和 `mtl.GradNorm()` 不能与 `cinn=1`（`to_static=True`）同时使用。CUDA Graph 不支持 `mtl.Relobralo()`、`mtl.AGDA()` 和 `mtl.PCGrad()`，`Solver` 会在构造时报错；
-    - CUDA Graph 只捕获并重放与首步 shape 一致的 batch。某步 shape 变化时（如 `drop_last=False` 的尾 batch），该步回退为动态图执行。后续 shape 一致的 batch 继续重放已捕获的图。
-
-    开启后，`Solver` 会把各训练约束的 DataLoader 构造为 CPU 输出，使其后台 GPU 预取不与图捕获并发，再在捕获区间之外把每个 batch 搬回 GPU；验证用的 DataLoader 不受影响，仍直接输出到 GPU。因此 `cuda_graph` 会让训练 DataLoader 额外多做一次 H2D 拷贝，但这一开销远小于省下的调度时间。
+    - CUDA Graph 支持 `mtl.Sum()`、`mtl.NTK()` 和 `mtl.GradNorm()`，其中 `mtl.NTK()` 和 `mtl.GradNorm()` 不能与 `cinn=1` 同时使用。CUDA Graph 不支持 `mtl.Relobralo()`、`mtl.AGDA()` 和 `mtl.PCGrad()`，`Solver` 会在构造时报错；
+    - CUDA Graph 只捕获并重放与首步 shape 一致的 batch；某步 shape 变化时（如 `drop_last=False` 的尾 batch），该步回退为动态图执行。
 
     下表是 [gPINN 1D Poisson](./examples/gpinn.md) 案例按默认配置（20000 个 epoch，每 1000 个 epoch 评估一次）完整训练一次的实测结果。测试环境为单卡 NVIDIA A100 40GB、PaddlePaddle 3.5.0.dev20260914：
 
@@ -1288,7 +1283,7 @@ PaddleScience 提供多种可单独开启也可叠加使用的训练加速方式
     - **CUDA Graph 在两种模式下都带来显著提速。** 在动态图上叠加后单步提速 7.67 倍，在 `cinn + jet` 上叠加后仍有 3.53 倍，三者同时开启时相对动态图累计提速 25.79 倍。
     - **叠加收益递减。** 动态图的单步耗时（12.12 ms）中调度开销占比较大，CUDA Graph 消除这部分后收益最明显；`cinn + jet` 已经把单步压到 1.66 ms，剩余的调度占比变小，因此叠加收益从 7.67 倍降到 3.53 倍。
     - **没有精度损失。** 两种模式下叠加 CUDA Graph 前后的最终 loss 与最佳 L2Rel 完全相同（0.00985 / 0.00345 与 0.00029 / 0.00339），21 次评估的指标逐位一致。
-    - **对编译耗时也有帮助。** 叠加 CUDA Graph 后首个 iter 耗时从 34.48 s 降到 25.67 s，因为捕获阶段会复用 warmup 建立的静态缓冲区。
+    - **对编译耗时也有帮助。** 叠加 CUDA Graph 后首个 iter 耗时从 34.48 s 降到 25.67 s。
 
     训练阶段总耗时（248 s → 32 s，43 s → 10 s）的改善与单步提速一致；编译耗时（34.48 s）只在首个 iter 出现一次，迭代数越多越容易被摊薄。
 
@@ -1303,7 +1298,7 @@ PaddleScience 提供多种可单独开启也可叠加使用的训练加速方式
 
     四组模式的最终 loss 完全相同（0.01913），与 "jet 前向微分" 标签页的表格中未开启 `cuda_graph` 时的数值一致；叠加 `cuda_graph` 后单步再提速 1.39 倍。
 
-    [SPINN](./examples/spinn.md)（Helmholtz3D）支持一维前向 `jet`，可叠加三项加速方式。测试环境同上，按默认配置训练 50 个 epoch（共 50000 个 iter）。各行均记录稳态单步中位数与首个 iter 耗时。末尾两列记录完整训练模式（首条日志至末条训练日志，含编译）：
+    [SPINN](./examples/spinn.md)（Helmholtz3D）同样支持三项加速方式叠加。测试环境同上，按默认配置训练 50 个 epoch（共 50000 个 iter）。各行均记录稳态单步中位数与首个 iter 耗时。末尾两列记录完整训练模式（首条日志至末条训练日志，含编译）：
 
     | 模式 | 单步耗时（中位数） | 相对动态图加速 | 首个 iter 耗时 | 完整 50 epoch 总耗时 | 最终精度（`l2_err` / `rmse`） |
     | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -1323,9 +1318,11 @@ PaddleScience 提供多种可单独开启也可叠加使用的训练加速方式
     | 动态图（默认） | 213.64 ms | 1.00x | 0.63 s | — | — |
     | `cuda_graph=1` | 24.19 ms | 8.83x | 0.91 s | 8 分 08 秒 | 3.2491e-03 / 2.4652e-03 |
     | `cinn=1 jet=1` | 20.40 ms | 10.47x | 134.86 s（含编译） | — | — |
-    | `cinn=1 jet=1 cuda_graph=1` | **6.46 ms** | **33.07x** | 140.44 s（含编译） | **4 分 38 秒**（含编译） | **3.2004e-03 / 2.4283e-03** |
+    | `jet=1 cuda_graph=1` | 13.15 ms | 16.25x | 0.61 s | **4 分 26 秒** | 2.7594e-03 / 2.0937e-03 |
+    | `cinn=1 cuda_graph=1` | 8.50 ms | 25.13x | 198.27 s（含编译） | 6 分 08 秒（含编译） | 2.6422e-03 / 2.0047e-03 |
+    | `cinn=1 jet=1 cuda_graph=1` | **6.46 ms** | **33.07x** | 140.44 s（含编译） | 4 分 38 秒（含编译） | 3.2004e-03 / 2.4283e-03 |
 
-    不开启 `jet` 时，四维方程的二阶反向图在 `cinn=1 cuda_graph=1` 下报 `CUDA error(905)`。开启 `jet=1` 后，三项加速方式稳定叠加，单步相对动态图提速 **33.07 倍**。完整训练总耗时从 8 分 08 秒（仅 `cuda_graph=1`）缩短至 4 分 38 秒。最终精度与仅 `cuda_graph=1` 一致（`l2_err` 为 `3.2004e-03` 对 `3.2491e-03`）。
+    相比 `cinn=1 cuda_graph=1`，叠加 `jet=1` 使编译耗时缩短 29%（198.27 s 降至 140.44 s），单步耗时再降 24%（8.50 ms 降至 6.46 ms）。三项加速方式叠加后，单步相对动态图提速 **33.07 倍**。由于 20 个 epoch 迭代数较短，不含编译的 `jet=1 cuda_graph=1` 完整总耗时最短（4 分 26 秒），`cinn=1 jet=1 cuda_graph=1` 为 4 分 38 秒（含编译），在更长训练步数下优势进一步扩大。四组完整训练模式的最终精度一致（`l2_err` 为 `2.6422e-03`～`3.2491e-03`，`rmse` 为 `2.0047e-03`～`2.4652e-03`）。
 
     [Euler Beam](./examples/euler_beam.md)（一维四阶）同样支持三项加速方式叠加。测试环境同上，按默认配置训练 10000 个 epoch，每 1000 个 epoch 评估一次。CUDA Graph 两组运行均关闭每步写盘（`TRAIN.save_latest=false`）；动态图与 `cinn=1 jet=1` 单步耗时引自 "jet 前向微分" 标签页：
 
