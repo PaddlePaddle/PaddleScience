@@ -66,10 +66,6 @@
 ./README_en.md:feature
 --8<--
 
---8<--
-./docs/en/overview.md:panorama
---8<--
-
 ## 📝Case List
 
 === "Mathematics"

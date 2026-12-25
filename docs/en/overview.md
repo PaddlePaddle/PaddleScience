@@ -2,10 +2,6 @@
 
 PaddleScience comprises 12 modules structured by code functionality. From a general deep learning workflow perspective, these modules handle input data construction, neural network model architecture, loss function definition, optimizer configuration, training, evaluation, and visualization. In the context of scientific computing, certain modules serve distinct functions compared to traditional CV and NLP tasks. For instance, the **Equation** module, designed for physics-driven tasks, defines governing equations and facilitates higher-order differential calculations; the **Geometry** module handles geometric scene sampling, defining both simple and complex shapes to sample interior and boundary data; and the **Constraint** module unifies different optimization objectives as "constraints." This design allows the suite to standardize three distinct solving paradigms—physics-driven, data-driven, and physics-data fusion—within a single training framework.
 
-<!-- --8<-- [start:panorama] -->
-<img src="https://paddle-org.bj.bcebos.com/paddlescience/docs/overview/panorama.png" alt="panorama" width="100%" height="auto">
-<!-- --8<-- [end:panorama] -->
-
 ## 1. Overall Workflow
 
 <figure markdown>
