@@ -75,6 +75,24 @@ jobs:
           SITE_URL="https://${OWNER_LOWER}.github.io/${REPO_NAME}/"
           REPO_URL="https://github.com/${GITHUB_REPOSITORY}"
 
+          # Resolve source checkout first so version auto-promotion can inspect
+          # the target tree (e.g. skip promoting Chinese-only legacy branches).
+          SOURCE_DIR="${GITHUB_WORKSPACE}"
+          EXTRA_ARGS=()
+
+          if [ -n "${INPUT_REF}" ]; then
+            if git rev-parse --verify "refs/remotes/origin/${INPUT_REF}^{commit}" >/dev/null 2>&1; then
+              git worktree add --detach /tmp/wt-target "refs/remotes/origin/${INPUT_REF}"
+            elif git rev-parse --verify "${INPUT_REF}^{commit}" >/dev/null 2>&1; then
+              git worktree add --detach /tmp/wt-target "${INPUT_REF}"
+            else
+              git fetch origin "${INPUT_REF}" --no-tags
+              git worktree add --detach /tmp/wt-target FETCH_HEAD
+            fi
+            SOURCE_DIR="/tmp/wt-target"
+            EXTRA_ARGS+=(--override-extra-css "${GITHUB_WORKSPACE}/docs/stylesheets/extra.css")
+          fi
+
           # Determine target version / alias / default
           BRANCH="${INPUT_REF:-${GITHUB_REF_NAME}}"
           VERSION="${INPUT_VERSION}"
@@ -90,14 +108,13 @@ jobs:
                 RELEASE_NUM="${BRANCH#release/}"
                 VERSION="v${RELEASE_NUM}"
                 LATEST_RELEASE=$(
-                  git for-each-ref \
-                    --format='%(refname:lstrip=4)' \
-                    --sort=version:refname \
-                    'refs/remotes/origin/release/*' \
+                  git ls-remote --heads origin 'refs/heads/release/*' \
+                    | awk -F'\t' '{sub("^refs/heads/release/", "", $2); print $2}' \
                     | awk '/^[0-9]+(\.[0-9]+)*$/' \
+                    | sort -V \
                     | tail -n 1
                 )
-                if [ -n "${LATEST_RELEASE}" ] && [ "${RELEASE_NUM}" = "${LATEST_RELEASE}" ]; then
+                if [ -d "${SOURCE_DIR}/docs/en" ] && [ -n "${LATEST_RELEASE}" ] && [ "${RELEASE_NUM}" = "${LATEST_RELEASE}" ]; then
                   ALIAS="${ALIAS:-latest}"
                   DEFAULT_VER="${VERSION}"
                 fi
@@ -110,16 +127,6 @@ jobs:
 
           if [ "${INPUT_SET_DEFAULT}" = "true" ]; then
             DEFAULT_VER="${VERSION}"
-          fi
-
-          SOURCE_DIR="${GITHUB_WORKSPACE}"
-          EXTRA_ARGS=()
-
-          if [ -n "${INPUT_REF}" ]; then
-            git worktree add --detach /tmp/wt-target "origin/${INPUT_REF}" 2>/dev/null \
-              || git worktree add --detach /tmp/wt-target "${INPUT_REF}"
-            SOURCE_DIR="/tmp/wt-target"
-            EXTRA_ARGS+=(--override-extra-css "${GITHUB_WORKSPACE}/docs/stylesheets/extra.css")
           fi
 
           # Clean legacy single-root files (e.g. old mike layout) on first

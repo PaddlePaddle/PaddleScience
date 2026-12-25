@@ -61,9 +61,9 @@ ZENSICAL_ONLY_FEATURES = ("navigation.instant",)
 PYNAME_SENTINEL = "__PYNAME_TAG__:"
 DOC_HREF_RE = re.compile(
     r'(<a\b[^>]*?\bhref=")https?://(?:'
-    r"paddlepaddle\.github\.io/PaddleScience/(?:zh|en)"
-    r"|paddlescience-docs\.readthedocs\.io/(?:zh-cn|en)"
-    r')/latest/([^"]*)"',
+    r"paddlepaddle\.github\.io/PaddleScience/(?:zh|en)/latest"
+    r"|paddlescience-docs\.readthedocs\.io/(?:zh-cn|zh|en)/(?:latest|release-[0-9.]+)"
+    r')/([^"]*)"',
     re.I,
 )
 EN_ANCHOR_MAP = {
@@ -246,7 +246,11 @@ def _rewrite_doc_links_in_html(
 
     for html_file in site_dir.rglob("*.html"):
         text = html_file.read_text(encoding="utf-8", errors="ignore")
-        if "/latest/" not in text:
+        lower_text = text.lower()
+        if (
+            "paddlepaddle.github.io/paddlescience/" not in lower_text
+            and "paddlescience-docs.readthedocs.io/" not in lower_text
+        ):
             continue
         updated = DOC_HREF_RE.sub(repl, text)
         if updated != text:
@@ -308,14 +312,34 @@ def _stage_locale_docs(
     override_extra_css: Path | None = None,
     override_contributors_js: Path | None = None,
     contributors_data: list[dict[str, str]] | None = None,
+    legacy_single_locale: bool = False,
 ) -> None:
     if stage_docs.exists():
         shutil.rmtree(stage_docs)
-    shutil.copytree(src_docs / locale, stage_docs)
-    for asset_dir in SHARED_ASSET_DIRS:
-        src = src_docs / asset_dir
-        if src.is_dir():
-            shutil.copytree(src, stage_docs / asset_dir)
+    if legacy_single_locale:
+        shutil.copytree(
+            src_docs,
+            stage_docs,
+            ignore=shutil.ignore_patterns("requirements.txt"),
+        )
+    else:
+        shutil.copytree(src_docs / locale, stage_docs)
+        for asset_dir in SHARED_ASSET_DIRS:
+            src = src_docs / asset_dir
+            if src.is_dir():
+                shutil.copytree(src, stage_docs / asset_dir)
+
+        # Top-level pages (overview.md, quickstart.md, user_guide.md, etc.) reference
+        # shared images as ../images/... because their source files live under docs/<locale>/.
+        # Once flattened to docs_dir root, rewrite ../images/ -> images/ so Zensical
+        # resolves them cleanly for directory URLs without modifying tracked files.
+        for md_file in stage_docs.glob("*.md"):
+            text = md_file.read_text(encoding="utf-8")
+            updated = text.replace("(../images/", "(images/").replace(
+                'src="../images/', 'src="images/'
+            )
+            if updated != text:
+                md_file.write_text(updated, encoding="utf-8")
 
     # Preview-only helper written by `serve_locales`; never ship it in a build.
     for stale in (stage_docs / "javascripts").glob("zensical_serve_*.js"):
@@ -338,18 +362,6 @@ def _stage_locale_docs(
             json.dumps(contributors_data, ensure_ascii=False), encoding="utf-8"
         )
 
-    # Top-level pages (overview.md, quickstart.md, user_guide.md, etc.) reference
-    # shared images as ../images/... because their source files live under docs/<locale>/.
-    # Once flattened to docs_dir root, rewrite ../images/ -> images/ so Zensical
-    # resolves them cleanly for directory URLs without modifying tracked files.
-    for md_file in stage_docs.glob("*.md"):
-        text = md_file.read_text(encoding="utf-8")
-        updated = text.replace("(../images/", "(images/").replace(
-            'src="../images/', 'src="images/'
-        )
-        if updated != text:
-            md_file.write_text(updated, encoding="utf-8")
-
 
 def _filter_plugins(plugins: list[Any]) -> list[Any]:
     filtered = []
@@ -359,14 +371,14 @@ def _filter_plugins(plugins: list[Any]) -> list[Any]:
             continue
         if isinstance(plugin, dict) and "mkdocstrings" in plugin:
             # Normalize legacy mkdocstrings-python 0.x/1.x keys (setup_commands,
-            # selection, ../ppsci) so older branches build cleanly on 2.x.
+            # selection, ../ppsci and ./ppsci) so older branches build cleanly on 2.x.
             py_handler = (
                 (plugin.get("mkdocstrings") or {}).get("handlers", {}).get("python")
             )
             if isinstance(py_handler, dict):
                 py_handler.pop("setup_commands", None)
                 py_handler.pop("selection", None)
-                if py_handler.get("paths") == ["../ppsci"]:
+                if py_handler.get("paths") in (["../ppsci"], ["./ppsci"]):
                     py_handler["paths"] = ["."]
         filtered.append(plugin)
     return filtered
@@ -480,11 +492,24 @@ def build_bilingual(
 
     mkdocs_path = source_dir / "mkdocs.yml"
     base_cfg = yaml.load(mkdocs_path.read_text(encoding="utf-8"), Loader=_MkDocsLoader)
-    languages = [
-        lang
-        for lang in _extract_i18n_languages(base_cfg.get("plugins", []))
-        if lang.get("build", True)
-    ]
+    src_docs = source_dir / "docs"
+    has_i18n = any(
+        isinstance(plugin, dict) and "i18n" in plugin
+        for plugin in base_cfg.get("plugins", [])
+    )
+    legacy_single_locale = (
+        not has_i18n
+        and (src_docs / "index.md").is_file()
+        and not (src_docs / "en").is_dir()
+    )
+    if legacy_single_locale:
+        languages = [{"locale": "zh", "default": True, "name": "简体中文", "build": True}]
+    else:
+        languages = [
+            lang
+            for lang in _extract_i18n_languages(base_cfg.get("plugins", []))
+            if lang.get("build", True)
+        ]
 
     default_locale = next(
         (lang["locale"] for lang in languages if lang.get("default", False)),
@@ -504,6 +529,14 @@ def build_bilingual(
                 "name": lang.get("name", locale),
                 "link": link,
                 "lang": locale,
+            }
+        )
+    if legacy_single_locale and version:
+        alternate.append(
+            {
+                "name": "English",
+                "link": f"{base_path}en/",
+                "lang": "en",
             }
         )
 
@@ -539,6 +572,7 @@ def build_bilingual(
                 override_extra_css=override_extra_css,
                 override_contributors_js=override_contributors_js,
                 contributors_data=contributors_data,
+                legacy_single_locale=legacy_single_locale,
             )
 
             cfg = copy.deepcopy(base_cfg)
@@ -554,7 +588,10 @@ def build_bilingual(
             branch_ref = edit_branch or "develop"
             if repo_url:
                 cfg["repo_url"] = repo_url.rstrip("/")
-            cfg["edit_uri"] = f"edit/{branch_ref}/docs/{locale}/"
+            if legacy_single_locale:
+                cfg["edit_uri"] = f"edit/{branch_ref}/docs/"
+            else:
+                cfg["edit_uri"] = f"edit/{branch_ref}/docs/{locale}/"
             cfg["theme"]["language"] = locale
             _apply_zensical_features(cfg)
 
@@ -565,8 +602,20 @@ def build_bilingual(
             cfg["plugins"] = _filter_plugins(cfg.get("plugins", []))
             _ensure_snippets_base_path(cfg)
 
+            # Legacy 1.x configs reference the compromised/defunct polyfill.io domain.
+            extra_js = cfg.get("extra_javascript")
+            if isinstance(extra_js, list):
+                cfg["extra_javascript"] = [
+                    item
+                    for item in extra_js
+                    if not (isinstance(item, str) and "polyfill.io/" in item)
+                ]
+
             extra = copy.deepcopy(cfg.get("extra") or {})
-            extra["alternate"] = alternate
+            if len(alternate) > 1:
+                extra["alternate"] = alternate
+            else:
+                extra.pop("alternate", None)
             if version:
                 version_cfg: dict[str, Any] = {
                     "provider": "mike",
@@ -616,7 +665,7 @@ def build_bilingual(
 
         if version:
             output_dir.mkdir(parents=True, exist_ok=True)
-            locale_names = {lang["locale"] for lang in languages}
+            locale_names = {lang["locale"] for lang in languages} | {"zh", "en"}
             if clean_root:
                 is_first_mv = not (
                     output_dir / default_locale / "versions.json"
