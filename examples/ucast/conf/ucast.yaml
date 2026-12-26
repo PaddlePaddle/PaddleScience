@@ -95,6 +95,10 @@ TRAIN:
     muon_ns_steps: 5
     # Source arithmetic; float32 is an opt-in stability variant.
     muon_ns_dtype: bfloat16
+    # Compile only Newton-Schulz; independent of forward AMP.
+    muon_use_cinn: false
+    # Optional FP32 parameter-update CUDA extension; needs nvcc.
+    use_fused_update: false
   scheduler:
     warmup_steps: 1500
     warmup_start_lr: 1.0e-8
@@ -103,6 +107,7 @@ TRAIN:
     use_ema: true
     decay: 0.9999
     avg_freq: 1
+    use_fused_update: false
   # Native Solver checkpoints also contain U-Cast's EMA/RNG/sampler state.
   max_steps: null
   max_batches_per_epoch: null
@@ -122,5 +127,7 @@ INFER:
   ensemble_size: 5
   ic_start_dates: [2020-01-01]
   use_amp: true
+  # O2 FP16 inference only; training/autograd retain the original padding.
+  use_fused_padding: false
   score: true
   output_path: null

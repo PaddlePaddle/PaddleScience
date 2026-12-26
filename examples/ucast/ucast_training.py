@@ -16,25 +16,23 @@ import numpy as np
 import paddle
 from omegaconf import OmegaConf
 from ucast_config import normalize_config
-from ucast_data import (
-    ERA5WindowDataset,
-    latitude_area_weights,
-    select_initial_conditions,
-    training_weights,
-)
+from ucast_data import ERA5WindowDataset
+from ucast_data import latitude_area_weights
+from ucast_data import select_initial_conditions
+from ucast_data import training_weights
+from ucast_optimization import AdaptiveEMA
+from ucast_optimization import HybridMuonAdamW
 from ucast_optimization import clip_grad_norm  # noqa: F401
-from ucast_optimization import AdaptiveEMA, HybridMuonAdamW
-from ucast_utils import (
-    VARIABLE_NAMES,
-    autoregressive_inference,
-    ensure_latitude_is_ascending,
-    load_normalizer,
-    load_static_conditions,
-    open_era5_zarr,
-)
+from ucast_utils import VARIABLE_NAMES
+from ucast_utils import autoregressive_inference
+from ucast_utils import ensure_latitude_is_ascending
+from ucast_utils import load_normalizer
+from ucast_utils import load_static_conditions
+from ucast_utils import open_era5_zarr
 
 import ppsci
-from ppsci.utils import logger, save_load
+from ppsci.utils import logger
+from ppsci.utils import save_load
 
 
 def load_weights(model, path, use_ema=False):
@@ -202,7 +200,12 @@ class UCastTrainer:
             gradient_clip_norm=cfg.TRAIN.gradient_clip_norm,
             **cfg.TRAIN.optimizer,
         )
-        self.ema = AdaptiveEMA(model, cfg.TRAIN.ema_decay, cfg.TRAIN.ema_enabled)
+        self.ema = AdaptiveEMA(
+            model,
+            cfg.TRAIN.ema_decay,
+            cfg.TRAIN.ema_enabled,
+            use_fused_update=cfg.TRAIN.ema_use_fused_update,
+        )
         self.weights = paddle.to_tensor(
             training_weights(train_dataset.latitude, train_dataset.variable_names)
         )
@@ -338,7 +341,9 @@ class UCastTrainer:
         return improved
 
     def fit(self):
-        from ucast_solver import SolverCallbacks, TrainingComplete, build_solver
+        from ucast_solver import SolverCallbacks
+        from ucast_solver import TrainingComplete
+        from ucast_solver import build_solver
 
         if self.rank == 0:
             (self.output_dir / "config.yaml").write_text(
