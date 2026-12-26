@@ -37,7 +37,6 @@ from ppsci.solver import printer
 from ppsci.utils import logger
 from ppsci.utils import misc
 from ppsci.utils.cuda_graph import _CudaGraphStepRunner
-from ppsci.utils.cuda_graph import _move_batch_to_device
 from ppsci.utils.cuda_graph import _zero_grads_inplace
 
 if TYPE_CHECKING:
@@ -173,13 +172,9 @@ def _fetch_batch(solver: "solver.Solver", timer: _StepTimer):
             # `data_loader` is an `InfiniteLoaderWrapper` for training constraints,
             # so it never raises StopIteration; restarting the underlying finite
             # loader happens inside it with the required cross-rank barrier.
+            # Host-staged CUDA Graph batches stay on CPU here and are copied
+            # directly into static GPU buffers by `_CudaGraphStepRunner`.
             input_dict, label_dict, weight_dict = next(_constraint.data_iter)
-
-            # a DataLoader built with a CPU `places` stages batches on the host,
-            # so transfer them here while still outside of any capture region
-            if solver.cuda_graph:
-                for _dict in (input_dict, label_dict, weight_dict):
-                    _move_batch_to_device(_dict, solver.device)
 
         for v in input_dict.values():
             if paddle.is_tensor(v) and (

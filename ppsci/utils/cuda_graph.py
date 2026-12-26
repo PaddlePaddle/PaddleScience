@@ -40,12 +40,13 @@ if TYPE_CHECKING:
 
 
 def _move_batch_to_device(data_dict: Optional[Dict[str, Any]], device: Any) -> None:
-    """Move every tensor of a batch data_dict onto the given device in place.
+    """Move every host tensor of a batch data_dict onto the given device in place.
 
     CUDA Graph capture cannot overlap with the asynchronous GPU prefetch that a
     GPU-placed DataLoader runs on its own stream and thread, so such a DataLoader
-    should be built with a CPU `places` in its `dataloader_cfg`. Batches are then
-    transferred here, outside of any capture region.
+    is built with a CPU `places` in its `dataloader_cfg`. Capture and replay steps
+    copy host tensors directly into static GPU buffers; eager warmup and fallback
+    steps move them onto `device` via this helper.
 
     Args:
         data_dict: Batch data_dict to transfer in place, or None when absent.
@@ -57,8 +58,23 @@ def _move_batch_to_device(data_dict: Optional[Dict[str, Any]], device: Any) -> N
 
     # only host-resident tensors need a transfer; already-placed ones are kept
     for key, value in data_dict.items():
-        if paddle.is_tensor(value) and value.place.is_cpu_place():
+        if paddle.is_tensor(value) and (
+            value.place.is_cpu_place() or value.place.is_cuda_pinned_place()
+        ):
             data_dict[key] = value.to(device=device)
+
+
+def _move_batches_to_device(
+    solver: "solver.Solver",
+    input_dicts: Sequence[Optional[Dict[str, Any]]],
+    label_dicts: Sequence[Optional[Dict[str, Any]]],
+    weight_dicts: Sequence[Optional[Dict[str, Any]]],
+) -> None:
+    """Move any host-staged batch tensors onto the Solver's target device."""
+    target_device = getattr(solver, "device", None) or paddle.device.get_device()
+    for dicts in (input_dicts, label_dicts, weight_dicts):
+        for data_dict in dicts:
+            _move_batch_to_device(data_dict, target_device)
 
 
 def _clone_tensor(value: paddle.Tensor) -> paddle.Tensor:
@@ -145,7 +161,11 @@ def _copy_cuda_mapping(
         if paddle.is_tensor(static_value):
             if static_value.shape != new_value.shape:
                 raise ValueError("CUDA Graph requires a fixed batch shape")
-            static_value.copy_(new_value, blocking=False)
+            # Blocking on pinned host buffers prevents caller reuse/freeing
+            # from racing with async DMA before the stream completes the copy.
+            static_value.copy_(
+                new_value, blocking=new_value.place.is_cuda_pinned_place()
+            )
         elif isinstance(static_value, np.ndarray):
             if static_value.shape != new_value.shape:
                 raise ValueError("CUDA Graph requires a fixed batch shape")
@@ -335,6 +355,7 @@ class _CudaGraphStepRunner:
                 if parameter.grad is not None
             ]
 
+        _move_batches_to_device(solver, input_dicts, label_dicts, weight_dicts)
         losses = self.forward_backward(
             solver,
             expr_dicts,
@@ -482,6 +503,7 @@ class _CudaGraphStepRunner:
         """
         # warmup eagerly and allocate static batch storage on the first call
         if self.static_inputs is None:
+            _move_batches_to_device(solver, input_dicts, label_dicts, weight_dicts)
             (
                 self.static_inputs,
                 self.static_labels,
@@ -533,10 +555,6 @@ class _CudaGraphStepRunner:
                 timer,
             )
 
-        # update static buffers once before either capture or replay
-        if copy_inputs:
-            self._copy_handles(input_dicts, label_dicts, weight_dicts)
-
         if self.graph is not None:
             self._sync_scale_handle(solver)
 
@@ -544,23 +562,27 @@ class _CudaGraphStepRunner:
         if self.graph is None:
             # With gradient accumulation (update_freq>1), capture must see existing
             # `.grad` buffers so Paddle records `+=` instead of overwrite (`=`). If
-            # invalidation released them, run one eager step to materialize them.
+            # invalidation released them, run one eager step to materialize them
+            # before copying into static buffers.
             solver_params = list(_iter_solver_parameters(solver))
             if (
                 self.update_freq > 1
                 and any(not p.stop_gradient for p in solver_params)
                 and all(p.grad is None for p in solver_params)
             ):
-                total_loss, losses_constraint, total_loss_scaled = (
-                    self.forward_backward(
-                        solver,
-                        expr_dicts,
-                        input_dicts,
-                        label_dicts,
-                        weight_dicts,
-                        timer,
-                        retain_graph=False,
-                    )
+                _move_batches_to_device(solver, input_dicts, label_dicts, weight_dicts)
+                (
+                    total_loss,
+                    losses_constraint,
+                    total_loss_scaled,
+                ) = self.forward_backward(
+                    solver,
+                    expr_dicts,
+                    input_dicts,
+                    label_dicts,
+                    weight_dicts,
+                    timer,
+                    retain_graph=False,
                 )
                 return (
                     total_loss.detach(),
@@ -571,6 +593,9 @@ class _CudaGraphStepRunner:
                         else None
                     ),
                 )
+
+            if copy_inputs:
+                self._copy_handles(input_dicts, label_dicts, weight_dicts)
 
             from paddle.device.cuda import graphs
 
@@ -627,6 +652,8 @@ class _CudaGraphStepRunner:
             return self.losses
 
         # replay with the values already staged in static buffers
+        if copy_inputs:
+            self._copy_handles(input_dicts, label_dicts, weight_dicts)
         self.graph.replay()
         assert self.losses is not None
 

@@ -194,8 +194,12 @@ class InfiniteLoaderWrapper:
             data_iter, self._resumed_iter = self._resumed_iter, None
             return data_iter
         self._pass_step = 0
+        # `state_dict` only reads `_pass_sampler_state` mid-pass (0 < pass_step < len);
+        # single-batch passes always normalize to pass_step == 0 and query the live sampler.
         self._pass_sampler_state = (
-            _capture_sampler_state(self.dataloader) if self._has_passes else None
+            _capture_sampler_state(self.dataloader)
+            if self._has_passes and len(self.dataloader) > 1
+            else None
         )
         data_iter = iter(self.dataloader)
         if not self._has_passes:

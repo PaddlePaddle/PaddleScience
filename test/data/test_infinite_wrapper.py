@@ -125,9 +125,7 @@ def _make_index_loader(shuffle=False, sampler="BatchSampler", extra_cfg=None):
     }
     if extra_cfg:
         cfg.update(extra_cfg)
-    return dataloader_module.InfiniteLoaderWrapper(
-        build_dataloader(dataset, cfg)
-    )
+    return dataloader_module.InfiniteLoaderWrapper(build_dataloader(dataset, cfg))
 
 
 def _take(loader, count):
@@ -150,7 +148,9 @@ def test_state_dict_roundtrip_resumes_unshuffled_pass(tmp_path, device):
     it = iter(loader)
     for _ in range(2):
         next(it)
-    state = _roundtrip(dataloader_module.capture_data_state({"c": constraint}), tmp_path)
+    state = _roundtrip(
+        dataloader_module.capture_data_state({"c": constraint}), tmp_path
+    )
     expected = [next(it)[0]["x"].numpy().ravel().astype(int).tolist() for _ in range(3)]
 
     # Unrelated draws, like the model initialization of a fresh process.
@@ -170,7 +170,9 @@ def test_state_dict_roundtrip_resumes_shuffled_pass(tmp_path, device):
     first = next(it)
     assert ("gpu" in str(first[0]["x"].place)) == (device == "gpu")
     next(it)
-    state = _roundtrip(dataloader_module.capture_data_state({"c": constraint}), tmp_path)
+    state = _roundtrip(
+        dataloader_module.capture_data_state({"c": constraint}), tmp_path
+    )
     expected = [next(it)[0]["x"].numpy().ravel().astype(int).tolist() for _ in range(3)]
 
     np.random.seed(7)
@@ -186,7 +188,9 @@ def test_state_dict_at_pass_boundary_starts_next_pass(tmp_path, device):
     loader = constraint.data_loader
 
     _take(loader, len(loader))
-    state = _roundtrip(dataloader_module.capture_data_state({"c": constraint}), tmp_path)
+    state = _roundtrip(
+        dataloader_module.capture_data_state({"c": constraint}), tmp_path
+    )
 
     np.random.seed(7)
     resumed = _Constraint(_make_index_loader())
@@ -197,7 +201,9 @@ def test_state_dict_at_pass_boundary_starts_next_pass(tmp_path, device):
 
 def test_restore_ignores_unsupported_version(tmp_path, device):
     constraint = _Constraint(_make_index_loader())
-    state = _roundtrip(dataloader_module.capture_data_state({"c": constraint}), tmp_path)
+    state = _roundtrip(
+        dataloader_module.capture_data_state({"c": constraint}), tmp_path
+    )
     stale = {**state, "version": state["version"] - 1}
 
     # An unsupported version is skipped and the loader keeps its position.
@@ -208,7 +214,9 @@ def test_restore_ignores_unsupported_version(tmp_path, device):
 
 def test_restore_ignores_unknown_constraint(tmp_path, device):
     constraint = _Constraint(_make_index_loader())
-    state = _roundtrip(dataloader_module.capture_data_state({"c": constraint}), tmp_path)
+    state = _roundtrip(
+        dataloader_module.capture_data_state({"c": constraint}), tmp_path
+    )
 
     dataloader_module.restore_data_state(state, {"other": constraint})
 
@@ -279,12 +287,9 @@ def test_shared_global_rng_across_constraints_resumes(tmp_path, device):
         next(pinn_it)
     state = _roundtrip(dataloader_module.capture_data_state(constraints), tmp_path)
     expected_map = [
-        next(map_it)[0]["x"].numpy().ravel().astype(int).tolist()
-        for _ in range(2)
+        next(map_it)[0]["x"].numpy().ravel().astype(int).tolist() for _ in range(2)
     ]
-    expected_pinn = [
-        next(pinn_it)[0]["x"].numpy().ravel().tolist() for _ in range(2)
-    ]
+    expected_pinn = [next(pinn_it)[0]["x"].numpy().ravel().tolist() for _ in range(2)]
 
     np.random.seed(123)
     resumed = build_constraints()
@@ -292,12 +297,9 @@ def test_shared_global_rng_across_constraints_resumes(tmp_path, device):
     resumed_map = iter(resumed["map"].data_loader)
     resumed_pinn = iter(resumed["pinn"].data_loader)
     got_map = [
-        next(resumed_map)[0]["x"].numpy().ravel().astype(int).tolist()
-        for _ in range(2)
+        next(resumed_map)[0]["x"].numpy().ravel().astype(int).tolist() for _ in range(2)
     ]
-    got_pinn = [
-        next(resumed_pinn)[0]["x"].numpy().ravel().tolist() for _ in range(2)
-    ]
+    got_pinn = [next(resumed_pinn)[0]["x"].numpy().ravel().tolist() for _ in range(2)]
     assert got_map == expected_map
     np.testing.assert_allclose(got_pinn, expected_pinn)
 
@@ -320,10 +322,7 @@ def test_stateful_iterable_dataset_resumes_from_its_state(tmp_path, device):
 
         def __iter__(self):
             while True:
-                value = (
-                    float(self.pos)
-                    + self.rng.rand(1, 1).astype("float32")
-                )
+                value = float(self.pos) + self.rng.rand(1, 1).astype("float32")
                 self.pos += 1
                 yield ({"x": paddle.to_tensor(value)}, {}, {})
 
@@ -333,12 +332,12 @@ def test_stateful_iterable_dataset_resumes_from_its_state(tmp_path, device):
     it = iter(constraint.data_loader)
     for _ in range(2):
         next(it)
-    state = _roundtrip(dataloader_module.capture_data_state({"c": constraint}), tmp_path)
+    state = _roundtrip(
+        dataloader_module.capture_data_state({"c": constraint}), tmp_path
+    )
     expected = [next(it)[0]["x"].numpy().ravel().tolist() for _ in range(2)]
 
-    resumed = _Constraint(
-        dataloader_module.InfiniteLoaderWrapper(StatefulIterable())
-    )
+    resumed = _Constraint(dataloader_module.InfiniteLoaderWrapper(StatefulIterable()))
     dataloader_module.restore_data_state(state, {"c": resumed})
     resumed_it = iter(resumed.data_loader)
     got = [next(resumed_it)[0]["x"].numpy().ravel().tolist() for _ in range(2)]
@@ -444,6 +443,45 @@ def test_restart_releases_iterable_dataloader_iterator_before_next_iter():
 
     del it, wrapped, loader
     gc.collect()
+
+
+def test_single_batch_pass_skips_sampler_snapshot_and_resumes_exact(
+    tmp_path, monkeypatch
+):
+    """Single-batch passes skip unused `_pass_sampler_state` capture yet resume identically."""
+    np.random.seed(0)
+    loader = _make_index_loader(shuffle=True, extra_cfg={"batch_size": 12})
+    assert len(loader) == 1
+    constraint = _Constraint(loader)
+
+    sampler = loader.dataloader.batch_sampler.sampler
+    state_dict_calls = 0
+    orig_state_dict = sampler.state_dict
+
+    def _counting_state_dict():
+        nonlocal state_dict_calls
+        state_dict_calls += 1
+        return orig_state_dict()
+
+    monkeypatch.setattr(sampler, "state_dict", _counting_state_dict)
+
+    it = iter(loader)
+    for _ in range(4):
+        next(it)
+    assert state_dict_calls == 0
+
+    state = _roundtrip(
+        dataloader_module.capture_data_state({"c": constraint}), tmp_path
+    )
+    assert state_dict_calls == 1
+    expected = [next(it)[0]["x"].numpy().ravel().astype(int).tolist() for _ in range(3)]
+
+    np.random.seed(7)
+    resumed = _Constraint(
+        _make_index_loader(shuffle=True, extra_cfg={"batch_size": 12})
+    )
+    dataloader_module.restore_data_state(state, {"c": resumed})
+    assert _take(resumed.data_loader, 3) == expected
 
 
 if __name__ == "__main__":

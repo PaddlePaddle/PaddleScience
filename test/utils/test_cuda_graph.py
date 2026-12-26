@@ -133,6 +133,45 @@ def test_zero_grads_inplace_keeps_buffers():
         assert float(param.grad.abs().max()) == 0.0
 
 
+def test_move_batch_to_device_preserves_stop_gradient_and_handles_pinned():
+    device = paddle.CUDAPlace(0)
+    with paddle.device_guard("cpu"):
+        x_cpu = paddle.ones([4, 2], dtype="float32")
+        x_cpu.stop_gradient = False
+    x_pinned = paddle.to_tensor(
+        np.full((4, 2), 2.0, dtype="float32"), place=paddle.CUDAPinnedPlace()
+    )
+    x_pinned.stop_gradient = False
+
+    data = {"cpu": x_cpu, "pinned": x_pinned}
+    cg._move_batch_to_device(data, device)
+
+    for key, expected in (("cpu", 1.0), ("pinned", 2.0)):
+        assert data[key].place.is_gpu_place()
+        assert data[key].is_leaf is True
+        assert data[key].stop_gradient is False
+        np.testing.assert_allclose(data[key].numpy(), expected, rtol=0.0, atol=0.0)
+
+
+def test_copy_cuda_mapping_from_cpu_and_pinned_host_buffers():
+    static = {"cpu": paddle.zeros([4, 2]), "pinned": paddle.zeros([4, 2])}
+    cpu_ref = static["cpu"]
+    pinned_ref = static["pinned"]
+
+    src_cpu = paddle.to_tensor(
+        np.full((4, 2), 3.0, dtype="float32"), place=paddle.CPUPlace()
+    )
+    src_pinned = paddle.to_tensor(
+        np.full((4, 2), 5.0, dtype="float32"), place=paddle.CUDAPinnedPlace()
+    )
+    cg._copy_cuda_mapping(static, {"cpu": src_cpu, "pinned": src_pinned})
+
+    assert static["cpu"] is cpu_ref
+    assert static["pinned"] is pinned_ref
+    np.testing.assert_allclose(static["cpu"].numpy(), 3.0, rtol=0.0, atol=0.0)
+    np.testing.assert_allclose(static["pinned"].numpy(), 5.0, rtol=0.0, atol=0.0)
+
+
 # --------------------------------------------------------------------------- #
 # _CudaGraphStepRunner: warmup -> capture -> replay
 # --------------------------------------------------------------------------- #
@@ -204,6 +243,107 @@ def test_cuda_graph_runner_warmup_capture_replay():
     loss3, _, _ = runner.run(solver, (None,), i, l, w, timer)
     assert float(loss3) >= 0.0
     assert "CUDA_GRAPH_CAPTURE_SECONDS" in os.environ
+
+
+def test_cuda_graph_runner_host_staged_direct_copy_and_fallbacks():
+    """Capture and replay copy host batches straight into static GPU buffers; eager paths move them."""
+    layer = paddle.nn.Linear(2, 1)
+    opt = paddle.optimizer.SGD(learning_rate=0.0, parameters=layer.parameters())
+    solver = SimpleNamespace(
+        model=layer,
+        optimizer=opt,
+        constraint={"EQ": None},
+        equation={},
+        device=paddle.CUDAPlace(0),
+        to_static=False,
+        use_amp=False,
+        scaler=None,
+    )
+
+    def _fwd_bwd(
+        _solver,
+        _expr_dicts,
+        input_dicts,
+        label_dicts,
+        _weight_dicts,
+        _timer,
+        retain_graph=False,
+    ):
+        x = input_dicts[0]["x"]
+        y = label_dicts[0]["y"]
+        assert x.place.is_gpu_place()
+        assert y.place.is_gpu_place()
+        assert x.stop_gradient is False
+        u = layer(x)
+        du_dx = paddle.grad([u.sum()], [x], create_graph=True)[0]
+        loss = paddle.mean((u + du_dx[:, :1] - y) ** 2)
+        loss.backward(retain_graph=retain_graph)
+        return loss, {"EQ": loss.detach()}, None
+
+    def _expected_loss(val: float, n: int = 8) -> np.ndarray:
+        x_ref = paddle.full([n, 2], val, dtype="float32")
+        x_ref.stop_gradient = False
+        u_ref = layer(x_ref)
+        du_ref = paddle.grad([u_ref.sum()], [x_ref], create_graph=True)[0]
+        return paddle.mean((u_ref + du_ref[:, :1] - (val + 1.0)) ** 2).numpy()
+
+    def _host_batch(val: float, n: int = 8):
+        x = paddle.to_tensor(
+            np.full((n, 2), val, dtype="float32"), place=paddle.CPUPlace()
+        )
+        x.stop_gradient = False
+        y = paddle.to_tensor(
+            np.full((n, 1), val + 1.0, dtype="float32"), place=paddle.CPUPlace()
+        )
+        return [{"x": x}], [{"y": y}], [None]
+
+    runner = cg._CudaGraphStepRunner(forward_backward=_fwd_bwd, update_freq=1)
+    timer = _null_timer()
+
+    # Step 1: warmup moves host batch onto GPU and allocates static GPU buffers
+    w_in, w_lbl, w_wgt = _host_batch(1.0)
+    warmup_loss, _, _ = runner.run(solver, [{}], w_in, w_lbl, w_wgt, timer)
+    assert runner.static_inputs["EQ"]["x"].place.is_gpu_place()
+    assert w_in[0]["x"].place.is_gpu_place()
+    np.testing.assert_allclose(
+        warmup_loss.numpy(), _expected_loss(1.0), rtol=0.0, atol=0.0
+    )
+    opt.clear_grad()
+
+    # Step 2 (capture) and Step 3 (replay): direct CPU -> static GPU copy; caller batch stays on CPU
+    c_in, c_lbl, c_wgt = _host_batch(2.0)
+    capture_loss, _, _ = runner.run(solver, [{}], c_in, c_lbl, c_wgt, timer)
+    assert runner.graph is not None
+    assert c_in[0]["x"].place.is_cpu_place()
+    assert c_lbl[0]["y"].place.is_cpu_place()
+    np.testing.assert_allclose(
+        capture_loss.numpy(), _expected_loss(2.0), rtol=0.0, atol=0.0
+    )
+
+    r_in, r_lbl, r_wgt = _host_batch(3.0)
+    replay_loss, _, _ = runner.run(solver, [{}], r_in, r_lbl, r_wgt, timer)
+    assert r_in[0]["x"].place.is_cpu_place()
+    assert r_lbl[0]["y"].place.is_cpu_place()
+    np.testing.assert_allclose(
+        replay_loss.numpy(), _expected_loss(3.0), rtol=0.0, atol=0.0
+    )
+
+    # Tail shape_mismatch fallback and force_eager fallback move host batches onto GPU cleanly
+    t_in, t_lbl, t_wgt = _host_batch(4.0, n=5)
+    tail_loss, _, _ = runner.run(solver, [{}], t_in, t_lbl, t_wgt, timer)
+    assert t_in[0]["x"].place.is_gpu_place()
+    np.testing.assert_allclose(
+        tail_loss.numpy(), _expected_loss(4.0, n=5), rtol=0.0, atol=0.0
+    )
+
+    e_in, e_lbl, e_wgt = _host_batch(5.0, n=8)
+    eager_loss, _, _ = runner.run(
+        solver, [{}], e_in, e_lbl, e_wgt, timer, force_eager=True
+    )
+    assert e_in[0]["x"].place.is_gpu_place()
+    np.testing.assert_allclose(
+        eager_loss.numpy(), _expected_loss(5.0, n=8), rtol=0.0, atol=0.0
+    )
 
 
 def test_cuda_graph_runner_gradient_accumulation_branch():
