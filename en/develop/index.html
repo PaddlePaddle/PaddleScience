@@ -1,0 +1,6719 @@
+
+
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="An out-of-the-box open source library for scientific computing based on deep learning.">
+      
+      
+        <meta name="author" content="PaddlePaddle">
+      
+      
+        <link rel="canonical" href="https://paddlepaddle.github.io/PaddleScience/en/develop/">
+      
+      
+      
+      
+      
+        <link rel="next" href="./overview/">
+      
+      
+        
+          <link rel="alternate" href="/PaddleScience/zh/develop/" hreflang="zh">
+        
+          <link rel="alternate" href="/PaddleScience/en/develop/" hreflang="en">
+        
+      
+      
+      <link rel="icon" href="./images/icons/favicon.png">
+      <meta name="generator" content="zensical-0.1.8">
+    
+    
+      
+        <title>Home - PaddleScience Docs</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="./assets/stylesheets/modern/main.537d608f.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="./assets/stylesheets/modern/palette.b60ce83d.min.css">
+      
+      
+      
+
+  
+  
+  
+  
+  <style>:root{--md-annotation-icon:url('data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20512%20512%22%3E%3C%21--%21%20Font%20Awesome%20Free%207.3.1%20by%20%40fontawesome%20-%20https%3A//fontawesome.com%20License%20-%20https%3A//fontawesome.com/license/free%20%28Icons%3A%20CC%20BY%204.0%2C%20Fonts%3A%20SIL%20OFL%201.1%2C%20Code%3A%20MIT%20License%29%20Copyright%202026%20Fonticons%2C%20Inc.--%3E%3Cpath%20fill%3D%22currentColor%22%20d%3D%22M256%20512a256%20256%200%201%200%200-512%20256%20256%200%201%200%200%20512m0-336c-17.7%200-32%2014.3-32%2032%200%2013.3-10.7%2024-24%2024s-24-10.7-24-24c0-44.2%2035.8-80%2080-80s80%2035.8%2080%2080c0%2047.2-36%2067.2-56%2074.5v3.8c0%2013.3-10.7%2024-24%2024s-24-10.7-24-24v-8.1c0-20.5%2014.8-35.2%2030.1-40.2%206.4-2.1%2013.2-5.5%2018.2-10.3%204.3-4.2%207.7-10%207.7-19.6%200-17.7-14.3-32-32-32zm-32%20192a32%2032%200%201%201%2064%200%2032%2032%200%201%201-64%200%22/%3E%3C/svg%3E');}</style>
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Noto+Serif+SC:300,300i,400,400i,500,500i,700,700i%7CRoboto+Mono:400,400i,700,700i&amp;display=fallback">
+        <style>:root{--md-text-font:"Noto Serif SC";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="./stylesheets/extra.css">
+    
+    <script>__md_scope=new URL(".",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce((e,t)=>(e<<5)-e+t.charCodeAt(0),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-hidden="true"></label>
+    <div data-md-component="skip">
+      <a href="#__skip" class="md-skip">
+        Skip to content
+      </a>
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="" title="PaddleScience Docs" class="md-header__button md-logo" aria-label="PaddleScience Docs" data-md-component="logo">
+      
+  <img src="./images/icons/paddle.png" alt="PaddleScience Docs">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+      <span class="md-visually-hidden">Navigation</span>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            PaddleScience Docs
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Home
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="None" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="None" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Select language">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-languages" viewBox="0 0 24 24"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="/PaddleScience/zh/develop/" hreflang="zh" class="md-select__link">
+              简体中文
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="/PaddleScience/en/develop/" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+          <span class="md-visually-hidden">Search</span>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Search">
+  <button type="button" class="md-search__button">
+    Search
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+        <a href="https://github.com/PaddlePaddle/PaddleScience" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M216.5 362.5c-66-8-112.5-55.5-112.5-117 0-25 9-52 24-70-6.5-16.5-5.5-51.5 2-66 20-2.5 47 8 63 22.5 19-6 39-9 63.5-9s44.5 3 62.5 8.5c15.5-14 43-24.5 63-22 7 13.5 8 48.5 1.5 65.5 16 19 24.5 44.5 24.5 70.5 0 61.5-46.5 108-113.5 116.5 17 11 28.5 35 28.5 62.5v52c0 15 12.5 23.5 27.5 17.5C441 459.5 512 369 512 257 512 115.5 397 0 255.5 0S0 115.5 0 257c0 111 70.5 203 165.5 237.5 13.5 5 26.5-4 26.5-17.5v-40c-7 3-16 5-24 5-33 0-52.5-18-66.5-51.5-5.5-13.5-11.5-21.5-23-23-6-.5-8-3-8-6 0-6 10-10.5 20-10.5 14.5 0 27 9 40 27.5 10 14.5 20.5 21 33 21s20.5-4.5 32-16c8.5-8.5 15-16 21-21"/></svg>
+  </div>
+  <div class="md-source__repository">
+    PaddleScience
+  </div>
+</a>
+      
+    </div>
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+    
+  
+  
+    
+      
+    
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="" class="md-tabs__link">
+          
+  
+  PaddleScience
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+      
+    
+    
+    
+      
+  
+  
+  
+  
+    
+      
+    
+    
+    
+      <li class="md-tabs__item">
+        <a href="./examples/allen_cahn/" class="md-tabs__link">
+          
+  
+  Case Studies
+
+        </a>
+      </li>
+    
+  
+
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+      
+    
+    
+    
+      
+  
+  
+  
+  
+    
+      
+    
+    
+    
+      <li class="md-tabs__item">
+        <a href="./api/arch/" class="md-tabs__link">
+          
+  
+  API Documentation
+
+        </a>
+      </li>
+    
+  
+
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="./user_guide/" class="md-tabs__link">
+        
+  
+  User Guide
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+      
+    
+    
+    
+      <li class="md-tabs__item">
+        <a href="./development/" class="md-tabs__link">
+          
+  
+  Development
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="./academic/" class="md-tabs__link">
+        
+  
+  Publications
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="./technical_doc/" class="md-tabs__link">
+        
+  
+  Technical Reports
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="" title="PaddleScience Docs" class="md-nav__button md-logo" aria-label="PaddleScience Docs" data-md-component="logo">
+      
+  <img src="./images/icons/paddle.png" alt="PaddleScience Docs">
+
+    </a>
+    PaddleScience Docs
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/PaddlePaddle/PaddleScience" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M216.5 362.5c-66-8-112.5-55.5-112.5-117 0-25 9-52 24-70-6.5-16.5-5.5-51.5 2-66 20-2.5 47 8 63 22.5 19-6 39-9 63.5-9s44.5 3 62.5 8.5c15.5-14 43-24.5 63-22 7 13.5 8 48.5 1.5 65.5 16 19 24.5 44.5 24.5 70.5 0 61.5-46.5 108-113.5 116.5 17 11 28.5 35 28.5 62.5v52c0 15 12.5 23.5 27.5 17.5C441 459.5 512 369 512 257 512 115.5 397 0 255.5 0S0 115.5 0 257c0 111 70.5 203 165.5 237.5 13.5 5 26.5-4 26.5-17.5v-40c-7 3-16 5-24 5-33 0-52.5-18-66.5-51.5-5.5-13.5-11.5-21.5-23-23-6-.5-8-3-8-6 0-6 10-10.5 20-10.5 14.5 0 27 9 40 27.5 10 14.5 20.5 21 33 21s20.5-4.5 32-16c8.5-8.5 15-16 21-21"/></svg>
+  </div>
+  <div class="md-source__repository">
+    PaddleScience
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_1" id="__nav_1_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  PaddleScience
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_1_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_1">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  PaddleScience
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Home
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Home
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#description" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        👀Description
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#feature" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        ✨Feature
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#case-list" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        📝Case List
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#quick-installation" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        🚀Quick Installation
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#recent-updates" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        🕘Recent Updates
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ecosystem-tools" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        🎈Ecosystem Tools
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#support" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        💬Support
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#thanks" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        ❤️Thanks
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#partner-organizations" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        🤝Partner Organizations
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#license" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        📜License
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./overview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Overview
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./install_setup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Installation & Setup
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Quick Start
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./multi_device/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Multi-Hardware Support
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./tutorials/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tutorials
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Case Studies
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Case Studies
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_1" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_1" id="__nav_2_1_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  AI for Math
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_1_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_1">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  AI for Math
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/allen_cahn/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  AllenCahn
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/deephpms/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  DeepHPMs
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/deeponet/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  DeepONet
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/euler_beam/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Euler_Beam
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/laplace2d/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Laplace2D
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/lorenz/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Lorenz_transform_physx
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/pirbn/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  PIRBN
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/rossler/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rossler_transform_physx
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/volterra_ide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Volterra_IDE
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/nlsmb/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  NLSMB
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/spinn/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  SPINN
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/gpinn/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  gPINN
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/xpinns/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  XPINN
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/neuraloperator/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  NeuralOperator
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/brusselator3d/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Brusselator3D
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/transformer4sr/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Transformer4SR
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/latent_no/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  LatentNO
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_2" id="__nav_2_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  AI for Engineering
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  AI for Engineering
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_2_1" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_2_1" id="__nav_2_2_1_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Fluid Dynamics
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_2_2_1_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_2_1">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Fluid Dynamics
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/fundiff/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Fundiff
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/transolver/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Transolver
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/catheter/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Catheter
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/amgnet/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  AMGNet
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/aneurysm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Aneurysm
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/bubble/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  BubbleNet
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/cfdgcn/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  CFDGCN
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/adv_cvit/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  CVit(Advection)
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/ns_cvit/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  CVit(NS)
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/cylinder2d_unsteady/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Cylinder2D_unsteady
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/cylinder2d_unsteady_transformer_physx/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Cylinder2D_unsteady_transform_physx
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/darcy2d/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Darcy2D
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/deepcfd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  DeepCFD
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/drivaernet/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  DrivAerNet
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/drivaernetplusplus/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  DrivAerNetPlusPlus
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/ldc2d_steady/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  LDC2D_steady
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/ldc2d_unsteady/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  LDC2D_unsteady
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/labelfree_DNN_surrogate/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Labelfree_DNN_surrogate
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/nsfnet/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  NSFNets
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/phycrnet/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  PhyCRNet
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/shock_wave/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ShockWave
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/tempoGAN/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  tempoGAN
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/nsfnet4/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  NSFNet4
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/viv/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ViV
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_2_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_2_2" id="__nav_2_2_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Structural Mechanics
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_2_2_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_2_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Structural Mechanics
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/biharmonic2d/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Biharmonic2D
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/bracket/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Bracket
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/control_arm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Control_arm
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/epnn/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  EPNN
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/phylstm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Phy-LSTM
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/topopt/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  TopOpt
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/ntopo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  NTopo
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/heart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Heart
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_2_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_2_3" id="__nav_2_2_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Heat Transfer
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_2_2_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_2_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Heat Transfer
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/heat_exchanger/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Heat_Exchanger
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/heat_pinn/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Heat_PINN
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/phygeonet/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  PhyGeoNet
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/chip_heat/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Chip_heat
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_3" id="__nav_2_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  AI for Material
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  AI for Material
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/hpinns/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  hPINNs
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/cgcnn/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  CGCNN
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/perovskite_solar_cells_nn/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  psc_NN
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/MLP_LI/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Battery_LI
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/ml2ddb/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ML2DDB
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/xrdmatch/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  xrdmatch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/CNN_UTS/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  CNN_UTS
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_4" id="__nav_2_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  AI for Earth Science
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  AI for Earth Science
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/weather_rf/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Weather RF
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/aurora/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Aurora
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/kmcast/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  KMCast
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/extformer_moe/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Extformer-MoE
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/fourcastnet/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  FourCastNet
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/nowcastnet/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  NowcastNet
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/stldm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  STLDM
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/dgmr/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  DGMR
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/stafnet/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  STAFNet
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/earthformer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  EarthFormer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/meteoformer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  MeteoFormer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/preformer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Preformer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/climateformer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ClimateFormer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/climax/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ClimaX
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/graphcast/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  GraphCast
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/mosaic/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Mosaic
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/gencast/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  GenCast
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/ucast/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  U-Cast
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/velocity_gan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  VelocityGAN
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/tgcn/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  TGCN
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/iops/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  IOPS
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/pangu_weather/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Pang-Weather
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/fengwu/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  FengWu
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/fuxi/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  FuXi
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/unetformer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  UNetFormer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/wgan_gp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  WGAN_GP
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/UTAE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  UTAE
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_5" id="__nav_2_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  AI for Chemistry
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  AI for Chemistry
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/smc_reac/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  SMC Reac
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/moflow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Moflow
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/ifm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  IFM
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/synthemol/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Synthemol
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./examples/tadf/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  TADF
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  API Documentation
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  API Documentation
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_1" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_1" id="__nav_3_1_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ppsci
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_1_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3_1">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  ppsci
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./api/arch/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ppsci.arch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./api/autodiff/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ppsci.autodiff
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./api/constraint/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ppsci.constraint
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_1_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_1_4" id="__nav_3_1_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ppsci.data
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_1_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3_1_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  ppsci.data
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./api/data/dataset/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ppsci.data.dataset
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./api/data/process/transform/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ppsci.data.transform
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./api/data/process/batch_transform/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ppsci.data.batch_transform
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./api/equation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ppsci.equation
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./api/geometry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ppsci.geometry
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_1_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_1_7" id="__nav_3_1_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ppsci.loss
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_1_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3_1_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  ppsci.loss
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./api/loss/loss/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ppsci.loss.loss
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./api/loss/mtl/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ppsci.loss.mtl
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./api/metric/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ppsci.metric
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_1_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_1_9" id="__nav_3_1_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ppsci.optimizer
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_1_9_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3_1_9">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  ppsci.optimizer
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./api/optimizer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ppsci.optimizer.optimizer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./api/lr_scheduler/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ppsci.optimizer.lr_scheduler
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./api/solver/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ppsci.solver
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_1_11" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_1_11" id="__nav_3_1_11_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ppsci.utils
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_1_11_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3_1_11">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  ppsci.utils
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./api/utils/checker/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ppsci.utils.checker
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./api/utils/expression/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ppsci.utils.expression
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./api/utils/initializer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ppsci.utils.initializer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./api/utils/logger/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ppsci.utils.logger
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./api/utils/misc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ppsci.utils.misc
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./api/utils/ema/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ppsci.utils.ema
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./api/utils/reader/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ppsci.utils.reader
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./api/utils/writer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ppsci.utils.writer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./api/utils/save_load/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ppsci.utils.save_load
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./api/utils/symbolic/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ppsci.utils.symbolic
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./api/validate/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ppsci.validate
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./api/visualize/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ppsci.visualize
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./api/experimental/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ppsci.experimental
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./api/probability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ppsci.probability
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_2" id="__nav_3_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  deploy
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  deploy
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./api/deploy/python_infer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  deploy.python_infer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./user_guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  User Guide
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Development
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Development
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./development/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Development Guide
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./reproduction/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reproducibility Guide
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./academic/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Publications
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./technical_doc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Technical Reports
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#description" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        👀Description
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#feature" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        ✨Feature
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#case-list" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        📝Case List
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#quick-installation" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        🚀Quick Installation
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#recent-updates" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        🕘Recent Updates
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ecosystem-tools" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        🎈Ecosystem Tools
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#support" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        💬Support
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#thanks" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        ❤️Thanks
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#partner-organizations" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        🤝Partner Organizations
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#license" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        📜License
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+                
+
+
+
+
+              
+              <article class="md-content__inner md-typeset">
+                <a id="__skip" tabindex="-1"></a>
+                
+                  
+
+  
+    <a href="https://github.com/PaddlePaddle/PaddleScience/edit/develop/docs/en/index.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+      
+      <span aria-hidden="true">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20.71 7.04c.39-.39.39-1.04 0-1.41l-2.34-2.34c-.37-.39-1.02-.39-1.41 0l-1.84 1.83 3.75 3.75M3 17.25V21h3.75L17.81 9.93l-3.75-3.75z"/></svg>
+      </span>
+      <span class="md-visually-hidden">Edit this page</span>
+    </a>
+  
+  
+    
+      
+    
+    <a href="https://github.com/PaddlePaddle/PaddleScience/raw/develop/docs/en/index.md" title="View source of this page" class="md-content__button md-icon">
+      
+      <span aria-hidden="true">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 9a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0 8a5 5 0 0 1-5-5 5 5 0 0 1 5-5 5 5 0 0 1 5 5 5 5 0 0 1-5 5m0-12.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5"/></svg>
+      </span>
+      <span class="md-visually-hidden">View source of this page</span>
+    </a>
+  
+
+
+<h1 id="paddlescience">PaddleScience<a class="headerlink" href="#paddlescience" title="Permanent link">&para;</a></h1>
+<div align="center">
+<p><a href="https://github.com/PaddlePaddle/PaddleScience"><img class="off-glb" src="https://paddle-org.bj.bcebos.com/paddlescience/docs/paddlescience_logo.svg" alt="PaddleScience" width="760"></a></p>
+<p><em>Developed with <a href="https://www.paddlepaddle.org.cn/en">PaddlePaddle</a></em></p>
+<p><a href="https://pypi.org/project/paddlesci/"><img alt="PyPI Version" src="https://img.shields.io/pypi/v/paddlesci?style=flat-square" /></a>
+<a href="https://pypi.org/project/paddlesci/"><img alt="Python Version" src="https://img.shields.io/pypi/pyversions/paddlesci?style=flat-square" /></a>
+<a href="/PaddleScience/en/develop/"><img alt="Documentation" src="https://img.shields.io/badge/docs-GitHub%20Pages-blue?style=flat-square" /></a>
+<a href="https://github.com/astral-sh/uv"><img alt="uv" src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json&amp;style=flat-square" /></a>
+<a href="https://github.com/psf/black"><img alt="Code Style: Black" src="https://img.shields.io/badge/code_style-black-000000?style=flat-square" /></a>
+<a href="https://hydra.cc/"><img alt="Hydra" src="https://img.shields.io/badge/config-hydra-89b8cd?style=flat-square" /></a>
+<a href="https://github.com/PaddlePaddle/PaddleScience/blob/develop/LICENSE"><img alt="License" src="https://img.shields.io/github/license/PaddlePaddle/PaddleScience?style=flat-square" /></a></p>
+</div>
+<style>
+    .container {
+        display: flex;
+        justify-content: space-around;
+        align-items: center;
+        flex-wrap: wrap;
+    }
+    .card {
+        font-family: 'Inter', sans-serif;
+        border-radius: 10px;
+        box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+        color: black;
+        font-weight: bold;
+        height: 100px;
+        padding: 20px;
+        width: 170px;
+        text-align: center;
+        transition: border-color 0.1s; /* 边框颜色变化的过渡效果 */
+        border: 2px solid transparent; /* 默认透明边框，用于悬浮时边框的平滑过渡 */
+        /* text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5); */
+    }
+    .card:hover {
+        border-color: #7793FF; /* Dark blue border on hover */
+    }
+    .card-deepxde {
+        background-color: #A6CAFE; /* Light blue background */
+    }
+    .card-deepmd {
+        background-color: #A6CAFE; /* Light blue background */
+    }
+    .card-modulus {
+        background-color: #A6CAFE; /* Light blue background */
+    }
+    .footer {
+        text-align: center;
+        margin-top: 30px;
+        color: #666;
+    }
+    .text-large {
+        font-size: 14px;
+    }
+    .text-decoration {
+        text-decoration: underline;
+    }
+</style>
+
+<h2 id="description">👀Description<a class="headerlink" href="#description" title="Permanent link">&para;</a></h2>
+<p>PaddleScience is a deep-learning toolkit for scientific computing built on <a href="https://www.paddlepaddle.org.cn/en">PaddlePaddle</a>. It combines neural networks with higher-order automatic differentiation to solve problems across mathematics, engineering science, materials science, earth sciences, and chemical sciences. It unifies physics-driven, data-driven, and hybrid solving paradigms with modular APIs and complete documentation.</p>
+<h2 id="feature">✨Feature<a class="headerlink" href="#feature" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Unified Solving Paradigms</strong>: Supports physics-driven, data-driven, and hybrid solving across 90+ cases in five scientific domains.</li>
+<li><strong>Training Acceleration</strong>: Enables <a href="/PaddleScience/en/develop/user_guide/#__tabbed_15_2">graph compilation</a>, <a href="/PaddleScience/en/develop/user_guide/#__tabbed_15_3">jet forward-mode differentiation</a>, or <a href="/PaddleScience/en/develop/user_guide/#__tabbed_15_4">CUDA Graph</a> with one configuration line (<a href="/PaddleScience/en/develop/user_guide/#22-training-acceleration">experimental</a>); all three combine independently.</li>
+<li><strong>Geometry &amp; Symbolic Equations</strong>: Models primitive geometries, STL mesh sampling and Boolean operations, and standard or custom boundary conditions. Defines symbolic equations and coupled systems with SymPy.</li>
+<li><strong>Research Workflow</strong>: Integrates <a href="/PaddleScience/en/develop/user_guide/#__tabbed_1_2">experiment source tracking</a>, <a href="/PaddleScience/en/develop/user_guide/#__tabbed_2_2">parallel experiment launching</a>, structured logging, and visualization output.</li>
+<li><strong>Developer &amp; Hardware Support</strong>: Provides full type hints, bilingual user and developer documentation, and <a href="/PaddleScience/en/develop/multi_device/">multi-hardware support</a>.</li>
+</ul>
+<h2 id="case-list">📝Case List<a class="headerlink" href="#case-list" title="Permanent link">&para;</a></h2>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:5"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><input id="__tabbed_1_4" name="__tabbed_1" type="radio" /><input id="__tabbed_1_5" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">Mathematics</label><label for="__tabbed_1_2">Engineering Science</label><label for="__tabbed_1_3">Materials Science</label><label for="__tabbed_1_4">Earth Sciences</label><label for="__tabbed_1_5">Chemical Sciences</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
+<div class="ps-case-tables" markdown="1">
+<table>
+<thead>
+<tr>
+<th>Problem Type</th>
+<th>Case Name</th>
+<th>Optimization Method</th>
+<th>Model Type</th>
+<th>Training Method</th>
+<th>Dataset</th>
+<th>References</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Helmholtz Equation</td>
+<td><a href="/PaddleScience/en/develop/examples/spinn/">SPINN(Helmholtz3D)</a></td>
+<td>Physics-driven</td>
+<td>SPINN</td>
+<td>Unsupervised Learning</td>
+<td>-</td>
+<td><a href="https://arxiv.org/pdf/2306.15969">Paper</a></td>
+</tr>
+<tr>
+<td>Phase Field Equation</td>
+<td><a href="/PaddleScience/en/develop/examples/allen_cahn/">Allen-Cahn</a></td>
+<td>Physics-driven</td>
+<td>MLP</td>
+<td>Unsupervised Learning</td>
+<td><a href="https://paddle-org.bj.bcebos.com/paddlescience/datasets/AllenCahn/allen_cahn.mat">Data</a></td>
+<td><a href="https://arxiv.org/pdf/2402.00326">Paper</a></td>
+</tr>
+<tr>
+<td>Differential Equation</td>
+<td><a href="/PaddleScience/en/develop/examples/laplace2d/">Laplace Equation</a></td>
+<td>Physics-driven</td>
+<td>MLP</td>
+<td>Unsupervised Learning</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Differential Equation</td>
+<td><a href="/PaddleScience/en/develop/examples/deephpms/">Burgers Equation</a></td>
+<td>Physics-driven</td>
+<td>MLP</td>
+<td>Unsupervised Learning</td>
+<td><a href="https://github.com/maziarraissi/DeepHPMs/tree/master/Data">Data</a></td>
+<td><a href="https://arxiv.org/pdf/1801.06637.pdf">Paper</a></td>
+</tr>
+<tr>
+<td>Differential Equation</td>
+<td><a href="/PaddleScience/en/develop/examples/pirbn/">Nonlinear PDE</a></td>
+<td>Physics-driven</td>
+<td>PIRBN</td>
+<td>Unsupervised Learning</td>
+<td>-</td>
+<td><a href="https://arxiv.org/abs/2304.06234">Paper</a></td>
+</tr>
+<tr>
+<td>Differential Equation</td>
+<td><a href="/PaddleScience/en/develop/examples/lorenz/">Lorenz Equation</a></td>
+<td>Data-driven</td>
+<td>Transformer-Physx</td>
+<td>Supervised Learning</td>
+<td><a href="https://github.com/zabaras/transformer-physx">Data</a></td>
+<td><a href="https://arxiv.org/abs/2010.03957">Paper</a></td>
+</tr>
+<tr>
+<td>Differential Equation</td>
+<td><a href="/PaddleScience/en/develop/examples/rossler/">Rössler Equation</a></td>
+<td>Data-driven</td>
+<td>Transformer-Physx</td>
+<td>Supervised Learning</td>
+<td><a href="https://github.com/zabaras/transformer-physx">Data</a></td>
+<td><a href="https://arxiv.org/abs/2010.03957">Paper</a></td>
+</tr>
+<tr>
+<td>Operator Learning</td>
+<td><a href="/PaddleScience/en/develop/examples/deeponet/">DeepONet</a></td>
+<td>Data-driven</td>
+<td>MLP</td>
+<td>Supervised Learning</td>
+<td><a href="https://deepxde.readthedocs.io/en/latest/demos/operator/antiderivative_unaligned.html">Data</a></td>
+<td><a href="https://export.arxiv.org/pdf/1910.03193.pdf">Paper</a></td>
+</tr>
+<tr>
+<td>Differential Equation</td>
+<td><a href="/PaddleScience/en/develop/examples/gpinn/">Gradient-Enhanced Physics-Informed PDE Solving</a></td>
+<td>Physics-driven</td>
+<td>gPINN</td>
+<td>Unsupervised Learning</td>
+<td>-</td>
+<td><a href="https://doi.org/10.1016/j.cma.2022.114823">Paper</a></td>
+</tr>
+<tr>
+<td>Integral Equation</td>
+<td><a href="/PaddleScience/en/develop/examples/volterra_ide/">Volterra Integral Equation</a></td>
+<td>Physics-driven</td>
+<td>MLP</td>
+<td>Unsupervised Learning</td>
+<td>-</td>
+<td><a href="https://github.com/lululxvi/deepxde/blob/master/examples/pinn_forward/Volterra_IDE.py">Project</a></td>
+</tr>
+<tr>
+<td>Differential Equation</td>
+<td><a href="https://github.com/PaddlePaddle/PaddleScience/blob/develop/examples/fpde/fractional_poisson_2d.py">Fractional Differential Equation</a></td>
+<td>Physics-driven</td>
+<td>MLP</td>
+<td>Unsupervised Learning</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Optical Soliton</td>
+<td><a href="/PaddleScience/en/develop/examples/nlsmb/">Optical soliton</a></td>
+<td>Physics-driven</td>
+<td>MLP</td>
+<td>Unsupervised Learning</td>
+<td>-</td>
+<td><a href="https://doi.org/10.1007/s11071-023-08824-w">Paper</a></td>
+</tr>
+<tr>
+<td>Optical Rogue Wave</td>
+<td><a href="/PaddleScience/en/develop/examples/nlsmb/">Optical rogue wave</a></td>
+<td>Physics-driven</td>
+<td>MLP</td>
+<td>Unsupervised Learning</td>
+<td>-</td>
+<td><a href="https://doi.org/10.1007/s11071-023-08824-w">Paper</a></td>
+</tr>
+<tr>
+<td>Domain Decomposition</td>
+<td><a href="/PaddleScience/en/develop/examples/xpinns/">XPINN</a></td>
+<td>Physics-driven</td>
+<td>MLP</td>
+<td>Unsupervised Learning</td>
+<td>-</td>
+<td><a href="https://doi.org/10.4208/cicp.OA-2020-0164">Paper</a></td>
+</tr>
+<tr>
+<td>Brusselator Diffusion System</td>
+<td><a href="/PaddleScience/en/develop/examples/brusselator3d/">3D-Brusselator</a></td>
+<td>Data-driven</td>
+<td>LNO</td>
+<td>Supervised Learning</td>
+<td>-</td>
+<td><a href="https://arxiv.org/abs/2303.10528">Paper</a></td>
+</tr>
+<tr>
+<td>Symbolic Regression</td>
+<td><a href="/PaddleScience/en/develop/examples/transformer4sr/">Transformer4SR</a></td>
+<td>Data-driven</td>
+<td>Transformer</td>
+<td>Supervised Learning</td>
+<td>-</td>
+<td><a href="https://arxiv.org/abs/2312.04070">Paper</a></td>
+</tr>
+<tr>
+<td>Operator Learning</td>
+<td><a href="/PaddleScience/en/develop/examples/latent_no/">Latent Neural Operator LNO</a></td>
+<td>Data-driven</td>
+<td>Transformer</td>
+<td>Supervised Learning</td>
+<td>-</td>
+<td><a href="https://arxiv.org/abs/2406.03923">Paper</a></td>
+</tr>
+<tr>
+<td>Operator Learning</td>
+<td><a href="/PaddleScience/en/develop/examples/neuraloperator/">NeuralOperator</a></td>
+<td>Data-driven</td>
+<td>TFNO / UNO / SFNO</td>
+<td>Supervised Learning</td>
+<td><a href="https://paddle-org.bj.bcebos.com/paddlescience/datasets/neuraloperator/darcy_flow/darcy_train_16.npy">Darcy Train</a><br><a href="https://paddle-org.bj.bcebos.com/paddlescience/datasets/neuraloperator/darcy_flow/darcy_test_16.npy">Darcy Test 16</a><br><a href="https://paddle-org.bj.bcebos.com/paddlescience/datasets/neuraloperator/darcy_flow/darcy_test_32.npy">Darcy Test 32</a><br><a href="https://paddle-org.bj.bcebos.com/paddlescience/datasets/neuraloperator/SWE_data/train_SWE_32x64.npy">SWE Train</a><br><a href="https://paddle-org.bj.bcebos.com/paddlescience/datasets/neuraloperator/SWE_data/test_SWE_32x64.npy">SWE Test 32</a><br><a href="https://paddle-org.bj.bcebos.com/paddlescience/datasets/neuraloperator/SWE_data/test_SWE_64x128.npy">SWE Test 64</a></td>
+<td><a href="https://arxiv.org/abs/2010.08895">Paper</a></td>
+</tr>
+<tr>
+<td>Generative Model</td>
+<td><a href="/PaddleScience/en/develop/examples/wgan_gp/">Gradient Penalty Application in Image Generation</a></td>
+<td>Data-driven</td>
+<td>WGAN GP</td>
+<td>Supervised Learning</td>
+<td><a href="https://www.cs.toronto.edu/~kriz/cifar-10-python.tar.gz">CIFAR-10</a><br><a href="http://www.iro.umontreal.ca/~lisa/deep/data/mnist/mnist.pkl.gz">MNIST</a></td>
+<td><a href="https://arxiv.org/abs/1704.00028">Paper</a></td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<div class="tabbed-block">
+<div class="ps-case-tables" markdown="1">
+<table>
+<thead>
+<tr>
+<th>Problem Type</th>
+<th>Case Name</th>
+<th>Optimization Method</th>
+<th>Model Type</th>
+<th>Training Method</th>
+<th>Dataset</th>
+<th>References</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Vehicle Surface Drag Prediction</td>
+<td><a href="/PaddleScience/en/develop/examples/transolver/">Transolver</a></td>
+<td>Data-driven</td>
+<td>Transolver</td>
+<td>Supervised Learning</td>
+<td><a href="https://paddle-org.bj.bcebos.com/paddlecfd/datasets/pptransformer/mlcfd_data.zip">Data</a></td>
+<td><a href="https://arxiv.org/abs/2402.02366">Paper</a></td>
+</tr>
+<tr>
+<td>Vehicle Surface Drag Prediction</td>
+<td><a href="/PaddleScience/en/develop/examples/drivaernet/">DrivAerNet</a></td>
+<td>Data-driven</td>
+<td>RegDGCNN</td>
+<td>Supervised Learning</td>
+<td><a href="https://dataset.bj.bcebos.com/PaddleScience/DNNFluid-Car/DrivAer%2B%2B/data.tar">Data</a></td>
+<td><a href="https://www.researchgate.net/publication/378937154_DrivAerNet_A_Parametric_Car_Dataset_for_Data-Driven_Aerodynamic_Design_and_Graph-Based_Drag_Prediction">Paper</a></td>
+</tr>
+<tr>
+<td>Vehicle Surface Drag Prediction</td>
+<td><a href="/PaddleScience/en/develop/examples/drivaernetplusplus/">DrivAerNet++</a></td>
+<td>Data-driven</td>
+<td>RegPointNet</td>
+<td>Supervised Learning</td>
+<td><a href="https://dataset.bj.bcebos.com/PaddleScience/DNNFluid-Car/DrivAer%2B%2B/DrivAer%2B%2B_Points.tar">Data</a><br><a href="https://dataverse.harvard.edu/dataset.xhtml?persistentId=doi:10.7910/DVN/OYU2FG">Dataverse</a></td>
+<td><a href="https://github.com/Mohamedelrefaie/DrivAerNet/tree/main/DeepSurrogates">Project</a></td>
+</tr>
+<tr>
+<td>1D Linear Convection Problem</td>
+<td><a href="/PaddleScience/en/develop/examples/adv_cvit/">1D Linear Convection</a></td>
+<td>Data-driven</td>
+<td>ViT</td>
+<td>Supervised Learning</td>
+<td><a href="https://github.com/Zhengyu-Huang/Operator-Learning/tree/main/data">Data</a></td>
+<td><a href="https://arxiv.org/abs/2405.13998">Paper</a></td>
+</tr>
+<tr>
+<td>Unsteady Incompressible Flow</td>
+<td><a href="/PaddleScience/en/develop/examples/ns_cvit/">2D Buoyancy-Driven Cavity Flow</a></td>
+<td>Data-driven</td>
+<td>ViT</td>
+<td>Supervised Learning</td>
+<td><a href="https://huggingface.co/datasets/pdearena/NavierStokes-2D">Data</a></td>
+<td><a href="https://arxiv.org/abs/2405.13998">Paper</a></td>
+</tr>
+<tr>
+<td>Steady Incompressible Flow</td>
+<td><a href="/PaddleScience/en/develop/examples/ldc2d_steady/">Re3200 2D Steady Cavity Flow</a></td>
+<td>Physics-driven</td>
+<td>MLP</td>
+<td>Unsupervised Learning</td>
+<td>-</td>
+<td></td>
+</tr>
+<tr>
+<td>Steady Incompressible Flow</td>
+<td><a href="/PaddleScience/en/develop/examples/darcy2d/">2D Darcy Flow</a></td>
+<td>Physics-driven</td>
+<td>MLP</td>
+<td>Unsupervised Learning</td>
+<td>-</td>
+<td></td>
+</tr>
+<tr>
+<td>Steady Incompressible Flow</td>
+<td><a href="/PaddleScience/en/develop/examples/labelfree_DNN_surrogate/">2D Pipe Flow</a></td>
+<td>Physics-driven</td>
+<td>MLP</td>
+<td>Unsupervised Learning</td>
+<td>-</td>
+<td><a href="https://arxiv.org/abs/1906.02382">Paper</a></td>
+</tr>
+<tr>
+<td>Steady Incompressible Flow</td>
+<td><a href="/PaddleScience/en/develop/examples/aneurysm/">3D Intracranial Aneurysm</a></td>
+<td>Physics-driven</td>
+<td>MLP</td>
+<td>Unsupervised Learning</td>
+<td><a href="https://paddle-org.bj.bcebos.com/paddlescience/datasets/aneurysm/aneurysm_dataset.tar">Data</a></td>
+<td><a href="https://docs.nvidia.com/deeplearning/modulus/modulus-v2209/user_guide/intermediate/adding_stl_files.html">Project</a></td>
+</tr>
+<tr>
+<td>Steady Incompressible Flow</td>
+<td><a href="/PaddleScience/en/develop/examples/deepcfd/">Arbitrary 2D Geometry Flow</a></td>
+<td>Data-driven</td>
+<td>DeepCFD</td>
+<td>Supervised Learning</td>
+<td>-</td>
+<td><a href="https://arxiv.org/abs/2004.08826">Paper</a></td>
+</tr>
+<tr>
+<td>Unsteady Incompressible Flow</td>
+<td><a href="/PaddleScience/en/develop/examples/ldc2d_unsteady/">2D Unsteady Cavity Flow</a></td>
+<td>Physics-driven</td>
+<td>MLP</td>
+<td>Unsupervised Learning</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Unsteady Incompressible Flow</td>
+<td><a href="/PaddleScience/en/develop/examples/cylinder2d_unsteady/">Re100 2D Cylinder Flow</a></td>
+<td>Physics-driven</td>
+<td>MLP</td>
+<td>Semi-supervised Learning</td>
+<td><a href="https://paddle-org.bj.bcebos.com/paddlescience/datasets/cylinder2d_unsteady_Re100/cylinder2d_unsteady_Re100_dataset.tar">Data</a></td>
+<td>-</td>
+</tr>
+<tr>
+<td>Unsteady Incompressible Flow</td>
+<td><a href="/PaddleScience/en/develop/examples/cylinder2d_unsteady_transformer_physx/">Re100~750 2D Cylinder Flow</a></td>
+<td>Data-driven</td>
+<td>Transformer-Physx</td>
+<td>Supervised Learning</td>
+<td><a href="https://github.com/zabaras/transformer-physx">Data</a></td>
+<td><a href="https://arxiv.org/abs/2010.03957">Paper</a></td>
+</tr>
+<tr>
+<td>Incompressible Flow</td>
+<td><a href="/PaddleScience/en/develop/examples/nsfnet/">NSFNets</a></td>
+<td>Physics-driven</td>
+<td>MLP</td>
+<td>Unsupervised Learning</td>
+<td><a href="https://paddle-org.bj.bcebos.com/paddlescience/datasets/NSFNet/cylinder_nektar_wake.mat">Data</a></td>
+<td><a href="https://arxiv.org/abs/2003.06496">Paper</a></td>
+</tr>
+<tr>
+<td>Unsteady Incompressible Flow</td>
+<td><a href="/PaddleScience/en/develop/examples/nsfnet4/">NSFNet4</a></td>
+<td>Physics-driven</td>
+<td>MLP</td>
+<td>Unsupervised Learning</td>
+<td><a href="https://paddle-org.bj.bcebos.com/paddlescience/datasets/NSFNet/NSF4_data.zip">JHTDB</a></td>
+<td><a href="https://arxiv.org/abs/2003.06496">Paper</a></td>
+</tr>
+<tr>
+<td>Spatiotemporal PDE</td>
+<td><a href="/PaddleScience/en/develop/examples/phycrnet/">PhyCRNet</a></td>
+<td>Physics-driven</td>
+<td>PhyCRNet</td>
+<td>Unsupervised Learning</td>
+<td><a href="https://paddle-org.bj.bcebos.com/paddlescience/datasets/PhyCRNet/burgers_1501x2x128x128.mat">Data</a></td>
+<td><a href="https://arxiv.org/abs/2106.14103">Paper</a></td>
+</tr>
+<tr>
+<td>Compressible Flow</td>
+<td><a href="/PaddleScience/en/develop/examples/shock_wave/">2D Air Shock Wave</a></td>
+<td>Physics-driven</td>
+<td>PINN-WE</td>
+<td>Unsupervised Learning</td>
+<td>-</td>
+<td><a href="https://arxiv.org/abs/2206.03864">Paper</a></td>
+</tr>
+<tr>
+<td>Aircraft Design</td>
+<td><a href="https://aistudio.baidu.com/projectdetail/5322713">MeshGraphNets</a></td>
+<td>Data-driven</td>
+<td>GNN</td>
+<td>Supervised Learning</td>
+<td><a href="https://aistudio.baidu.com/datasetdetail/184320">Data</a></td>
+<td><a href="https://arxiv.org/abs/2010.03409">Paper</a></td>
+</tr>
+<tr>
+<td>Aircraft Design</td>
+<td><a href="https://aistudio.baidu.com/projectdetail/4486133">Rocket Engine Vacuum Plume</a></td>
+<td>Data-driven</td>
+<td>CNN</td>
+<td>Supervised Learning</td>
+<td><a href="https://aistudio.baidu.com/datasetdetail/167250">Data</a></td>
+<td>-</td>
+</tr>
+<tr>
+<td>Aircraft Design</td>
+<td><a href="https://aistudio.baidu.com/projectdetail/5671596">Deep-Flow-Prediction</a></td>
+<td>Data-driven</td>
+<td>TurbNetG</td>
+<td>Supervised Learning</td>
+<td><a href="https://aistudio.baidu.com/datasetdetail/197778">Data</a></td>
+<td><a href="https://arxiv.org/abs/1810.08217">Paper</a></td>
+</tr>
+<tr>
+<td>General Flow Simulation</td>
+<td><a href="/PaddleScience/en/develop/examples/amgnet/">Aerodynamic Shape Design</a></td>
+<td>Data-driven</td>
+<td>AMGNet</td>
+<td>Supervised Learning</td>
+<td><a href="https://paddle-org.bj.bcebos.com/paddlescience/datasets/AMGNet/data.zip">Data</a></td>
+<td><a href="https://doi.org/10.1080/09540091.2022.2131737">Paper</a></td>
+</tr>
+<tr>
+<td>Fluid-Structure Interaction</td>
+<td><a href="/PaddleScience/en/develop/examples/viv/">Vortex-Induced Vibration</a></td>
+<td>Physics-driven</td>
+<td>MLP</td>
+<td>Semi-supervised Learning</td>
+<td><a href="https://github.com/PaddlePaddle/PaddleScience/blob/develop/examples/fsi/VIV_Training_Neta100.mat">Data</a></td>
+<td>-</td>
+</tr>
+<tr>
+<td>Multiphase Flow</td>
+<td><a href="/PaddleScience/en/develop/examples/bubble/">Gas-Liquid Two-Phase Flow</a></td>
+<td>Physics-driven</td>
+<td>BubbleNet</td>
+<td>Semi-supervised Learning</td>
+<td><a href="https://paddle-org.bj.bcebos.com/paddlescience/datasets/BubbleNet/bubble.mat">Data</a></td>
+<td><a href="https://pubs.aip.org/aip/adv/article/12/3/035153/2819394/Predicting-micro-bubble-dynamics-with-semi-physics">Paper</a></td>
+</tr>
+<tr>
+<td>Multiphase Flow</td>
+<td><a href="https://aistudio.baidu.com/projectdetail/5379212">twophasePINN</a></td>
+<td>Physics-driven</td>
+<td>MLP</td>
+<td>Unsupervised Learning</td>
+<td>-</td>
+<td><a href="https://doi.org/10.1016/j.mlwa.2021.100029">Paper</a></td>
+</tr>
+<tr>
+<td>High-Resolution Flow Field Reconstruction</td>
+<td><a href="/PaddleScience/en/develop/examples/tempoGAN/">2D Turbulent Flow Field Reconstruction</a></td>
+<td>Data-driven</td>
+<td>tempoGAN</td>
+<td>Supervised Learning</td>
+<td><a href="https://paddle-org.bj.bcebos.com/paddlescience/datasets/tempoGAN/2d_train.mat">Train Data</a><br><a href="https://paddle-org.bj.bcebos.com/paddlescience/datasets/tempoGAN/2d_valid.mat">Eval Data</a></td>
+<td><a href="https://dl.acm.org/doi/10.1145/3197517.3201304">Paper</a></td>
+</tr>
+<tr>
+<td>High-Resolution Flow Field Reconstruction</td>
+<td><a href="https://aistudio.baidu.com/projectdetail/4493261?contributionType=1">2D Turbulent Flow Field Reconstruction</a></td>
+<td>Data-driven</td>
+<td>cycleGAN</td>
+<td>Supervised Learning</td>
+<td><a href="https://paddle-org.bj.bcebos.com/paddlescience/datasets/tempoGAN/2d_train.mat">Train Data</a><br><a href="https://paddle-org.bj.bcebos.com/paddlescience/datasets/tempoGAN/2d_valid.mat">Eval Data</a></td>
+<td><a href="https://arxiv.org/abs/2007.15324">Paper</a></td>
+</tr>
+<tr>
+<td>High-Resolution Flow Field Reconstruction</td>
+<td><a href="https://aistudio.baidu.com/projectdetail/5807904">Global Field Reconstruction from Sparse Sensors via Voronoi Embedding-Assisted Deep Learning</a></td>
+<td>Data-driven</td>
+<td>CNN</td>
+<td>Supervised Learning</td>
+<td><a href="https://drive.google.com/drive/folders/1K7upSyHAIVtsyNAqe6P8TY1nS5WpxJ2c">Data1</a><br><a href="https://drive.google.com/drive/folders/1pVW4epkeHkT2WHZB7Dym5IURcfOP4cXu">Data2</a><br><a href="https://drive.google.com/drive/folders/1xIY_jIu-hNcRY-TTf4oYX1Xg4_fx8ZvD">Data3</a></td>
+<td><a href="https://doi.org/10.1038/s42256-021-00402-2">Paper</a></td>
+</tr>
+<tr>
+<td>Flow Field Prediction</td>
+<td><a href="/PaddleScience/en/develop/examples/catheter/">Catheter</a></td>
+<td>Data-driven</td>
+<td>FNO</td>
+<td>Supervised Learning</td>
+<td><a href="https://aistudio.baidu.com/datasetdetail/291940">Data</a></td>
+<td><a href="https://www.science.org/doi/pdf/10.1126/sciadv.adj1741">Paper</a></td>
+</tr>
+<tr>
+<td>Flow Field Prediction</td>
+<td><a href="/PaddleScience/en/develop/examples/fundiff/">FunDiff</a></td>
+<td>Data-driven</td>
+<td>FAE + DiT</td>
+<td>Supervised Learning</td>
+<td><a href="https://drive.google.com/drive/folders/1GX5uG_3R-yfuP9nMIk0v7ChuEytYwYPW?usp=drive_link">Data</a></td>
+<td><a href="https://arxiv.org/abs/2506.07902v1">Paper</a></td>
+</tr>
+<tr>
+<td>Solver Coupling</td>
+<td><a href="/PaddleScience/en/develop/examples/cfdgcn/">CFD-GCN</a></td>
+<td>Data-driven</td>
+<td>GCN</td>
+<td>Supervised Learning</td>
+<td><a href="https://aistudio.baidu.com/aistudio/datasetdetail/184778">Data</a><br><a href="https://paddle-org.bj.bcebos.com/paddlescience/datasets/CFDGCN/meshes.tar">Mesh</a></td>
+<td><a href="https://arxiv.org/abs/2007.04439">Paper</a></td>
+</tr>
+<tr>
+<td>Force Analysis</td>
+<td><a href="/PaddleScience/en/develop/examples/euler_beam/">1D Euler Beam Deformation</a></td>
+<td>Physics-driven</td>
+<td>MLP</td>
+<td>Unsupervised Learning</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Force Analysis</td>
+<td><a href="/PaddleScience/en/develop/examples/biharmonic2d/">2D Plate Deformation</a></td>
+<td>Physics-driven</td>
+<td>MLP</td>
+<td>Unsupervised Learning</td>
+<td>-</td>
+<td><a href="https://arxiv.org/abs/2108.07243">Paper</a></td>
+</tr>
+<tr>
+<td>Force Analysis</td>
+<td><a href="/PaddleScience/en/develop/examples/bracket/">3D Bracket Deformation</a></td>
+<td>Physics-driven</td>
+<td>MLP</td>
+<td>Unsupervised Learning</td>
+<td><a href="https://paddle-org.bj.bcebos.com/paddlescience/datasets/bracket/bracket_dataset.tar">Data</a></td>
+<td><a href="https://docs.nvidia.com/deeplearning/modulus/modulus-v2209/user_guide/foundational/linear_elasticity.html">Tutorial</a></td>
+</tr>
+<tr>
+<td>Force Analysis</td>
+<td><a href="/PaddleScience/en/develop/examples/phylstm/">Structural Vibration Simulation</a></td>
+<td>Physics-driven</td>
+<td>PhyLSTM</td>
+<td>Supervised Learning</td>
+<td><a href="https://paddle-org.bj.bcebos.com/paddlescience/datasets/PhyLSTM/data_boucwen.mat">Data</a></td>
+<td><a href="https://arxiv.org/abs/2002.10253">Paper</a></td>
+</tr>
+<tr>
+<td>Force Analysis</td>
+<td><a href="/PaddleScience/en/develop/examples/epnn/">2D Elastoplastic Structure</a></td>
+<td>Physics-driven</td>
+<td>EPNN</td>
+<td>Unsupervised Learning</td>
+<td><a href="https://paddle-org.bj.bcebos.com/paddlescience/datasets/epnn/dstate-16-plas.dat">Train Data</a><br><a href="https://paddle-org.bj.bcebos.com/paddlescience/datasets/epnn/dstress-16-plas.dat">Eval Data</a></td>
+<td><a href="https://arxiv.org/abs/2204.12088">Paper</a></td>
+</tr>
+<tr>
+<td>Force Analysis and Inverse Problem</td>
+<td><a href="/PaddleScience/en/develop/examples/control_arm/">3D Vehicle Control Arm Deformation</a></td>
+<td>Physics-driven</td>
+<td>MLP</td>
+<td>Unsupervised Learning</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Force Analysis and Inverse Problem</td>
+<td><a href="/PaddleScience/en/develop/examples/heart/">3D Heart Simulation</a></td>
+<td>Physics-Data Fusion</td>
+<td>PINN</td>
+<td>Supervised Learning</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Topology Optimization</td>
+<td><a href="/PaddleScience/en/develop/examples/topopt/">2D Topology Optimization</a></td>
+<td>Data-driven</td>
+<td>TopOptNN</td>
+<td>Supervised Learning</td>
+<td><a href="https://paddle-org.bj.bcebos.com/paddlescience/datasets/topopt/top_dataset.h5">Data</a></td>
+<td><a href="https://arxiv.org/pdf/1709.09578">Paper</a></td>
+</tr>
+<tr>
+<td>Topology Optimization</td>
+<td><a href="/PaddleScience/en/develop/examples/ntopo/">2/3D Topology Optimization</a></td>
+<td>Physics-driven</td>
+<td>DenseSIRENModel</td>
+<td>Unsupervised Learning</td>
+<td>-</td>
+<td><a href="https://arxiv.org/abs/2102.10782">Paper</a></td>
+</tr>
+<tr>
+<td>Thermal Simulation</td>
+<td><a href="/PaddleScience/en/develop/examples/heat_exchanger/">1D Heat Exchanger Thermal Simulation</a></td>
+<td>Physics-driven</td>
+<td>PI-DeepONet</td>
+<td>Unsupervised Learning</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Thermal Simulation</td>
+<td><a href="/PaddleScience/en/develop/examples/heat_pinn/">2D Thermal Simulation</a></td>
+<td>Physics-driven</td>
+<td>PINN</td>
+<td>Unsupervised Learning</td>
+<td>-</td>
+<td><a href="https://arxiv.org/abs/1711.10561">Paper</a></td>
+</tr>
+<tr>
+<td>Thermal Simulation</td>
+<td><a href="/PaddleScience/en/develop/examples/chip_heat/">2D Chip Thermal Simulation</a></td>
+<td>Physics-driven</td>
+<td>PI-DeepONet</td>
+<td>Unsupervised Learning</td>
+<td>-</td>
+<td><a href="https://doi.org/10.1063/5.0194245">Paper</a></td>
+</tr>
+<tr>
+<td>Thermal Simulation</td>
+<td><a href="/PaddleScience/en/develop/examples/phygeonet/">PhyGeoNet</a></td>
+<td>Physics-driven</td>
+<td>USCNN</td>
+<td>Unsupervised Learning</td>
+<td><a href="https://paddle-org.bj.bcebos.com/paddlescience/datasets/PhyGeoNet/heat_equation.npz">Heat</a><br><a href="https://paddle-org.bj.bcebos.com/paddlescience/datasets/PhyGeoNet/heat_equation_bc.npz">Heat BC</a><br><a href="https://paddle-org.bj.bcebos.com/paddlescience/datasets/PhyGeoNet/heat_equation_bc_test.npz">Heat BC Test</a></td>
+<td><a href="https://www.sciencedirect.com/science/article/pii/S0021999120308536?via%3Dihub">Paper</a></td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<div class="tabbed-block">
+<div class="ps-case-tables" markdown="1">
+<table>
+<thead>
+<tr>
+<th>Problem Type</th>
+<th>Case Name</th>
+<th>Optimization Method</th>
+<th>Model Type</th>
+<th>Training Method</th>
+<th>Dataset</th>
+<th>References</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Material Design</td>
+<td><a href="/PaddleScience/en/develop/examples/hpinns/">Diffuser Design (Inverse Problem)</a></td>
+<td>Physics-driven</td>
+<td>MLP</td>
+<td>Unsupervised Learning</td>
+<td><a href="https://paddle-org.bj.bcebos.com/paddlescience/datasets/hPINNs/hpinns_holo_train.mat">Train Data</a><br><a href="https://paddle-org.bj.bcebos.com/paddlescience/datasets/hPINNs/hpinns_holo_valid.mat">Eval Data</a></td>
+<td><a href="https://arxiv.org/pdf/2102.04626.pdf">Paper</a></td>
+</tr>
+<tr>
+<td>Crystal Material Property Prediction</td>
+<td><a href="/PaddleScience/en/develop/examples/cgcnn/">CGCNN</a></td>
+<td>Data-driven</td>
+<td>GNN</td>
+<td>Supervised Learning</td>
+<td><a href="https://next-gen.materialsproject.org/">MP</a> / <a href="https://cmr.fysik.dtu.dk/cubic_perovskites/cubic_perovskites.html">Perovskite</a> / <a href="https://cmr.fysik.dtu.dk/c2db/c2db.html">C2DB</a> / <a href="https://paddle-org.bj.bcebos.com/paddlescience/datasets/cgcnn/cgcnn-test.zip">test</a></td>
+<td><a href="https://journals.aps.org/prl/abstract/10.1103/PhysRevLett.120.145301">Paper</a></td>
+</tr>
+<tr>
+<td>2D Material Generation and Database</td>
+<td><a href="/PaddleScience/en/develop/examples/ml2ddb/">ML2DDB</a></td>
+<td>Data-driven</td>
+<td>GNN/Diffusion</td>
+<td>Supervised Learning</td>
+<td>Coming Soon</td>
+<td><a href="https://arxiv.org/pdf/2507.00584">Paper</a></td>
+</tr>
+<tr>
+<td>Solar Cell Performance Prediction</td>
+<td><a href="/PaddleScience/en/develop/examples/perovskite_solar_cells_nn/">Perovskite Solar Cell Performance Prediction (psc_NN)</a></td>
+<td>Data-driven</td>
+<td>MLP</td>
+<td>Supervised Learning</td>
+<td><a href="https://paddle-org.bj.bcebos.com/paddlescience/datasets/psc/data.zip">PDP</a></td>
+<td><a href="https://onlinelibrary.wiley.com/doi/10.1002/apxr.202400060">Paper</a></td>
+</tr>
+<tr>
+<td>Battery Material Performance Prediction</td>
+<td><a href="/PaddleScience/en/develop/examples/MLP_LI/">Lithium-ion Battery Electrode Material Performance Prediction (Battery_LI)</a></td>
+<td>Data-driven</td>
+<td>MLP</td>
+<td>Supervised Learning</td>
+<td><a href="https://paddle-org.bj.bcebos.com/paddlescience/docs/MP_data_down_loading(train+validate).csv">Train / Val</a><br><a href="https://paddle-org.bj.bcebos.com/paddlescience/docs/MP_data_down_loading(train+validate+test).csv">Full Data</a></td>
+<td><a href="https://doi.org/10.1016/j.gee.2022.10.002">Paper</a></td>
+</tr>
+<tr>
+<td>Material Classification</td>
+<td><a href="/PaddleScience/en/develop/examples/xrdmatch/">XRDMatch</a></td>
+<td>Data-driven</td>
+<td>VGG</td>
+<td>Semi-supervised Learning</td>
+<td><a href="https://paddle-org.bj.bcebos.com/paddlescience/datasets/xrdmatch/lbs.csv">Labeled</a><br><a href="https://paddle-org.bj.bcebos.com/paddlescience/datasets/xrdmatch/ulbs.csv">Unlabeled</a></td>
+<td><a href="https://pubs.rsc.org/en/content/articlelanding/2024/ee/d4ee02970d">Paper</a></td>
+</tr>
+<tr>
+<td>Composite Strength Prediction</td>
+<td><a href="/PaddleScience/en/develop/examples/CNN_UTS/">Composite Ultimate Tensile Strength Prediction (CNN_UTS)</a></td>
+<td>Data-driven</td>
+<td>ResNet-18</td>
+<td>Supervised Learning</td>
+<td><a href="https://paddle-org.bj.bcebos.com/paddlescience/datasets/CNN_UTS/Dataset.zip">Data</a></td>
+<td><a href="https://pubs.acs.org/doi/10.1021/acsmaterialslett.4c02424">Paper</a></td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<div class="tabbed-block">
+<div class="ps-case-tables" markdown="1">
+<table>
+<thead>
+<tr>
+<th>Problem Type</th>
+<th>Case Name</th>
+<th>Optimization Method</th>
+<th>Model Type</th>
+<th>Training Method</th>
+<th>Dataset</th>
+<th>References</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Meteorological Downscaling</td>
+<td><a href="/PaddleScience/en/develop/examples/kmcast/">KMCast</a></td>
+<td>Data-driven</td>
+<td>Diffusion</td>
+<td>Supervised Learning</td>
+<td><a href="https://rda.ucar.edu/datasets/d084006/">GFS</a></td>
+<td>-</td>
+</tr>
+<tr>
+<td>Weather Forecasting</td>
+<td><a href="/PaddleScience/en/develop/examples/extformer_moe/">Extformer-MoE Weather Forecasting</a></td>
+<td>Data-driven</td>
+<td>Transformer</td>
+<td>Supervised Learning</td>
+<td><a href="https://tianchi.aliyun.com/dataset/98942">enso</a></td>
+<td>-</td>
+</tr>
+<tr>
+<td>Weather Forecasting</td>
+<td><a href="/PaddleScience/en/develop/examples/fourcastnet/">FourCastNet Weather Forecasting</a></td>
+<td>Data-driven</td>
+<td>AFNO</td>
+<td>Supervised Learning</td>
+<td><a href="https://app.globus.org/file-manager?origin_id=945b3c9e-0f8c-11ed-8daf-9f359c660fbd&amp;origin_path=%2F~%2Fdata%2F">ERA5</a></td>
+<td><a href="https://arxiv.org/pdf/2202.11214.pdf">Paper</a></td>
+</tr>
+<tr>
+<td>Weather Forecasting</td>
+<td><a href="/PaddleScience/en/develop/examples/nowcastnet/">NowCastNet Weather Forecasting</a></td>
+<td>Data-driven</td>
+<td>GAN</td>
+<td>Supervised Learning</td>
+<td><a href="https://paddle-org.bj.bcebos.com/paddlescience/datasets/nowcastnet/mrms.tar">MRMS</a></td>
+<td><a href="https://www.nature.com/articles/s41586-023-06184-4">Paper</a></td>
+</tr>
+<tr>
+<td>Weather Forecasting</td>
+<td><a href="/PaddleScience/en/develop/examples/graphcast/">GraphCast Weather Forecasting</a></td>
+<td>Data-driven</td>
+<td>GNN</td>
+<td>Supervised Learning</td>
+<td>-</td>
+<td><a href="https://arxiv.org/abs/2212.12794">Paper</a></td>
+</tr>
+<tr>
+<td>Weather Forecasting</td>
+<td><a href="/PaddleScience/en/develop/examples/gencast/">GenCast Weather Forecasting</a></td>
+<td>Data-driven</td>
+<td>Diffusion+Graph transformer</td>
+<td>Supervised Learning</td>
+<td><a href="https://console.cloud.google.com/storage/browser/dm_graphcast">Gencast</a></td>
+<td><a href="https://arxiv.org/abs/2312.15796">Paper</a></td>
+</tr>
+<tr>
+<td>Weather Forecasting</td>
+<td><a href="/PaddleScience/en/develop/examples/fuxi/">Fuxi Weather Forecasting</a></td>
+<td>Data-driven</td>
+<td>Transformer</td>
+<td>Supervised Learning</td>
+<td>-</td>
+<td><a href="https://arxiv.org/abs/2306.12873">Paper</a></td>
+</tr>
+<tr>
+<td>Weather Forecasting</td>
+<td><a href="/PaddleScience/en/develop/examples/fengwu/">FengWu Weather Forecasting</a></td>
+<td>Data-driven</td>
+<td>Transformer</td>
+<td>Supervised Learning</td>
+<td>-</td>
+<td><a href="https://arxiv.org/pdf/2304.02948">Paper</a></td>
+</tr>
+<tr>
+<td>Weather Forecasting</td>
+<td><a href="/PaddleScience/en/develop/examples/pangu_weather/">Pangu-Weather Weather Forecasting</a></td>
+<td>Data-driven</td>
+<td>Transformer</td>
+<td>Supervised Learning</td>
+<td>-</td>
+<td><a href="https://arxiv.org/pdf/2211.02556">Paper</a></td>
+</tr>
+<tr>
+<td>Atmospheric Pollutants</td>
+<td><a href="https://aistudio.baidu.com/projectdetail/5663515?channel=0&amp;channelType=0&amp;sUid=438690&amp;shared=1&amp;ts=1698221963752">UNet Pollutant Diffusion</a></td>
+<td>Data-driven</td>
+<td>UNet</td>
+<td>Supervised Learning</td>
+<td><a href="https://aistudio.baidu.com/datasetdetail/198102">Data</a></td>
+<td>-</td>
+</tr>
+<tr>
+<td>Atmospheric Pollutants</td>
+<td><a href="/PaddleScience/en/develop/examples/stafnet/">STAFNet Pollutant Concentration Prediction</a></td>
+<td>Data-driven</td>
+<td>STAFNet</td>
+<td>Supervised Learning</td>
+<td><a href="https://quotsoft.net/air">Data</a></td>
+<td><a href="https://link.springer.com/chapter/10.1007/978-3-031-78186-5_22">Paper</a></td>
+</tr>
+<tr>
+<td>Weather Forecasting</td>
+<td><a href="/PaddleScience/en/develop/examples/dgmr/">DGMR Weather Forecasting</a></td>
+<td>Data-driven</td>
+<td>GAN</td>
+<td>Supervised Learning</td>
+<td><a href="https://huggingface.co/datasets/openclimatefix/nimrod-uk-1km">UK dataset</a></td>
+<td><a href="https://arxiv.org/pdf/2104.00954.pdf">Paper</a></td>
+</tr>
+<tr>
+<td>Seismic Waveform Inversion</td>
+<td><a href="/PaddleScience/en/develop/examples/velocity_gan/">VelocityGAN Seismic Waveform Inversion</a></td>
+<td>Data-driven</td>
+<td>VelocityGAN</td>
+<td>Supervised Learning</td>
+<td><a href="https://openfwi-lanl.github.io/docs/data.html#vel">OpenFWI</a></td>
+<td><a href="https://arxiv.org/abs/1809.10262v6">Paper</a></td>
+</tr>
+<tr>
+<td>Remote Sensing Image Segmentation</td>
+<td><a href="/PaddleScience/en/develop/examples/unetformer/">UNetFormer Remote Sensing Image Segmentation</a></td>
+<td>Data-driven</td>
+<td>UNetFormer</td>
+<td>Supervised Learning</td>
+<td><a href="https://paperswithcode.com/dataset/isprs-vaihingen">Vaihingen</a></td>
+<td><a href="https://github.com/WangLibo1995/GeoSeg">Paper</a></td>
+</tr>
+<tr>
+<td>Traffic Prediction</td>
+<td><a href="/PaddleScience/en/develop/examples/tgcn/">TGCN Traffic Flow Prediction</a></td>
+<td>Data-driven</td>
+<td>GCN &amp; CNN</td>
+<td>Supervised Learning</td>
+<td><a href="https://paddle-org.bj.bcebos.com/paddlescience/datasets/tgcn/tgcn_data.zip">PEMSD4 &amp; PEMSD8</a></td>
+<td>-</td>
+</tr>
+<tr>
+<td>Weather Forecasting</td>
+<td><a href="/PaddleScience/en/develop/examples/meteoformer/">Meteoformer Multi-Meteorological Element Prediction</a></td>
+<td>Data-driven</td>
+<td>Transformer</td>
+<td>Supervised Learning</td>
+<td><a href="https://cds.climate.copernicus.eu/datasets/reanalysis-era5-pressure-levels?tab=download">ERA5</a></td>
+<td>-</td>
+</tr>
+<tr>
+<td>Weather Forecasting</td>
+<td><a href="/PaddleScience/en/develop/examples/preformer/">Preformer Short-Term Precipitation Prediction</a></td>
+<td>Data-driven</td>
+<td>Transformer</td>
+<td>Supervised Learning</td>
+<td><a href="https://cds.climate.copernicus.eu/datasets/reanalysis-era5-pressure-levels?tab=download">ERA5</a></td>
+<td><a href="https://ieeexplore.ieee.org/document/10288072">Paper</a></td>
+</tr>
+<tr>
+<td>Weather Forecasting</td>
+<td><a href="/PaddleScience/en/develop/examples/climateformer/">Climateformer Climate Prediction</a></td>
+<td>Data-driven</td>
+<td>Transformer</td>
+<td>Supervised Learning</td>
+<td><a href="https://cds.climate.copernicus.eu/datasets/reanalysis-era5-pressure-levels?tab=download">ERA5</a></td>
+<td>-</td>
+</tr>
+<tr>
+<td>Weather Forecasting</td>
+<td><a href="/PaddleScience/en/develop/examples/climax/">ClimaX Climate Prediction</a></td>
+<td>Data-driven</td>
+<td>Transformer</td>
+<td>Supervised Learning</td>
+<td><a href="https://zenodo.org/record/7064308">ClimateBench</a></td>
+<td><a href="https://arxiv.org/abs/2301.10343">Paper</a></td>
+</tr>
+<tr>
+<td>Remote Sensing Image Segmentation</td>
+<td><a href="/PaddleScience/en/develop/examples/UTAE/">UTAE Remote Sensing Time Series Semantic/Panoptic Segmentation</a></td>
+<td>Data-driven</td>
+<td>UTAE</td>
+<td>Supervised Learning</td>
+<td><a href="https://zenodo.org/records/5012942">PASTIS</a></td>
+<td><a href="https://arxiv.org/abs/2107.07933">Paper</a></td>
+</tr>
+<tr>
+<td>Weather Forecasting</td>
+<td><a href="/PaddleScience/en/develop/examples/weather_rf/">Weather RF Precipitation Nowcasting</a></td>
+<td>Data-driven</td>
+<td>Rectified Flow</td>
+<td>Supervised Learning</td>
+<td><a href="https://registry.opendata.aws/sevir/">SEVIR</a></td>
+<td><a href="https://arxiv.org/abs/2605.31204">Paper</a></td>
+</tr>
+<tr>
+<td>Weather Forecasting</td>
+<td><a href="/PaddleScience/en/develop/examples/aurora/">Aurora Weather Forecasting</a></td>
+<td>Data-driven</td>
+<td>Perceiver + 3D Swin</td>
+<td>Supervised Learning</td>
+<td><a href="https://weatherbench2.readthedocs.io/en/latest/data-guide.html">ERA5</a></td>
+<td><a href="https://github.com/microsoft/aurora">Project</a></td>
+</tr>
+<tr>
+<td>Weather Forecasting</td>
+<td><a href="/PaddleScience/en/develop/examples/stldm/">STLDM Precipitation Nowcasting</a></td>
+<td>Data-driven</td>
+<td>Latent Diffusion</td>
+<td>Supervised Learning</td>
+<td><a href="https://github.com/sxjscience/HKO-7#download-the-hko-7-dataset-and-use-the-iterator">HKO-7</a><br><a href="https://huggingface.co/sqfoo/STLDM_official">Sample</a></td>
+<td><a href="https://openreview.net/forum?id=f4oJwXn3qg">Paper</a></td>
+</tr>
+<tr>
+<td>Weather Forecasting</td>
+<td><a href="/PaddleScience/en/develop/examples/earthformer/">EarthFormer Weather Forecasting</a></td>
+<td>Data-driven</td>
+<td>Cuboid Transformer</td>
+<td>Supervised Learning</td>
+<td><a href="https://tianchi.aliyun.com/dataset/98942">ICAR-ENSO</a><br><a href="https://nbviewer.org/github/MIT-AI-Accelerator/eie-sevir/blob/master/examples/SEVIR_Tutorial.ipynb#download">SEVIR</a></td>
+<td><a href="https://arxiv.org/abs/2207.05833">Paper</a></td>
+</tr>
+<tr>
+<td>Weather Forecasting</td>
+<td><a href="/PaddleScience/en/develop/examples/mosaic/">Mosaic Global Probabilistic Weather Forecasting</a></td>
+<td>Data-driven</td>
+<td>Transformer UNet</td>
+<td>Supervised Learning</td>
+<td><a href="https://weatherbench2.readthedocs.io/en/latest/data-guide.html">ERA5</a></td>
+<td><a href="https://arxiv.org/abs/2604.16429">Paper</a></td>
+</tr>
+<tr>
+<td>Weather Forecasting</td>
+<td><a href="/PaddleScience/en/develop/examples/ucast/">U-Cast Weather Forecasting</a></td>
+<td>Data-driven</td>
+<td>UNet</td>
+<td>Supervised Learning</td>
+<td><a href="https://github.com/google-research/weatherbench2">ERA5</a></td>
+<td><a href="https://arxiv.org/abs/2604.09041">Paper</a></td>
+</tr>
+<tr>
+<td>Atmospheric Pollutants</td>
+<td><a href="/PaddleScience/en/develop/examples/iops/">IOPS Pollution Source Identification</a></td>
+<td>Data-driven</td>
+<td>MLP</td>
+<td>Supervised Learning</td>
+<td><a href="https://github.com/PaddlePaddle/PaddleScience/blob/develop/examples/iops/trainData.xlsx">Data</a></td>
+<td>-</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<div class="tabbed-block">
+<div class="ps-case-tables" markdown="1">
+<table>
+<thead>
+<tr>
+<th>Problem Type</th>
+<th>Case Name</th>
+<th>Optimization Method</th>
+<th>Model Type</th>
+<th>Training Method</th>
+<th>Dataset</th>
+<th>References</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Yield Prediction</td>
+<td><a href="/PaddleScience/en/develop/examples/smc_reac/">Suzuki-Miyaura Cross-Coupling Reaction Yield Prediction</a></td>
+<td>Data-driven</td>
+<td>MLP</td>
+<td>Supervised Learning</td>
+<td><a href="https://paddle-org.bj.bcebos.com/paddlescience/datasets/SMCReac/data_set.xlsx">data_set.xlsx</a></td>
+<td><a href="https://doi.org/10.1126/science.aap9112">Paper</a></td>
+</tr>
+<tr>
+<td>Molecular Graph Generation</td>
+<td><a href="/PaddleScience/en/develop/examples/moflow/">MoFlow</a></td>
+<td>Data-driven</td>
+<td>Flow Model</td>
+<td>Supervised Learning</td>
+<td><a href="https://aistudio.baidu.com/datasetdetail/282687">qm9/ zinc250k</a></td>
+<td><a href="https://arxiv.org/abs/2006.10137v1">Paper</a></td>
+</tr>
+<tr>
+<td>Molecular Property Prediction</td>
+<td><a href="/PaddleScience/en/develop/examples/ifm/">IFM-MLP</a></td>
+<td>Data-driven</td>
+<td>MLP</td>
+<td>Supervised Learning</td>
+<td><a href="https://github.com/junxia97/IFM">IFM</a></td>
+<td><a href="https://openreview.net/pdf?id=NLFqlDeuzt">Paper</a></td>
+</tr>
+<tr>
+<td>Molecular Generation</td>
+<td><a href="/PaddleScience/en/develop/examples/synthemol/">SyntheMol</a></td>
+<td>Data-driven</td>
+<td>Chemprop + MCTS</td>
+<td>Supervised Learning</td>
+<td><a href="https://paddle-org.bj.bcebos.com/paddlescience/datasets/synthemol/Data.zip">Data</a><br><a href="https://paddle-org.bj.bcebos.com/paddlescience/datasets/synthemol/resources.zip">Resources</a></td>
+<td><a href="https://www.nature.com/articles/s42256-024-00809-7">Paper</a></td>
+</tr>
+<tr>
+<td>Molecular Property Prediction</td>
+<td><a href="/PaddleScience/en/develop/examples/tadf/">TADF Property Prediction</a></td>
+<td>Data-driven</td>
+<td>MLP</td>
+<td>Supervised Learning</td>
+<td><a href="https://paddle-org.bj.bcebos.com/paddlescience/datasets/TADF/Est/Est.dat">Est</a> / <a href="https://paddle-org.bj.bcebos.com/paddlescience/datasets/TADF/f/f.dat">f</a><br><a href="https://paddle-org.bj.bcebos.com/paddlescience/datasets/TADF/angle/angle.dat">angle</a> / <a href="https://paddle-org.bj.bcebos.com/paddlescience/datasets/TADF/smis.txt">smis</a></td>
+<td><a href="https://doi.org/10.1021/acs.jpcc.3c05337">Paper</a></td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</div>
+<h2 id="quick-installation">🚀Quick Installation<a class="headerlink" href="#quick-installation" title="Permanent link">&para;</a></h2>
+<div class="tabbed-set tabbed-alternate" data-tabs="2:2"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><div class="tabbed-labels"><label for="__tabbed_2_1">Method 1: Source Code Installation [Recommended]</label><label for="__tabbed_2_2">Method 2: PyPI Installation (uv)</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
+<div class="language-shell highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>git<span class="w"> </span>clone<span class="w"> </span>-b<span class="w"> </span>develop<span class="w"> </span>https://github.com/PaddlePaddle/PaddleScience.git
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="c1"># If cloning from GitHub is slow, use the Gitee mirror:</span>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="c1"># git clone -b develop https://gitee.com/paddlepaddle/PaddleScience.git</span>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="nb">cd</span><span class="w"> </span>PaddleScience
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>uv<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </span>.<span class="w"> </span>--default-index<span class="w"> </span>https://pypi.tuna.tsinghua.edu.cn/simple
+</span></code></pre></div>
+</div>
+<div class="tabbed-block">
+<div class="language-shell highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="c1"># release</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>uv<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>-U<span class="w"> </span>paddlesci<span class="w"> </span>--default-index<span class="w"> </span>https://pypi.tuna.tsinghua.edu.cn/simple
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="c1"># nightly build</span>
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="c1"># uv pip install https://paddle-qa.bj.bcebos.com/PaddleScience/whl/latest/dist/paddlesci-0.0.0-py3-none-any.whl --default-index https://pypi.tuna.tsinghua.edu.cn/simple</span>
+</span></code></pre></div>
+</div>
+</div>
+</div>
+<p><strong>Complete Installation Guide</strong>: <a href="./install_setup/">Installation and Setup</a></p>
+<h2 id="recent-updates">🕘Recent Updates<a class="headerlink" href="#recent-updates" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Training Acceleration (Experimental)</strong>: <code>Solver</code> adds <a href="/PaddleScience/en/develop/user_guide/#__tabbed_15_2">graph compilation</a> (<code>cinn=True</code>), <a href="/PaddleScience/en/develop/user_guide/#__tabbed_15_3">jet forward-mode differentiation</a> (<code>jet=True</code>), and <a href="/PaddleScience/en/develop/user_guide/#__tabbed_15_4">CUDA Graph</a> (<code>cuda_graph=True</code>). On SPINN cases, per-step training runs up to <strong>47.6x</strong> faster than eager execution (Klein-Gordon 4D) and <strong>43.8x</strong> faster on Helmholtz3D.</li>
+<li><strong>New Frontier Cases</strong>: Added <a href="/PaddleScience/en/develop/examples/aurora/">Aurora</a>, <a href="/PaddleScience/en/develop/examples/climax/">ClimaX</a>, <a href="/PaddleScience/en/develop/examples/kmcast/">KMCast</a>, <a href="/PaddleScience/en/develop/examples/transolver/">Transolver</a>, <a href="/PaddleScience/en/develop/examples/meteoformer/">MeteoFormer</a>, <a href="/PaddleScience/en/develop/examples/climateformer/">ClimateFormer</a>, <a href="/PaddleScience/en/develop/examples/preformer/">Preformer</a>, <a href="/PaddleScience/en/develop/examples/UTAE/">UTAE</a>, <a href="/PaddleScience/en/develop/examples/xrdmatch/">xrdmatch</a>, <a href="/PaddleScience/en/develop/examples/CNN_UTS/">CNN_UTS</a>, <a href="/PaddleScience/en/develop/examples/tadf/">TADF</a>, and more.</li>
+<li><strong>Documentation Upgrade</strong>: Added full English documentation and <a href="https://deepwiki.com/PaddlePaddle/PaddleScience">DeepWiki</a> codebase exploration.</li>
+<li><strong>Multi-Hardware Support</strong>: PaddleScience completed phase-1 adaptation for <a href="https://www.metax-tech.com/">MetaX</a> and <a href="http://www.tecorigin.com/cn/index.html">Tecorigin</a>; see <a href="/PaddleScience/en/develop/multi_device/">Multi-Hardware Support</a>.</li>
+</ul>
+<h2 id="ecosystem-tools">🎈Ecosystem Tools<a class="headerlink" href="#ecosystem-tools" title="Permanent link">&para;</a></h2>
+<p>In addition to PaddleScience, PaddlePaddle supports the following scientific computing toolkits and libraries:</p>
+<table>
+<thead>
+<tr>
+<th>Tool</th>
+<th>Description</th>
+<th>Support Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://github.com/lululxvi/deepxde/tree/master?tab=readme-ov-file#deepxde">DeepXDE</a></td>
+<td>Differential equation solving library</td>
+<td>Full support</td>
+</tr>
+<tr>
+<td><a href="https://docs.deepmodeling.com/projects/deepmd/en/latest/index.html">DeepMD-kit</a></td>
+<td>Molecular dynamics toolkit</td>
+<td>Partial support</td>
+</tr>
+<tr>
+<td><a href="https://github.com/PaddlePaddle/modulus-sym/tree/paddle?tab=readme-ov-file#modulus-symbolic-betapaddle-backend">Modulus-sym</a></td>
+<td>Physics-ML simulation toolkit</td>
+<td>Full support</td>
+</tr>
+<tr>
+<td><a href="https://github.com/NVIDIA/warp">NVIDIA/warp</a></td>
+<td>High-performance GPU simulation and graphics framework in Python</td>
+<td>Full support</td>
+</tr>
+<tr>
+<td><a href="https://github.com/tensorly/tensorly">tensorly</a></td>
+<td>Tensor learning library</td>
+<td>Full support</td>
+</tr>
+<tr>
+<td><a href="https://github.com/PFCCLab/Open3D.git">Open3D</a></td>
+<td>3D data processing and geometry library</td>
+<td>Full support</td>
+</tr>
+<tr>
+<td><a href="https://github.com/PFCCLab/neuraloperator">neuraloperator</a></td>
+<td>Neural operator library</td>
+<td>Full support</td>
+</tr>
+<tr>
+<td><a href="https://github.com/PFCCLab/paddle_scatter">paddle_scatter</a></td>
+<td>Sparse tensor scatter operations</td>
+<td>Full support</td>
+</tr>
+<tr>
+<td><a href="https://github.com/PFCCLab/paddle_cluster">paddle_cluster</a></td>
+<td>Geometric sampling and clustering operations</td>
+<td>Full support</td>
+</tr>
+<tr>
+<td><a href="https://github.com/PFCCLab/paddle_sparse">paddle_sparse</a></td>
+<td>Sparse tensor computation library</td>
+<td>Full support</td>
+</tr>
+<tr>
+<td><a href="https://github.com/PFCCLab/paddle_harmonics.git">paddle_harmonics</a></td>
+<td>Differentiable spherical harmonics library</td>
+<td>Full support</td>
+</tr>
+<tr>
+<td><a href="https://github.com/PFCCLab/deepali">deepali</a></td>
+<td>Image and point-cloud registration library</td>
+<td>Full support</td>
+</tr>
+<tr>
+<td><a href="https://dmlc.github.io/dlpack/latest/index.html">DLPACK (v0.8)</a></td>
+<td>Cross-framework tensor memory sharing protocol</td>
+<td>Full support</td>
+</tr>
+</tbody>
+</table>
+<h2 id="support">💬Support<a class="headerlink" href="#support" title="Permanent link">&para;</a></h2>
+<p>Ask questions in <a href="https://github.com/PaddlePaddle/PaddleScience/discussions/new?category=general">Discussions</a> or report bugs and feature requests in <a href="https://github.com/PaddlePaddle/PaddleScience/issues/new/choose">Issues</a>.</p>
+<h2 id="thanks">❤️Thanks<a class="headerlink" href="#thanks" title="Permanent link">&para;</a></h2>
+<ul>
+<li>
+<p>PaddleScience adapts parts of its modules and examples from <a href="https://github.com/NVIDIA/modulus/tree/main">NVIDIA-Modulus</a>, <a href="https://github.com/lululxvi/deepxde/tree/master">DeepXDE</a>, <a href="https://github.com/PaddlePaddle/PaddleNLP/tree/develop">PaddleNLP</a>, and <a href="https://github.com/PaddlePaddle/PaddleClas/tree/develop">PaddleClas</a>.</p>
+</li>
+<li>
+<p>Part of PaddleScience's code is contributed by the following outstanding developers (sorted by <a href="https://github.com/PaddlePaddle/PaddleScience/graphs/contributors">Contributors</a>):</p>
+</li>
+</ul>
+<div id="contributors"></div>
+
+<h2 id="partner-organizations">🤝Partner Organizations<a class="headerlink" href="#partner-organizations" title="Permanent link">&para;</a></h2>
+<p><a class="glightbox" data-type="image" href="images/overview/cooperation.png"><img alt="cooperation" decoding="async" height="609" loading="lazy" src="images/overview/cooperation.png" width="1274" /></a></p>
+<h2 id="license">📜License<a class="headerlink" href="#license" title="Permanent link">&para;</a></h2>
+<p><a href="https://github.com/PaddlePaddle/PaddleScience/blob/develop/LICENSE">Apache License 2.0</a></p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-circle-arrow-up" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m16 12-4-4-4 4M12 16V8"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+        
+          
+          <a href="./overview/" class="md-footer__link md-footer__link--next" aria-label="Next: Overview">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Overview
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2022 - 2026 PaddlePaddle
+    </div>
+  
+  
+    Made with
+    <a href="https://zensical.org/" target="_blank" rel="noopener">
+      Zensical
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":".","features":["navigation.tabs","navigation.tabs.sticky","navigation.tracking","navigation.top","navigation.path","navigation.footer","toc.follow","search.suggest","search.share","content.code.copy","content.code.select","content.code.annotate","search.highlight","content.tabs.link","content.action.edit","content.action.view","content.tooltips","content.footnote.tooltips","navigation.instant"],"redirect":null,"search":"./assets/javascripts/workers/search.719e0d91.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":{"alias":true,"provider":"mike"}}</script>
+    
+    
+      <script src="./assets/javascripts/bundle.3509a7a6.min.js"></script>
+      
+      
+        <script src="./javascripts/bd_statistics.js"></script>
+      
+        <script src="./javascripts/mathjax.js"></script>
+      
+        <script src="./javascripts/contributors.js"></script>
+      
+        <script src="./javascripts/asciinema.js"></script>
+      
+    
+  </body>
+</html>
