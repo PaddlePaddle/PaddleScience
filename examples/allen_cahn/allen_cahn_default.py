@@ -216,7 +216,6 @@ def evaluate(cfg: DictConfig):
     # initialize solver
     solver = ppsci.solver.Solver(
         model,
-        log_freq=cfg.log_freq,
         validator=validator,
         cfg=cfg,
     )
@@ -249,9 +248,9 @@ def export(cfg: DictConfig):
 
 
 def inference(cfg: DictConfig):
-    from deploy.python_infer import pinn_predictor
+    from deploy.python_infer import GeneralPredictor
 
-    predictor = pinn_predictor.PINNPredictor(cfg)
+    predictor = GeneralPredictor(cfg)
     data = sio.loadmat(cfg.DATA_PATH)
     u_ref = data["usol"].astype(dtype)  # (nt, nx)
     t_star = data["t"].flatten().astype(dtype)  # [nt, ]

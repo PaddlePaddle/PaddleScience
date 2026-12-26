@@ -25,6 +25,9 @@ hydra:
           - output_dir
           - log_freq
           - EMBEDDING_MODEL_PATH
+  callbacks:
+    init_callback:
+      _target_: ppsci.utils.callbacks.InitCallback
   sweep:
     # output directory for multirun
     dir: ${hydra.run.dir}
@@ -38,7 +41,7 @@ TRAIN_BLOCK_SIZE: 16
 VALID_BLOCK_SIZE: 256
 TRAIN_FILE_PATH: ./datasets/cylinder_training.hdf5
 VALID_FILE_PATH: ./datasets/cylinder_valid.hdf5
-log_freq: 20
+log_freq: 10
 
 # set working condition
 EMBEDDING_MODEL_PATH: ./outputs_cylinder2d_unsteady_transformer_physx_enn/checkpoints/latest
@@ -56,6 +59,7 @@ MODEL:
 # training settings
 TRAIN:
   epochs: 200
+  iters_per_epoch: -1
   batch_size: 4
   lr_scheduler:
     epochs: ${TRAIN.epochs}
@@ -74,6 +78,7 @@ TRAIN:
 EVAL:
   batch_size: 16
   pretrained_model_path: null
+  eval_with_no_grad: false
 
 INFER:
   pretrained_model_path: https://paddle-org.bj.bcebos.com/paddlescience/models/cylinder/cylinder_transformer_pretrained.pdparams

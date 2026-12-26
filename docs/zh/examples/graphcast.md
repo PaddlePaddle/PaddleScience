@@ -230,7 +230,7 @@ examples/graphcast/graphcast.py:88:92
 
 ``` py linenums="94"
 --8<--
-examples/graphcast/graphcast.py:94:104
+examples/graphcast/graphcast.py:94:102
 --8<--
 ```
 
@@ -238,9 +238,9 @@ examples/graphcast/graphcast.py:94:104
 
 评估完成后，我们以图片的形式对结果进行可视化，如下所示。
 
-``` py linenums="106"
+``` py linenums="104"
 --8<--
-examples/graphcast/graphcast.py:106:118
+examples/graphcast/graphcast.py:104:116
 --8<--
 ```
 

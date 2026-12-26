@@ -82,97 +82,97 @@ $$p(x, y, z, t)= -\frac{1}{2} a^2\left[e^{2 a x}+e^{2 a y}+e^{2 a z}+2 \sin (a x
 ## 3. 问题求解
 ### 3.1 模型构建
 本文使用PINN经典的MLP模型进行训练。
-``` py linenums="175"
+``` py linenums="170"
 --8<--
-examples/nsfnet/VP_NSFNet3.py:175:175
+examples/nsfnet/VP_NSFNet3.py:170:170
 --8<--
 ```
 ### 3.2 超参数设定
 指定残差点、边界点、初值点的个数,以及可以指定边界损失函数和初值损失函数的权重
-``` py linenums="178"
+``` py linenums="173"
 --8<--
-examples/nsfnet/VP_NSFNet3.py:178:186
+examples/nsfnet/VP_NSFNet3.py:173:181
 --8<--
 ```
 ### 3.3 数据生成
 因数据集为解析解,我们先构造解析解函数
-``` py linenums="10"
+``` py linenums="11"
 --8<--
-examples/nsfnet/VP_NSFNet3.py:10:51
+examples/nsfnet/VP_NSFNet3.py:11:52
 --8<--
 ```
 
 然后先后取边界点、初值点、以及用于计算残差的内部点（具体取法见[论文](https://arxiv.org/abs/2003.06496)节3.3）以及生成测试点。
-``` py linenums="187"
+``` py linenums="182"
 --8<--
-examples/nsfnet/VP_NSFNet3.py:187:214
+examples/nsfnet/VP_NSFNet3.py:182:209
 --8<--
 ```
 ### 3.4 约束构建
 由于我们边界点和初值点具有解析解,因此我们使用监督约束
-``` py linenums="266"
+``` py linenums="261"
 --8<--
-examples/nsfnet/VP_NSFNet3.py:266:277
+examples/nsfnet/VP_NSFNet3.py:261:272
 --8<--
 ```
 
 其中alpha和beta为该损失函数的权重,在本代码中与论文中描述一致,都取为100
 
 使用内部点构造纳韦斯托克方程的残差约束
-``` py linenums="280"
+``` py linenums="275"
 --8<--
-examples/nsfnet/VP_NSFNet3.py:280:297
+examples/nsfnet/VP_NSFNet3.py:275:292
 --8<--
 ```
 ### 3.5 评估器构建
 使用在数据生成时生成的测试点构造的测试集用于模型评估：
-``` py linenums="305"
+``` py linenums="300"
 --8<--
-examples/nsfnet/VP_NSFNet3.py:305:319
+examples/nsfnet/VP_NSFNet3.py:300:314
 --8<--
 ```
 
 ### 3.6 优化器构建
 与论文中描述相同,我们使用分段学习率构造Adam优化器,其中可以通过调节_epoch_list_来调节训练轮数。
-``` py linenums="321"
+``` py linenums="316"
 --8<--
-examples/nsfnet/VP_NSFNet3.py:321:331
+examples/nsfnet/VP_NSFNet3.py:316:326
 --8<--
 ```
 
 ### 3.7 模型训练与评估
 完成上述设置之后,只需要将上述实例化的对象按顺序传递给 `ppsci.solver.Solver`。
 
-``` py linenums="333"
+``` py linenums="327"
 --8<--
-examples/nsfnet/VP_NSFNet3.py:333:350
+examples/nsfnet/VP_NSFNet3.py:327:337
 --8<--
 ```
 
 最后启动训练即可：
 
-``` py linenums="351"
+``` py linenums="338"
 --8<--
-examples/nsfnet/VP_NSFNet3.py:351:352
+examples/nsfnet/VP_NSFNet3.py:338:339
 --8<--
 ```
 
 
 ## 4. 完整代码
 NSFNet1:
-``` py linenums="1" title="NSFNet1.py"
+``` py linenums="1" title="VP_NSFNet1.py"
 --8<--
 examples/nsfnet/VP_NSFNet1.py
 --8<--
 ```
 NSFNet2:
-``` py linenums="1" title="NSFNet2.py"
+``` py linenums="1" title="VP_NSFNet2.py"
 --8<--
 examples/nsfnet/VP_NSFNet2.py
 --8<--
 ```
 NSFNet3:
-``` py linenums="1" title="NSFNet3.py"
+``` py linenums="1" title="VP_NSFNet3.py"
 --8<--
 examples/nsfnet/VP_NSFNet3.py
 --8<--
@@ -201,7 +201,7 @@ Cylinder wake在$t=0$时刻预测的$L_{2}$误差, 如表格所示, Cylinder flo
 
 NSFNet2(2D Cylinder Flow)案例的速度场如下图所示, 第一行的两张图片为圆柱尾部绕流区域, 第一行的图片表示在$x$流线方向上的流速$u$的数值分布, 左侧为DNS高保真数据作为参考, 右侧为神经网络预测值, 蓝色为较小值, 绿色为较大值, 分布区域为 $x=[1,8]$, $y=[-2, 2]$, 第二行的图片表示在$y$展向方向上的流速$v$的分布,左侧为DNS高保真数据参考值, 右侧为神经网络预测值, 分布区域为 $x=[1,8]$, $y=[-2, 2]$。
 
-![image](https://paddle-org.bj.bcebos.com/paddlescience/docs/NSFNet/Cylinder%20wake.gif)
+![image](https://paddle-org.bj.bcebos.com/paddlescience/docs/NSFNet/Cylinder%20wake.gif){ loading=lazy decoding=async }
 
 根据速度场，我们可以计算涡流场, 如图所示, 为NSFNet2(2D Cylinder Flow)案例在$t=4.0$时刻的涡流场的等值线图, 我们根据$x$, $y$方向的流速$u$, $v$,通过涡量计算公式, 计算得到如图所示涡量图, 涡结构连续性好, 和论文一致, 计算分布区域为$x=[1, 8]$, $y=[-2, 2]$。
 
@@ -227,7 +227,7 @@ Beltrami flow在 $ t=1 $ 时刻, $ z=0 $平面上的预测相对误差, 如表�
 
 Beltrami flow速度场,如图所示,左侧为解析解参考值,右侧为神经网络预测值,蓝色为较小值,红色为较大值,分布区域为$x=[-1,1]$, $y=[-1, 1]$, 第一行为在$x$方向上的流速$u$的分布,第二行为在$y$方向上的流速$v$的分布,第三行为在$z$方向上流速$w$的分布。
 
-![image](https://paddle-org.bj.bcebos.com/paddlescience/docs/NSFNet/Beltrami%20flow.gif)
+![image](https://paddle-org.bj.bcebos.com/paddlescience/docs/NSFNet/Beltrami%20flow.gif){ loading=lazy decoding=async }
 
 ## 6. 结果说明
 我们使用PINN对不可压纳韦斯托克方程进行数值求解。在PINN中,随机选取的时间和空间的坐标被当作输入值,所对应的速度场以及压强场被当作输出值,使用初值、边界条件当作监督约束以及纳韦斯托克方程本身的当作无监督约束条件加入损失函数进行训练。我们针对三个不同类型的PINN纳韦斯托克方程, 设计了三个不同的流体案例, 即NSFNet1、NSFNet2、NSFNet3。通过损失函数的下降、网络预测结果与高保真DNS数据，以及解析解的$L_{2}$误差的降低，可以证明神经网络在求解纳韦斯托克方程中的收敛性, 表明NSFNets的架构拥有对不可压纳韦斯托克方程的求解能力。而通过实验结果表明, 三个使用NSFNet的正问题案例，都可以很好的逼近参考解, 并且我们发现增加边界约束, 以及初值约束的权重可以使得神经网络拥有更好的逼近效果。

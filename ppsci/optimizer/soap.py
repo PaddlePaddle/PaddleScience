@@ -25,7 +25,7 @@ class SOAP(optim.Optimizer):
     """
     Improving and Stabilizing Shampoo using Adam. Implements SOAP algorithm (https://arxiv.org/abs/2409.11321).
 
-    Parameters:
+    Args:
         parameters (list|tuple):
             List/Tuple of ``Tensor`` names to update to minimize ``loss``.
         learning_rate (float, optional):
@@ -62,8 +62,8 @@ class SOAP(optim.Optimizer):
             For more information, please refer to :ref:`api_guide_Name`.
             The default value is None.
 
-    Return:
-        loss (Tensor): the final loss of closure.
+    Returns:
+        Tensor: the final loss of closure.
 
     Examples:
         .. code-block:: python
@@ -125,8 +125,8 @@ class SOAP(optim.Optimizer):
         correct_bias: bool = True,
         name: str = None,
     ):
-        self._betas = paddle.to_tensor((beta1, beta2))
-        self._shampoo_beta = shampoo_beta
+        self._betas = (float(beta1), float(beta2))
+        self._shampoo_beta = float(shampoo_beta)
         self._epsilon = epsilon
         self._weight_decay = weight_decay
         self._precondition_frequency = precondition_frequency
@@ -156,7 +156,7 @@ class SOAP(optim.Optimizer):
         """
         assert self._data_format in ["channels_first", "channels_last"]
         if self._data_format == "channels_last" and grad.ndim == 4:
-            grad = grad.transpose(0, 3, 1, 2)
+            grad = grad.transpose([0, 3, 1, 2])
         shape = grad.shape
         new_shape = []
 
@@ -184,7 +184,7 @@ class SOAP(optim.Optimizer):
         """
         Performs a single optimization step.
 
-        Arguments:
+        Args:
             closure (Optional[Callable]): A closure that reevaluates the model and returns the loss.
         """
         with paddle.no_grad():
@@ -250,14 +250,10 @@ class SOAP(optim.Optimizer):
 
                 # Decay the first and second moment running average coefficient
                 # In-place operations to update the averages at the same time
-                exp_avg.multiply_(beta1).add_((1.0 - beta1) * grad_projected)
-                exp_avg_sq.multiply_(beta2).add_(
-                    (1.0 - beta2) * grad_projected.square()
-                )
+                exp_avg.scale_(beta1).add_((1.0 - beta1) * grad_projected)
+                exp_avg_sq.scale_(beta2).add_((1.0 - beta2) * grad_projected.square())
 
-                denom = exp_avg_sq.sqrt().add_(
-                    paddle.full([], self._epsilon, dtype=exp_avg_sq.dtype)
-                )
+                denom = exp_avg_sq.sqrt() + self._epsilon
 
                 # Projecting the exponential moving average of gradients to the eigenbases of Shampoo's preconditioner
                 # i.e. projecting to the eigenbases of matrices in state['GG']
@@ -327,7 +323,13 @@ class SOAP(optim.Optimizer):
             if not precondition_1d or grad.shape[0] > max_precond_dim:
                 state["GG"].append([])
             else:
-                state["GG"].append(paddle.zeros([grad.shape[0], grad.shape[0]]))
+                state["GG"].append(
+                    paddle.zeros(
+                        [grad.shape[0], grad.shape[0]],
+                        dtype=grad.dtype,
+                        device=grad.place,
+                    )
+                )
         else:
             if merge_dims:
                 grad = self.merge_dims(grad, max_precond_dim)
@@ -336,7 +338,13 @@ class SOAP(optim.Optimizer):
                 if dim_size > max_precond_dim:
                     state["GG"].append([])
                 else:
-                    state["GG"].append(paddle.zeros([dim_size, dim_size]))
+                    state["GG"].append(
+                        paddle.zeros(
+                            [dim_size, dim_size],
+                            dtype=grad.dtype,
+                            device=grad.place,
+                        )
+                    )
 
         state["Q"] = None  # Will hold all the eigenbases of the preconditioner.
         state["precondition_frequency"] = precondition_frequency
@@ -349,7 +357,7 @@ class SOAP(optim.Optimizer):
         original_shape = grad.shape
         if merge_dims:
             if grad.ndim == 4 and self._data_format == "channels_last":
-                transposed_shape = grad.transpose(0, 3, 1, 2).shape
+                transposed_shape = grad.transpose([0, 3, 1, 2]).shape
             grad = self.merge_dims(grad, max_precond_dim)
 
         for mat in state["Q"]:
@@ -365,7 +373,7 @@ class SOAP(optim.Optimizer):
 
         if merge_dims:
             if self._data_format == "channels_last" and len(original_shape) == 4:
-                grad = grad.reshape(transposed_shape).transpose(0, 2, 3, 1)
+                grad = grad.reshape(transposed_shape).transpose([0, 2, 3, 1])
             else:
                 grad = grad.reshape(original_shape)
         return grad
@@ -381,17 +389,11 @@ class SOAP(optim.Optimizer):
         """
         Updates the preconditioner matrices and the eigenbases (L, R, Q_L, Q_R in the paper).
         """
-        if state["Q"] is not None:
-            state["exp_avg"] = self.project_back(
-                state["exp_avg"],
-                state,
-                merge_dims=merge_dims,
-                max_precond_dim=max_precond_dim,
-            )
+        shampoo_beta = state["shampoo_beta"]
         if grad.ndim == 1:
             if precondition_1d and grad.shape[0] <= max_precond_dim:
-                state["GG"][0].lerp_(
-                    grad.unsqueeze(1) @ grad.unsqueeze(0), 1 - state["shampoo_beta"]
+                state["GG"][0].scale_(shampoo_beta).add_(
+                    (1.0 - shampoo_beta) * (grad.unsqueeze(1) @ grad.unsqueeze(0))
                 )
         else:
             if merge_dims:
@@ -410,7 +412,9 @@ class SOAP(optim.Optimizer):
                             ]
                             * 2,
                         )
-                        state["GG"][idx].lerp_(outer_product, 1 - state["shampoo_beta"])
+                        state["GG"][idx].scale_(shampoo_beta).add_(
+                            (1.0 - shampoo_beta) * outer_product
+                        )
             else:
                 for idx, dim_size in enumerate(grad.shape):
                     if dim_size <= max_precond_dim:
@@ -421,17 +425,22 @@ class SOAP(optim.Optimizer):
                             axes=[[*chain(range(idx), range(idx + 1, len(grad.shape)))]]
                             * 2,
                         )
-                        state["GG"][idx].lerp_(outer_product, 1 - state["shampoo_beta"])
+                        state["GG"][idx].scale_(shampoo_beta).add_(
+                            (1.0 - shampoo_beta) * outer_product
+                        )
 
         if state["Q"] is None:
             state["Q"] = self.get_orthogonal_matrix(state["GG"])
         if state["step"] > 0 and state["step"] % state["precondition_frequency"] == 0:
+            state["exp_avg"] = self.project_back(
+                state["exp_avg"],
+                state,
+                merge_dims=merge_dims,
+                max_precond_dim=max_precond_dim,
+            )
             state["Q"] = self.get_orthogonal_matrix_QR(
                 state, max_precond_dim, merge_dims
             )
-            # state['Q'] = self.get_fast_QR(state, max_precond_dim, merge_dims)
-
-        if state["step"] > 0:
             state["exp_avg"] = self.project(
                 state["exp_avg"],
                 state,
@@ -446,7 +455,7 @@ class SOAP(optim.Optimizer):
         original_shape = grad.shape
         if merge_dims:
             if self._data_format == "channels_last" and grad.ndim == 4:
-                transposed_shape = grad.transpose(0, 3, 1, 2).shape
+                transposed_shape = grad.transpose([0, 3, 1, 2]).shape
             grad = self.merge_dims(grad, max_precond_dim)
         for mat in state["Q"]:
             if len(mat) > 0:
@@ -461,7 +470,7 @@ class SOAP(optim.Optimizer):
 
         if merge_dims:
             if self._data_format == "channels_last" and len(original_shape) == 4:
-                grad = grad.reshape(transposed_shape).transpose(0, 2, 3, 1)
+                grad = grad.reshape(transposed_shape).transpose([0, 2, 3, 1])
             else:
                 grad = grad.reshape(original_shape)
         return grad
@@ -489,7 +498,9 @@ class SOAP(optim.Optimizer):
             if len(m) == 0:
                 final.append([])
                 continue
-            _, Q = paddle.linalg.eigh(m + 1e-30 * paddle.eye(m.shape[0]))
+            _, Q = paddle.linalg.eigh(
+                m + 1e-30 * paddle.eye(m.shape[0], dtype=m.dtype, device=m.place)
+            )
             Q = paddle.flip(Q, [1])
 
             if not float_data:
@@ -525,7 +536,7 @@ class SOAP(optim.Optimizer):
 
         orig_shape = state["exp_avg_sq"].shape
         if self._data_format == "channels_last" and len(orig_shape) == 4:
-            transposed_shape = state["exp_avg_sq"].transpose(0, 3, 1, 2).shape
+            transposed_shape = state["exp_avg_sq"].transpose([0, 3, 1, 2]).shape
         if merge_dims:
             exp_avg_sq = self.merge_dims(state["exp_avg_sq"], max_precond_dim)
         else:
@@ -549,10 +560,49 @@ class SOAP(optim.Optimizer):
 
         if merge_dims:
             if self._data_format == "channels_last" and len(orig_shape) == 4:
-                exp_avg_sq = exp_avg_sq.reshape(transposed_shape).transpose(0, 2, 3, 1)
+                exp_avg_sq = exp_avg_sq.reshape(transposed_shape).transpose(
+                    [0, 2, 3, 1]
+                )
             else:
                 exp_avg_sq = exp_avg_sq.reshape(orig_shape)
 
         state["exp_avg_sq"] = exp_avg_sq
 
         return final
+
+    @staticmethod
+    def _clone_state_value(val):
+        if paddle.is_tensor(val):
+            return val.clone().detach()
+        if isinstance(val, list):
+            return [SOAP._clone_state_value(v) for v in val]
+        if isinstance(val, dict):
+            return {k: SOAP._clone_state_value(v) for k, v in val.items()}
+        return val
+
+    @paddle.base.framework.non_static_only
+    def state_dict(self):
+        """Return a serializable dictionary of SOAP optimizer state."""
+        state_dict = {}
+        param_state = {}
+        for p in self._parameter_list:
+            if p in self.state:
+                param_state[p.name] = self._clone_state_value(self.state[p])
+        state_dict["state"] = param_state
+        if isinstance(self._learning_rate, paddle.optimizer.lr.LRScheduler):
+            state_dict["LR_Scheduler"] = self._learning_rate.state_dict()
+        return state_dict
+
+    @paddle.base.framework.non_static_only
+    def set_state_dict(self, state_dict):
+        """Restore SOAP optimizer state from a saved state dictionary."""
+        if isinstance(self._learning_rate, paddle.optimizer.lr.LRScheduler):
+            lr_state_dict = state_dict.get("LR_Scheduler", None)
+            if lr_state_dict is not None:
+                self._learning_rate.set_state_dict(lr_state_dict)
+
+        param_state = state_dict.get("state", {})
+        self.state = defaultdict(dict)
+        for p in self._parameter_list:
+            if p.name in param_state:
+                self.state[p] = self._clone_state_value(param_state[p.name])

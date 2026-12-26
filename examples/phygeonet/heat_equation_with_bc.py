@@ -25,6 +25,7 @@ def train(cfg: DictConfig):
     dydetas = data["dydetas"]
 
     iters_per_epoch = coords.shape[0]
+    cfg.TRAIN.iters_per_epoch = iters_per_epoch
     sup_constraint_res = ppsci.constraint.SupervisedConstraint(
         {
             "dataset": {
@@ -69,15 +70,18 @@ def train(cfg: DictConfig):
         dxdeta = _input["dxdetas"]
         dydeta = _input["dydetas"]
         Para = _input["coords"]
-        for j in range(batch_size):
-            output_v[j, 0, -pad_singleside:, pad_singleside:-pad_singleside] = output_v[
-                j, 0, 1:2, pad_singleside:-pad_singleside
-            ]
-            output_v[j, 0, :pad_singleside, pad_singleside:-pad_singleside] = output_v[
-                j, 0, -2:-1, pad_singleside:-pad_singleside
-            ]
-            output_v[j, 0, :, -pad_singleside:] = 0
-            output_v[j, 0, :, 0:pad_singleside] = Para[j, 0, 0, 0]
+        # Impose periodic top/bottom and Dirichlet left/right BCs out-of-place
+        # for vectorized batching and paddle.jit.to_static compatibility.
+        pad = pad_singleside
+        height = output_v.shape[2]
+        interior = output_v[:, :, pad:-pad, pad:-pad]
+        top = output_v[:, :, -2:-1, pad:-pad]
+        bottom = output_v[:, :, 1:2, pad:-pad]
+        mid = paddle.concat([top, interior, bottom], axis=2)
+        zero_bc = paddle.zeros([batch_size, 1, height, pad], dtype=output_v.dtype)
+        left = zero_bc + Para.detach()[:, 0:1, 0:1, 0:1].astype(output_v.dtype)
+        right = zero_bc
+        output_v = paddle.concat([left, mid, right], axis=3)
         dvdx = utils.dfdx(output_v, dydeta, dydxi, jinv)
         d2vdx2 = utils.dfdx(dvdx, dydeta, dydxi, jinv)
         dvdy = utils.dfdy(output_v, dxdxi, dxdeta, jinv)
@@ -89,10 +93,8 @@ def train(cfg: DictConfig):
     solver = ppsci.solver.Solver(
         model,
         sup_constraint,
-        cfg.output_dir,
-        optimizer,
-        epochs=cfg.epochs,
-        iters_per_epoch=iters_per_epoch,
+        optimizer=optimizer,
+        cfg=cfg,
     )
 
     solver.train()
@@ -109,7 +111,7 @@ def evaluate(cfg: DictConfig):
     coords = paddle.to_tensor(data["coords"])
     solver = ppsci.solver.Solver(
         model,
-        pretrained_model_path=cfg.EVAL.pretrained_model_path,  ### the path of the model
+        cfg=cfg,
     )
 
     paras = paras.reshape([paras.shape[0], 1, paras.shape[1], paras.shape[2]])
@@ -193,14 +195,18 @@ def export(cfg: DictConfig):
     # initialize solver
     solver = ppsci.solver.Solver(
         model,
-        pretrained_model_path=cfg.INFER.pretrained_model_path,
+        cfg=cfg,
     )
     # export model
     from paddle.static import InputSpec
 
     input_spec = [
         {
-            key: InputSpec([None, 1, 19, 84], "float32", name=key)
+            key: InputSpec(
+                [None, cfg.MODEL.nvar_in, cfg.MODEL.ny, cfg.MODEL.nx],
+                "float32",
+                name=key,
+            )
             for key in model.input_keys
         },
     ]
@@ -208,9 +214,9 @@ def export(cfg: DictConfig):
 
 
 def inference(cfg: DictConfig):
-    from deploy.python_infer import pinn_predictor
+    from deploy.python_infer import GeneralPredictor
 
-    predictor = pinn_predictor.PINNPredictor(cfg)
+    predictor = GeneralPredictor(cfg)
     pad_singleside = cfg.MODEL.pad_singleside
 
     data = np.load(cfg.test_data_dir)

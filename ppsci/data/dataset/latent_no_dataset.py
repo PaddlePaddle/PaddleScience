@@ -137,9 +137,9 @@ class LatentNODataset(paddle.io.Dataset):
         if data_concat:
             y1 = np.concatenate((x, y1), axis=-1)
 
-        x_tensor = paddle.to_tensor(x)
-        y1_tensor = paddle.to_tensor(y1)
-        y2_tensor = paddle.to_tensor(y2)
+        x_tensor = paddle.to_tensor(x, place=paddle.CPUPlace())
+        y1_tensor = paddle.to_tensor(y1, place=paddle.CPUPlace())
+        y2_tensor = paddle.to_tensor(y2, place=paddle.CPUPlace())
 
         self.normalizer = Normalizer(x_tensor, y1_tensor, y2_tensor)
 
@@ -147,10 +147,6 @@ class LatentNODataset(paddle.io.Dataset):
             x = self.normalizer.apply_x(x_tensor, "cpu").numpy()
             y1 = self.normalizer.apply_y1(y1_tensor, "cpu").numpy()
             y2 = self.normalizer.apply_y2(y2_tensor, "cpu").numpy()
-        else:
-            x = x
-            y1 = y1
-            y2 = y2
 
         self.input_data = {
             self.input_keys[0]: x,
@@ -165,12 +161,16 @@ class LatentNODataset(paddle.io.Dataset):
 
     def __getitem__(self, index: int):
         input_item = {
-            key: paddle.to_tensor(value[index], dtype="float32")
+            key: paddle.to_tensor(
+                value[index], dtype="float32", place=paddle.CPUPlace()
+            )
             for key, value in self.input_data.items()
         }
 
         label_item = {
-            key: paddle.to_tensor(value[index], dtype="float32")
+            key: paddle.to_tensor(
+                value[index], dtype="float32", place=paddle.CPUPlace()
+            )
             for key, value in self.label_data.items()
         }
 
@@ -244,9 +244,9 @@ class LatentNODataset_time(paddle.io.Dataset):
         if data_concat:
             y1 = np.concatenate((x, y1), axis=-1)
 
-        x_tensor = paddle.to_tensor(x)
-        y1_tensor = paddle.to_tensor(y1)
-        y2_tensor = paddle.to_tensor(y2)
+        x_tensor = paddle.to_tensor(x, place=paddle.CPUPlace())
+        y1_tensor = paddle.to_tensor(y1, place=paddle.CPUPlace())
+        y2_tensor = paddle.to_tensor(y2, place=paddle.CPUPlace())
 
         self.normalizer = Normalizer(x_tensor, y1_tensor, y2_tensor)
 
@@ -254,10 +254,6 @@ class LatentNODataset_time(paddle.io.Dataset):
             x = self.normalizer.apply_x(x_tensor, "cpu").numpy()
             y1 = self.normalizer.apply_y1(y1_tensor, "cpu").numpy()
             y2 = self.normalizer.apply_y2(y2_tensor, "cpu").numpy()
-        else:
-            x = x
-            y1 = y1
-            y2 = y2
 
         self.input_data = {
             self.input_keys[0]: x,
@@ -273,12 +269,16 @@ class LatentNODataset_time(paddle.io.Dataset):
 
     def __getitem__(self, index: int):
         input_item = {
-            key: paddle.to_tensor(value[index], dtype="float32")
+            key: paddle.to_tensor(
+                value[index], dtype="float32", place=paddle.CPUPlace()
+            )
             for key, value in self.input_data.items()
         }
 
         label_item = {
-            key: paddle.to_tensor(value[index], dtype="float32")
+            key: paddle.to_tensor(
+                value[index], dtype="float32", place=paddle.CPUPlace()
+            )
             for key, value in self.label_data.items()
         }
 

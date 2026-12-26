@@ -16,7 +16,6 @@ from __future__ import annotations
 
 from typing import Optional
 from typing import Tuple
-from typing import Union
 
 from ppsci.equation.pde import base
 
@@ -33,9 +32,9 @@ class NLSMB(base.PDE):
     $$
 
     Args:
-        alpha_1 (Union[float, str]): Group velocity dispersion.
-        alpha_2 (Union[float, str]): Kerr nonlinearity.
-        omega_0 (Union[float, str]): The offset of resonance frequency.
+        alpha_1 (float): Group velocity dispersion.
+        alpha_2 (float): Kerr nonlinearity.
+        omega_0 (float): The offset of resonance frequency.
         time (bool): Whether the equation is time-dependent.
         detach_keys (Optional[Tuple[str, ...]]): Keys used for detach during computing.
             Defaults to None.
@@ -47,9 +46,9 @@ class NLSMB(base.PDE):
 
     def __init__(
         self,
-        alpha_1: Union[float, str],
-        alpha_2: Union[float, str],
-        omega_0: Union[float, str],
+        alpha_1: float,
+        alpha_2: float,
+        omega_0: float,
         time: bool,
         detach_keys: Optional[Tuple[str, ...]] = None,
     ):

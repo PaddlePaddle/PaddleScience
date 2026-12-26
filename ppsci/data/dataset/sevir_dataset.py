@@ -7,10 +7,7 @@ from typing import Sequence
 from typing import Tuple
 from typing import Union
 
-try:
-    import h5py
-except ModuleNotFoundError:
-    pass
+import h5py
 import numpy as np
 import paddle
 import paddle.nn.functional as F
@@ -108,7 +105,7 @@ def change_layout_np(data, in_layout="NHWT", out_layout="NHWT", ret_contiguous=F
     else:
         raise NotImplementedError(f"{out_layout} is invalid.")
     if ret_contiguous:
-        data = data.ascontiguousarray()
+        data = np.ascontiguousarray(data)
     return data
 
 
@@ -260,7 +257,7 @@ class SEVIRDataset(io.Dataset):
         self.input_keys = input_keys
         self.label_keys = label_keys
         self.data_dir = data_dir
-        self.weight_dict = {} if weight_dict is None else weight_dict
+        self.weight_dict = {}
         if weight_dict is not None:
             self.weight_dict = {key: 1.0 for key in self.label_keys}
             self.weight_dict.update(weight_dict)
@@ -314,7 +311,6 @@ class SEVIRDataset(io.Dataset):
             )
         self.split_mode = split_mode
         self._samples = None
-        self._hdf_files = {}
         self.data_types = data_types
         if isinstance(sevir_catalog, str):
             self.catalog = pd.read_csv(
@@ -350,11 +346,11 @@ class SEVIRDataset(io.Dataset):
 
         if self.catalog_filter is not None:
             if self.catalog_filter == "default":
-                self.catalog_filter = lambda c: c.pct_missing == 0
-            self.catalog = self.catalog[self.catalog_filter(self.catalog)]
+                self.catalog = self.catalog[self.catalog.pct_missing == 0]
+            else:
+                self.catalog = self.catalog[self.catalog_filter(self.catalog)]
 
         self._compute_samples()
-        self._open_files(verbose=self.verbose)
 
     def _compute_samples(self):
         """
@@ -391,28 +387,6 @@ class SEVIRDataset(io.Dataset):
             d.update({f"{i}_filename": [s.file_name], f"{i}_index": [idx]})
 
         return pd.DataFrame(d)
-
-    def _open_files(self, verbose=True):
-        """
-        Opens HDF files
-        """
-        imgt = self.data_types
-        hdf_filenames = []
-        for t in imgt:
-            hdf_filenames += list(np.unique(self._samples[f"{t}_filename"].values))
-        self._hdf_files = {}
-        for f in hdf_filenames:
-            if verbose:
-                print("Opening HDF5 file for reading", f)
-            self._hdf_files[f] = h5py.File(self.sevir_data_dir + "/" + f, "r")
-
-    def close(self):
-        """
-        Closes all open file handles
-        """
-        for f in self._hdf_files:
-            self._hdf_files[f].close()
-        self._hdf_files = {}
 
     @property
     def num_seq_per_event(self):
@@ -490,12 +464,13 @@ class SEVIRDataset(io.Dataset):
             fname = row[f"{t}_filename"]
             idx = row[f"{t}_index"]
             t_slice = slice(0, None)
-            # Need to bin lght counts into grid
-            if t == "lght":
-                lght_data = self._hdf_files[fname][idx][:]
-                data_i = self._lght_to_grid(lght_data, t_slice)
-            else:
-                data_i = self._hdf_files[fname][t][idx : idx + 1, :, :, t_slice]
+            with h5py.File(os.path.join(self.sevir_data_dir, fname), "r") as hf:
+                # Need to bin lght counts into grid
+                if t == "lght":
+                    lght_data = hf[idx][:]
+                    data_i = self._lght_to_grid(lght_data, t_slice)
+                else:
+                    data_i = hf[t][idx : idx + 1, :, :, t_slice]
             data[t] = (
                 np.concatenate((data[t], data_i), axis=0) if (t in data) else data_i
             )
@@ -744,7 +719,9 @@ class SEVIRDataset(io.Dataset):
         return in_slice, out_slice
 
     def __getitem__(self, index):
-        event_idx = (index * self.batch_size) // self.num_seq_per_event
+        event_idx = (
+            self.start_event_idx + (index * self.batch_size) // self.num_seq_per_event
+        )
         seq_idx = (index * self.batch_size) % self.num_seq_per_event
         num_sampled = 0
         sampled_idx_list = []  # list of (event_idx, seq_idx) records
@@ -802,10 +779,8 @@ class SEVIRDataset(io.Dataset):
         data_seq = ret_dict["vil"]
         if isinstance(data_seq, paddle.Tensor):
             data_seq = data_seq.numpy()
-        x = data_seq[in_slice[0], in_slice[1], in_slice[2], in_slice[3], in_slice[4]]
-        y = data_seq[
-            out_slice[0], out_slice[1], out_slice[2], out_slice[3], out_slice[4]
-        ]
+        x = data_seq[tuple(in_slice)]
+        y = data_seq[tuple(out_slice)]
 
         weight_item = self.weight_dict
         input_item = {self.input_keys[0]: x}

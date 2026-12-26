@@ -91,9 +91,9 @@ $$\omega = 1.0, \alpha = 0.165, \beta = 0.2, \gamma = 10$$
 
 首先展示代码中定义的各个参数变量，每个参数的具体含义会在下面使用到时进行解释。
 
-``` yaml linenums="22" title="examples/rossler/conf/enn.yaml"
+``` yaml linenums="25" title="examples/rossler/conf/enn.yaml"
 --8<--
-examples/rossler/conf/enn.yaml:22:34
+examples/rossler/conf/enn.yaml:25:38
 --8<--
 ```
 
@@ -101,9 +101,9 @@ examples/rossler/conf/enn.yaml:22:34
 
 本案例基于数据驱动的方法求解问题，因此需要使用 PaddleScience 内置的 `SupervisedConstraint` 构建监督约束。在定义约束之前，需要首先指定监督约束中用于数据加载的各个参数，代码如下：
 
-``` py linenums="55" title="examples/rossler/train_enn.py"
+``` py linenums="48" title="examples/rossler/train_enn.py"
 --8<--
-examples/rossler/train_enn.py:55:74
+examples/rossler/train_enn.py:48:67
 --8<--
 ```
 
@@ -122,9 +122,9 @@ examples/rossler/train_enn.py:55:74
 
 定义监督约束的代码如下：
 
-``` py linenums="76" title="examples/rossler/train_enn.py"
+``` py linenums="69" title="examples/rossler/train_enn.py"
 --8<--
-examples/rossler/train_enn.py:76:86
+examples/rossler/train_enn.py:69:79
 --8<--
 ```
 
@@ -147,17 +147,17 @@ examples/rossler/train_enn.py:76:86
 
 用 PaddleScience 代码表示如下：
 
-``` py linenums="92" title="examples/rossler/train_enn.py"
+``` py linenums="85" title="examples/rossler/train_enn.py"
 --8<--
-examples/rossler/train_enn.py:92:99
+examples/rossler/train_enn.py:85:92
 --8<--
 ```
 
 其中，`RosslerEmbedding` 的前两个参数在前文中已有描述，这里不再赘述，网络模型的第三、四个参数是训练数据集的均值和方差，用于归一化输入数据。计算均值、方差的的代码表示如下：
 
-``` py linenums="32" title="examples/rossler/train_enn.py"
+``` py linenums="30" title="examples/rossler/train_enn.py"
 --8<--
-examples/rossler/train_enn.py:32:43
+examples/rossler/train_enn.py:30:41
 --8<--
 ```
 
@@ -165,9 +165,9 @@ examples/rossler/train_enn.py:32:43
 
 本案例中使用的学习率方法为 `ExponentialDecay` ，学习率大小设置为0.001。优化器使用 `Adam`，梯度裁剪使用了 Paddle 内置的 `ClipGradByGlobalNorm` 方法。用 PaddleScience 代码表示如下
 
-``` py linenums="101" title="examples/rossler/train_enn.py"
+``` py linenums="94" title="examples/rossler/train_enn.py"
 --8<--
-examples/rossler/train_enn.py:101:110
+examples/rossler/train_enn.py:94:103
 --8<--
 ```
 
@@ -175,9 +175,9 @@ examples/rossler/train_enn.py:101:110
 
 本案例训练过程中会按照一定的训练轮数间隔，使用验证集评估当前模型的训练情况，需要使用 `SupervisedValidator` 构建评估器。代码如下：
 
-``` py linenums="114" title="examples/rossler/train_enn.py"
+``` py linenums="107" title="examples/rossler/train_enn.py"
 --8<--
-examples/rossler/train_enn.py:114:141
+examples/rossler/train_enn.py:107:134
 --8<--
 ```
 
@@ -187,9 +187,9 @@ examples/rossler/train_enn.py:114:141
 
 完成上述设置之后，只需要将上述实例化的对象按顺序传递给 `ppsci.solver.Solver`，然后启动训练、评估。
 
-``` py linenums="143" title="examples/rossler/train_enn.py"
+``` py linenums="136" title="examples/rossler/train_enn.py"
 --8<--
-examples/rossler/train_enn.py:143:157
+examples/rossler/train_enn.py:136:146
 --8<--
 ```
 
@@ -199,7 +199,7 @@ examples/rossler/train_enn.py:143:157
 
 ``` yaml linenums="23" title="examples/rossler/conf/transformer.yaml"
 --8<--
-examples/rossler/conf/transformer.yaml:23:34
+examples/rossler/conf/transformer.yaml:23:37
 --8<--
 ```
 
@@ -207,9 +207,9 @@ examples/rossler/conf/transformer.yaml:23:34
 
 Transformer 模型同样基于数据驱动的方法求解问题，因此需要使用 PaddleScience 内置的 `SupervisedConstraint` 构建监督约束。在定义约束之前，需要首先指定监督约束中用于数据加载的各个参数，代码如下：
 
-``` py linenums="64" title="examples/rossler/train_transformer.py"
+``` py linenums="57" title="examples/rossler/train_transformer.py"
 --8<--
-examples/rossler/train_transformer.py:64:82
+examples/rossler/train_transformer.py:57:75
 --8<--
 ```
 
@@ -217,9 +217,9 @@ examples/rossler/train_transformer.py:64:82
 
 定义监督约束的代码如下：
 
-``` py linenums="84" title="examples/rossler/train_transformer.py"
+``` py linenums="77" title="examples/rossler/train_transformer.py"
 --8<--
-examples/rossler/train_transformer.py:84:89
+examples/rossler/train_transformer.py:77:82
 --8<--
 ```
 
@@ -234,9 +234,9 @@ examples/rossler/train_transformer.py:84:89
 
 用 PaddleScience 代码表示如下：
 
-``` py linenums="95" title="examples/rossler/train_transformer.py"
+``` py linenums="88" title="examples/rossler/train_transformer.py"
 --8<--
-examples/rossler/train_transformer.py:95:95
+examples/rossler/train_transformer.py:88:88
 --8<--
 ```
 
@@ -246,9 +246,9 @@ examples/rossler/train_transformer.py:95:95
 
 本案例中使用的学习率方法为 `CosineWarmRestarts`，学习率大小设置为0.001。优化器使用 `Adam`，梯度裁剪使用了 Paddle 内置的 `ClipGradByGlobalNorm` 方法。用 PaddleScience 代码表示如下：
 
-``` py linenums="97" title="examples/rossler/train_transformer.py"
+``` py linenums="90" title="examples/rossler/train_transformer.py"
 --8<--
-examples/rossler/train_transformer.py:97:104
+examples/rossler/train_transformer.py:90:97
 --8<--
 ```
 
@@ -256,9 +256,9 @@ examples/rossler/train_transformer.py:97:104
 
 训练过程中会按照一定的训练轮数间隔，使用验证集评估当前模型的训练情况，需要使用 `SupervisedValidator` 构建评估器。用 PaddleScience 代码表示如下：
 
-``` py linenums="107" title="examples/rossler/train_transformer.py"
+``` py linenums="100" title="examples/rossler/train_transformer.py"
 --8<--
-examples/rossler/train_transformer.py:107:132
+examples/rossler/train_transformer.py:100:125
 --8<--
 ```
 
@@ -268,15 +268,15 @@ examples/rossler/train_transformer.py:107:132
 
 在本文中首先定义了对 Transformer 模型输出数据变换到物理状态空间的代码：
 
-``` py linenums="34" title="examples/rossler/train_transformer.py"
+``` py linenums="32" title="examples/rossler/train_transformer.py"
 --8<--
-examples/rossler/train_transformer.py:34:52
+examples/rossler/train_transformer.py:32:50
 --8<--
 ```
 
-``` py linenums="63" title="examples/rossler/train_transformer.py"
+``` py linenums="56" title="examples/rossler/train_transformer.py"
 --8<--
-examples/rossler/train_transformer.py:63:64
+examples/rossler/train_transformer.py:56:57
 --8<--
 ```
 
@@ -284,9 +284,9 @@ examples/rossler/train_transformer.py:63:64
 
 在定义好了以上代码之后，就可以实现可视化器代码的构建了：
 
-``` py linenums="134" title="examples/rossler/train_transformer.py"
+``` py linenums="127" title="examples/rossler/train_transformer.py"
 --8<--
-examples/rossler/train_transformer.py:134:152
+examples/rossler/train_transformer.py:127:145
 --8<--
 ```
 
@@ -296,9 +296,9 @@ examples/rossler/train_transformer.py:134:152
 
 完成上述设置之后，只需要将上述实例化的对象按顺序传递给 `ppsci.solver.Solver`，然后启动训练、评估。
 
-``` py linenums="154" title="examples/rossler/train_transformer.py"
+``` py linenums="147" title="examples/rossler/train_transformer.py"
 --8<--
-examples/rossler/train_transformer.py:154:172
+examples/rossler/train_transformer.py:147:160
 --8<--
 ```
 

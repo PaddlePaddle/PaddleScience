@@ -32,6 +32,7 @@
 
 
 ## 模型训练命令
+
 === "模型训练命令"
 
     ``` sh
@@ -40,6 +41,7 @@
 
     # 下载预训练模型（如果需要）
     wget -c "https://paddle-org.bj.bcebos.com/paddlescience/models/MLP_LI/MLP_LI_pretrained.pdparams"
+    ```
 
 ## 完整代码
 

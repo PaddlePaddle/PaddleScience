@@ -51,7 +51,7 @@ def train(cfg: DictConfig):
     )
 
     if cfg.data_normalize:
-        normalizer = sup_constraint.dataloader.dataset.normalizer
+        normalizer = sup_constraint.data_loader.dataset.normalizer
     else:
         normalizer = None
     constraint = {sup_constraint.name: sup_constraint}
@@ -159,7 +159,7 @@ def evaluate(cfg: DictConfig):
     solver = ppsci.solver.Solver(
         model=model,
         validator={"eval": validator},
-        pretrained_model_path=cfg.EVAL.pretrained_model_path,
+        cfg=cfg,
     )
 
     solver.eval()
@@ -167,7 +167,6 @@ def evaluate(cfg: DictConfig):
 
 @hydra.main(version_base=None, config_path="./config", config_name="LatentNO-NS2d.yaml")
 def main(cfg: DictConfig):
-
     if cfg.mode == "train":
         train(cfg)
     elif cfg.mode == "eval":

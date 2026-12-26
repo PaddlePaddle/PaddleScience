@@ -25,7 +25,6 @@ import utils as fourcast_utils
 from omegaconf import DictConfig
 
 import ppsci
-from ppsci.utils import logger
 
 
 def get_vis_data(
@@ -57,12 +56,6 @@ def get_vis_data(
 
 
 def train(cfg: DictConfig):
-    # set random seed for reproducibility
-    ppsci.utils.set_random_seed(cfg.seed)
-
-    # initialize logger
-    logger.init_logger("ppsci", osp.join(cfg.output_dir, "train.log"), "info")
-
     # set training hyper-parameters
     output_keys = tuple(f"output_{i}" for i in range(cfg.TRAIN.num_timestamps))
 
@@ -176,16 +169,9 @@ def train(cfg: DictConfig):
     solver = ppsci.solver.Solver(
         model,
         constraint,
-        cfg.output_dir,
-        optimizer,
-        lr_scheduler,
-        cfg.TRAIN.epochs,
-        ITERS_PER_EPOCH,
-        eval_during_train=True,
+        optimizer=optimizer,
         validator=validator,
-        pretrained_model_path=cfg.TRAIN.pretrained_model_path,
-        compute_metric_by_batch=cfg.EVAL.compute_metric_by_batch,
-        eval_with_no_grad=cfg.EVAL.eval_with_no_grad,
+        cfg=cfg,
     )
     # train model
     solver.train()
@@ -194,11 +180,6 @@ def train(cfg: DictConfig):
 
 
 def evaluate(cfg: DictConfig):
-    # set random seed for reproducibility
-    ppsci.utils.misc.set_random_seed(cfg.seed)
-    # initialize logger
-    logger.init_logger("ppsci", osp.join(cfg.output_dir, "eval.log"), "info")
-
     # set testing hyper-parameters
     output_keys = tuple(f"output_{i}" for i in range(cfg.EVAL.num_timestamps))
 
@@ -313,7 +294,7 @@ def evaluate(cfg: DictConfig):
             yticklabels=[str(i) for i in range(90, -91, -30)],
             vmin=0,
             vmax=25,
-            colorbar_label="m\s",
+            colorbar_label="m/s",
             batch_size=cfg.EVAL.batch_size,
             num_timestamps=cfg.EVAL.num_timestamps,
             prefix="wind",
@@ -322,12 +303,9 @@ def evaluate(cfg: DictConfig):
 
     solver = ppsci.solver.Solver(
         model,
-        output_dir=cfg.output_dir,
         validator=validator,
         visualizer=visualizer,
-        pretrained_model_path=cfg.EVAL.pretrained_model_path,
-        compute_metric_by_batch=cfg.EVAL.compute_metric_by_batch,
-        eval_with_no_grad=cfg.EVAL.eval_with_no_grad,
+        cfg=cfg,
     )
     solver.eval()
     # visualize prediction from pretrained_model_path
@@ -341,7 +319,7 @@ def export(cfg: DictConfig):
     # initialize solver
     solver = ppsci.solver.Solver(
         model,
-        pretrained_model_path=cfg.INFER.pretrained_model_path,
+        cfg=cfg,
     )
     # export model
     from paddle.static import InputSpec
@@ -356,9 +334,9 @@ def export(cfg: DictConfig):
 
 
 def inference(cfg: DictConfig):
-    from deploy.python_infer import pinn_predictor
+    from deploy.python_infer import GeneralPredictor
 
-    predictor = pinn_predictor.PINNPredictor(cfg)
+    predictor = GeneralPredictor(cfg)
 
     data_mean, data_std = fourcast_utils.get_mean_std(
         cfg.DATA_MEAN_PATH, cfg.DATA_STD_PATH, cfg.VARS_CHANNEL
@@ -404,7 +382,7 @@ def inference(cfg: DictConfig):
     target_dict = {}
     for i in range(cfg.INFER.num_timestamps):
         hour = (i + 1) * 6
-        wind_ = [(data[0][i][0] ** 2 + data[0][i][1] ** 2) ** 0.5]
+        wind_ = [(data[0][i + 1][0] ** 2 + data[0][i + 1][1] ** 2) ** 0.5]
         target_dict[f"target_{hour}h"] = np.asarray(wind_)
 
     vis_dict = {**pred_dict, **target_dict}
@@ -427,7 +405,7 @@ def inference(cfg: DictConfig):
         yticklabels=[str(i) for i in range(90, -91, -30)],
         vmin=0,
         vmax=25,
-        colorbar_label="m\s",
+        colorbar_label="m/s",
         batch_size=1,
         num_timestamps=cfg.INFER.num_timestamps,
         prefix="wind",

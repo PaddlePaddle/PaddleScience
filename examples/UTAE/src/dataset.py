@@ -23,7 +23,6 @@ class PASTIS_Dataset(pio.Dataset):
         mono_date=None,
         sats=["S2"],
     ):
-
         super(PASTIS_Dataset, self).__init__()
         self.folder = folder
         self.norm = norm

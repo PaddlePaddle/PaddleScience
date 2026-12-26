@@ -313,7 +313,7 @@ class MolGraph:
         self.is_adding_hs = self.Featuri.is_adding_hs(self.is_mol)
         self.is_reaction = self.Featuri.is_reaction(self.is_mol)
         self.reaction_mode = self.Featuri.reaction_mode()
-        if type(mol) == str:
+        if isinstance(mol, str):
             if self.is_reaction:
                 mol = self.Featuri.make_mol(
                     mol.split(">")[0], self.is_explicit_h, self.is_adding_hs
@@ -603,17 +603,19 @@ class BatchMolGraph:
             self.n_atoms += mol_graph.n_atoms
             self.n_bonds += mol_graph.n_bonds
         self.max_num_bonds = max(1, max(len(in_bonds) for in_bonds in a2b))
-        self.f_atoms = paddle.to_tensor(data=f_atoms, dtype="float32")
-        self.f_bonds = paddle.to_tensor(data=f_bonds, dtype="float32")
+        cpu = paddle.CPUPlace()
+        self.f_atoms = paddle.to_tensor(data=f_atoms, dtype="float32", place=cpu)
+        self.f_bonds = paddle.to_tensor(data=f_bonds, dtype="float32", place=cpu)
         self.a2b = paddle.to_tensor(
             data=[
                 (a2b[a] + [0] * (self.max_num_bonds - len(a2b[a])))
                 for a in range(self.n_atoms)
             ],
             dtype="int64",
+            place=cpu,
         )
-        self.b2a = paddle.to_tensor(data=b2a, dtype="int64")
-        self.b2revb = paddle.to_tensor(data=b2revb, dtype="int64")
+        self.b2a = paddle.to_tensor(data=b2a, dtype="int64", place=cpu)
+        self.b2revb = paddle.to_tensor(data=b2revb, dtype="int64", place=cpu)
         self.b2b = None
         self.a2a = None
 
@@ -1410,13 +1412,16 @@ class MoleculeSampler(io.Sampler):
 
 def construct_molecule_batch(data: List[MoleculeDatapoint]):
     """
-    Constructs a :class:`MoleculeDataset` from a list of :class:`MoleculeDatapoint`\\ s.
+    Constructs a :class:`MoleculeDataset` from a list of MoleculeDatapoint objects.
 
     Additionally, precomputes the :class:`~chemprop.features.BatchMolGraph` for the constructed
     :class:`MoleculeDataset`.
 
-    :param data: A list of :class:`MoleculeDatapoint`\\ s.
-    :return: A :class:`MoleculeDataset` containing all the :class:`MoleculeDatapoint`\\ s.
+    Args:
+        data (List[MoleculeDatapoint]): A list of MoleculeDatapoint.
+
+    Returns:
+        MoleculeDataset: The constructed dataset with precomputed BatchMolGraph.
     """
 
     data = MoleculeDataset(data)
@@ -1474,7 +1479,7 @@ class DataLoader(io.DataLoader):
         super().__init__(
             dataset,
             feed_list=None,
-            places=None,
+            places=paddle.CPUPlace(),
             return_list=return_list,
             batch_sampler=batch_sampler,
             batch_size=batch_size,
@@ -1494,16 +1499,17 @@ class DataLoader(io.DataLoader):
 class MoleculeDataLoader(DataLoader):
     """
     A class MoleculeDataLoader  is a Paddle class DataLoader for loading a class MoleculeDataset.
+
     Args:
-        dataset: The class MoleculeDataset containing the molecules to load.
-        batch_size: Batch size.
-        num_workers: Number of workers used to build batches.
-        class_balance: Whether to perform class balancing (i.e., use an equal number of positive
-                       and negative molecules). Class balance is only available for single task
-                       classification datasets. Set shuffle to True in order to get a random
-                       subset of the larger class.
-        shuffle: Whether to shuffle the data.
-        seed: Random seed. Only needed if shuffle is True.
+        dataset (MoleculeDataset): The class MoleculeDataset containing the molecules to load.
+        batch_size (int): Batch size.
+        num_workers (int): Number of workers used to build batches.
+        class_balance (bool): Whether to perform class balancing (i.e., use an equal number of positive
+                              and negative molecules). Class balance is only available for single task
+                              classification datasets. Set shuffle to True in order to get a random
+                              subset of the larger class.
+        shuffle (bool): Whether to shuffle the data.
+        seed (int): Random seed. Only needed if shuffle is True.
     """
 
     def __init__(
@@ -1614,11 +1620,14 @@ def make_mols(
     """
     Builds a list of RDKit molecules (or a list of tuples of molecules if reaction is True) for a list of smiles.
 
-    :param smiles: List of SMILES strings.
-    :param reaction_list: List of booleans whether the SMILES strings are to be treated as a reaction.
-    :param keep_h_list: List of booleans whether to keep hydrogens in the input smiles. This does not add hydrogens, it only keeps them if they are specified.
-    :param add_h_list: List of booleasn whether to add hydrogens to the input smiles.
-    :return: List of RDKit molecules or list of tuple of molecules.
+    Args:
+        smiles (List[str]): List of SMILES strings.
+        reaction_list (List[bool]): List of booleans whether the SMILES strings are to be treated as a reaction.
+        keep_h_list (List[bool]): List of booleans whether to keep hydrogens in the input smiles. This does not add hydrogens, it only keeps them if they are specified.
+        add_h_list (List[bool]): List of booleans whether to add hydrogens to the input smiles.
+
+    Returns:
+        List: List of RDKit molecules or list of tuple of molecules.
     """
     mol = []
     Featuri = Featurization()
@@ -1652,13 +1661,16 @@ def chemprop_build_data_loader(
 ) -> MoleculeDataLoader:
     """Builds a chemprop MoleculeDataLoader.
 
-    :param smiles: A list of SMILES strings.
-    :param fingerprints: A 2D array of molecular fingerprints (num_molecules, num_features).
-    :param properties: A list of molecular properties (num_molecules,).
-    :param shuffle: Whether to shuffle the data loader.
-    :param num_workers: The number of workers for the data loader.
-                        Zero workers needed for deterministic behavior and faster training/testing when CPU only.
-    :return: A Chemprop data loader.
+    Args:
+        smiles (List[str]): A list of SMILES strings.
+        fingerprints (np.ndarray): A 2D array of molecular fingerprints (num_molecules, num_features).
+        properties (List[int]): A list of molecular properties (num_molecules,).
+        shuffle (bool): Whether to shuffle the data loader.
+        num_workers (int): The number of workers for the data loader.
+            Zero workers needed for deterministic behavior and faster training/testing when CPU only.
+
+    Returns:
+        MoleculeDataLoader: A Chemprop data loader.
     """
     if fingerprints is None:
         fingerprints = [None] * len(smiles)

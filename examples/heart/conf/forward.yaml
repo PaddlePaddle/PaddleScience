@@ -15,6 +15,9 @@ hydra:
   job:
     name: ${mode} # name of logfile
     chdir: false # keep current working directory unchanged
+  callbacks:
+    init_callback:
+      _target_: ppsci.utils.callbacks.InitCallback
   sweep:
     # output directory for multirun
     dir: ${hydra.run.dir}
@@ -66,7 +69,7 @@ TRAIN:
     interior: 8000
   weight:
     bc_base: { "u": 0.2, "v": 0.2, "w": 0.2 }
-    bc_endo: { "traction_x": 0.1, "traction_y": 0.1, "traction_z": 0.1 }
+    bc_endo: { "traction": 1.0 }
     bc_epi: { "traction": 0.2 }
     interior: { "hooke_x": 0.2, "hooke_y": 0.2, "hooke_z": 0.2 }
   save_freq: 20

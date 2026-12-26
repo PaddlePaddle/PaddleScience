@@ -25,7 +25,6 @@ class ConvLSTMCell(nn.Layer):
     """
 
     def __init__(self, input_size, input_dim, hidden_dim, kernel_size, bias):
-
         super(ConvLSTMCell, self).__init__()
         self.height, self.width = input_size
         self.input_dim = input_dim
@@ -51,7 +50,7 @@ class ConvLSTMCell(nn.Layer):
         )  # concatenate along channel axis
 
         combined_conv = self.conv(combined)
-        cc_i, cc_f, cc_o, cc_g = paddle.split(combined_conv, self.hidden_dim, axis=1)
+        cc_i, cc_f, cc_o, cc_g = paddle.split(combined_conv, 4, axis=1)
         i = paddle.nn.functional.sigmoid(cc_i)
         f = paddle.nn.functional.sigmoid(cc_f)
         o = paddle.nn.functional.sigmoid(cc_o)
@@ -240,7 +239,7 @@ class BConvLSTM(nn.Layer):
 
     def forward(self, input_tensor, pad_mask=None):
         # Forward pass
-        forward_output, _ = self.forward_net(input_tensor, pad_mask=pad_mask)
+        _, forward_state = self.forward_net(input_tensor, pad_mask=pad_mask)
 
         # Backward pass - reverse the sequence
         reversed_input = paddle.flip(input_tensor, [1])  # Reverse time dimension
@@ -249,14 +248,13 @@ class BConvLSTM(nn.Layer):
         else:
             reversed_pad_mask = None
 
-        backward_output, _ = self.backward_net(
+        _, backward_state = self.backward_net(
             reversed_input, pad_mask=reversed_pad_mask
         )
-        backward_output = [
-            paddle.flip(output, [1]) for output in backward_output
-        ]  # Reverse back
 
-        # Concatenate forward and backward outputs
-        combined_output = paddle.concat([forward_output[0], backward_output[0]], axis=2)
+        # Concatenate final forward and backward cell states: (B, 2 * hidden_dim, H, W)
+        combined_state = paddle.concat(
+            [forward_state[0][1], backward_state[0][1]], axis=1
+        )
 
-        return combined_output
+        return combined_state

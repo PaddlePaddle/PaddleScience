@@ -361,9 +361,18 @@ class Decoder(base.Arch):
         b, n, c = x.shape
 
         # Embed periodic boundary conditions if specified
-        if self.period is True:
-            # Hardcode the periodicity, assuming the domain is [0, 1]x[0, 1]
-            coords = self.period_embed(coords)
+        if self.period is not None:
+            keys = list(self.period.keys())
+            if len(keys) == 1:
+                coords_dict = {keys[0]: coords}
+            elif len(keys) == coords.shape[-1]:
+                coords_dict = {k: coords[..., i : i + 1] for i, k in enumerate(keys)}
+            else:
+                raise ValueError(
+                    f"Length of period ({len(keys)}) must be 1 or match coords.shape[-1] ({coords.shape[-1]})."
+                )
+            coords_dict = self.period_embed(coords_dict)
+            coords = paddle.concat([coords_dict[k] for k in keys], axis=-1)
 
         coords = self.fourier_embed(coords)
         if paddle.in_dynamic_mode():

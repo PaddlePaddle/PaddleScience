@@ -18,7 +18,6 @@ import copy
 import traceback
 from typing import TYPE_CHECKING
 from typing import Any
-from typing import Tuple
 
 from paddle import vision
 
@@ -48,7 +47,7 @@ __all__ = [
 class Compose(vision.Compose):
     """Custom Compose for multiple items in given data."""
 
-    def __call__(self, *data: Tuple[Any, ...]):
+    def __call__(self, *data: Any):
         for f in self.transforms:
             try:
                 # NOTE: This is different from vision.Compose to allow receive multiple data items
@@ -59,7 +58,7 @@ class Compose(vision.Compose):
                     f"fail to perform transform [{f}] with error: "
                     f"{e} and stack:\n{str(stack_info)}"
                 )
-                raise e
+                raise
         return data
 
 

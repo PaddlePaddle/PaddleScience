@@ -120,15 +120,15 @@ Please store the dataset address in `./datasets/top_dataset.h5`
 
 Generate training set: The original code uses all 10000 problems to generate training data.
 
-``` py linenums="68"
+``` py linenums="69"
 --8<--
-examples/topopt/functions.py:68:101
+examples/topopt/functions.py:69:100
 --8<--
 ```
 
-``` py linenums="40"
+``` py linenums="39"
 --8<--
-examples/topopt/topopt.py:40:48
+examples/topopt/topopt.py:39:47
 --8<--
 ```
 
@@ -137,9 +137,9 @@ examples/topopt/topopt.py:40:48
 The image $I$ obtained after the $N_{0}$ initial iteration steps of SIMP can be seen as the final structure blurred. Since the image $I^*$ given by the final optimization solution does not contain information about the intermediate process, $I^*$ can be interpreted as the mask of image $I$. Thus, the optimization process $I \rightarrow I^*$ can be seen as a binary image segmentation or foreground-background segmentation process, so the Unet model is constructed for prediction. The specific network structure is shown in the figure:
 ![Unet](https://ai-studio-static-online.cdn.bcebos.com/7a0e54df9c9d48e5841423546e851f620e73ea917f9e4258aefc47c498bba85e)
 
-``` py linenums="90"
+``` py linenums="94"
 --8<--
-examples/topopt/topopt.py:90:91
+examples/topopt/topopt.py:94:95
 --8<--
 ```
 
@@ -149,15 +149,15 @@ Detailed model code is in `examples/topopt/topoptmodel.py`.
 
 Based on the paper and original code, the following training parameters are given:
 
-``` yaml linenums="49"
+``` yaml linenums="67"
 --8<--
-examples/topopt/conf/topopt.yaml:49:54
+examples/topopt/conf/topopt.yaml:67:72
 --8<--
 ```
 
-``` py linenums="36"
+``` py linenums="35"
 --8<--
-examples/topopt/topopt.py:36:38
+examples/topopt/topopt.py:35:37
 --8<--
 ```
 
@@ -165,9 +165,9 @@ examples/topopt/topopt.py:36:38
 
 Based on the paper and original code, the following custom data transform code is given, including random horizontal or vertical flip and random 90 degree rotation, transform input and label simultaneously:
 
-``` py linenums="102"
+``` py linenums="103"
 --8<--
-examples/topopt/functions.py:102:133
+examples/topopt/functions.py:103:135
 --8<--
 ```
 
@@ -175,9 +175,9 @@ examples/topopt/functions.py:102:133
 
 In this case, we use supervised learning method for training, so supervised constraint `SupervisedConstraint` is used, code as follows:
 
-``` py linenums="50"
+``` py linenums="51"
 --8<--
-examples/topopt/topopt.py:50:75
+examples/topopt/topopt.py:51:85
 --8<--
 ```
 
@@ -198,17 +198,17 @@ After the constraint construction is completed, encapsulate it into a dictionary
 
 ### 3.6 Sampler Construction
 
-The second dimension of the original data has 100 channels, corresponding to the 100 iteration results of the SIMP algorithm. The goal of this case model is to directly predict the final optimization solution result after 100 steps of iteration of the SIMP algorithm using the iteration result of a certain step in the middle of SIMP. Here, a channel sampler needs to be constructed to randomly extract a channel or directly specify a channel from the second dimension of the input model data according to a certain probability distribution, and then input it into the network for training or inference. This case puts the sampling step into the forward method of the model.
+The second dimension of the original data has 100 channels, corresponding to the 100 iteration results of the SIMP algorithm. The goal of this case model is to directly predict the final optimization solution result after 100 steps of iteration of the SIMP algorithm using the iteration result of a certain step in the middle of SIMP. Here, a channel sampler needs to be constructed to randomly extract a channel or directly specify a channel from the second dimension of the input model data according to a certain probability distribution, and then input it into the network for training or inference. During training, this case samples channels in the data transform. During evaluation, this case selects a fixed channel in the model forward method.
 
-``` py linenums="23"
+``` py linenums="24"
 --8<--
-examples/topopt/functions.py:23:67
+examples/topopt/functions.py:24:66
 --8<--
 ```
 
-``` py linenums="80"
+``` py linenums="138"
 --8<--
-examples/topopt/topopt.py:80:81
+examples/topopt/functions.py:138:174
 --8<--
 ```
 
@@ -216,9 +216,9 @@ examples/topopt/topopt.py:80:81
 
 The training process will call the optimizer to update model parameters. Here `Adam` optimizer is selected.
 
-``` py linenums="93"
+``` py linenums="97"
 --8<--
-examples/topopt/topopt.py:93:96
+examples/topopt/topopt.py:97:100
 --8<--
 ```
 
@@ -246,9 +246,9 @@ $$
 
 Loss construction code is as follows:
 
-``` py linenums="263"
+``` py linenums="269"
 --8<--
-examples/topopt/topopt.py:263:274
+examples/topopt/topopt.py:269:280
 --8<--
 ```
 
@@ -267,9 +267,9 @@ $$
 Where $n_{0} = w_{00} + w_{01}$, $n_{1} = w_{10} + w_{11}$, $w_{tp}$ represents the number of pixel points that are actually class $t$ and predicted as class $p$
 Metric construction code is as follows:
 
-``` py linenums="277"
+``` py linenums="283"
 --8<--
-examples/topopt/topopt.py:277:317
+examples/topopt/topopt.py:283:323
 --8<--
 ```
 
@@ -277,43 +277,43 @@ examples/topopt/topopt.py:277:317
 
 This case has four sub-cases according to different choices of samplers. Case parameters are as follows:
 
-``` yaml linenums="29"
+``` yaml linenums="48"
 --8<--
-examples/topopt/conf/topopt.yaml:29:31
+examples/topopt/conf/topopt.yaml:48:49
 --8<--
 ```
 
 Training code is as follows:
 
-``` py linenums="77"
+``` py linenums="49"
 --8<--
-examples/topopt/topopt.py:77:111
+examples/topopt/topopt.py:49:118
 --8<--
 ```
 
 ### 3.10 Evaluation Model
 
-For the four trained models, different channel samplers are used respectively (the second dimension of the original data corresponds to the 100-step output result of the SIMP algorithm, uniformly taking the 5th, 10th, 15th, 20th, ..., 80th channels of the second dimension of the original data and their corresponding gradient information as new inputs to construct the evaluation dataset) for evaluation. During each evaluation, only `cfg.EVAL.num_val_step` bacth data are taken to calculate their average Binary Accuracy and IoU metrics; at the same time, the evaluation result needs to be compared with the threshold judgment result of the input data itself (0.5 as the threshold). Please refer to [Complete Code](#4) for specific code.
+For the four trained models, different channel samplers are used respectively (the second dimension of the original data corresponds to the 100-step output result of the SIMP algorithm, uniformly taking the 5th, 10th, 15th, 20th, ..., 80th channels of the second dimension of the original data and their corresponding gradient information as new inputs to construct the evaluation dataset) for evaluation. During each evaluation, only `cfg.EVAL.num_val_step` bacth data are taken to calculate their average Binary Accuracy and IoU metrics; at the same time, the evaluation result needs to be compared with the threshold judgment result of the input data itself (0.5 as the threshold). Please refer to [Complete Code](#4-complete-code) for specific code.
 
 #### 3.10.1 Validator Construction
 
 To apply PaddleScience API, here a validator SupervisedValidator is constructed for evaluation at each evaluation:
 
-``` py linenums="218"
+``` py linenums="224"
 --8<--
-examples/topopt/topopt.py:218:245
+examples/topopt/topopt.py:224:252
 --8<--
 ```
 
-The validator configuration is similar to the setting of [Constraint Construction](#35). In the reading configuration, `"num_workers": 0` means single-thread reading; evaluation metric `"metric"` is custom evaluation metric, including Binary Accuracy and IoU.
+The validator configuration is similar to the setting of [Constraint Construction](#35-constraint-construction). In the reading configuration, `"num_workers": 0` means single-thread reading; evaluation metric `"metric"` is custom evaluation metric, including Binary Accuracy and IoU.
 
 ### 3.11 Evaluation Result Visualization
 
 Use `ppsci.utils.misc.plot_curve()` method to directly plot the results of Binary Accuracy and IoU:
 
-``` py linenums="185"
+``` py linenums="187"
 --8<--
-examples/topopt/topopt.py:185:193
+examples/topopt/topopt.py:187:195
 --8<--
 ```
 

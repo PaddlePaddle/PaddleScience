@@ -1,0 +1,26 @@
+include CITATION.cff
+include LICENSE
+include README.md
+include pyproject.toml
+include requirements.txt
+include ppsci/arch/aurora/LICENSE.txt
+
+exclude .clang-format
+exclude .clang_format.hook
+exclude .gitignore
+exclude .gitmodules
+exclude .pre-commit-config.yaml
+exclude .readthedocs.yaml
+exclude mkdocs.yml
+exclude install_mesh.sh
+
+prune .github
+prune competition
+prune docker
+prune docs
+prune examples
+prune jointContribution
+prune test
+prune test_tipc
+recursive-exclude ppsci/externals *
+include ppsci/externals/__init__.py

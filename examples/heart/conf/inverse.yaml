@@ -69,7 +69,7 @@ TRAIN:
   weight:
     bc_base: { "u": 0.1, "v": 0.1, "w": 0.1 }
     bc_endo: { "traction_x": 0.1, "traction_y": 0.1, "traction_z": 0.1 }
-    bc_epi: { "traction": 0.1 }
+    bc_epi: { "traction_x": 0.1, "traction_y": 0.1, "traction_z": 0.1 }
     interior: { "hooke_x": 0.1, "hooke_y": 0.1, "hooke_z": 0.1 }
   save_freq: 20
   eval_freq: 20

@@ -6,9 +6,9 @@ from os import path as osp
 import hydra
 import paddle
 from omegaconf import DictConfig
+from omegaconf import OmegaConf
 
 import ppsci
-from ppsci.utils import logger
 
 
 def train(cfg: DictConfig):
@@ -16,11 +16,6 @@ def train(cfg: DictConfig):
 
 
 def evaluate(cfg: DictConfig):
-    # set random seed for reproducibility
-    ppsci.utils.misc.set_random_seed(cfg.seed)
-    # initialize logger
-    logger.init_logger("ppsci", osp.join(cfg.output_dir, "train.log"), "info")
-
     if cfg.CASE_TYPE == "large":
         dataset_path = cfg.LARGE_DATASET_PATH
         model_cfg = cfg.MODEL.large
@@ -31,7 +26,7 @@ def evaluate(cfg: DictConfig):
         output_dir = osp.join(cfg.output_dir, "normal")
     else:
         raise ValueError(
-            f"cfg.CASE_TYPE should in ['normal', 'large'], but got '{cfg.mode}'"
+            f"cfg.CASE_TYPE should in ['normal', 'large'], but got '{cfg.CASE_TYPE}'"
         )
     model = ppsci.arch.NowcastNet(**model_cfg)
 
@@ -54,10 +49,10 @@ def evaluate(cfg: DictConfig):
     )
 
     # initialize solver
+    solver_cfg = OmegaConf.merge(cfg, {"output_dir": output_dir})
     solver = ppsci.solver.Solver(
         model,
-        output_dir=output_dir,
-        pretrained_model_path=cfg.EVAL.pretrained_model_path,
+        cfg=solver_cfg,
     )
 
     for batch_id, test_ims in enumerate(test_data_loader):
@@ -92,13 +87,14 @@ def export(cfg: DictConfig):
         model_cfg = cfg.MODEL.normal
     else:
         raise ValueError(
-            f"cfg.CASE_TYPE should in ['normal', 'large'], but got '{cfg.mode}'"
+            f"cfg.CASE_TYPE should in ['normal', 'large'], but got '{cfg.CASE_TYPE}'"
         )
     model = ppsci.arch.NowcastNet(**model_cfg)
 
     # load pretrained model
     solver = ppsci.solver.Solver(
-        model=model, pretrained_model_path=cfg.INFER.pretrained_model_path
+        model=model,
+        cfg=cfg,
     )
     # export models
     input_spec = [
@@ -117,10 +113,10 @@ def export(cfg: DictConfig):
 def inference(cfg: DictConfig):
     import os.path as osp
 
-    from deploy.python_infer import pinn_predictor
+    from deploy.python_infer import GeneralPredictor
 
     # set model predictor
-    predictor = pinn_predictor.PINNPredictor(cfg)
+    predictor = GeneralPredictor(cfg)
 
     if cfg.CASE_TYPE == "large":
         dataset_path = cfg.LARGE_DATASET_PATH
@@ -132,7 +128,7 @@ def inference(cfg: DictConfig):
         output_dir = osp.join(cfg.output_dir, "normal")
     else:
         raise ValueError(
-            f"cfg.CASE_TYPE should in ['normal', 'large'], but got '{cfg.mode}'"
+            f"cfg.CASE_TYPE should in ['normal', 'large'], but got '{cfg.CASE_TYPE}'"
         )
 
     input_keys = ("radar_frames",)

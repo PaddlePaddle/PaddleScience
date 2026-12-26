@@ -28,6 +28,7 @@ from typing import Callable
 from typing import Dict
 from typing import Optional
 from typing import Tuple
+from typing import Union
 
 import numpy as np
 import paddle
@@ -43,7 +44,7 @@ class DataAugmentation:
     def translate_pointcloud(
         pointcloud: np.ndarray,
         translation_range: Tuple[float, float] = (2.0 / 3.0, 3.0 / 2.0),
-    ) -> np.ndarray:
+    ) -> paddle.Tensor:
         """
         Translates the pointcloud by a random factor within a given range.
 
@@ -52,7 +53,7 @@ class DataAugmentation:
             translation_range: A tuple specifying the range for translation factors.
 
         Returns:
-            Translated point cloud as a np.ndarray.
+            Translated point cloud as a paddle.Tensor.
         """
         xyz1 = np.random.uniform(
             low=translation_range[0], high=translation_range[1], size=[3]
@@ -65,18 +66,20 @@ class DataAugmentation:
 
     @staticmethod
     def jitter_pointcloud(
-        pointcloud: np.ndarray, sigma: float = 0.01, clip: float = 0.02
-    ) -> np.ndarray:
+        pointcloud: Union[paddle.Tensor, np.ndarray],
+        sigma: float = 0.01,
+        clip: float = 0.02,
+    ) -> paddle.Tensor:
         """
         Adds Gaussian noise to the pointcloud.
 
         Args:
-            pointcloud: The input point cloud as a np.ndarray.
+            pointcloud: The input point cloud as a paddle.Tensor or np.ndarray.
             sigma: Standard deviation of the Gaussian noise.
             clip: Maximum absolute value for noise.
 
         Returns:
-            Jittered point cloud as a np.ndarray.
+            Jittered point cloud as a paddle.Tensor.
         """
         N, C = tuple(pointcloud.shape)
         jittered_pointcloud = pointcloud + paddle.clip(
@@ -199,7 +202,9 @@ class DrivAerNetDataset(paddle.io.Dataset):
             with open(os.path.join(self.subset_dir, self.ids_file), "r") as file:
                 subset_ids = file.read().split()
         except FileNotFoundError as e:
-            raise FileNotFoundError(f"Error loading subset file {self.ids_file}: {e}")
+            raise FileNotFoundError(
+                f"Error loading subset file {self.ids_file}: {e}"
+            ) from e
 
         self.subset_indices = self.data_frame[
             self.data_frame["Design"].isin(subset_ids)
@@ -265,7 +270,7 @@ class DrivAerNetDataset(paddle.io.Dataset):
 
     def __getitem__(
         self, idx: int, apply_augmentations: bool = True
-    ) -> Tuple[Dict[str, np.ndarray], Dict[str, np.ndarray], Dict[str, np.ndarray],]:
+    ) -> Tuple[Dict[str, paddle.Tensor], Dict[str, np.ndarray], Dict[str, np.ndarray]]:
         """
         Retrieves a sample and its corresponding label from the dataset, with an option to apply augmentations.
 
@@ -273,7 +278,8 @@ class DrivAerNetDataset(paddle.io.Dataset):
             idx (int): Index of the sample to retrieve.
             apply_augmentations (bool, optional): Whether to apply data augmentations. Defaults to True.
 
-        Tuple[Dict[str, np.ndarray], Dict[str, np.ndarray], Dict[str, np.ndarray]]:
+        Returns:
+            Tuple[Dict[str, paddle.Tensor], Dict[str, np.ndarray], Dict[str, np.ndarray]]:
             A tuple containing three dictionaries:
                 - The first dictionary contains the input data (point cloud) under the key specified by `self.input_keys[0]`.
                 - The second dictionary contains the label (Cd value) under the key specified by `self.label_keys[0]`.
@@ -298,7 +304,12 @@ class DrivAerNetDataset(paddle.io.Dataset):
             except Exception as e:
                 raise ValueError(
                     f"Failed to load point cloud for design {design_id}: {e}"
-                )
+                ) from e
+        else:
+            raise NotImplementedError(
+                "Loading from non-precomputed point clouds (`pointcloud_exist=False`) "
+                "is not supported."
+            )
         if apply_augmentations:
             vertices = self.augmentation.translate_pointcloud(vertices.numpy())
             vertices = self.augmentation.jitter_pointcloud(vertices)

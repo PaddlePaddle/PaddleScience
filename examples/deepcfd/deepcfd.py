@@ -25,7 +25,6 @@ from matplotlib import pyplot as plt
 from omegaconf import DictConfig
 
 import ppsci
-from ppsci.utils import logger
 
 
 def split_tensors(
@@ -199,11 +198,6 @@ def predict_and_save_plot(
 
 
 def train(cfg: DictConfig):
-    # set random seed for reproducibility
-    ppsci.utils.misc.set_random_seed(cfg.seed)
-    # initialize logger
-    logger.init_logger("ppsci", os.path.join(cfg.output_dir, "train.log"), "info")
-
     # initialize datasets
     with open(cfg.DATAX_PATH, "rb") as file:
         x = pickle.load(file)
@@ -218,17 +212,22 @@ def train(cfg: DictConfig):
     # initialize model
     model = ppsci.arch.UNetEx(**cfg.MODEL)
 
-    CHANNELS_WEIGHTS = np.reshape(
-        np.sqrt(
-            np.mean(
-                np.transpose(y, (0, 2, 3, 1)).reshape(
-                    (cfg.SAMPLE_SIZE * cfg.X_SIZE * cfg.Y_SIZE, cfg.CHANNEL_SIZE)
+    # A plain numpy divisor is treated as a fill_value (scalar) by the static
+    # graph conversion and crashes `paddle.full` with a segfault, so keep it as a
+    # paddle.Tensor to keep to_static/CINN working.
+    CHANNELS_WEIGHTS = paddle.to_tensor(
+        np.reshape(
+            np.sqrt(
+                np.mean(
+                    np.transpose(y, (0, 2, 3, 1)).reshape(
+                        (cfg.SAMPLE_SIZE * cfg.X_SIZE * cfg.Y_SIZE, cfg.CHANNEL_SIZE)
+                    )
+                    ** 2,
+                    axis=0,
                 )
-                ** 2,
-                axis=0,
-            )
-        ),
-        (1, -1, 1, 1),
+            ),
+            (1, -1, 1, 1),
+        ).astype("float32")
     )
 
     # define loss
@@ -242,7 +241,7 @@ def train(cfg: DictConfig):
         loss_u = (output[:, 0:1, :, :] - y[:, 0:1, :, :]) ** 2
         loss_v = (output[:, 1:2, :, :] - y[:, 1:2, :, :]) ** 2
         loss_p = (output[:, 2:3, :, :] - y[:, 2:3, :, :]).abs()
-        loss = (loss_u + loss_v + loss_p) / CHANNELS_WEIGHTS
+        loss = paddle.divide(loss_u + loss_v + loss_p, CHANNELS_WEIGHTS)
         return {"output": loss.sum()}
 
     sup_constraint = ppsci.constraint.SupervisedConstraint(
@@ -294,9 +293,9 @@ def train(cfg: DictConfig):
         output = output_dict["output"]
         y = label_dict["output"]
         total_mse = ((output - y) ** 2).sum() / len(test_x)
-        ux_mse = ((output[:, 0, :, :] - test_y[:, 0, :, :]) ** 2).sum() / len(test_x)
-        uy_mse = ((output[:, 1, :, :] - test_y[:, 1, :, :]) ** 2).sum() / len(test_x)
-        p_mse = ((output[:, 2, :, :] - test_y[:, 2, :, :]) ** 2).sum() / len(test_x)
+        ux_mse = ((output[:, 0, :, :] - y[:, 0, :, :]) ** 2).sum() / len(test_x)
+        uy_mse = ((output[:, 1, :, :] - y[:, 1, :, :]) ** 2).sum() / len(test_x)
+        p_mse = ((output[:, 2, :, :] - y[:, 2, :, :]) ** 2).sum() / len(test_x)
         return {
             "Total_MSE": total_mse,
             "Ux_MSE": ux_mse,
@@ -317,15 +316,9 @@ def train(cfg: DictConfig):
     solver = ppsci.solver.Solver(
         model,
         constraint,
-        cfg.output_dir,
-        optimizer,
-        epochs=cfg.TRAIN.epochs,
-        eval_during_train=cfg.TRAIN.eval_during_train,
-        eval_freq=cfg.TRAIN.eval_freq,
-        seed=cfg.seed,
+        optimizer=optimizer,
         validator=validator,
-        checkpoint_path=cfg.TRAIN.checkpoint_path,
-        eval_with_no_grad=cfg.EVAL.eval_with_no_grad,
+        cfg=cfg,
     )
 
     # train model
@@ -342,11 +335,6 @@ def train(cfg: DictConfig):
 
 
 def evaluate(cfg: DictConfig):
-    # set random seed for reproducibility
-    ppsci.utils.misc.set_random_seed(cfg.seed)
-    # initialize logger
-    logger.init_logger("ppsci", os.path.join(cfg.output_dir, "eval.log"), "info")
-
     # initialize datasets
     with open(cfg.DATAX_PATH, "rb") as file:
         x = pickle.load(file)
@@ -361,17 +349,22 @@ def evaluate(cfg: DictConfig):
     # initialize model
     model = ppsci.arch.UNetEx(**cfg.MODEL)
 
-    CHANNELS_WEIGHTS = np.reshape(
-        np.sqrt(
-            np.mean(
-                np.transpose(y, (0, 2, 3, 1)).reshape(
-                    (cfg.SAMPLE_SIZE * cfg.X_SIZE * cfg.Y_SIZE, cfg.CHANNEL_SIZE)
+    # A plain numpy divisor is treated as a fill_value (scalar) by the static
+    # graph conversion and crashes `paddle.full` with a segfault, so keep it as a
+    # paddle.Tensor to keep to_static/CINN working.
+    CHANNELS_WEIGHTS = paddle.to_tensor(
+        np.reshape(
+            np.sqrt(
+                np.mean(
+                    np.transpose(y, (0, 2, 3, 1)).reshape(
+                        (cfg.SAMPLE_SIZE * cfg.X_SIZE * cfg.Y_SIZE, cfg.CHANNEL_SIZE)
+                    )
+                    ** 2,
+                    axis=0,
                 )
-                ** 2,
-                axis=0,
-            )
-        ),
-        (1, -1, 1, 1),
+            ),
+            (1, -1, 1, 1),
+        ).astype("float32")
     )
 
     # define loss
@@ -385,7 +378,7 @@ def evaluate(cfg: DictConfig):
         loss_u = (output[:, 0:1, :, :] - y[:, 0:1, :, :]) ** 2
         loss_v = (output[:, 1:2, :, :] - y[:, 1:2, :, :]) ** 2
         loss_p = (output[:, 2:3, :, :] - y[:, 2:3, :, :]).abs()
-        loss = (loss_u + loss_v + loss_p) / CHANNELS_WEIGHTS
+        loss = paddle.divide(loss_u + loss_v + loss_p, CHANNELS_WEIGHTS)
         return {"custom_loss": loss.sum()}
 
     # manually build validator
@@ -411,9 +404,9 @@ def evaluate(cfg: DictConfig):
         output = output_dict["output"]
         y = label_dict["output"]
         total_mse = ((output - y) ** 2).sum() / len(test_x)
-        ux_mse = ((output[:, 0, :, :] - test_y[:, 0, :, :]) ** 2).sum() / len(test_x)
-        uy_mse = ((output[:, 1, :, :] - test_y[:, 1, :, :]) ** 2).sum() / len(test_x)
-        p_mse = ((output[:, 2, :, :] - test_y[:, 2, :, :]) ** 2).sum() / len(test_x)
+        ux_mse = ((output[:, 0, :, :] - y[:, 0, :, :]) ** 2).sum() / len(test_x)
+        uy_mse = ((output[:, 1, :, :] - y[:, 1, :, :]) ** 2).sum() / len(test_x)
+        p_mse = ((output[:, 2, :, :] - y[:, 2, :, :]) ** 2).sum() / len(test_x)
         return {
             "Total_MSE": total_mse,
             "Ux_MSE": ux_mse,
@@ -433,11 +426,8 @@ def evaluate(cfg: DictConfig):
     # initialize solver
     solver = ppsci.solver.Solver(
         model,
-        output_dir=cfg.output_dir,
-        seed=cfg.seed,
         validator=validator,
-        pretrained_model_path=cfg.EVAL.pretrained_model_path,
-        eval_with_no_grad=cfg.EVAL.eval_with_no_grad,
+        cfg=cfg,
     )
 
     # evaluate
@@ -455,7 +445,7 @@ def export(cfg: DictConfig):
 
     solver = ppsci.solver.Solver(
         model,
-        pretrained_model_path=cfg.INFER.pretrained_model_path,
+        cfg=cfg,
     )
 
     from paddle.static import InputSpec
@@ -630,7 +620,7 @@ def predict_and_save_plot_infer(
 
 
 def inference(cfg: DictConfig):
-    from deploy.python_infer import pinn_predictor
+    from deploy.python_infer import GeneralPredictor
 
     # Load test dataset from serialized files
     with open(cfg.DATAX_PATH, "rb") as file:
@@ -645,7 +635,7 @@ def inference(cfg: DictConfig):
     input_dict = {cfg.MODEL.input_key: test_x}
 
     # Initialize the PINN predictor model
-    predictor = pinn_predictor.PINNPredictor(cfg)
+    predictor = GeneralPredictor(cfg)
 
     # Run inference and get predictions
     output_dict = predictor.predict(input_dict, batch_size=cfg.INFER.batch_size)

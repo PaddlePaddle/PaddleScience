@@ -70,7 +70,7 @@ The parameter information for generating data is as follows:
 
 ``` yaml linenums="32"
 --8<--
-examples/transformer4sr/conf/transformer4sr.yaml:32:48
+examples/transformer4sr/conf/transformer4sr.yaml:32:47
 --8<--
 ```
 
@@ -78,7 +78,7 @@ Among them, `num_init_trials` is the number of randomly generated initial equati
 
 After setting relevant parameters, you can use the following command to generate the dataset:
 
-``` python
+``` sh
 python generate_datasets.py
 ```
 
@@ -121,9 +121,9 @@ examples/transformer4sr/transformer4sr.py:134:143
 
 Data related parameters are defined in the yaml file:
 
-``` yaml linenums="50"
+``` yaml linenums="48"
 --8<--
-examples/transformer4sr/conf/transformer4sr.yaml:50:58
+examples/transformer4sr/conf/transformer4sr.yaml:48:74
 --8<--
 ```
 
@@ -213,9 +213,9 @@ examples/transformer4sr/functions_loss_metric.py:32:48
 
 Set training epochs and other parameters, as shown below.
 
-``` yaml linenums="71"
+``` yaml linenums="86"
 --8<--
-examples/transformer4sr/conf/transformer4sr.yaml:71:77
+examples/transformer4sr/conf/transformer4sr.yaml:86:105
 --8<--
 ```
 
@@ -235,7 +235,7 @@ This case validates the model on the open source symbolic regression dataset [SR
 
 ``` py linenums="157"
 --8<--
-examples/transformer4sr/transformer4sr.py:157:183
+examples/transformer4sr/transformer4sr.py:157:202
 --8<--
 ```
 

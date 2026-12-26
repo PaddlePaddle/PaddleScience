@@ -292,7 +292,7 @@ def export(cfg: DictConfig):
     # initialize solver
     solver = ppsci.solver.Solver(
         model,
-        pretrained_model_path=cfg.INFER.pretrained_model_path,
+        cfg=cfg,
     )
 
     # export model
@@ -306,7 +306,7 @@ def export(cfg: DictConfig):
                     cfg.NUM_T,
                     cfg.NUM_X // cfg.RESOLUTION,
                     cfg.NUM_Y // cfg.RESOLUTION,
-                    1,
+                    1 if cfg.MODEL.use_grid else cfg.MODEL.in_features,
                 ],
                 "float32",
                 name=key,
@@ -318,9 +318,9 @@ def export(cfg: DictConfig):
 
 
 def inference(cfg: DictConfig):
-    from deploy.python_infer import pinn_predictor
+    from deploy.python_infer import GeneralPredictor
 
-    predictor = pinn_predictor.PINNPredictor(cfg)
+    predictor = GeneralPredictor(cfg)
 
     # set data functions
     data_funcs = DataFuncs(cfg.ORIG_R, cfg.RESOLUTION, cfg.NUM_T, cfg.NUM_X, cfg.NUM_Y)

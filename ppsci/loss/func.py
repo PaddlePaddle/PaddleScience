@@ -97,4 +97,12 @@ class FunctionalLoss(base.Loss):
                 " Please check the return type of custom loss function."
             )
 
+        if isinstance(self.weight, (float, int)):
+            return {key: loss * self.weight for key, loss in losses.items()}
+        elif isinstance(self.weight, dict):
+            return {
+                key: loss * self.weight[key] if key in self.weight else loss
+                for key, loss in losses.items()
+            }
+
         return losses

@@ -19,11 +19,7 @@ from typing import Dict
 from typing import Optional
 from typing import Tuple
 
-try:
-    import h5py
-except ModuleNotFoundError:
-    pass
-
+import h5py
 import numpy as np
 import paddle
 from paddle import io
@@ -77,7 +73,7 @@ class ERA5Dataset(io.Dataset):
         self.label_keys = label_keys
         self.precip_file_path = precip_file_path
 
-        self.weight_dict = {} if weight_dict is None else weight_dict
+        self.weight_dict = {}
         if weight_dict is not None:
             self.weight_dict = {key: 1.0 for key in self.label_keys}
             self.weight_dict.update(weight_dict)
@@ -88,21 +84,21 @@ class ERA5Dataset(io.Dataset):
         self.training = training
         self.stride = stride
 
-        self.files = self.read_data(file_path)
-        self.n_years = len(self.files)
-        self.num_samples_per_year = self.files[0].shape[0]
+        self.file_paths = (
+            [file_path]
+            if file_path.endswith(".h5")
+            else sorted(glob.glob(file_path + "/*.h5"))
+        )
+        self.n_years = len(self.file_paths)
+        with h5py.File(self.file_paths[0], "r") as _file:
+            self.num_samples_per_year = _file["fields"].shape[0]
         self.num_samples = self.n_years * self.num_samples_per_year
         if self.precip_file_path is not None:
-            self.precip_files = self.read_data(precip_file_path, "tp")
-
-    def read_data(self, path: str, var="fields"):
-        paths = [path] if path.endswith(".h5") else glob.glob(path + "/*.h5")
-        paths.sort()
-        files = []
-        for path_ in paths:
-            _file = h5py.File(path_, "r")
-            files.append(_file[var])
-        return files
+            self.precip_file_paths = (
+                [precip_file_path]
+                if precip_file_path.endswith(".h5")
+                else sorted(glob.glob(precip_file_path + "/*.h5"))
+            )
 
     def __len__(self):
         return self.num_samples // self.stride
@@ -117,12 +113,6 @@ class ERA5Dataset(io.Dataset):
             if local_idx >= self.num_samples_per_year - self.num_label_timestamps:
                 local_idx = self.num_samples_per_year - self.num_label_timestamps - 1
 
-        input_file = self.files[year_idx]
-        label_file = (
-            self.precip_files[year_idx]
-            if self.precip_file_path is not None
-            else input_file
-        )
         if self.precip_file_path is not None and year_idx == 0 and self.training:
             # first year has 2 missing samples in precip (they are first two time points)
             lim = self.num_samples_per_year - 2
@@ -133,18 +123,23 @@ class ERA5Dataset(io.Dataset):
         else:
             input_idx, label_idx = local_idx, local_idx + step
 
-        input_item = {self.input_keys[0]: input_file[input_idx, self.vars_channel]}
-
         label_item = {}
-        for i in range(self.num_label_timestamps):
-            if self.precip_file_path is not None:
-                label_item[self.label_keys[i]] = np.expand_dims(
-                    label_file[label_idx + i], 0
-                )
-            else:
-                label_item[self.label_keys[i]] = label_file[
-                    label_idx + i, self.vars_channel
-                ]
+        with h5py.File(self.file_paths[year_idx], "r") as _file:
+            fields = _file["fields"]
+            input_item = {self.input_keys[0]: fields[input_idx, self.vars_channel]}
+            if self.precip_file_path is None:
+                for i in range(self.num_label_timestamps):
+                    label_item[self.label_keys[i]] = fields[
+                        label_idx + i, self.vars_channel
+                    ]
+
+        if self.precip_file_path is not None:
+            with h5py.File(self.precip_file_paths[year_idx], "r") as _precip_file:
+                tp = _precip_file["tp"]
+                for i in range(self.num_label_timestamps):
+                    label_item[self.label_keys[i]] = np.expand_dims(
+                        tp[label_idx + i], 0
+                    )
 
         weight_shape = [1] * len(next(iter(label_item.values())).shape)
         weight_item = {
@@ -198,42 +193,32 @@ class ERA5SampledDataset(io.Dataset):
         self.input_keys = input_keys
         self.label_keys = label_keys
 
-        self.weight_dict = {} if weight_dict is None else weight_dict
+        self.weight_dict = {}
         if weight_dict is not None:
             self.weight_dict = {key: 1.0 for key in self.label_keys}
             self.weight_dict.update(weight_dict)
 
         self.transforms = transforms
 
-        self.files = self.read_data(file_path)
-        self.num_samples = len(self.files)
-
-    def read_data(self, path: str):
-        paths = glob.glob(path + "/*.h5")
-        paths.sort()
-        files = []
-        for _path in paths:
-            _file = h5py.File(_path, "r")
-            files.append(_file)
-        return files
+        self.file_paths = sorted(glob.glob(file_path + "/*.h5"))
+        self.num_samples = len(self.file_paths)
 
     def __len__(self):
         return self.num_samples
 
     def __getitem__(self, global_idx):
-        _file = self.files[global_idx]
+        with h5py.File(self.file_paths[global_idx], "r") as _file:
+            input_item = {}
+            for key in _file["input_dict"]:
+                input_item[key] = np.asarray(
+                    _file["input_dict"][key], paddle.get_default_dtype()
+                )
 
-        input_item = {}
-        for key in _file["input_dict"]:
-            input_item[key] = np.asarray(
-                _file["input_dict"][key], paddle.get_default_dtype()
-            )
-
-        label_item = {}
-        for key in _file["label_dict"]:
-            label_item[key] = np.asarray(
-                _file["label_dict"][key], paddle.get_default_dtype()
-            )
+            label_item = {}
+            for key in _file["label_dict"]:
+                label_item[key] = np.asarray(
+                    _file["label_dict"][key], paddle.get_default_dtype()
+                )
 
         weight_shape = [1] * len(next(iter(label_item.values())).shape)
         weight_item = {

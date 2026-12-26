@@ -115,9 +115,9 @@ $$
 
 上式中 $g$ 即为 MLP 模型本身，用 PaddleScience 代码表示如下
 
-``` py linenums="254"
+``` py linenums="199"
 --8<--
-examples/shock_wave/shock_wave.py:254:255
+examples/shock_wave/shock_wave.py:199:200
 --8<--
 ```
 
@@ -129,15 +129,15 @@ examples/shock_wave/shock_wave.py:254:255
 
 本案例涉及二维欧拉方程和边界上的方程，如下所示
 
-``` py linenums="31"
+``` py linenums="30"
 --8<--
-examples/shock_wave/shock_wave.py:31:217
+examples/shock_wave/shock_wave.py:30:168
 --8<--
 ```
 
-``` py linenums="257"
+``` py linenums="202"
 --8<--
-examples/shock_wave/shock_wave.py:257:258
+examples/shock_wave/shock_wave.py:202:203
 --8<--
 ```
 
@@ -145,9 +145,9 @@ examples/shock_wave/shock_wave.py:257:258
 
 本案例的计算域为 0 ~ 0.4 单位时间，长为 1.5，宽为 2.0 的长方形区域，其内含有一个圆心坐标为 [1, 1]，半径为 0.25 的圆，代码如下所示
 
-``` yaml linenums="31"
+``` yaml linenums="34"
 --8<--
-examples/shock_wave/conf/shock_wave_Ma2.0.yaml:31:43
+examples/shock_wave/conf/shock_wave_Ma2.0.yaml:34:46
 --8<--
 ```
 
@@ -157,21 +157,21 @@ examples/shock_wave/conf/shock_wave_Ma2.0.yaml:31:43
 
 我们将欧拉方程施加在计算域的内部点上，并且使用拉丁超立方(Latin HyperCube Sampling, LHS)方法采样共 `N_INTERIOR` 个训练点，代码如下所示：
 
-``` yaml linenums="38"
+``` yaml linenums="41"
 --8<--
-examples/shock_wave/conf/shock_wave_Ma2.0.yaml:38:38
---8<--
-```
-
-``` py linenums="260"
---8<--
-examples/shock_wave/shock_wave.py:260:276
+examples/shock_wave/conf/shock_wave_Ma2.0.yaml:41:41
 --8<--
 ```
 
-``` py linenums="339"
+``` py linenums="205"
 --8<--
-examples/shock_wave/shock_wave.py:339:352
+examples/shock_wave/shock_wave.py:205:222
+--8<--
+```
+
+``` py linenums="286"
+--8<--
+examples/shock_wave/shock_wave.py:286:299
 --8<--
 ```
 
@@ -179,21 +179,21 @@ examples/shock_wave/shock_wave.py:339:352
 
 我们将边界条件施加在计算域的边界点上，同样使用拉丁超立方(Latin HyperCube Sampling, LHS)方法在边界上采样共 `N_BOUNDARY` 个训练点，代码如下所示：
 
-``` yaml linenums="39"
+``` yaml linenums="42"
 --8<--
-examples/shock_wave/conf/shock_wave_Ma2.0.yaml:39:39
---8<--
-```
-
-``` py linenums="278"
---8<--
-examples/shock_wave/shock_wave.py:278:311
+examples/shock_wave/conf/shock_wave_Ma2.0.yaml:42:42
 --8<--
 ```
 
-``` py linenums="365"
+``` py linenums="224"
 --8<--
-examples/shock_wave/shock_wave.py:365:389
+examples/shock_wave/shock_wave.py:224:258
+--8<--
+```
+
+``` py linenums="312"
+--8<--
+examples/shock_wave/shock_wave.py:312:336
 --8<--
 ```
 
@@ -201,23 +201,23 @@ examples/shock_wave/shock_wave.py:365:389
 
 我们将边界条件施加在计算域的初始时刻的点上，同样使用拉丁超立方(Latin HyperCube Sampling, LHS)方法在初始时刻的计算域内采样共 `N_BOUNDARY` 个训练点，代码如下所示：
 
-``` py linenums="313"
+``` py linenums="260"
 --8<--
-examples/shock_wave/shock_wave.py:313:337
+examples/shock_wave/shock_wave.py:260:284
 --8<--
 ```
 
-``` py linenums="353"
+``` py linenums="300"
 --8<--
-examples/shock_wave/shock_wave.py:353:364
+examples/shock_wave/shock_wave.py:300:311
 --8<--
 ```
 
 在以上三个约束构建完毕之后，需要将他们包装成一个字典，方便后续作为参数传递
 
-``` py linenums="390"
+``` py linenums="337"
 --8<--
-examples/shock_wave/shock_wave.py:390:395
+examples/shock_wave/shock_wave.py:337:342
 --8<--
 ```
 
@@ -225,9 +225,9 @@ examples/shock_wave/shock_wave.py:390:395
 
 接下来我们需要指定训练轮数和学习率，此处我们按实验经验，使用 100 轮训练轮数。
 
-``` yaml linenums="59"
+``` yaml linenums="62"
 --8<--
-examples/shock_wave/conf/shock_wave_Ma2.0.yaml:59:59
+examples/shock_wave/conf/shock_wave_Ma2.0.yaml:62:62
 --8<--
 ```
 
@@ -235,9 +235,9 @@ examples/shock_wave/conf/shock_wave_Ma2.0.yaml:59:59
 
 训练过程会调用优化器来更新模型参数，此处选择 `L-BFGS` 优化器并设定 `max_iter` 为 100。
 
-``` py linenums="397"
+``` py linenums="344"
 --8<--
-examples/shock_wave/shock_wave.py:397:400
+examples/shock_wave/shock_wave.py:344:347
 --8<--
 ```
 
@@ -245,33 +245,33 @@ examples/shock_wave/shock_wave.py:397:400
 
 完成上述设置之后，只需要将上述实例化的对象按顺序传递给 `ppsci.solver.Solver`。
 
-``` py linenums="402"
+``` py linenums="349"
 --8<--
-examples/shock_wave/shock_wave.py:402:418
+examples/shock_wave/shock_wave.py:349:356
 --8<--
 ```
 
-本案例需要根据每一轮训练的 epoch 值，计算PDE、BC方程内的权重系数 `relu`。因此在 solver 实例化完毕之后，需额外将其传递给方程本身，代码如下：
+本案例在每步迭代开始前，按当前 epoch 更新 PDE 和 BC 约束输入中的权重系数 `relu`。代码如下：
 
-``` py linenums="419"
+``` py linenums="357"
 --8<--
-examples/shock_wave/shock_wave.py:419:422
+examples/shock_wave/shock_wave.py:357:367
 --8<--
 ```
 
 最后启动训练即可：
 
-``` py linenums="424"
+``` py linenums="369"
 --8<--
-examples/shock_wave/shock_wave.py:424:425
+examples/shock_wave/shock_wave.py:369:370
 --8<--
 ```
 
 训练完毕后，我们可视化最后一个时刻的计算域内辨率为 600x600 的激波，共 360000 个点，代码如下：
 
-``` py linenums="447"
+``` py linenums="383"
 --8<--
-examples/shock_wave/shock_wave.py:447:518
+examples/shock_wave/shock_wave.py:383:454
 --8<--
 ```
 

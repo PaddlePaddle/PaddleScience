@@ -144,8 +144,8 @@ def convert_upper_data_to_nc(upper_file: str, file_name: str, output_dir: str) -
 def convert(cfg: Dict):
     output_dir = cfg.output_dir
 
-    for _, file_name in os.listdir(output_dir):
-        if not file_name.endwiths("npy"):
+    for file_name in os.listdir(output_dir):
+        if not file_name.endswith("npy"):
             continue
 
         convert_surface_data_to_nc(

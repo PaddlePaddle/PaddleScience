@@ -15,6 +15,9 @@ hydra:
   job:
     name: ${mode} # name of logfile
     chdir: false # keep current working directory unchanged
+  callbacks:
+    init_callback:
+      _target_: ppsci.utils.callbacks.InitCallback
   sweep:
     # output directory for multirun
     dir: ${hydra.run.dir}
@@ -34,7 +37,7 @@ DOMAIN_EVAL_PATH: ./datasets/domain_eval.csv
 mode: train # running mode: train/eval
 seed: 42
 output_dir: ${hydra:run.dir}
-log_freq: 20
+log_freq: 10
 
 # set working condition
 VISCOSITY: 0.02
@@ -71,6 +74,7 @@ TRAIN:
 EVAL:
   batch_size: 10240
   pretrained_model_path: null
+  eval_with_no_grad: false
 
 # inference settings
 INFER:

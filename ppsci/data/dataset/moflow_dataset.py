@@ -67,6 +67,7 @@ class MolGraph:
     def get_input_features(self, mol):
         """
         get input features
+
         Args:
             mol (Mol): mol instance
 
@@ -84,10 +85,12 @@ class MolGraph:
         This method is called before `get_input_features` is called, by parser
         class.
         This method may be overridden to support custom `smile`/`mol` extraction
+
         Args:
             mol (mol): mol instance
 
-        Returns (tuple): (`smiles`, `mol`)
+        Returns:
+            Tuple: A tuple of (smiles, mol).
         """
         canonical_smiles = Chem.MolToSmiles(mol, isomericSmiles=False, canonical=True)
         mol = Chem.MolFromSmiles(canonical_smiles)
@@ -281,15 +284,15 @@ class MOlFLOWDataset(io.Dataset):
     And each ``i``-th dataset is expected to be an instance of numpy.ndarray.
 
     Args:
-    file_path (str): Data set path.
-    data_name (str): Data name,  "qm9" or "zinc250k"
-    valid_idx (List[int]): Data for validate
-    mode (str): "train" or "eval", output Data
-    input_keys (Tuple[str, ...]): Input keys, such as ("nodes","edges",).
-    label_keys (Tuple[str, ...]): labels (str or list or None) .
-    smiles_col (str): smiles column
-    weight_dict (Optional[Dict[str, Union[Callable, float]]]): Define the weight of each constraint variable. Defaults to None.
-    transform_fn: An optional function applied to an item bofre returning
+        file_path (str): Data set path.
+        data_name (str): Data name,  "qm9" or "zinc250k"
+        valid_idx (List[int]): Data for validate
+        mode (str): "train" or "eval", output Data
+        input_keys (Tuple[str, ...]): Input keys, such as ("nodes","edges",).
+        label_keys (Tuple[str, ...]): labels (str or list or None) .
+        smiles_col (str): smiles column
+        weight_dict (Optional[Dict[str, Union[Callable, float]]]): Define the weight of each constraint variable. Defaults to None.
+        transform_fn (Optional[Callable]): An optional function applied to an item before returning
     """
 
     # Whether support batch indexing for speeding up fetching process.
@@ -375,13 +378,14 @@ class MOlFLOWDataset(io.Dataset):
         df = pd.read_csv(file, index_col=0)
         all_nodes = []
         all_edges = []
+        valid_indices = []
         # inputs = []
 
         total_count = df.shape[0]
         fail_count = 0
         success_count = 0
         if isinstance(self.molgraph, MolGraph):
-            for smiles in tqdm(df[self.smiles_col], total=df.shape[0]):
+            for idx, smiles in enumerate(tqdm(df[self.smiles_col], total=df.shape[0])):
                 try:
                     mol = Chem.MolFromSmiles(smiles)
                     if mol is None:
@@ -402,12 +406,18 @@ class MOlFLOWDataset(io.Dataset):
 
                 all_nodes.append(nodes)
                 all_edges.append(edges)
+                valid_indices.append(idx)
                 # inputs.append(raw_data)
 
                 success_count += 1
 
             labels = np.array(
-                [*(df[label_col].values for label_col in self.label_keys)]
+                [
+                    *(
+                        df[label_col].values[valid_indices]
+                        for label_col in self.label_keys
+                    )
+                ]
             ).T
             result = [np.array(all_nodes), np.array(all_edges)], labels
             self.logger.message(
@@ -432,6 +442,9 @@ class MOlFLOWDataset(io.Dataset):
         items = np.array(items, dtype=object).T
 
         data_dict = {key: np.stack(items[i], axis=0) for i, key in enumerate(data_dict)}
-        label_dict = {key: np.vstack(item[2]) for key in label_dict}
+        label_dict = {
+            key: np.vstack(items[len(data_dict) + i])
+            for i, key in enumerate(label_dict)
+        }
 
         return data_dict, label_dict

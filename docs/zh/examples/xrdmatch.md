@@ -1,14 +1,18 @@
 # XRDMatch
 
 ## 1.模型训练与评估
+
 === "模型训练命令"
-``` sh
+
+    ``` sh
     python main.py
-```
+    ```
+
 === "模型评估命令"
-``` sh
+
+    ``` sh
     python main.py --mode eval --exp_id x --epoch x
-```
+    ```
 
 ## 2.背景简介
 
@@ -65,9 +69,9 @@ examples/xrdmatch/main.py:42:89
 --8<--
 ```
 ### 3.3自定义数据集类
-``` py linenums="201" title="examples/xrdmatch/main.py"
+``` py linenums="202" title="examples/xrdmatch/main.py"
 --8<--
-examples/xrdmatch/main.py:201:239
+examples/xrdmatch/main.py:202:240
 --8<--
 ```
 ### 3.4 FlexMatch 半监督损失函数
@@ -78,9 +82,9 @@ examples/xrdmatch/main.py:201:239
    - 基于弱增强版本生成伪标签
    - 使用强增强版本进行一致性训练
 3. **动态阈值**：根据类别置信度动态调整选择阈值
-``` py linenums="242" title="examples/xrdmatch/main.py"
+``` py linenums="243" title="examples/xrdmatch/main.py"
 --8<--
-examples/xrdmatch/main.py:242:327
+examples/xrdmatch/main.py:243:333
 --8<--
 ```
 
@@ -115,9 +119,9 @@ total_loss = loss_lb + lambda_u * loss_ulb
 - **独立评估**：使用 `--mode eval` 参数对已保存的模型进行评估，结果保存到 eval_log.txt 文件中
 - **模型保存策略**：仅当F1分数≥0.7时保存模型
 - **内置评估实现**：该函数会在训练过程中自动调用，并将日志保存到每个实验的 saved_models_ppsci/exp_*/log.txt 文件中。代码实现：
-``` py linenums="412" title="examples/xrdmatch/main.py"
+``` py linenums="418" title="examples/xrdmatch/main.py"
 --8<--
-examples/xrdmatch/main.py:412:457
+examples/xrdmatch/main.py:418:463
 --8<--
 ```
 

@@ -38,7 +38,6 @@ class PaPs(nn.Layer):
         min_remain=0.5,
         mask_threshold=0.4,
     ):
-
         super(PaPs, self).__init__()
         self.encoder = encoder
         self.shape_size = shape_size

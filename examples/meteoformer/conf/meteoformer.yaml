@@ -56,7 +56,8 @@ MODEL:
 # training settings
 TRAIN:
   epochs: 50  # 150
-  save_freq: 5  # 20
+  iters_per_epoch: -1
+  save_freq: 0  # 20
   eval_during_train: true
   eval_freq: 5  # 20
   lr_scheduler:

@@ -12,10 +12,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from __future__ import annotations
-
-import copy
-
+from ppsci.geometry.csg import CSGDifference
+from ppsci.geometry.csg import CSGIntersection
+from ppsci.geometry.csg import CSGUnion
 from ppsci.geometry.geometry import Geometry
 from ppsci.geometry.geometry_1d import Interval
 from ppsci.geometry.geometry_2d import Disk
@@ -31,11 +30,11 @@ from ppsci.geometry.mesh import SDFMesh
 from ppsci.geometry.pointcloud import PointCloud
 from ppsci.geometry.timedomain import TimeDomain
 from ppsci.geometry.timedomain import TimeXGeometry
-from ppsci.utils import logger
-from ppsci.utils import misc
 
 __all__ = [
-    "build_geometry",
+    "CSGDifference",
+    "CSGIntersection",
+    "CSGUnion",
     "Cuboid",
     "Disk",
     "Geometry",
@@ -52,40 +51,3 @@ __all__ = [
     "Triangle",
     "PointCloud",
 ]
-
-
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:
-    from omegaconf import DictConfig
-
-
-def build_geometry(cfg: DictConfig):
-    """Build geometry(ies)
-
-    Args:
-        cfg (DictConfig): Geometry config list.
-
-    Returns:
-        Dict[str, Geometry]: Geometry(ies) in dict.
-    """
-    if cfg is None:
-        return None
-    cfg = copy.deepcopy(cfg)
-
-    geom_dict = misc.PrettyOrderedDict()
-    for _item in cfg:
-        geom_cls = next(iter(_item.keys()))
-        geom_cfg = _item[geom_cls]
-        geom_name = geom_cfg.pop("name", geom_cls)
-        if geom_cls == "TimeXGeometry":
-            time_cfg = geom_cfg.pop("TimeDomain")
-            geom_cls = next(iter(geom_cfg.keys()))
-            geom_dict[geom_name] = TimeXGeometry(
-                TimeDomain(**time_cfg), eval(geom_cls)(**geom_cfg[geom_cls])
-            )
-        else:
-            geom_dict[geom_name] = eval(geom_cls)(**geom_cfg)
-
-        logger.debug(str(geom_dict[geom_name]))
-    return geom_dict

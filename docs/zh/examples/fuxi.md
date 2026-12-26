@@ -101,7 +101,7 @@ examples/fuxi/predict.py
 
 使用 `examples/fuxi/visualize.py` 进行画图，进行结果可视化。
 
-```python
+```sh
 python3 visualize.py --data_dir outputs_fuxi/ --save_dir outputs_fuxi/ --step 6
 ```
 

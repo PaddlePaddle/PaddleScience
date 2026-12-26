@@ -27,7 +27,7 @@ hydra:
 mode: train # running mode: train/eval/export/infer
 seed: 0
 output_dir: ${hydra:run.dir}
-log_freq: 20
+log_freq: 10
 
 # set train and evaluate data path
 FILE_PATH: ./datasets/sevir/sevir_data
@@ -121,9 +121,10 @@ MODEL:
 # training settings
 TRAIN:
   epochs: 100
-  save_freq: 20
+  iters_per_epoch: -1
+  save_freq: 0
   eval_during_train: true
-  eval_freq: 10
+  eval_freq: 1
   lr_scheduler:
     epochs: ${TRAIN.epochs}
     learning_rate: 0.001

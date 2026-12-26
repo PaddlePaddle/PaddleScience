@@ -115,9 +115,9 @@ $$
 
 In the above formula, $g$ is the MLP model itself, expressed in PaddleScience code as follows
 
-``` py linenums="254"
+``` py linenums="199"
 --8<--
-examples/shock_wave/shock_wave.py:254:255
+examples/shock_wave/shock_wave.py:199:200
 --8<--
 ```
 
@@ -129,15 +129,15 @@ Then by specifying the number of layers, number of neurons, and activation funct
 
 This case involves two-dimensional Euler equations and equations on the boundary, as shown below
 
-``` py linenums="31"
+``` py linenums="30"
 --8<--
-examples/shock_wave/shock_wave.py:31:217
+examples/shock_wave/shock_wave.py:30:168
 --8<--
 ```
 
-``` py linenums="257"
+``` py linenums="202"
 --8<--
-examples/shock_wave/shock_wave.py:257:258
+examples/shock_wave/shock_wave.py:202:203
 --8<--
 ```
 
@@ -145,9 +145,9 @@ examples/shock_wave/shock_wave.py:257:258
 
 The computational domain of this case is 0 ~ 0.4 unit time, a rectangular area with a length of 1.5 and a width of 2.0, containing a circle with center coordinates [1, 1] and radius 0.25. The code is as follows
 
-``` yaml linenums="31"
+``` yaml linenums="34"
 --8<--
-examples/shock_wave/conf/shock_wave_Ma2.0.yaml:31:43
+examples/shock_wave/conf/shock_wave_Ma2.0.yaml:34:46
 --8<--
 ```
 
@@ -157,21 +157,21 @@ examples/shock_wave/conf/shock_wave_Ma2.0.yaml:31:43
 
 We apply the Euler equations to the interior points of the computational domain, and use the Latin HyperCube Sampling (LHS) method to sample a total of `N_INTERIOR` training points. The code is as follows:
 
-``` yaml linenums="38"
+``` yaml linenums="41"
 --8<--
-examples/shock_wave/conf/shock_wave_Ma2.0.yaml:38:38
---8<--
-```
-
-``` py linenums="260"
---8<--
-examples/shock_wave/shock_wave.py:260:276
+examples/shock_wave/conf/shock_wave_Ma2.0.yaml:41:41
 --8<--
 ```
 
-``` py linenums="339"
+``` py linenums="205"
 --8<--
-examples/shock_wave/shock_wave.py:339:352
+examples/shock_wave/shock_wave.py:205:222
+--8<--
+```
+
+``` py linenums="286"
+--8<--
+examples/shock_wave/shock_wave.py:286:299
 --8<--
 ```
 
@@ -179,21 +179,21 @@ examples/shock_wave/shock_wave.py:339:352
 
 We apply boundary conditions to the boundary points of the computational domain, and also use the Latin HyperCube Sampling (LHS) method to sample a total of `N_BOUNDARY` training points on the boundary. The code is as follows:
 
-``` yaml linenums="39"
+``` yaml linenums="42"
 --8<--
-examples/shock_wave/conf/shock_wave_Ma2.0.yaml:39:39
---8<--
-```
-
-``` py linenums="278"
---8<--
-examples/shock_wave/shock_wave.py:278:311
+examples/shock_wave/conf/shock_wave_Ma2.0.yaml:42:42
 --8<--
 ```
 
-``` py linenums="365"
+``` py linenums="224"
 --8<--
-examples/shock_wave/shock_wave.py:365:389
+examples/shock_wave/shock_wave.py:224:258
+--8<--
+```
+
+``` py linenums="312"
+--8<--
+examples/shock_wave/shock_wave.py:312:336
 --8<--
 ```
 
@@ -201,23 +201,23 @@ examples/shock_wave/shock_wave.py:365:389
 
 We apply boundary conditions to the points at the initial time of the computational domain, and also use the Latin HyperCube Sampling (LHS) method to sample a total of `N_BOUNDARY` training points in the computational domain at the initial time. The code is as follows:
 
-``` py linenums="313"
+``` py linenums="260"
 --8<--
-examples/shock_wave/shock_wave.py:313:337
+examples/shock_wave/shock_wave.py:260:284
 --8<--
 ```
 
-``` py linenums="353"
+``` py linenums="300"
 --8<--
-examples/shock_wave/shock_wave.py:353:364
+examples/shock_wave/shock_wave.py:300:311
 --8<--
 ```
 
 After the above three constraints are constructed, they need to be wrapped into a dictionary to facilitate subsequent passing as parameters
 
-``` py linenums="390"
+``` py linenums="337"
 --8<--
-examples/shock_wave/shock_wave.py:390:395
+examples/shock_wave/shock_wave.py:337:342
 --8<--
 ```
 
@@ -225,9 +225,9 @@ examples/shock_wave/shock_wave.py:390:395
 
 Next, we need to specify the number of training epochs and learning rate. Here, based on experimental experience, we use 100 training epochs.
 
-``` yaml linenums="59"
+``` yaml linenums="62"
 --8<--
-examples/shock_wave/conf/shock_wave_Ma2.0.yaml:59:59
+examples/shock_wave/conf/shock_wave_Ma2.0.yaml:62:62
 --8<--
 ```
 
@@ -235,9 +235,9 @@ examples/shock_wave/conf/shock_wave_Ma2.0.yaml:59:59
 
 The training process will call the optimizer to update model parameters. Here, the `L-BFGS` optimizer is selected and `max_iter` is set to 100.
 
-``` py linenums="397"
+``` py linenums="344"
 --8<--
-examples/shock_wave/shock_wave.py:397:400
+examples/shock_wave/shock_wave.py:344:347
 --8<--
 ```
 
@@ -245,33 +245,33 @@ examples/shock_wave/shock_wave.py:397:400
 
 After completing the above settings, you only need to pass the instantiated objects to `ppsci.solver.Solver` in order.
 
-``` py linenums="402"
+``` py linenums="349"
 --8<--
-examples/shock_wave/shock_wave.py:402:418
+examples/shock_wave/shock_wave.py:349:356
 --8<--
 ```
 
-This case needs to calculate the weight coefficient `relu` in PDE and BC equations based on the epoch value of each training round. Therefore, after the solver instantiation is completed, it needs to be additionally passed to the equation itself. The code is as follows:
+This case updates the `relu` input tensor in the PDE and BC constraints before each iteration based on the current epoch. The code is as follows:
 
-``` py linenums="419"
+``` py linenums="357"
 --8<--
-examples/shock_wave/shock_wave.py:419:422
+examples/shock_wave/shock_wave.py:357:367
 --8<--
 ```
 
 Finally, start training:
 
-``` py linenums="424"
+``` py linenums="369"
 --8<--
-examples/shock_wave/shock_wave.py:424:425
+examples/shock_wave/shock_wave.py:369:370
 --8<--
 ```
 
 After training, we visualize the shock wave with a resolution of 600x600 in the computational domain at the last moment, totaling 360,000 points. The code is as follows:
 
-``` py linenums="447"
+``` py linenums="383"
 --8<--
-examples/shock_wave/shock_wave.py:447:518
+examples/shock_wave/shock_wave.py:383:454
 --8<--
 ```
 

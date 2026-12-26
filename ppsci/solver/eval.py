@@ -21,9 +21,11 @@ from typing import Optional
 from typing import Tuple
 from typing import Union
 
+import numpy as np
 import paddle
 from paddle import io
 
+from ppsci.data.dataset import IterableNamedArrayDataset
 from ppsci.solver import printer
 from ppsci.solver.train import _compute_batch_size
 from ppsci.utils import misc
@@ -60,6 +62,28 @@ def _get_dataset_length(
     return num_samples
 
 
+def _gather_eval_value(value, world_size: int):
+    detached = value.detach() if hasattr(value, "detach") else value
+    if world_size == 1:
+        return detached
+    return misc.all_gather(detached)
+
+
+def _unpermute_interleaved_rank_order(
+    tensor: paddle.Tensor, world_size: int
+) -> paddle.Tensor:
+    """Invert `[rank::world_size]` sharding used by `IterableNamedArrayDataset`."""
+    total = len(tensor)
+    indices = np.arange(total, dtype="int64")
+    perm = np.concatenate(
+        [indices[rank::world_size] for rank in range(world_size)],
+        axis=0,
+    )
+    perm_inv = np.empty_like(perm)
+    perm_inv[perm] = indices
+    return tensor[paddle.to_tensor(perm_inv)]
+
+
 def _eval_by_dataset(
     solver: "solver.Solver", epoch_id: Optional[int], log_freq: int
 ) -> Tuple[float, Dict[str, Dict[str, float]]]:
@@ -77,7 +101,7 @@ def _eval_by_dataset(
         Tuple[float, Dict[str, Dict[str, float]]]: Target metric and all metric dicts
             computed during evaluation.
     """
-    target_metric: float = float("inf")
+    target_metric: Optional[float] = None
     metric_dict_group: Dict[str, Dict[str, float]] = {}
     for _, _validator in solver.validator.items():
         all_output = misc.Prettydefaultdict(list)
@@ -91,9 +115,12 @@ def _eval_by_dataset(
             input_dict, label_dict, weight_dict = batch
             reader_cost = time.perf_counter() - reader_tic
 
-            for v in input_dict.values():
-                if hasattr(v, "stop_gradient"):
-                    v.stop_gradient = False
+            if not solver.eval_with_no_grad:
+                for v in input_dict.values():
+                    if paddle.is_tensor(v) and (
+                        paddle.is_floating_point(v) or paddle.is_complex(v)
+                    ):
+                        v.stop_gradient = False
 
             # forward
             with solver.autocast_context_manager(
@@ -114,18 +141,10 @@ def _eval_by_dataset(
                 )
 
             for key, output in output_dict.items():
-                all_output[key].append(
-                    (output.detach() if hasattr(output, "detach") else output)
-                    if solver.world_size == 1
-                    else misc.all_gather(output.detach())
-                )
+                all_output[key].append(_gather_eval_value(output, solver.world_size))
 
             for key, label in label_dict.items():
-                all_label[key].append(
-                    (label.detach() if hasattr(label, "detach") else label)
-                    if solver.world_size == 1
-                    else misc.all_gather(label.detach())
-                )
+                all_label[key].append(_gather_eval_value(label, solver.world_size))
 
             batch_cost = time.perf_counter() - batch_tic
             solver.eval_time_info["reader_cost"].update(reader_cost)
@@ -149,43 +168,42 @@ def _eval_by_dataset(
             batch_tic = time.perf_counter()
 
         # concatenate all data and discard padded sample(s)
-        for key in all_output:
-            if paddle.is_tensor(all_output[key][0]):
-                all_output[key] = paddle.concat(all_output[key])
-            if len(all_output[key]) > num_samples:
-                all_output[key] = all_output[key][:num_samples]
+        is_interleaved_iterable = solver.world_size > 1 and isinstance(
+            _validator.data_loader, IterableNamedArrayDataset
+        )
+        for data_dict in (all_output, all_label):
+            for key in data_dict:
+                if paddle.is_tensor(data_dict[key][0]):
+                    data_dict[key] = paddle.concat(data_dict[key])
+                    if is_interleaved_iterable:
+                        data_dict[key] = _unpermute_interleaved_rank_order(
+                            data_dict[key], solver.world_size
+                        )
+                if len(data_dict[key]) > num_samples:
+                    data_dict[key] = data_dict[key][:num_samples]
 
-        for key in all_label:
-            if paddle.is_tensor(all_label[key][0]):
-                all_label[key] = paddle.concat(all_label[key])
-            if len(all_label[key]) > num_samples:
-                all_label[key] = all_label[key][:num_samples]
-
-        for metric_name, metric_func in _validator.metric.items():
-            # NOTE: compute metric with entire output and label
-            metric_dict = metric_func(all_output, all_label)
-            metric_dict_group[metric_name] = {
-                k: float(v) for k, v in metric_dict.items()
-            }
-            for var_name, metric_value in metric_dict.items():
-                metric_str = f"{_validator.name}/{metric_name}.{var_name}"
-                if metric_str not in solver.eval_output_info:
-                    solver.eval_output_info[metric_str] = misc.AverageMeter(
-                        metric_str, ".5f"
+        if _validator.metric:
+            for metric_name, metric_func in _validator.metric.items():
+                # NOTE: compute metric with entire output and label
+                metric_dict = metric_func(all_output, all_label)
+                reduced_dict = {k: float(v) for k, v in metric_dict.items()}
+                metric_dict_group[metric_name] = reduced_dict
+                if target_metric is None and reduced_dict:
+                    target_metric = next(iter(reduced_dict.values()))
+                for var_name, metric_value in metric_dict.items():
+                    metric_str = f"{_validator.name}/{metric_name}.{var_name}"
+                    if metric_str not in solver.eval_output_info:
+                        solver.eval_output_info[metric_str] = misc.AverageMeter(
+                            metric_str, ".4e"
+                        )
+                    solver.eval_output_info[metric_str].update(
+                        float(metric_value), num_samples
                     )
-                solver.eval_output_info[metric_str].update(
-                    float(metric_value), num_samples
-                )
 
-        # use the first metric for return value
-        tmp = metric_dict_group
-        while isinstance(tmp, dict):
-            tmp = next(iter(tmp.values()))
-        # avoid that none of metric is set
-        if isinstance(tmp, float):
-            target_metric = float(tmp)
-
-    return target_metric, metric_dict_group
+    return (
+        float("inf") if target_metric is None else target_metric,
+        metric_dict_group,
+    )
 
 
 def _eval_by_batch(
@@ -206,12 +224,13 @@ def _eval_by_batch(
         Tuple[float, Dict[str, Dict[str, float]]]: Target metric and all metric dicts
             computed during evaluation.
     """
-    target_metric: float = float("inf")
+    target_metric: Optional[float] = None
     metric_dict_group: Dict[str, Dict[str, float]] = {}
     for _, _validator in solver.validator.items():
         num_samples = _get_dataset_length(_validator.data_loader)
 
         loss_dict = misc.Prettydefaultdict(float)
+        validator_metrics: Dict[str, Dict[str, list]] = {}
         reader_tic = time.perf_counter()
         batch_tic = time.perf_counter()
         for iter_id, batch in enumerate(_validator.data_loader, start=1):
@@ -219,9 +238,12 @@ def _eval_by_batch(
             reader_cost = time.perf_counter() - reader_tic
 
             batch_size = _compute_batch_size(input_dict)
-            for v in input_dict.values():
-                if hasattr(v, "stop_gradient"):
-                    v.stop_gradient = False
+            if not solver.eval_with_no_grad:
+                for v in input_dict.values():
+                    if paddle.is_tensor(v) and (
+                        paddle.is_floating_point(v) or paddle.is_complex(v)
+                    ):
+                        v.stop_gradient = False
 
             # forward
             with solver.autocast_context_manager(
@@ -242,17 +264,14 @@ def _eval_by_batch(
                 )
 
             # collect batch metric
-            for metric_name, metric_func in _validator.metric.items():
-                metric_dict_group[metric_name] = {}
-                metric_dict = metric_func(output_dict, label_dict)
-                for var_name, metric_value in metric_dict.items():
-                    if var_name not in metric_dict_group[metric_name]:
-                        metric_dict_group[metric_name][var_name] = []
-                    metric_dict_group[metric_name][var_name].append(
-                        metric_value
-                        if solver.world_size == 1
-                        else misc.all_gather(metric_value)
-                    )
+            if _validator.metric:
+                for metric_name, metric_func in _validator.metric.items():
+                    metric_bucket = validator_metrics.setdefault(metric_name, {})
+                    metric_dict = metric_func(output_dict, label_dict)
+                    for var_name, metric_value in metric_dict.items():
+                        metric_bucket.setdefault(var_name, []).append(
+                            _gather_eval_value(metric_value, solver.world_size)
+                        )
 
             batch_cost = time.perf_counter() - batch_tic
             solver.eval_time_info["reader_cost"].update(reader_cost)
@@ -275,30 +294,29 @@ def _eval_by_batch(
             batch_tic = time.perf_counter()
 
         # concatenate all metric and discard metric of padded sample(s)
-        for metric_name, metric_dict in metric_dict_group.items():
+        for metric_name, metric_dict in validator_metrics.items():
+            reduced_dict: Dict[str, float] = {}
             for var_name, metric_value in metric_dict.items():
                 # NOTE: concat single metric(scalar) list into metric vector
                 metric_value = paddle.concat(metric_value)[:num_samples]
                 # NOTE: compute metric via averaging metric over all samples,
                 # this might be not general for certain evaluation case
                 metric_value = float(metric_value.mean())
-                metric_dict_group[metric_name][var_name] = metric_value
+                reduced_dict[var_name] = metric_value
                 metric_str = f"{_validator.name}/{metric_name}.{var_name}"
                 if metric_str not in solver.eval_output_info:
                     solver.eval_output_info[metric_str] = misc.AverageMeter(
-                        metric_str, ".5f"
+                        metric_str, ".4e"
                     )
                 solver.eval_output_info[metric_str].update(metric_value, num_samples)
+            metric_dict_group[metric_name] = reduced_dict
+            if target_metric is None and reduced_dict:
+                target_metric = next(iter(reduced_dict.values()))
 
-        # use the first metric for return value
-        tmp = metric_dict_group
-        while isinstance(tmp, dict):
-            tmp = next(iter(tmp.values()))
-        # avoid that none of metric is set
-        if isinstance(tmp, float):
-            target_metric = tmp
-
-    return target_metric, metric_dict_group
+    return (
+        float("inf") if target_metric is None else target_metric,
+        metric_dict_group,
+    )
 
 
 def eval_func(

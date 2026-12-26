@@ -23,18 +23,16 @@ from typing import List
 from typing import Optional
 from typing import Tuple
 
-try:
-    import h5py
-except ModuleNotFoundError:
-    pass
-try:
-    import xarray as xr
-except ModuleNotFoundError:
-    pass
+import h5py
 import numpy as np
 import paddle
 from paddle import io
 from paddle import vision
+
+try:
+    import xarray as xr
+except ModuleNotFoundError:
+    pass
 
 
 class ERA5ClimateDataset(io.Dataset):
@@ -82,11 +80,10 @@ class ERA5ClimateDataset(io.Dataset):
         mean_file_path = os.path.join(self.file_path, "mean.nc")
         std_file_path = os.path.join(self.file_path, "std.nc")
 
-        mean_ds = xr.open_dataset(mean_file_path)
-        std_ds = xr.open_dataset(std_file_path)
-
-        self.mean = mean_ds["mean"].values.reshape(-1, 1, 1)
-        self.std = std_ds["std"].values.reshape(-1, 1, 1)
+        with xr.open_dataset(mean_file_path) as mean_ds:
+            self.mean = mean_ds["mean"].values.reshape(-1, 1, 1)
+        with xr.open_dataset(std_file_path) as std_ds:
+            self.std = std_ds["std"].values.reshape(-1, 1, 1)
 
         print("Start loading all hourly data from the HDF5 file...")
         start_time = time.time()
@@ -116,7 +113,7 @@ class ERA5ClimateDataset(io.Dataset):
         print(f"Estimated memory usage: {self.data_hourly.nbytes / 1e9:.2f} GB")
         print(f"Loading time: {end_time - start_time:.2f} seconds.")
 
-        self.weight_dict = {} if weight_dict is None else weight_dict
+        self.weight_dict = {}
         if weight_dict is not None:
             self.weight_dict = {key: 1.0 for key in self.label_keys}
             self.weight_dict.update(weight_dict)

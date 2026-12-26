@@ -66,7 +66,10 @@ class MSE(base.Metric):
         for key in label_dict:
             mse = F.mse_loss(output_dict[key], label_dict[key], "none")
             if self.keep_batch:
-                metric_dict[key] = mse.mean(axis=tuple(range(1, mse.ndim)))
+                if mse.ndim <= 1:
+                    metric_dict[key] = mse
+                else:
+                    metric_dict[key] = mse.mean(axis=tuple(range(1, mse.ndim)))
             else:
                 metric_dict[key] = mse.mean()
 

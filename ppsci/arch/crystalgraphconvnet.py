@@ -1,3 +1,6 @@
+from typing import Any
+from typing import Dict
+
 import paddle
 import paddle.nn as nn
 
@@ -96,6 +99,8 @@ class CrystalGraphConvNet(base.Arch):
     ):
 
         super().__init__()
+        self.input_keys = ("i",)
+        self.output_keys = ("out",)
         self.embedding = nn.Linear(orig_atom_fea_len, atom_fea_len)
         self.convs = nn.LayerList(
             [
@@ -113,7 +118,7 @@ class CrystalGraphConvNet(base.Arch):
 
         self.fc_out = nn.Linear(h_fea_len, 1)
 
-    def forward(self, input) -> paddle.Tensor:
+    def forward(self, input: Dict[str, Any]) -> Dict[str, paddle.Tensor]:
         """
         Forward pass.
 
@@ -122,14 +127,16 @@ class CrystalGraphConvNet(base.Arch):
         N0: Total number of crystals in the batch.
 
         Args:
-            input (list): List of input, which includes the following elements:
+            input (Dict[str, Any]): Input dictionary containing key ``"i"`` mapped to a
+                list of the following elements:
                 - atom_fea (paddle.Tensor): Shape (N, orig_atom_fea_len). Atom features from atom type.
                 - nbr_fea (paddle.Tensor): Shape (N, M, nbr_fea_len). Bond features of each atom's M neighbors.
                 - nbr_fea_idx (paddle.Tensor): Shape (N, M). Indices of M neighbors of each atom.
                 - crystal_atom_idx (list): List of paddle.Tensor of length N0. Mapping from the crystal idx to atom idx.
 
         Returns:
-            paddle.Tensor: Shape (N,). Atom hidden features after convolution.
+            Dict[str, paddle.Tensor]: Output dictionary ``{"out": out}`` where ``out``
+                has shape (N0, 1).
         """
         atom_fea, nbr_fea, nbr_fea_idx, crystal_atom_idx = input["i"]
         atom_fea = self.embedding(atom_fea)
@@ -138,7 +145,7 @@ class CrystalGraphConvNet(base.Arch):
         crys_fea = self.pooling(atom_fea, crystal_atom_idx)
         crys_fea = self.conv_to_fc(self.conv_to_fc_softplus(crys_fea))
         crys_fea = self.conv_to_fc_softplus(crys_fea)
-        if hasattr(self, "fcs") and hasattr(self, "softpluses"):
+        if hasattr(self, "fcs"):
             for fc, softplus in zip(self.fcs, self.softpluses):
                 crys_fea = softplus(fc(crys_fea))
         out = self.fc_out(crys_fea)

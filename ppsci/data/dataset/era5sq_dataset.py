@@ -82,27 +82,19 @@ class ERA5SQDataset(io.Dataset):
         mean_file_path = os.path.join(self.file_path, "mean.nc")
         std_file_path = os.path.join(self.file_path, "std.nc")
 
-        mean_ds = xr.open_dataset(mean_file_path)
-        std_ds = xr.open_dataset(std_file_path)
+        with xr.open_dataset(mean_file_path) as mean_ds:
+            self.mean = mean_ds["mean"].values.reshape(-1, 1, 1)
+        with xr.open_dataset(std_file_path) as std_ds:
+            self.std = std_ds["std"].values.reshape(-1, 1, 1)
 
-        self.mean = mean_ds["mean"].values.reshape(-1, 1, 1)
-        self.std = std_ds["std"].values.reshape(-1, 1, 1)
-
-        self.weight_dict = {} if weight_dict is None else weight_dict
+        self.weight_dict = {}
         if weight_dict is not None:
             self.weight_dict = {key: 1.0 for key in self.label_keys}
             self.weight_dict.update(weight_dict)
 
-        if training:
-            self.precipitation = h5py.File(
-                os.path.join(self.file_path, "rain_2016_01.h5")
-            )
-        else:
-            self.precipitation = h5py.File(
-                os.path.join(self.file_path, "rain_2016_01.h5")
-            )
-
-        t_list = self.precipitation["time"][:]
+        self.precip_file_path = os.path.join(self.file_path, "rain_2016_01.h5")
+        with h5py.File(self.precip_file_path, "r") as f:
+            t_list = f["time"][:]
         start_time = datetime.datetime(1900, 1, 1, 0, 0, 0)
         self.time_table = []
         for i in range(len(t_list)):
@@ -116,8 +108,10 @@ class ERA5SQDataset(io.Dataset):
         x_list, y_list = [], []
         for m in range(self.sq_length):
             x_list.append(self.load_data(global_idx + m))
-        for n in range(self.sq_length):
-            y_list.append(self.precipitation["tp"][global_idx + self.sq_length + n])
+        with h5py.File(self.precip_file_path, "r") as f:
+            tp = f["tp"]
+            for n in range(self.sq_length):
+                y_list.append(tp[global_idx + self.sq_length + n])
 
         x = np.stack(x_list, axis=0)
         y = np.stack(y_list, axis=0)

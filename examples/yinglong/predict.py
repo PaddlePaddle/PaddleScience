@@ -119,7 +119,7 @@ def inference(cfg: DictConfig):
         vmin=0,
         vmax=15,
         colorbar_label="m/s",
-        num_timestamps=48,
+        num_timestamps=num_timestamps,
     )
     logger.info(f"Save plot to {cfg.output_dir}")
 

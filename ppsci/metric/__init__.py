@@ -12,15 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from __future__ import annotations
-
-import copy
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:
-    from omegaconf import DictConfig
-
-
 from ppsci.metric.anomaly_coef import LatitudeWeightedACC
 from ppsci.metric.base import Metric
 from ppsci.metric.func import FunctionalMetric
@@ -32,7 +23,6 @@ from ppsci.metric.mse import MSE
 from ppsci.metric.r2_score import R2Score
 from ppsci.metric.rmse import RMSE
 from ppsci.metric.rmse import LatitudeWeightedRMSE
-from ppsci.utils import misc
 
 __all__ = [
     "LatitudeWeightedACC",
@@ -46,25 +36,4 @@ __all__ = [
     "RMSE",
     "LatitudeWeightedRMSE",
     "R2Score",
-    "build_metric",
 ]
-
-
-def build_metric(cfg: DictConfig):
-    """Build metric.
-
-    Args:
-        cfg (DictConfig): List of metric config.
-
-    Returns:
-        Dict[str, Metric]: Dict of callable metric object.
-    """
-    cfg = copy.deepcopy(cfg)
-
-    metric_dict = misc.PrettyOrderedDict()
-    for _item in cfg:
-        metric_cls = next(iter(_item.keys()))
-        metric_cfg = _item.pop(metric_cls)
-        metric = eval(metric_cls)(**metric_cfg)
-        metric_dict[metric_cls] = metric
-    return metric_dict

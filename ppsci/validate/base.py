@@ -48,7 +48,6 @@ class Validator:
         name: str = "validator",
     ):
         self.data_loader = data.build_dataloader(dataset, dataloader_cfg)
-        self.data_iter = iter(self.data_loader)
         self.loss = loss
         self.metric = metric
         self.name = name
@@ -64,6 +63,6 @@ class Validator:
                 f"label_dict = {self.label_dict}",
                 f"len(dataloader) = {len(self.data_loader)}",
                 f"loss = {self.loss}",
-                f"metric = {list(self.metric.keys())}",
+                f"metric = {list(self.metric.keys()) if self.metric else None}",
             ]
         )

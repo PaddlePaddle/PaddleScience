@@ -49,5 +49,8 @@ def forecast_rollout(predict, history, phase, mean, std, noise_dim, seed, steps)
         # Match the source direct-state physical-space feedback, not teacher forcing.
         physical = result * std + mean
         history = np.concatenate([history[:, 1:], physical], axis=1)
+        # Official maxxxzdn/mosaic (inference.py and train.py) advances phase by
+        # [step_stride / 4.0, step_stride / 365.25] with step_stride=4; preserved
+        # for parity with the official ERA5 weights and reference inference.
         phase += np.asarray([1.0, 4.0 / 365.25], dtype="float32")
     return np.concatenate(predictions, axis=1)

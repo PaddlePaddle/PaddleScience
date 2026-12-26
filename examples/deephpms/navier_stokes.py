@@ -12,7 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from os import path as osp
 
 import hydra
 import numpy as np
@@ -20,6 +19,7 @@ import paddle
 import paddle.nn.functional as F
 import plotting as plot_func
 from omegaconf import DictConfig
+from omegaconf import OmegaConf
 
 import ppsci
 from ppsci.autodiff import hessian
@@ -43,14 +43,10 @@ def pde_l2_rel_func(output_dict, *args):
 
 
 def train(cfg: DictConfig):
-    ppsci.utils.misc.set_random_seed(cfg.seed)
-    # initialize logger
-    logger.init_logger("ppsci", osp.join(cfg.output_dir, f"{cfg.mode}.log"), "info")
-
     # initialize boundaries
     # t, x, y
-    lb = paddle.to_tensor(list(cfg.LB))
-    ub = paddle.to_tensor(list(cfg.UB))
+    lb = [float(v) for v in cfg.LB]
+    ub = [float(v) for v in cfg.UB]
 
     # initialize models
     model_idn = ppsci.arch.MLP(**cfg.MODEL.idn_net)
@@ -58,10 +54,9 @@ def train(cfg: DictConfig):
 
     # initialize transform
     def transform_w(_in):
-        t, x, y = _in["t"], _in["x"], _in["y"]
-        X = paddle.concat([t, x, y], axis=1)
-        H = 2.0 * (X - lb) * paddle.pow((ub - lb), -1) - 1.0
-        t, x, y = paddle.split(H, 3, axis=1)
+        t = 2.0 * (_in["t"] - lb[0]) / (ub[0] - lb[0]) - 1.0
+        x = 2.0 * (_in["x"] - lb[1]) / (ub[1] - lb[1]) - 1.0
+        y = 2.0 * (_in["y"] - lb[2]) / (ub[2] - lb[2]) - 1.0
         input_trans = {"t": t, "x": x, "y": y}
         return input_trans
 
@@ -168,13 +163,9 @@ def train(cfg: DictConfig):
     solver = ppsci.solver.Solver(
         model_list,
         constraint_idn,
-        cfg.output_dir,
-        optimizer_idn,
-        None,
-        cfg.TRAIN.epochs,
-        cfg.TRAIN.iters_per_epoch,
-        eval_during_train=cfg.TRAIN.eval_during_train,
+        optimizer=optimizer_idn,
         validator=validator_idn,
+        cfg=cfg,
     )
 
     # train model
@@ -249,16 +240,15 @@ def train(cfg: DictConfig):
     validator_pde = {sup_validator_pde.name: sup_validator_pde}
 
     # update solver
+    solver_cfg = OmegaConf.merge(
+        cfg, {"TRAIN": {"checkpoint_path": None, "pretrained_model_path": None}}
+    )
     solver = ppsci.solver.Solver(
         model_list,
         constraint_pde,
-        cfg.output_dir,
-        optimizer_pde,
-        None,
-        cfg.TRAIN.epochs,
-        cfg.TRAIN.iters_per_epoch,
-        eval_during_train=cfg.TRAIN.eval_during_train,
+        optimizer=optimizer_pde,
         validator=validator_pde,
+        cfg=solver_cfg,
     )
 
     # train model
@@ -355,16 +345,15 @@ def train(cfg: DictConfig):
     validator_sol = {sup_validator_sol.name: sup_validator_sol}
 
     # update solver
+    solver_cfg = OmegaConf.merge(
+        cfg, {"TRAIN": {"checkpoint_path": None, "pretrained_model_path": None}}
+    )
     solver = ppsci.solver.Solver(
         model_list,
         constraint_sol,
-        cfg.output_dir,
-        optimizer_idn,
-        None,
-        cfg.TRAIN.epochs,
-        cfg.TRAIN.iters_per_epoch,
-        eval_during_train=cfg.TRAIN.eval_during_train,
+        optimizer=optimizer_idn,
         validator=validator_sol,
+        cfg=solver_cfg,
     )
 
     # train model
@@ -374,14 +363,10 @@ def train(cfg: DictConfig):
 
 
 def evaluate(cfg: DictConfig):
-    ppsci.utils.misc.set_random_seed(cfg.seed)
-    # initialize logger
-    logger.init_logger("ppsci", osp.join(cfg.output_dir, f"{cfg.mode}.log"), "info")
-
     # initialize boundaries
     # t, x, y
-    lb = paddle.to_tensor(list(cfg.LB))
-    ub = paddle.to_tensor(list(cfg.UB))
+    lb = [float(v) for v in cfg.LB]
+    ub = [float(v) for v in cfg.UB]
 
     # initialize models
     model_idn = ppsci.arch.MLP(**cfg.MODEL.idn_net)
@@ -389,10 +374,9 @@ def evaluate(cfg: DictConfig):
 
     # initialize transform
     def transform_w(_in):
-        t, x, y = _in["t"], _in["x"], _in["y"]
-        X = paddle.concat([t, x, y], axis=1)
-        H = 2.0 * (X - lb) * paddle.pow((ub - lb), -1) - 1.0
-        t, x, y = paddle.split(H, 3, axis=1)
+        t = 2.0 * (_in["t"] - lb[0]) / (ub[0] - lb[0]) - 1.0
+        x = 2.0 * (_in["x"] - lb[1]) / (ub[1] - lb[1]) - 1.0
+        y = 2.0 * (_in["y"] - lb[2]) / (ub[2] - lb[2]) - 1.0
         input_trans = {"t": t, "x": x, "y": y}
         return input_trans
 

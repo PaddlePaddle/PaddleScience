@@ -127,7 +127,7 @@ examples/stafnet/stafnet.py:46:51
 
 ### 3.6 评估器构建
 
-在训练过程中通常会按一定轮数间隔，用验证集(测试集)评估当前模型的训练情况，因此使用 `ppsci.validate.SupervisedValidator` 构建评估器，构建过程与 [约束构建 3.5](https://github.com/PaddlePaddle/PaddleScience/blob/develop/docs/zh/examples/stafnet.md#36) 类似，只需把数据目录改为测试集的目录，并在配置文件中设置 `EVAL.batch_size=1` 即可。
+在训练过程中通常会按一定轮数间隔，用验证集(测试集)评估当前模型的训练情况，因此使用 `ppsci.validate.SupervisedValidator` 构建评估器，构建过程与 [约束构建 3.5](#35) 类似，只需把数据目录改为测试集的目录，并在配置文件中设置 `EVAL.batch_size=1` 即可。
 
 ``` py linenums="52" title="examples/stafnet/stafnet.py"
 --8<--
@@ -147,9 +147,9 @@ examples/stafnet/stafnet.py:55:55
 
 由于本问题为时序预测问题，因此可以使用PaddleScience内置的`psci.loss.MAELoss('mean')`作为训练过程的损失函数。同时选择使用随机梯度下降法对网络进行优化。完成述设置之后，只需要将上述实例化的对象按顺序传递给 `ppsci.solver.Solver`，然后启动训练。具体代码如下：
 
-``` py linenums="66" title="examples/stafnet/stafnet.py"
+``` py linenums="65" title="examples/stafnet/stafnet.py"
 --8<--
-examples/stafnet/stafnet.py:66:82
+examples/stafnet/stafnet.py:65:75
 --8<--
 ```
 

@@ -228,7 +228,7 @@ Next we need to specify the learning rate, which is set to 0.001. The training p
 
 ``` py linenums="391"
 --8<--
-examples/chip_heat/chip_heat.py:391:392
+examples/chip_heat/chip_heat.py:391:393
 --8<--
 ```
 
@@ -236,9 +236,9 @@ examples/chip_heat/chip_heat.py:391:392
 
 Usually during the training process, the training status of the current model is evaluated using the validation set (test set) at a certain epoch interval. We use `ppsci.validate.SupervisedValidator` to construct the validator.
 
-``` py linenums="394"
+``` py linenums="395"
 --8<--
-examples/chip_heat/chip_heat.py:394:495
+examples/chip_heat/chip_heat.py:395:496
 --8<--
 ```
 
@@ -248,9 +248,9 @@ The configuration is similar to the setting of [3.4 Constraint Construction](#34
 
 After completing the above settings, you only need to pass the instantiated objects to `ppsci.solver.Solver` in order, and then start training and evaluation.
 
-``` py linenums="497"
+``` py linenums="498"
 --8<--
-examples/chip_heat/chip_heat.py:497:513
+examples/chip_heat/chip_heat.py:498:509
 --8<--
 ```
 
@@ -258,9 +258,9 @@ examples/chip_heat/chip_heat.py:497:513
 
 Finally, prediction and visualization are performed on the given visualization area. The visualization data is a two-dimensional point set in the area. At each coordinate $(x, y)$, the corresponding temperature value $T$ is plotted. Here we plot the image of $T$ change on the area. At the same time, different boundary types, random heat source distribution $S(x)$ and boundary function $Q(x)$ can be set as needed. The code is as follows:
 
-``` py linenums="514"
+``` py linenums="510"
 --8<--
-examples/chip_heat/chip_heat.py:514:535
+examples/chip_heat/chip_heat.py:510:531
 --8<--
 ```
 

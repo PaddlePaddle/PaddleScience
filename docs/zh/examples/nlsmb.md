@@ -90,9 +90,9 @@ $$
 
 本文使用PINN经典的MLP模型进行训练。
 
-``` py linenums="94"
+``` py linenums="95"
 --8<--
-examples/NLS-MB/NLS-MB_optical_soliton.py:94:95
+examples/NLS-MB/NLS-MB_optical_soliton.py:95:96
 --8<--
 ```
 
@@ -100,9 +100,9 @@ examples/NLS-MB/NLS-MB_optical_soliton.py:94:95
 
 由于 Optical soliton 使用的是 NLS-MB 方程，因此可以直接使用 PaddleScience 内置的 `NLSMB`。
 
-``` py linenums="97"
+``` py linenums="98"
 --8<--
-examples/NLS-MB/NLS-MB_optical_soliton.py:97:100
+examples/NLS-MB/NLS-MB_optical_soliton.py:98:101
 --8<--
 ```
 
@@ -111,9 +111,9 @@ examples/NLS-MB/NLS-MB_optical_soliton.py:97:100
 本文中 Optical soliton 问题作用在以空间(-1.0, 1.0),  时间(-1.0, 1.0) 的时空区域，
 因此可以直接使用 PaddleScience 内置的时空几何 `time_interval` 作为计算域。
 
-``` py linenums="108"
+``` py linenums="109"
 --8<--
-examples/NLS-MB/NLS-MB_optical_soliton.py:108:114
+examples/NLS-MB/NLS-MB_optical_soliton.py:109:115
 --8<--
 ```
 
@@ -121,9 +121,9 @@ examples/NLS-MB/NLS-MB_optical_soliton.py:108:114
 
 因数据集为解析解,我们先构造解析解函数
 
-``` py linenums="26"
+``` py linenums="27"
 --8<--
-examples/NLS-MB/NLS-MB_optical_soliton.py:26:44
+examples/NLS-MB/NLS-MB_optical_soliton.py:27:45
 --8<--
 ```
 
@@ -131,9 +131,9 @@ examples/NLS-MB/NLS-MB_optical_soliton.py:26:44
 
 以作用在内部点上的 `InteriorConstraint` 为例，代码如下：
 
-``` py linenums="150"
+``` py linenums="151"
 --8<--
-examples/NLS-MB/NLS-MB_optical_soliton.py:150:169
+examples/NLS-MB/NLS-MB_optical_soliton.py:151:170
 --8<--
 ```
 
@@ -153,9 +153,9 @@ examples/NLS-MB/NLS-MB_optical_soliton.py:150:169
 
 由于我们边界点和初值点具有解析解,因此我们使用监督约束
 
-``` py linenums="171"
+``` py linenums="172"
 --8<--
-examples/NLS-MB/NLS-MB_optical_soliton.py:171:176
+examples/NLS-MB/NLS-MB_optical_soliton.py:172:177
 --8<--
 ```
 
@@ -165,7 +165,7 @@ examples/NLS-MB/NLS-MB_optical_soliton.py:171:176
 
 ``` yaml linenums="41"
 --8<--
-examples/NLS-MB/conf/NLS-MB_soliton.yaml:41:54
+examples/NLS-MB/conf/NLS-MB_soliton.yaml:41:55
 --8<--
 ```
 
@@ -173,9 +173,9 @@ examples/NLS-MB/conf/NLS-MB_soliton.yaml:41:54
 
 训练过程会调用优化器来更新模型参数，此处选择较为常用的 `Adam` 优化器。
 
-``` py linenums="184"
+``` py linenums="185"
 --8<--
-examples/NLS-MB/NLS-MB_optical_soliton.py:184:185
+examples/NLS-MB/NLS-MB_optical_soliton.py:185:186
 --8<--
 ```
 
@@ -183,9 +183,9 @@ examples/NLS-MB/NLS-MB_optical_soliton.py:184:185
 
 在训练过程中通常会按一定轮数间隔，用验证集（测试集）评估当前模型的训练情况，因此使用 `ppsci.validate.GeometryValidator` 构建评估器。
 
-``` py linenums="187"
+``` py linenums="188"
 --8<--
-examples/NLS-MB/NLS-MB_optical_soliton.py:187:208
+examples/NLS-MB/NLS-MB_optical_soliton.py:188:209
 --8<--
 ```
 
@@ -193,9 +193,9 @@ examples/NLS-MB/NLS-MB_optical_soliton.py:187:208
 
 在模型训练完毕之后，我们可以在计算域取点进行预测，并手动计算出振幅，并可视化结果。
 
-``` py linenums="255"
+``` py linenums="263"
 --8<--
-examples/NLS-MB/NLS-MB_optical_soliton.py:255:269
+examples/NLS-MB/NLS-MB_optical_soliton.py:263:277
 --8<--
 ```
 
@@ -205,9 +205,9 @@ examples/NLS-MB/NLS-MB_optical_soliton.py:255:269
 
 完成上述设置之后，只需要将上述实例化的对象按顺序传递给 `ppsci.solver.Solver`，然后启动训练、评估、可视化。
 
-``` py linenums="210"
+``` py linenums="211"
 --8<--
-examples/NLS-MB/NLS-MB_optical_soliton.py:210:227
+examples/NLS-MB/NLS-MB_optical_soliton.py:211:224
 --8<--
 ```
 
@@ -215,9 +215,9 @@ examples/NLS-MB/NLS-MB_optical_soliton.py:210:227
 
 在使用 `Adam` 优化器训练完毕之后，我们可以将优化器更换成二阶优化器 `L-BFGS` 继续训练少量轮数（此处我们使用 `Adam` 优化轮数的 10% 即可），从而进一步提高模型精度。
 
-``` py linenums="229"
+``` py linenums="226"
 --8<--
-examples/NLS-MB/NLS-MB_optical_soliton.py:229:253
+examples/NLS-MB/NLS-MB_optical_soliton.py:226:261
 --8<--
 ```
 

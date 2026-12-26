@@ -88,7 +88,9 @@ def init_logger(
 
     # get a clean logger
     _logger = logging.getLogger(name)
-    _logger.handlers.clear()
+    for handler in list(_logger.handlers):
+        _logger.removeHandler(handler)
+        handler.close()
 
     # add stream_handler, output to stdout such as terminal
     stream_formatter = colorlog.ColoredFormatter(
@@ -140,6 +142,8 @@ def set_log_level(log_level: int):
     Args:
         log_level (int): Log level.
     """
+    if _logger is None:
+        init_logger()
     if dist.get_rank() == 0:
         _logger.setLevel(log_level)
     else:
@@ -192,11 +196,11 @@ def warning(msg, *args, **kwargs):
 
 
 @ensure_logger
-@misc.run_at_rank0
 def error(msg, *args, **kwargs):
     _logger.error(msg, *args, **kwargs)
 
 
+@misc.run_at_rank0
 def scalar(
     metric_dict: Dict[str, float],
     step: int,
@@ -213,19 +217,16 @@ def scalar(
         wandb_writer (Optional[wandb.run]): Run object of WandB to record metrics. Defaults to None.
         tbd_writer (Optional[tbd.SummaryWriter]): Run object of WandB to record metrics. Defaults to None.
     """
-    with misc.RankZeroOnly() as is_master:
-        if vdl_writer is not None and is_master:
-            for name, value in metric_dict.items():
-                vdl_writer.add_scalar(name, value, step)
+    if vdl_writer is not None:
+        for name, value in metric_dict.items():
+            vdl_writer.add_scalar(name, value, step)
 
-    with misc.RankZeroOnly() as is_master:
-        if wandb_writer is not None and is_master:
-            wandb_writer.log({"step": step, **metric_dict})
+    if wandb_writer is not None:
+        wandb_writer.log({"step": step, **metric_dict})
 
-    with misc.RankZeroOnly() as is_master:
-        if tbd_writer is not None and is_master:
-            for name, value in metric_dict.items():
-                tbd_writer.add_scalar(name, value, global_step=step)
+    if tbd_writer is not None:
+        for name, value in metric_dict.items():
+            tbd_writer.add_scalar(name, value, global_step=step)
 
 
 def advertise():

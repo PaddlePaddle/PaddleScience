@@ -56,15 +56,15 @@
 
 在该案例中，用 PaddleScience 代码表示如下：
 
-``` py linenums="24" title="examples/nowcastnet/nowcastnet.py"
+``` py linenums="19" title="examples/nowcastnet/nowcastnet.py"
 --8<--
-examples/nowcastnet/nowcastnet.py:24:36
+examples/nowcastnet/nowcastnet.py:19:31
 --8<--
 ```
 
-``` yaml linenums="35" title="examples/nowcastnet/conf/nowcastnet.yaml"
+``` yaml linenums="38" title="examples/nowcastnet/conf/nowcastnet.yaml"
 --8<--
-examples/nowcastnet/conf/nowcastnet.yaml:35:53
+examples/nowcastnet/conf/nowcastnet.yaml:38:56
 --8<--
 ```
 
@@ -74,17 +74,17 @@ examples/nowcastnet/conf/nowcastnet.yaml:35:53
 
 完成上述设置之后，将上述实例化的对象按顺序传递给 `ppsci.solver.Solver`：
 
-``` py linenums="57" title="examples/nowcastnet/nowcastnet.py"
+``` py linenums="53" title="examples/nowcastnet/nowcastnet.py"
 --8<--
-examples/nowcastnet/nowcastnet.py:57:61
+examples/nowcastnet/nowcastnet.py:53:56
 --8<--
 ```
 
 然后构建 VisualizerRadar 生成图片结果：
 
-``` py linenums="69" title="examples/nowcastnet/nowcastnet.py"
+``` py linenums="64" title="examples/nowcastnet/nowcastnet.py"
 --8<--
-examples/nowcastnet/nowcastnet.py:69:82
+examples/nowcastnet/nowcastnet.py:64:77
 --8<--
 ```
 

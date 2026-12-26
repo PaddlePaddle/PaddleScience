@@ -37,6 +37,8 @@ from typing import Tuple
 
 import paddle
 
+from ppsci.arch import base
+
 
 def transpose_aux_func(dims, dim0, dim1):
     perm = list(range(dims))
@@ -97,12 +99,10 @@ def get_graph_feature(x, k=20, idx=None):
         .transpose(perm=[0, 3, 1, 2])
         .contiguous()
     )
-    del x, idx, idx_base
-    paddle.device.empty_cache()
     return feature
 
 
-class RegDGCNN(paddle.nn.Layer):
+class RegDGCNN(base.Arch):
     """Deep Graph Convolutional Neural Network for Regression Tasks (RegDGCNN) designed to process 3D point cloud data.
 
     This network architecture extracts hierarchical features from point clouds using graph-based convolutions,
@@ -128,9 +128,10 @@ class RegDGCNN(paddle.nn.Layer):
         output_channels=1,
     ):
 
-        super(RegDGCNN, self).__init__()
+        super().__init__()
         self.input_keys = input_keys
         self.label_keys = label_keys
+        self.output_keys = label_keys
         self.weight_keys = weight_keys
         self.args = args
         self.k = args["k"]
@@ -143,29 +144,21 @@ class RegDGCNN(paddle.nn.Layer):
             paddle.nn.Conv2D(
                 in_channels=6, out_channels=256, kernel_size=1, bias_attr=False
             ),
-            self.bn1,
-            paddle.nn.LeakyReLU(negative_slope=0.2),
         )
         self.conv2 = paddle.nn.Sequential(
             paddle.nn.Conv2D(
                 in_channels=256 * 2, out_channels=512, kernel_size=1, bias_attr=False
             ),
-            self.bn2,
-            paddle.nn.LeakyReLU(negative_slope=0.2),
         )
         self.conv3 = paddle.nn.Sequential(
             paddle.nn.Conv2D(
                 in_channels=512 * 2, out_channels=512, kernel_size=1, bias_attr=False
             ),
-            self.bn3,
-            paddle.nn.LeakyReLU(negative_slope=0.2),
         )
         self.conv4 = paddle.nn.Sequential(
             paddle.nn.Conv2D(
                 in_channels=512 * 2, out_channels=1024, kernel_size=1, bias_attr=False
             ),
-            self.bn4,
-            paddle.nn.LeakyReLU(negative_slope=0.2),
         )
         self.conv5 = paddle.nn.Sequential(
             paddle.nn.Conv1D(
@@ -174,8 +167,6 @@ class RegDGCNN(paddle.nn.Layer):
                 kernel_size=1,
                 bias_attr=False,
             ),
-            self.bn5,
-            paddle.nn.LeakyReLU(negative_slope=0.2),
         )
         self.linear1 = paddle.nn.Linear(
             in_features=args["emb_dims"] * 2, out_features=128, bias_attr=False
@@ -193,36 +184,49 @@ class RegDGCNN(paddle.nn.Layer):
         self.dp4 = paddle.nn.Dropout(p=args["dropout"])
         self.linear5 = paddle.nn.Linear(in_features=16, out_features=output_channels)
 
-    def forward(self, x: paddle.Tensor) -> Dict[str, paddle.Tensor]:
+    def forward(self, x: Dict[str, paddle.Tensor]) -> Dict[str, paddle.Tensor]:
         """
         Forward pass of the model to process input data and predict outputs.
 
         Args:
-            x (paddle.Tensor): Input tensor representing a batch of point clouds.
+            x (Dict[str, paddle.Tensor]): Input dictionary containing a batch of point clouds.
 
         Returns:
             Dict[str, paddle.Tensor]: Model predictions for the input batch.
 
         """
+        if self._input_transform is not None:
+            x = self._input_transform(x)
 
+        input_dict = x
         x = x[self.input_keys[0]]
         batch_size = x.shape[0]
         x = x.transpose(perm=[0, 2, 1])
 
         x = get_graph_feature(x, k=self.k)
-        x = self.conv1(x)
+        x = paddle.nn.functional.leaky_relu(
+            x=self.bn1(self.conv1(x)), negative_slope=0.2
+        )
         x1 = x.max(axis=-1, keepdim=False)
         x = get_graph_feature(x1, k=self.k)
-        x = self.conv2(x)
+        x = paddle.nn.functional.leaky_relu(
+            x=self.bn2(self.conv2(x)), negative_slope=0.2
+        )
         x2 = x.max(axis=-1, keepdim=False)
         x = get_graph_feature(x2, k=self.k)
-        x = self.conv3(x)
+        x = paddle.nn.functional.leaky_relu(
+            x=self.bn3(self.conv3(x)), negative_slope=0.2
+        )
         x3 = x.max(axis=-1, keepdim=False)
         x = get_graph_feature(x3, k=self.k)
-        x = self.conv4(x)
+        x = paddle.nn.functional.leaky_relu(
+            x=self.bn4(self.conv4(x)), negative_slope=0.2
+        )
         x4 = x.max(axis=-1, keepdim=False)
         x = paddle.concat(x=(x1, x2, x3, x4), axis=1)
-        x = self.conv5(x)
+        x = paddle.nn.functional.leaky_relu(
+            x=self.bn5(self.conv5(x)), negative_slope=0.2
+        )
         x1 = paddle.nn.functional.adaptive_max_pool1d(x=x, output_size=1).reshape(
             [batch_size, -1]
         )
@@ -247,4 +251,7 @@ class RegDGCNN(paddle.nn.Layer):
         )
         x = self.dp4(x)
         x = self.linear5(x)
-        return {self.label_keys[0]: x}
+        out = {self.label_keys[0]: x}
+        if self._output_transform is not None:
+            out = self._output_transform(input_dict, out)
+        return out

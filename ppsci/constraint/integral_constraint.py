@@ -161,18 +161,18 @@ class IntegralConstraint(base.Constraint):
                     weight[key] = func(input)
                     if isinstance(weight[key], (int, float)):
                         weight[key] = np.full_like(
-                            next(iter(input.values())), weight[key]
+                            next(iter(label.values())), weight[key]
                         )
                 else:
                     raise NotImplementedError(f"type of {type(value)} is invalid yet.")
 
         # wrap input, label, weight into a dataset
-        if isinstance(dataloader_cfg["dataset"], str):
-            dataloader_cfg["dataset"] = {"name": dataloader_cfg["dataset"]}
-        dataloader_cfg["dataset"].update(
-            {"input": input, "label": label, "weight": weight}
+        raw_dataset = dataloader_cfg["dataset"]
+        dataset_cfg = (
+            {"name": raw_dataset} if isinstance(raw_dataset, str) else dict(raw_dataset)
         )
-        _dataset = dataset.build_dataset(dataloader_cfg["dataset"])
+        dataset_cfg.update({"input": input, "label": label, "weight": weight})
+        _dataset = dataset.build_dataset(dataset_cfg)
 
         # construct dataloader with dataset and dataloader_cfg
         super().__init__(_dataset, dataloader_cfg, loss, name)

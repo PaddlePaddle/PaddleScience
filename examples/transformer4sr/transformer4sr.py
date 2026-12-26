@@ -242,7 +242,7 @@ def export(cfg: DictConfig):
         **cfg.MODEL,
         num_var_max=num_var_max,
         vocab_size=vocab_size,
-        seq_length_max=cfg.DATA.seq_length_max,
+        seq_length=cfg.DATA.seq_length_max,
         complete_func=temporary_complete_func,
     )
     warpped_model.eval()
@@ -250,7 +250,7 @@ def export(cfg: DictConfig):
     # initialize solver
     solver = ppsci.solver.Solver(
         warpped_model,
-        pretrained_model_path=cfg.INFER.pretrained_model_path,
+        cfg=cfg,
     )
 
     # export model
@@ -271,9 +271,9 @@ def export(cfg: DictConfig):
 def inference(cfg: DictConfig):
     import sympy
 
-    from deploy.python_infer import pinn_predictor
+    from deploy.python_infer import GeneralPredictor
 
-    predictor = pinn_predictor.PINNPredictor(cfg)
+    predictor = GeneralPredictor(cfg)
 
     C, y, x1, x2, x3, x4, x5, x6 = sympy.symbols(
         "C, y, x1, x2, x3, x4, x5, x6", real=True, positive=True

@@ -12,7 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from os import path as osp
 
 import hydra
 import numpy as np
@@ -20,6 +19,7 @@ import paddle
 import paddle.nn.functional as F
 import plotting as plot_func
 from omegaconf import DictConfig
+from omegaconf import OmegaConf
 
 import ppsci
 from ppsci.autodiff import hessian
@@ -67,22 +67,18 @@ def boundary_loss_func(output_dict, *args):
 
 def sol_l2_rel_func(output_dict, label_dict):
     uv_pred = paddle.sqrt(output_dict["u_idn"] ** 2 + output_dict["v_idn"] ** 2)
-    uv_label = paddle.sqrt(label_dict["u_idn"] ** 2 + label_dict["u_idn"] ** 2)
-    rel_l2 = paddle.norm(uv_label - uv_pred) / paddle.norm(uv_pred)
+    uv_label = paddle.sqrt(label_dict["u_idn"] ** 2 + label_dict["v_idn"] ** 2)
+    rel_l2 = paddle.norm(uv_label - uv_pred) / paddle.norm(uv_label)
     metric_dict = {"uv_sol": rel_l2}
     return metric_dict
 
 
 def train(cfg: DictConfig):
-    ppsci.utils.misc.set_random_seed(cfg.seed)
-    # initialize logger
-    logger.init_logger("ppsci", osp.join(cfg.output_dir, f"{cfg.mode}.log"), "info")
-
     # initialize boundaries
-    t_lb = paddle.to_tensor(cfg.T_LB)
-    t_ub = paddle.to_tensor(np.pi / cfg.T_UB)
-    x_lb = paddle.to_tensor(cfg.X_LB)
-    x_ub = paddle.to_tensor(cfg.X_UB)
+    t_lb = float(cfg.T_LB)
+    t_ub = float(np.pi / cfg.T_UB)
+    x_lb = float(cfg.X_LB)
+    x_ub = float(cfg.X_UB)
 
     # initialize models
     model_idn_u = ppsci.arch.MLP(**cfg.MODEL.idn_u_net)
@@ -93,8 +89,8 @@ def train(cfg: DictConfig):
     # initialize transform
     def transform_uv(_in):
         t, x = _in["t"], _in["x"]
-        t = 2.0 * (t - t_lb) * paddle.pow((t_ub - t_lb), -1) - 1.0
-        x = 2.0 * (x - x_lb) * paddle.pow((x_ub - x_lb), -1) - 1.0
+        t = 2.0 * (t - t_lb) / (t_ub - t_lb) - 1.0
+        x = 2.0 * (x - x_lb) / (x_ub - x_lb) - 1.0
         input_trans = {"t": t, "x": x}
         return input_trans
 
@@ -204,13 +200,9 @@ def train(cfg: DictConfig):
     solver = ppsci.solver.Solver(
         model_list,
         constraint_idn,
-        cfg.output_dir,
-        optimizer_idn,
-        None,
-        cfg.TRAIN.epochs,
-        cfg.TRAIN.iters_per_epoch,
-        eval_during_train=cfg.TRAIN.eval_during_train,
+        optimizer=optimizer_idn,
         validator=validator_idn,
+        cfg=cfg,
     )
 
     # train model
@@ -285,16 +277,15 @@ def train(cfg: DictConfig):
     validator_pde = {sup_validator_pde.name: sup_validator_pde}
 
     # update solver
+    solver_cfg = OmegaConf.merge(
+        cfg, {"TRAIN": {"checkpoint_path": None, "pretrained_model_path": None}}
+    )
     solver = ppsci.solver.Solver(
         model_list,
         constraint_pde,
-        cfg.output_dir,
-        optimizer_pde,
-        None,
-        cfg.TRAIN.epochs,
-        cfg.TRAIN.iters_per_epoch,
-        eval_during_train=cfg.TRAIN.eval_during_train,
+        optimizer=optimizer_pde,
         validator=validator_pde,
+        cfg=solver_cfg,
     )
 
     # train model
@@ -406,16 +397,15 @@ def train(cfg: DictConfig):
     validator_sol = {sup_validator_sol.name: sup_validator_sol}
 
     # update solver
+    solver_cfg = OmegaConf.merge(
+        cfg, {"TRAIN": {"checkpoint_path": None, "pretrained_model_path": None}}
+    )
     solver = ppsci.solver.Solver(
         model_list,
         constraint_sol,
-        cfg.output_dir,
-        optimizer_idn,
-        None,
-        cfg.TRAIN.epochs,
-        cfg.TRAIN.iters_per_epoch,
-        eval_during_train=cfg.TRAIN.eval_during_train,
+        optimizer=optimizer_idn,
         validator=validator_sol,
+        cfg=solver_cfg,
     )
 
     # train model
@@ -425,15 +415,11 @@ def train(cfg: DictConfig):
 
 
 def evaluate(cfg: DictConfig):
-    ppsci.utils.misc.set_random_seed(cfg.seed)
-    # initialize logger
-    logger.init_logger("ppsci", osp.join(cfg.output_dir, f"{cfg.mode}.log"), "info")
-
     # initialize boundaries
-    t_lb = paddle.to_tensor(cfg.T_LB)
-    t_ub = paddle.to_tensor(np.pi / cfg.T_UB)
-    x_lb = paddle.to_tensor(cfg.X_LB)
-    x_ub = paddle.to_tensor(cfg.X_UB)
+    t_lb = float(cfg.T_LB)
+    t_ub = float(np.pi / cfg.T_UB)
+    x_lb = float(cfg.X_LB)
+    x_ub = float(cfg.X_UB)
 
     # initialize models
     model_idn_u = ppsci.arch.MLP(**cfg.MODEL.idn_u_net)
@@ -444,8 +430,8 @@ def evaluate(cfg: DictConfig):
     # initialize transform
     def transform_uv(_in):
         t, x = _in["t"], _in["x"]
-        t = 2.0 * (t - t_lb) * paddle.pow((t_ub - t_lb), -1) - 1.0
-        x = 2.0 * (x - x_lb) * paddle.pow((x_ub - x_lb), -1) - 1.0
+        t = 2.0 * (t - t_lb) / (t_ub - t_lb) - 1.0
+        x = 2.0 * (x - x_lb) / (x_ub - x_lb) - 1.0
         input_trans = {"t": t, "x": x}
         return input_trans
 

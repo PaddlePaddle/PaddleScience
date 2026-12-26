@@ -70,7 +70,7 @@
 
 ``` yaml linenums="32"
 --8<--
-examples/transformer4sr/conf/transformer4sr.yaml:32:48
+examples/transformer4sr/conf/transformer4sr.yaml:32:47
 --8<--
 ```
 
@@ -78,7 +78,7 @@ examples/transformer4sr/conf/transformer4sr.yaml:32:48
 
 设置相关参数后，可使用如下命令生成数据集：
 
-``` python
+``` sh
 python generate_datasets.py
 ```
 
@@ -121,9 +121,9 @@ examples/transformer4sr/transformer4sr.py:134:143
 
 数据相关参数定义在 yaml 文件中：
 
-``` yaml linenums="50"
+``` yaml linenums="48"
 --8<--
-examples/transformer4sr/conf/transformer4sr.yaml:50:58
+examples/transformer4sr/conf/transformer4sr.yaml:48:74
 --8<--
 ```
 
@@ -213,9 +213,9 @@ examples/transformer4sr/functions_loss_metric.py:32:48
 
 设置训练轮数等参数，如下所示。
 
-``` yaml linenums="71"
+``` yaml linenums="86"
 --8<--
-examples/transformer4sr/conf/transformer4sr.yaml:71:77
+examples/transformer4sr/conf/transformer4sr.yaml:86:105
 --8<--
 ```
 
@@ -235,7 +235,7 @@ examples/transformer4sr/transformer4sr.py:117:131
 
 ``` py linenums="157"
 --8<--
-examples/transformer4sr/transformer4sr.py:157:183
+examples/transformer4sr/transformer4sr.py:157:202
 --8<--
 ```
 

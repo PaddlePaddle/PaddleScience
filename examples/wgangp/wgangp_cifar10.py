@@ -9,6 +9,7 @@ from functions import InceptionScore
 from functions import load_cifar10
 from functions import show_save_image
 from omegaconf import DictConfig
+from omegaconf import OmegaConf
 from wgangp_cifar10_model import WganGpCifar10Discriminator
 from wgangp_cifar10_model import WganGpCifar10Generator
 
@@ -62,11 +63,17 @@ def evaluate(cfg: DictConfig):
     validator_dict = {validator.name: validator}
 
     # initialize solver
+    solver_cfg = OmegaConf.merge(
+        cfg,
+        {
+            "TRAIN": {"checkpoint_path": None},
+            "EVAL": {"pretrained_model_path": cfg.EVAL.pretrained_gen_model_path},
+        },
+    )
     solver = ppsci.solver.Solver(
         model=generator_model,
         validator=validator_dict,
-        pretrained_model_path=cfg.EVAL.pretrained_gen_model_path,
-        output_dir=cfg.output_dir,
+        cfg=solver_cfg,
     )
 
     # evaluation
@@ -158,23 +165,41 @@ def train(cfg: DictConfig):
     optimizer_discriminator = optimizer_discriminator(discriminator_model)
 
     # initialize solver
+    solver_generator_cfg = OmegaConf.merge(
+        cfg,
+        {
+            "output_dir": os.path.join(cfg.output_dir, "generator"),
+            "TRAIN": {
+                "epochs": cfg.TRAIN.epochs_gen,
+                "iters_per_epoch": cfg.TRAIN.iters_per_epoch_gen,
+                "checkpoint_path": None,
+                "pretrained_model_path": cfg.TRAIN.pretrained_gen_model_path,
+            },
+        },
+    )
     solver_generator = ppsci.solver.Solver(
         model=generator_model,
-        output_dir=os.path.join(cfg.output_dir, "generator"),
         constraint=constraint_generator_dict,
         optimizer=optimizer_generator,
-        epochs=cfg.TRAIN.epochs_gen,
-        iters_per_epoch=cfg.TRAIN.iters_per_epoch_gen,
-        pretrained_model_path=cfg.TRAIN.pretrained_gen_model_path,
+        cfg=solver_generator_cfg,
+    )
+    solver_discriminator_cfg = OmegaConf.merge(
+        cfg,
+        {
+            "output_dir": os.path.join(cfg.output_dir, "discriminator"),
+            "TRAIN": {
+                "epochs": cfg.TRAIN.epochs_dis,
+                "iters_per_epoch": cfg.TRAIN.iters_per_epoch_dis,
+                "checkpoint_path": None,
+                "pretrained_model_path": cfg.TRAIN.pretrained_gen_model_path,
+            },
+        },
     )
     solver_discriminator = ppsci.solver.Solver(
         model=generator_model,
-        output_dir=os.path.join(cfg.output_dir, "discriminator"),
         constraint=constraint_discriminator_dict,
         optimizer=optimizer_discriminator,
-        epochs=cfg.TRAIN.epochs_dis,
-        iters_per_epoch=cfg.TRAIN.iters_per_epoch_dis,
-        pretrained_model_path=cfg.TRAIN.pretrained_gen_model_path,
+        cfg=solver_discriminator_cfg,
     )
 
     # train
@@ -198,7 +223,6 @@ def train(cfg: DictConfig):
 
 @hydra.main(version_base=None, config_path="./conf", config_name="wgangp_cifar10.yaml")
 def main(cfg: DictConfig):
-    ppsci.utils.misc.set_random_seed(cfg["seed"])
     logger.init_logger(
         cfg.LOGGER.name, log_file=os.path.join(cfg.output_dir, cfg.LOGGER.log_file)
     )

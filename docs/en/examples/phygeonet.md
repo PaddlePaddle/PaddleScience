@@ -110,17 +110,17 @@ To save space, `heat equation` will be used as an example to explain how to impl
 
 This case uses the proposed USCNN model for training. The construction method of this model is shown below.
 
-``` py linenums="23"
+``` py linenums="24"
 --8<--
-examples/phygeonet/heat_equation.py:23:23
+examples/phygeonet/heat_equation.py:24:24
 --8<--
 ```
 
 Among them, the parameters required to build the model can be obtained from the corresponding configuration file.
 
-``` yaml linenums="34"
+``` yaml linenums="35"
 --8<--
-examples/phygeonet/conf/heat_equation.yaml:34:43
+examples/phygeonet/conf/heat_equation.yaml:35:44
 --8<--
 ```
 
@@ -128,9 +128,9 @@ examples/phygeonet/conf/heat_equation.yaml:34:43
 
 The dataset used in this case is stored in the `.npz` file, and the following code is used to read it.
 
-``` py linenums="15"
+``` py linenums="16"
 --8<--
-examples/phygeonet/heat_equation.py:15:21
+examples/phygeonet/heat_equation.py:16:22
 --8<--
 ```
 
@@ -138,9 +138,9 @@ examples/phygeonet/heat_equation.py:15:21
 
 This article is a forced boundary constraint. During training, the corresponding output transformation function is used to calculate the differential of the output result of the model.
 
-``` py linenums="50"
+``` py linenums="54"
 --8<--
-examples/phygeonet/heat_equation.py:50:79
+examples/phygeonet/heat_equation.py:54:84
 --8<--
 ```
 
@@ -150,7 +150,7 @@ Construct corresponding constraint conditions. Since the boundary constraint is 
 
 ``` py linenums="28"
 --8<--
-examples/phygeonet/heat_equation.py:28:48
+examples/phygeonet/heat_equation.py:28:52
 --8<--
 ```
 
@@ -158,9 +158,9 @@ examples/phygeonet/heat_equation.py:28:48
 
 Consistent with the description in the paper, we use a constant learning rate of 0.001 to construct the Adam optimizer.
 
-``` py linenums="25"
+``` py linenums="26"
 --8<--
-examples/phygeonet/heat_equation.py:25:25
+examples/phygeonet/heat_equation.py:26:26
 --8<--
 ```
 
@@ -168,17 +168,17 @@ examples/phygeonet/heat_equation.py:25:25
 
 After completing the above settings, you only need to pass the instantiated objects to `ppsci.solver.Solver`.
 
-``` py linenums="82"
+``` py linenums="85"
 --8<--
-examples/phygeonet/heat_equation.py:82:89
+examples/phygeonet/heat_equation.py:85:90
 --8<--
 ```
 
 Finally start training:
 
-``` py linenums="90"
+``` py linenums="91"
 --8<--
-examples/phygeonet/heat_equation.py:90:90
+examples/phygeonet/heat_equation.py:91:91
 --8<--
 ```
 
@@ -186,9 +186,9 @@ examples/phygeonet/heat_equation.py:90:90
 
 After the model training is completed, the evaluate() function can be used to evaluate and visualize the trained model.
 
-``` py linenums="94"
+``` py linenums="95"
 --8<--
-examples/phygeonet/heat_equation.py:94:151
+examples/phygeonet/heat_equation.py:95:152
 --8<--
 ```
 

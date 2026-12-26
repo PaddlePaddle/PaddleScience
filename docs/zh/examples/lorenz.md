@@ -106,9 +106,9 @@ $$x_{0} \sim(-20, 20), y_{0} \sim(-20, 20), z_{0} \sim(10, 40)$$
 
 首先展示代码中定义的各个参数变量，每个参数的具体含义会在下面使用到时进行解释。
 
-``` yaml linenums="26" title="examples/conf/enn.yaml"
+``` yaml linenums="29" title="examples/lorenz/conf/enn.yaml"
 --8<--
-examples/lorenz/conf/enn.yaml:26:34
+examples/lorenz/conf/enn.yaml:29:38
 --8<--
 ```
 
@@ -116,9 +116,9 @@ examples/lorenz/conf/enn.yaml:26:34
 
 本案例基于数据驱动的方法求解问题，因此需要使用 PaddleScience 内置的 `SupervisedConstraint` 构建监督约束。在定义约束之前，需要首先指定监督约束中用于数据加载的各个参数，代码如下：
 
-``` py linenums="51" title="examples/lorenz/train_enn.py"
+``` py linenums="44" title="examples/lorenz/train_enn.py"
 --8<--
-examples/lorenz/train_enn.py:51:70
+examples/lorenz/train_enn.py:44:63
 --8<--
 ```
 
@@ -137,9 +137,9 @@ examples/lorenz/train_enn.py:51:70
 
 定义监督约束的代码如下：
 
-``` py linenums="72" title="examples/lorenz/train_enn.py"
+``` py linenums="65" title="examples/lorenz/train_enn.py"
 --8<--
-examples/lorenz/train_enn.py:72:85
+examples/lorenz/train_enn.py:65:78
 --8<--
 ```
 
@@ -162,17 +162,17 @@ examples/lorenz/train_enn.py:72:85
 
 用 PaddleScience 代码表示如下：
 
-``` py linenums="91" title="examples/lorenz/train_enn.py"
+``` py linenums="84" title="examples/lorenz/train_enn.py"
 --8<--
-examples/lorenz/train_enn.py:91:97
+examples/lorenz/train_enn.py:84:90
 --8<--
 ```
 
 其中，`LorenzEmbedding` 的前两个参数在前文中已有描述，这里不再赘述，网络模型的第三、四个参数是训练数据集的均值和方差，用于归一化输入数据。计算均值、方差的的代码表示如下：
 
-``` py linenums="32" title="examples/lorenz/train_enn.py"
+``` py linenums="30" title="examples/lorenz/train_enn.py"
 --8<--
-examples/lorenz/train_enn.py:32:39
+examples/lorenz/train_enn.py:30:37
 --8<--
 ```
 
@@ -180,9 +180,9 @@ examples/lorenz/train_enn.py:32:39
 
 本案例中使用的学习率方法为 `ExponentialDecay` ，学习率大小设置为0.001。优化器使用 `Adam`，梯度裁剪使用了 Paddle 内置的 `ClipGradByGlobalNorm` 方法。用 PaddleScience 代码表示如下
 
-``` py linenums="99" title="examples/lorenz/train_enn.py"
+``` py linenums="92" title="examples/lorenz/train_enn.py"
 --8<--
-examples/lorenz/train_enn.py:99:108
+examples/lorenz/train_enn.py:92:101
 --8<--
 ```
 
@@ -190,9 +190,9 @@ examples/lorenz/train_enn.py:99:108
 
 本案例训练过程中会按照一定的训练轮数间隔，使用验证集评估当前模型的训练情况，需要使用 `SupervisedValidator` 构建评估器。代码如下：
 
-``` py linenums="112" title="examples/lorenz/train_enn.py"
+``` py linenums="105" title="examples/lorenz/train_enn.py"
 --8<--
-examples/lorenz/train_enn.py:112:139
+examples/lorenz/train_enn.py:105:132
 --8<--
 ```
 
@@ -202,9 +202,9 @@ examples/lorenz/train_enn.py:112:139
 
 完成上述设置之后，只需要将上述实例化的对象按顺序传递给 `ppsci.solver.Solver`，然后启动训练、评估。
 
-``` py linenums="142" title="examples/lorenz/train_enn.py"
+``` py linenums="135" title="examples/lorenz/train_enn.py"
 --8<--
-examples/lorenz/train_enn.py:142:156
+examples/lorenz/train_enn.py:135:145
 --8<--
 ```
 
@@ -212,9 +212,9 @@ examples/lorenz/train_enn.py:142:156
 
 上文介绍了如何构建 Embedding 模型的训练、评估，在本节中将介绍如何使用训练好的 Embedding 模型训练 Transformer 模型。因为训练 Transformer 模型的步骤与训练 Embedding 模型的步骤基本相似，因此本节在两者的重复部分的各个参数不再详细介绍。首先将代码中定义的各个参数变量展示如下，每个参数的具体含义会在下面使用到时进行解释。
 
-``` yaml linenums="36" title="examples/lorenz/conf/transformer.yaml"
+``` yaml linenums="39" title="examples/lorenz/conf/transformer.yaml"
 --8<--
-examples/lorenz/conf/transformer.yaml:36:43
+examples/lorenz/conf/transformer.yaml:39:46
 --8<--
 ```
 
@@ -222,9 +222,9 @@ examples/lorenz/conf/transformer.yaml:36:43
 
 Transformer 模型同样基于数据驱动的方法求解问题，因此需要使用 PaddleScience 内置的 `SupervisedConstraint` 构建监督约束。在定义约束之前，需要首先指定监督约束中用于数据加载的各个参数，代码如下：
 
-``` py linenums="68" title="examples/lorenz/train_transformer.py"
+``` py linenums="62" title="examples/lorenz/train_transformer.py"
 --8<--
-examples/lorenz/train_transformer.py:68:85
+examples/lorenz/train_transformer.py:62:79
 --8<--
 ```
 
@@ -232,9 +232,9 @@ examples/lorenz/train_transformer.py:68:85
 
 定义监督约束的代码如下：
 
-``` py linenums="87" title="examples/lorenz/train_transformer.py"
+``` py linenums="81" title="examples/lorenz/train_transformer.py"
 --8<--
-examples/lorenz/train_transformer.py:87:92
+examples/lorenz/train_transformer.py:81:86
 --8<--
 ```
 
@@ -249,9 +249,9 @@ examples/lorenz/train_transformer.py:87:92
 
 用 PaddleScience 代码表示如下：
 
-``` py linenums="98" title="examples/lorenz/train_transformer.py"
+``` py linenums="92" title="examples/lorenz/train_transformer.py"
 --8<--
-examples/lorenz/train_transformer.py:98:98
+examples/lorenz/train_transformer.py:92:92
 --8<--
 ```
 
@@ -261,9 +261,9 @@ examples/lorenz/train_transformer.py:98:98
 
 本案例中使用的学习率方法为 `CosineWarmRestarts`，学习率大小设置为0.001。优化器使用 `Adam`，梯度裁剪使用了 Paddle 内置的 `ClipGradByGlobalNorm` 方法。用 PaddleScience 代码表示如下：
 
-``` py linenums="101" title="examples/lorenz/train_transformer.py"
+``` py linenums="95" title="examples/lorenz/train_transformer.py"
 --8<--
-examples/lorenz/train_transformer.py:101:107
+examples/lorenz/train_transformer.py:95:101
 --8<--
 ```
 
@@ -271,9 +271,9 @@ examples/lorenz/train_transformer.py:101:107
 
 训练过程中会按照一定的训练轮数间隔，使用验证集评估当前模型的训练情况，需要使用 `SupervisedValidator` 构建评估器。用 PaddleScience 代码表示如下：
 
-``` py linenums="110" title="examples/lorenz/train_transformer.py"
+``` py linenums="104" title="examples/lorenz/train_transformer.py"
 --8<--
-examples/lorenz/train_transformer.py:110:135
+examples/lorenz/train_transformer.py:104:129
 --8<--
 ```
 
@@ -283,15 +283,15 @@ examples/lorenz/train_transformer.py:110:135
 
 在本文中首先定义了对 Transformer 模型输出数据变换到物理状态空间的代码：
 
-``` py linenums="34" title="examples/lorenz/train_transformer.py"
+``` py linenums="32" title="examples/lorenz/train_transformer.py"
 --8<--
-examples/lorenz/train_transformer.py:34:52
+examples/lorenz/train_transformer.py:32:50
 --8<--
 ```
 
-``` py linenums="64" title="examples/lorenz/train_transformer.py"
+``` py linenums="58" title="examples/lorenz/train_transformer.py"
 --8<--
-examples/lorenz/train_transformer.py:64:65
+examples/lorenz/train_transformer.py:58:59
 --8<--
 ```
 
@@ -299,9 +299,9 @@ examples/lorenz/train_transformer.py:64:65
 
 在定义好了以上代码之后，就可以实现可视化器代码的构建了：
 
-``` py linenums="138" title="examples/lorenz/train_transformer.py"
+``` py linenums="132" title="examples/lorenz/train_transformer.py"
 --8<--
-examples/lorenz/train_transformer.py:138:155
+examples/lorenz/train_transformer.py:132:149
 --8<--
 ```
 
@@ -311,9 +311,9 @@ examples/lorenz/train_transformer.py:138:155
 
 完成上述设置之后，只需要将上述实例化的对象按顺序传递给 `ppsci.solver.Solver`，然后启动训练、评估。
 
-``` py linenums="157" title="examples/lorenz/train_transformer.py"
+``` py linenums="151" title="examples/lorenz/train_transformer.py"
 --8<--
-examples/lorenz/train_transformer.py:157:175
+examples/lorenz/train_transformer.py:151:164
 --8<--
 ```
 

@@ -58,3 +58,4 @@ EVAL:
   eval_with_no_grad: true
   pretrained_model_path: null
   log_freq: 50
+log_freq: ${TRAIN.log_freq}

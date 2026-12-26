@@ -71,9 +71,9 @@ $$
 
 The goal is to solve the deflection $w$ of each point on the plate surface, and calculate the moment and shear force $M_x$, $M_y$, $M_{xy}$, $Q_x$, $Q_y$, a total of 6 physical quantities. The constant definition code is as follows:
 
-``` yaml linenums="28"
+``` yaml linenums="31"
 --8<--
-examples/biharmonic2d/conf/biharmonic2d.yaml:28:34
+examples/biharmonic2d/conf/biharmonic2d.yaml:31:37
 --8<--
 ```
 
@@ -90,9 +90,9 @@ $$w = f(x,y)$$
 
 In the above formula, $f$ is the deflection model `disp_net`, expressed in PaddleScience code as follows:
 
-``` py linenums="77"
+``` py linenums="73"
 --8<--
-examples/biharmonic2d/biharmonic2d.py:77:78
+examples/biharmonic2d/biharmonic2d.py:73:74
 --8<--
 ```
 
@@ -104,9 +104,9 @@ Then by specifying the number of layers and neurons of MLP, a neural network mod
 
 This case involves the biharmonic equation, so PaddleScience's built-in `ppsci.equation.Biharmonic` can be used. Since the load $q$ is a non-uniform load, a custom load distribution function needs to be defined and passed to the API.
 
-``` py linenums="84"
+``` py linenums="80"
 --8<--
-examples/biharmonic2d/biharmonic2d.py:84:91
+examples/biharmonic2d/biharmonic2d.py:80:87
 --8<--
 ```
 
@@ -114,9 +114,9 @@ examples/biharmonic2d/biharmonic2d.py:84:91
 
 Since the height of the plate is very small, the geometric area of this problem is considered to be a 2D rectangle with length 2 and width 3, constructed by PaddleScience's built-in `ppsci.geometry.Rectangle` API:
 
-``` py linenums="93"
+``` py linenums="89"
 --8<--
-examples/biharmonic2d/biharmonic2d.py:93:95
+examples/biharmonic2d/biharmonic2d.py:89:91
 --8<--
 ```
 
@@ -124,9 +124,9 @@ examples/biharmonic2d/biharmonic2d.py:93:95
 
 This case involves 9 constraints. Before constructing specific constraints, data reading configuration can be constructed first, so that this configuration can be reused when constructing multiple constraints later.
 
-``` py linenums="97"
+``` py linenums="93"
 --8<--
-examples/biharmonic2d/biharmonic2d.py:97:106
+examples/biharmonic2d/biharmonic2d.py:93:97
 --8<--
 ```
 
@@ -134,9 +134,9 @@ examples/biharmonic2d/biharmonic2d.py:97:106
 
 Taking `InteriorConstraint` acting on the interior points of the backplane as an example, the code is as follows:
 
-``` py linenums="205"
+``` py linenums="196"
 --8<--
-examples/biharmonic2d/biharmonic2d.py:205:214
+examples/biharmonic2d/biharmonic2d.py:196:205
 --8<--
 ```
 
@@ -148,9 +148,9 @@ The third parameter is the computational domain on which the constraint equation
 
 The fourth parameter is the sampling configuration on the computational domain. Here, `batch_size` is set to:
 
-``` yaml linenums="57"
+``` yaml linenums="60"
 --8<--
-examples/biharmonic2d/conf/biharmonic2d.yaml:57:59
+examples/biharmonic2d/conf/biharmonic2d.yaml:60:62
 --8<--
 ```
 
@@ -160,9 +160,9 @@ The sixth parameter is geometric point filtering. Since this constraint is only 
 
 The seventh parameter is the weight of each point participating in the loss calculation. Here it is set to:
 
-``` yaml linenums="60"
+``` yaml linenums="63"
 --8<--
-examples/biharmonic2d/conf/biharmonic2d.yaml:60:62
+examples/biharmonic2d/conf/biharmonic2d.yaml:63:65
 --8<--
 ```
 
@@ -172,17 +172,17 @@ The eighth parameter is the name of the constraint condition. Each constraint co
 
 As mentioned in [2. Problem Definition](#2-problem-definition), the deflection $w$ at $x=0$ is 0. There are the following boundary conditions, and the other 7 boundary conditions are similar:
 
-``` py linenums="108"
+``` py linenums="99"
 --8<--
-examples/biharmonic2d/biharmonic2d.py:108:118
+examples/biharmonic2d/biharmonic2d.py:99:109
 --8<--
 ```
 
 After the equation constraint and boundary constraint are constructed, encapsulate them into a dictionary with the names just given as keys for subsequent access.
 
-``` py linenums="215"
+``` py linenums="206"
 --8<--
-examples/biharmonic2d/biharmonic2d.py:215:226
+examples/biharmonic2d/biharmonic2d.py:206:217
 --8<--
 ```
 
@@ -190,9 +190,9 @@ examples/biharmonic2d/biharmonic2d.py:215:226
 
 The training process will call the optimizer to update model parameters. Here, `Adam` is selected for a small amount of training first, and then the `LBFGS` optimizer is used for fine-tuning.
 
-``` py linenums="81"
+``` py linenums="77"
 --8<--
-examples/biharmonic2d/biharmonic2d.py:81:83
+examples/biharmonic2d/biharmonic2d.py:77:79
 --8<--
 ```
 
@@ -200,9 +200,9 @@ examples/biharmonic2d/biharmonic2d.py:81:83
 
 Next, you need to specify optimizer parameters such as training rounds and learning rate in the configuration file.
 
-``` yaml linenums="46"
+``` yaml linenums="49"
 --8<--
-examples/biharmonic2d/conf/biharmonic2d.yaml:46:56
+examples/biharmonic2d/conf/biharmonic2d.yaml:49:59
 --8<--
 ```
 
@@ -210,9 +210,9 @@ examples/biharmonic2d/conf/biharmonic2d.yaml:46:56
 
 After completing the above settings, you only need to pass the instantiated objects to `ppsci.solver.Solver` in order, and then start training. Note that the two optimization processes need to build `Solver` separately.
 
-``` py linenums="228"
+``` py linenums="219"
 --8<--
-examples/biharmonic2d/biharmonic2d.py:228:267
+examples/biharmonic2d/biharmonic2d.py:219:245
 --8<--
 ```
 
@@ -220,9 +220,9 @@ examples/biharmonic2d/biharmonic2d.py:228:267
 
 After training, the trained model can be evaluated and visualized in `eval` mode. Due to the specificity of the case, there is no need to build a validator and visualizer, but use custom code.
 
-``` py linenums="270"
+``` py linenums="248"
 --8<--
-examples/biharmonic2d/biharmonic2d.py:270:350
+examples/biharmonic2d/biharmonic2d.py:248:324
 --8<--
 ```
 

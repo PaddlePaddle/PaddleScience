@@ -51,7 +51,7 @@ datasets:
     data_len: 50  # data length in validation
 
 model:
-  which_model_G: sr3  # use the ddpm or sr3 network structure
+  which_model_G: sr3  # only sr3 network structure is supported (ddpm_modules is not included)
   finetune_norm: false
   unet:
     in_channel: 3

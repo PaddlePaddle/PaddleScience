@@ -29,7 +29,6 @@ class Node:
         construction_log: (tuple[dict[str, Any]]) = None,
         rollout_num: (int) = None,
     ) -> None:
-
         self.explore_weight = explore_weight
         self.scoring_fn = scoring_fn
         self.node_id = node_id

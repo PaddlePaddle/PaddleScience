@@ -57,15 +57,15 @@ The model utilizes pre-trained weights for inference. We detail the inference pr
 
 The PaddleScience implementation is as follows:
 
-``` py linenums="24" title="examples/nowcastnet/nowcastnet.py"
+``` py linenums="19" title="examples/nowcastnet/nowcastnet.py"
 --8<--
-examples/nowcastnet/nowcastnet.py:24:36
+examples/nowcastnet/nowcastnet.py:19:31
 --8<--
 ```
 
-``` yaml linenums="35" title="examples/nowcastnet/conf/nowcastnet.yaml"
+``` yaml linenums="38" title="examples/nowcastnet/conf/nowcastnet.yaml"
 --8<--
-examples/nowcastnet/conf/nowcastnet.yaml:35:53
+examples/nowcastnet/conf/nowcastnet.yaml:38:56
 --8<--
 ```
 
@@ -75,17 +75,17 @@ Here, `input_keys` and `output_keys` denote the input and output variable names 
 
 After configuration, pass the instantiated objects to `ppsci.solver.Solver`:
 
-``` py linenums="57" title="examples/nowcastnet/nowcastnet.py"
+``` py linenums="53" title="examples/nowcastnet/nowcastnet.py"
 --8<--
-examples/nowcastnet/nowcastnet.py:57:61
+examples/nowcastnet/nowcastnet.py:53:56
 --8<--
 ```
 
 Next, initialize `VisualizerRadar` to generate visualization results:
 
-``` py linenums="69" title="examples/nowcastnet/nowcastnet.py"
+``` py linenums="64" title="examples/nowcastnet/nowcastnet.py"
 --8<--
-examples/nowcastnet/nowcastnet.py:69:82
+examples/nowcastnet/nowcastnet.py:64:77
 --8<--
 ```
 

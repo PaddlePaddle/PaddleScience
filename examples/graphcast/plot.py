@@ -25,14 +25,14 @@ import numpy as np
 
 from ppsci.utils import checker
 
-if not checker.dynamic_import_to_globals("IPython"):
+if not checker.is_installed("IPython"):
     raise ImportError(
         "Could not import IPython python package. "
         "Please install it with pip install IPython."
     )
 import IPython
 
-if not checker.dynamic_import_to_globals("xarray"):
+if not checker.is_installed("xarray"):
     raise ImportError(
         "Could not import xarray python package. "
         "Please install it with pip install xarray."
@@ -86,7 +86,6 @@ def plot_data(
     cols: int = 4,
     file: str = "result.png",
 ) -> Tuple[xarray.Dataset, matplotlib.colors.Normalize, str]:
-
     first_data = next(iter(data.values()))[0]
     max_steps = first_data.sizes.get("time", 1)
     assert all(max_steps == d.sizes.get("time", 1) for d, _, _ in data.values())

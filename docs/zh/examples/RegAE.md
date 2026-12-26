@@ -85,30 +85,30 @@ end
 * 数据标准化方式： $z = (x - \mu)/ \sigma$
 
 ```python
-  class ScalerStd(object):
-      """
-      Desc: Normalization utilities with std mean
-      """
+class ScalerStd(object):
+    """
+    Desc: Normalization utilities with std mean
+    """
 
-      def __init__(self):
-          self.mean = 0.
-          self.std = 1.
+    def __init__(self):
+        self.mean = 0.
+        self.std = 1.
 
-      def fit(self, data):
-          self.mean = np.mean(data)
-          self.std = np.std(data)
+    def fit(self, data):
+        self.mean = np.mean(data)
+        self.std = np.std(data)
 
-      def transform(self, data):
-          mean = paddle.to_tensor(self.mean).type_as(data).to(
-              data.device) if paddle.is_tensor(data) else self.mean
-          std = paddle.to_tensor(self.std).type_as(data).to(
-              data.device) if paddle.is_tensor(data) else self.std
-          return (data - mean) / std
+    def transform(self, data):
+        mean = paddle.to_tensor(self.mean).type_as(data).to(
+            data.device) if paddle.is_tensor(data) else self.mean
+        std = paddle.to_tensor(self.std).type_as(data).to(
+            data.device) if paddle.is_tensor(data) else self.std
+        return (data - mean) / std
 
-      def inverse_transform(self, data):
-          mean = paddle.to_tensor(self.mean) if paddle.is_tensor(data) else self.mean
-          std = paddle.to_tensor(self.std) if paddle.is_tensor(data) else self.std
-          return (data * std) + mean
+    def inverse_transform(self, data):
+        mean = paddle.to_tensor(self.mean) if paddle.is_tensor(data) else self.mean
+        std = paddle.to_tensor(self.std) if paddle.is_tensor(data) else self.std
+        return (data * std) + mean
 ```
 
 ## 定义Dataset
@@ -120,51 +120,51 @@ end
 5. 通过dataloader得到的数据形式为 [batch_size, 10000]
 
 ```python
-   class CustomDataset(Dataset):
-       def __init__(self, file_path, data_type="train"):
-           """
+class CustomDataset(Dataset):
+    def __init__(self, file_path, data_type="train"):
+        """
 
-           :param file_path:
-           :param data_type: train or test
-           """
-           super().__init__()
-           all_data = np.load(file_path)
-           data = all_data["data"]
-           num, _, _ = data.shape
-           data = data.reshape(num, -1)
+        :param file_path:
+        :param data_type: train or test
+        """
+        super().__init__()
+        all_data = np.load(file_path)
+        data = all_data["data"]
+        num, _, _ = data.shape
+        data = data.reshape(num, -1)
 
-           self.neighbors = all_data['neighbors']
-           self.areasoverlengths = all_data['areasoverlengths']
-           self.dirichletnodes = all_data['dirichletnodes']
-           self.dirichleths = all_data['dirichletheads']
-           self.Qs = np.zeros([all_data['coords'].shape[-1]])
-           self.val_data = all_data["test_data"]
+        self.neighbors = all_data['neighbors']
+        self.areasoverlengths = all_data['areasoverlengths']
+        self.dirichletnodes = all_data['dirichletnodes']
+        self.dirichleths = all_data['dirichletheads']
+        self.Qs = np.zeros([all_data['coords'].shape[-1]])
+        self.val_data = all_data["test_data"]
 
-           self.data_type = data_type
+        self.data_type = data_type
 
-           self.train_len = int(num * 0.8)
-           self.test_len = num - self.train_len
+        self.train_len = int(num * 0.8)
+        self.test_len = num - self.train_len
 
-           self.train_data = data[:self.train_len]
-           self.test_data = data[self.train_len:]
+        self.train_data = data[:self.train_len]
+        self.test_data = data[self.train_len:]
 
-           self.scaler = ScalerStd()
-           self.scaler.fit(self.train_data)
+        self.scaler = ScalerStd()
+        self.scaler.fit(self.train_data)
 
-           self.train_data = self.scaler.transform(self.train_data)
-           self.test_data = self.scaler.transform(self.test_data)
+        self.train_data = self.scaler.transform(self.train_data)
+        self.test_data = self.scaler.transform(self.test_data)
 
-       def __getitem__(self, idx):
-           if self.data_type == "train":
-               return self.train_data[idx]
-           else:
-               return self.test_data[idx]
+    def __getitem__(self, idx):
+        if self.data_type == "train":
+            return self.train_data[idx]
+        else:
+            return self.test_data[idx]
 
-       def __len__(self):
-           if self.data_type == "train":
-               return self.train_len
-           else:
-               return self.test_len
+    def __len__(self):
+        if self.data_type == "train":
+            return self.train_len
+        else:
+            return self.test_len
 ```
 
 ## 将数据转换为IterableNPZDataset的形式
@@ -299,10 +299,10 @@ paddle.incubate.optimizer.functional.minimize_lbfgs(objective_func, initial_posi
 * （2）中wolfe条件1错误。line256处应为`phi_2 >= phi_1`，以下为paddle部分源码。
 
 ```python
-        # 1. If phi(a2) > phi(0) + c_1 * a2 * phi'(0) or [phi(a2) >= phi(a1) and i > 1],
-        #         a_star= zoom(a1, a2) and stop;
-        pred1 = ~done & ((phi_2 > phi_0 + c1 * a2 * derphi_0) |
-                         ((phi_2 >= phi_0) & (i > 1)))
+# 1. If phi(a2) > phi(0) + c_1 * a2 * phi'(0) or [phi(a2) >= phi(a1) and i > 1],
+#         a_star= zoom(a1, a2) and stop;
+pred1 = ~done & ((phi_2 > phi_0 + c1 * a2 * derphi_0) |
+                 ((phi_2 >= phi_0) & (i > 1)))
 ```
 
 ## 6.复现结果

@@ -60,6 +60,8 @@ leakyrelu_alpha: 0.1
 # training settings
 TRAIN:
   epochs: 200
+  iters_per_epoch: -1
+  eval_during_train: true
   learning_rate: 0.01
   pretrained_model_path: null
   batch_size: ${batch_size}
@@ -67,4 +69,5 @@ TRAIN:
 # evaluation settings
 EVAL:
   pretrained_model_path: null
+  eval_with_no_grad: true
   batch_size: ${batch_size}

@@ -11,7 +11,6 @@ import paddle.nn.functional as F
 from paddle import nn
 
 from ppsci.utils import initializer
-from ppsci.utils import logger
 
 einsum_symbols = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
@@ -35,7 +34,13 @@ class DomainPadding(nn.Layer):
     ):
         super().__init__()
         self.domain_padding = domain_padding
-        self.padding_mode = padding_mode.lower()
+        padding_mode = padding_mode.lower()
+        if padding_mode not in ("symmetric", "one-sided"):
+            raise ValueError(
+                f"Got padding_mode={padding_mode!r}, expected one of "
+                "('symmetric', 'one-sided')."
+            )
+        self.padding_mode = padding_mode
         if output_scaling_factor is None:
             output_scaling_factor = 1
         self.output_scaling_factor: Union[int, List[int]] = output_scaling_factor
@@ -47,7 +52,7 @@ class DomainPadding(nn.Layer):
         self._unpad_indices = dict()
 
     def forward(self, x):
-        self.pad(x)
+        return self.pad(x)
 
     def pad(self, x):
         """Take an input and pad it by the desired fraction
@@ -64,74 +69,69 @@ class DomainPadding(nn.Layer):
             "(excluding batch, ch)"
         )
 
-        output_scaling_factor = self.output_scaling_factor
-        if not isinstance(self.output_scaling_factor, list):
-            # if unset by the user, scaling_factor will be 1 be default,
-            # so `output_scaling_factor` should never be None.
-            output_scaling_factor: List[float] = validate_scaling_factor(
-                self.output_scaling_factor, len(resolution), n_layers=None
+        output_scaling_factor: Optional[List[float]] = validate_scaling_factor(
+            self.output_scaling_factor, len(resolution), n_layers=None
+        )
+        if output_scaling_factor is None:
+            raise ValueError(
+                f"Invalid output_scaling_factor={self.output_scaling_factor!r} "
+                f"for {len(resolution)}D input."
             )
 
-        try:
-            padding = self._padding[f"{resolution}"]
-            return F.pad(x, padding, mode="constant")
-        except KeyError:
-            padding = [round(p * r) for (p, r) in zip(self.domain_padding, resolution)]
+        resolution_key = f"{resolution}"
+        if resolution_key in self._padding:
+            return F.pad(x, self._padding[resolution_key], mode="constant")
 
-            output_pad = padding
-            output_pad = [
-                round(i * j) for (i, j) in zip(output_scaling_factor, output_pad)
-            ]
+        padding = [round(p * r) for (p, r) in zip(self.domain_padding, resolution)]
 
-            # padding is being applied in reverse order
-            # (so we must reverse the padding list)
-            padding = padding[::-1]
+        output_pad = padding
+        output_pad = [round(i * j) for (i, j) in zip(output_scaling_factor, output_pad)]
 
-            # the F.pad(x, padding) function pads the tensor 'x' in reverse order of the "padding" list i.e. the last axis of tensor 'x' will be padded by the amount mention at the first position of the 'padding' vector. The details about F.pad can be found here:
-            # https://www.paddlepaddle.org.cn/documentation/docs/zh/api/paddle/nn/functional/pad_cn.html
+        # padding is being applied in reverse order
+        # (so we must reverse the padding list)
+        padding = padding[::-1]
 
-            if self.padding_mode == "symmetric":
-                # Pad both sides
-                unpad_list = list()
-                for p in output_pad:
-                    if p == 0:
-                        padding_end = None
-                        padding_start = None
-                    else:
-                        padding_end = p
-                        padding_start = -p
-                    unpad_list.append(slice(padding_end, padding_start, None))
+        # the F.pad(x, padding) function pads the tensor 'x' in reverse order of the "padding" list i.e. the last axis of tensor 'x' will be padded by the amount mention at the first position of the 'padding' vector. The details about F.pad can be found here:
+        # https://www.paddlepaddle.org.cn/documentation/docs/zh/api/paddle/nn/functional/pad_cn.html
 
-                unpad_indices = (Ellipsis,) + tuple(
-                    [slice(p, -p, None) for p in padding]
-                )
-                padding = [i for p in padding for i in (p, p)]
+        if self.padding_mode == "symmetric":
+            # Pad both sides
+            unpad_list = list()
+            for p in output_pad:
+                if p == 0:
+                    padding_end = None
+                    padding_start = None
+                else:
+                    padding_end = p
+                    padding_start = -p
+                unpad_list.append(slice(padding_end, padding_start, None))
 
-            elif self.padding_mode == "one-sided":
-                # One-side padding
-                unpad_list = list()
-                for p in output_pad:
-                    if p == 0:
-                        padding_start = None
-                    else:
-                        padding_start = -p
-                    unpad_list.append(slice(None, padding_start, None))
-                unpad_indices = (Ellipsis,) + tuple(unpad_list)
-                padding = [i for p in padding for i in (0, p)]
-            else:
-                raise ValueError(f"Got self.padding_mode = {self.padding_mode}")
+            unpad_indices = (Ellipsis,) + tuple(unpad_list)
+            padding = [i for p in padding for i in (p, p)]
 
-            self._padding[f"{resolution}"] = padding
+        else:
+            # One-side padding
+            unpad_list = list()
+            for p in output_pad:
+                if p == 0:
+                    padding_start = None
+                else:
+                    padding_start = -p
+                unpad_list.append(slice(None, padding_start, None))
+            unpad_indices = (Ellipsis,) + tuple(unpad_list)
+            padding = [i for p in padding for i in (0, p)]
 
-            padded = F.pad(x, padding, mode="constant")
-            output_shape = padded.shape[2:]
-            output_shape = [
-                round(i * j) for (i, j) in zip(output_scaling_factor, output_shape)
-            ]
+        self._padding[resolution_key] = padding
 
-            self._unpad_indices[f"{[i for i in output_shape]}"] = unpad_indices
+        padded = F.pad(x, padding, mode="constant")
+        output_shape = padded.shape[2:]
+        output_shape = [
+            round(i * j) for (i, j) in zip(output_scaling_factor, output_shape)
+        ]
 
-            return padded
+        self._unpad_indices[f"{[i for i in output_shape]}"] = unpad_indices
+
+        return padded
 
     def unpad(self, x):
         """Remove the padding from padding inputs"""
@@ -161,7 +161,7 @@ class SoftGating(nn.Layer):
         super().__init__()
         if out_features is not None and in_features != out_features:
             raise ValueError(
-                f"Got in_features = {in_features} and out_features = {out_features}"
+                f"Got in_features = {in_features} and out_features = {out_features} "
                 "but these two must be the same for soft-gating"
             )
         self.in_features = in_features
@@ -253,7 +253,7 @@ class AdaIN(nn.Layer):
 
         weight, bias = paddle.split(
             self.mlp(self.embedding),
-            self.embedding.shape[0] // self.in_channels,
+            2,
             axis=0,
         )
 
@@ -372,10 +372,12 @@ def _contract_dense_trick(x, weight_real, weight_imag, separable=False):
     return x
 
 
-def _contract_dense_separable(x, weight, separable=True):
+def _contract_dense_separable(x, weight_real, weight_imag, separable=True):
     if not separable:
         raise ValueError("This function is only for separable=True")
-    return x * weight
+    o1_real = x.real() * weight_real - x.imag() * weight_imag
+    o1_imag = x.imag() * weight_real + x.real() * weight_imag
+    return paddle.complex(o1_real, o1_imag)
 
 
 def get_contract_fun(
@@ -437,28 +439,32 @@ def validate_scaling_factor(
 
         return [[float(scaling_factor)] * n_dim] * n_layers
     if (
-        isinstance(scaling_factor, list)
+        isinstance(scaling_factor, (list, tuple, omegaconf.listconfig.ListConfig))
         and len(scaling_factor) > 0
         and all([isinstance(s, (float, int)) for s in scaling_factor])
     ):
+        if n_layers is None:
+            if len(scaling_factor) == n_dim:
+                return [float(s) for s in scaling_factor]
+            if len(scaling_factor) == 1:
+                return [float(scaling_factor[0])] * n_dim
+            return None
 
         return [[float(s)] * n_dim for s in scaling_factor]
 
     if (
-        isinstance(scaling_factor, list)
+        n_layers is not None
+        and isinstance(scaling_factor, (list, tuple, omegaconf.listconfig.ListConfig))
         and len(scaling_factor) > 0
         and all(
-            [isinstance(s, (omegaconf.listconfig.ListConfig)) for s in scaling_factor]
+            [
+                isinstance(s, (list, tuple, omegaconf.listconfig.ListConfig))
+                for s in scaling_factor
+            ]
         )
     ):
-        s_sub_pass = True
-        for s in scaling_factor:
-            if all([isinstance(s_sub, (int, float)) for s_sub in s]):
-                pass
-            else:
-                s_sub_pass = False
-            if s_sub_pass:
-                return scaling_factor
+        if all(isinstance(s_sub, (int, float)) for s in scaling_factor for s_sub in s):
+            return scaling_factor
 
     return None
 
@@ -490,10 +496,12 @@ def resample(x, res_scale, axis, output_shape=None):
     if output_shape is None:
         new_size = tuple([int(round(s * r)) for (s, r) in zip(old_size, res_scale)])
     else:
-        new_size = output_shape
+        new_size = tuple(output_shape)
 
     if len(axis) == 1:
-        return F.interpolate(x, size=new_size[0], mode="linear", align_corners=True)
+        return F.interpolate(
+            x, size=new_size, mode="linear", align_corners=True, data_format="NCW"
+        )
     if len(axis) == 2:
         return F.interpolate(x, size=new_size, mode="bicubic", align_corners=True)
 
@@ -506,17 +514,26 @@ def resample(x, res_scale, axis, output_shape=None):
         [x.shape[0], x.shape[1], *new_fft_size], dtype=paddle.complex64
     )
 
-    mode_indexing = [((None, m // 2), (-m // 2, None)) for m in new_fft_size_c[:-1]] + [
-        ((None, new_fft_size_c[-1]),)
-    ]
-    for i, boundaries in enumerate(itertools.product(*mode_indexing)):
-
-        idx_tuple = [slice(None), slice(None)] + [slice(*b) for b in boundaries]
-
+    mode_indexing = [
+        ((None, (m + 1) // 2), (-(m // 2), None)) if m > 1 else ((None, m),)
+        for m in new_fft_size_c[:-1]
+    ] + [((None, new_fft_size_c[-1]),)]
+    for boundaries in itertools.product(*mode_indexing):
+        idx_tuple = (slice(None), slice(None)) + tuple(slice(*b) for b in boundaries)
         out_fft[idx_tuple] = X[idx_tuple]
     y = paddle.fft.irfftn(out_fft, s=new_size, norm="forward", axes=axis)
 
     return y
+
+
+class _FactorizedTensorSlice:
+    def __init__(self, real, imag):
+        self.real = real
+        self.imag = imag
+
+    @property
+    def data(self):
+        return paddle.complex(self.real, self.imag)
 
 
 class FactorizedTensor(nn.Layer):
@@ -533,6 +550,9 @@ class FactorizedTensor(nn.Layer):
 
     def __repr__(self):
         return f"FactorizedTensor(shape={self.shape})"
+
+    def __getitem__(self, indices):
+        return _FactorizedTensorSlice(self.real[indices], self.imag[indices])
 
     @property
     def data(self):
@@ -620,8 +640,6 @@ class FactorizedSpectralConv(nn.Layer):
 
         if init_std == "auto":
             init_std = (2 / (in_channels + out_channels)) ** 0.5
-        else:
-            init_std = init_std
         self.fft_norm = fft_norm
         if factorization is None:
             factorization = "Dense"
@@ -637,11 +655,9 @@ class FactorizedSpectralConv(nn.Layer):
             weight_shape = (in_channels, out_channels, *max_n_modes)
         self.separable = separable
         if joint_factorization:
-            self.weight = paddle.create_parameter(
-                shape=(n_layers, *weight_shape),
-                dtype="float32",
+            self.weight = FactorizedTensor(
+                (n_layers, *weight_shape), init_scale=init_std
             )
-            self.weight = initializer.normal_(self.weight, 0, init_std)
         else:
             self.weight = nn.LayerList(
                 [
@@ -694,7 +710,7 @@ class FactorizedSpectralConv(nn.Layer):
             out_shape = output_shape
         else:
             out_shape = in_shape
-        if in_shape == out_shape:
+        if tuple(in_shape) == tuple(out_shape):
             return x
         else:
             return resample(
@@ -718,61 +734,57 @@ class FactorizedSpectralConv(nn.Layer):
         x = paddle.fft.rfftn(x=x, norm=self.fft_norm, axes=fft_dims)
 
         if self.order > 1:
-            x = paddle.fft.fftshift(x=x, axes=fft_dims[:-1])
+            shift_axes = fft_dims[:-1]
+            if all(x.shape[ax] > 0 for ax in shift_axes):
+                # Avoid fftshift's runtime host-side shape/arange checks that block CUDA Graph capture.
+                x = paddle.roll(
+                    x,
+                    shifts=[x.shape[ax] // 2 for ax in shift_axes],
+                    axis=shift_axes,
+                )
+            else:
+                x = paddle.fft.fftshift(x=x, axes=shift_axes)
 
         out_fft = paddle.zeros(
             shape=[batchsize, self.out_channels, *fft_size], dtype=paddle.complex64
         )
 
-        starts = [
-            (max_modes - min(size, n_mode))
+        kept_modes = [
+            min(size, n_mode, max_modes)
             for size, n_mode, max_modes in zip(fft_size, self.n_modes, self.max_n_modes)
         ]
-        slices_w = [slice(None), slice(None)]
+        slices_w = [slice(None)] if self.separable else [slice(None), slice(None)]
         slices_w += [
-            (slice(start // 2, -start // 2) if start else slice(start, None))
-            for start in starts[:-1]
+            slice(
+                max_modes // 2 - kept // 2,
+                max_modes // 2 + kept // 2 + kept % 2,
+            )
+            for max_modes, kept in zip(self.max_n_modes[:-1], kept_modes[:-1])
         ]
-        slices_w += [slice(None, -starts[-1]) if starts[-1] else slice(None)]
+        slices_w += [slice(None, kept_modes[-1])]
 
-        w_real = self.weight[indices].real[
-            slices_w[0], slices_w[1], slices_w[2], slices_w[3]
-        ]
-        w_imag = self.weight[indices].imag[
-            slices_w[0], slices_w[1], slices_w[2], slices_w[3]
-        ]
+        slices_w_tuple = tuple(slices_w)
+        w_real = self.weight[indices].real[slices_w_tuple]
+        w_imag = self.weight[indices].imag[slices_w_tuple]
 
-        starts = [
-            (size - min(size, n_mode))
-            for (size, n_mode) in zip(list(x.shape[2:]), list(w_real.shape[2:]))
-        ]
         slices_x = [slice(None), slice(None)]  # Batch_size, channels
         slices_x += [
-            slice(start // 2, -start // 2) if start else slice(start, None)
-            for start in starts[:-1]
+            slice(
+                size // 2 - kept // 2,
+                size // 2 + kept // 2 + kept % 2,
+            )
+            for size, kept in zip(fft_size[:-1], kept_modes[:-1])
         ]
         slices_x += [
-            slice(None, -starts[-1]) if starts[-1] else slice(None)
+            slice(None, kept_modes[-1])
         ]  # The last mode already has redundant half removed
-        idx_tuple = slices_x
-        if len(idx_tuple) == 4:
-            out_fft[
-                idx_tuple[0], idx_tuple[1], idx_tuple[2], idx_tuple[3]
-            ] = self._contract(
-                x[idx_tuple[0], idx_tuple[1], idx_tuple[2], idx_tuple[3]],
-                w_real,
-                w_imag,
-                separable=self.separable,
-            )
-        elif len(idx_tuple) == 3:
-            out_fft[idx_tuple[0], idx_tuple[1], idx_tuple[2]] = self._contract(
-                x[idx_tuple[0], idx_tuple[1], idx_tuple[2]],
-                w_real,
-                w_imag,
-                separable=self.separable,
-            )
-        else:
-            raise ValueError("Not implemented")
+        idx_tuple = tuple(slices_x)
+        out_fft[idx_tuple] = self._contract(
+            x[idx_tuple],
+            w_real,
+            w_imag,
+            separable=self.separable,
+        )
 
         if self.output_scaling_factor is not None and output_shape is None:
             mode_sizes = tuple(
@@ -786,7 +798,16 @@ class FactorizedSpectralConv(nn.Layer):
             mode_sizes = output_shape
 
         if self.order > 1:
-            out_fft = paddle.fft.fftshift(x=out_fft, axes=fft_dims[:-1])
+            shift_axes = fft_dims[:-1]
+            if all(out_fft.shape[ax] > 0 for ax in shift_axes):
+                # Avoid ifftshift's runtime host-side shape/arange checks that block CUDA Graph capture.
+                out_fft = paddle.roll(
+                    out_fft,
+                    shifts=[-(out_fft.shape[ax] // 2) for ax in shift_axes],
+                    axis=shift_axes,
+                )
+            else:
+                out_fft = paddle.fft.ifftshift(x=out_fft, axes=shift_axes)
 
         x = paddle.fft.irfftn(
             x=out_fft, s=mode_sizes, axes=fft_dims, norm=self.fft_norm
@@ -818,8 +839,9 @@ class FactorizedSpectralConv1d(FactorizedSpectralConv):
             slice(None, self.n_modes[0]),  # :half_n_modes[0]]
         )
 
-        w_real = self.weight[indices].real[slices[0], slices[1], slices[2]]
-        w_imag = self.weight[indices].imag[slices[0], slices[1], slices[2]]
+        w_slices = slices[1:] if self.separable else slices
+        w_real = self.weight[indices].real[w_slices]
+        w_imag = self.weight[indices].imag[w_slices]
 
         out_fft[slices[0], slices[1], slices[2]] = self._contract(
             x[slices[0], slices[1], slices[2]],
@@ -829,7 +851,7 @@ class FactorizedSpectralConv1d(FactorizedSpectralConv):
         )
 
         if self.output_scaling_factor is not None:
-            width = round(width * self.output_scaling_factor[0])
+            width = round(width * self.output_scaling_factor[indices][0])
 
         x = paddle.fft.irfft(out_fft, n=width, norm=self.fft_norm)
 
@@ -858,55 +880,34 @@ class FactorizedSpectralConv2d(FactorizedSpectralConv):
             dtype=paddle.complex64,
         )
 
-        slices0 = (
-            slice(None),  # Equivalent to: [:,
-            slice(None),  # ............... :,
-            slice(self.n_modes[0] // 2),  # :half_n_modes[0],
-            slice(self.n_modes[1]),  #      :half_n_modes[1]]
-        )
-        slices1 = (
-            slice(None),  # Equivalent to:        [:,
-            slice(None),  # ...................... :,
-            slice(-self.n_modes[0] // 2, None),  # -half_n_modes[0]:,
-            slice(self.n_modes[1]),  # ......      :half_n_modes[1]]
-        )
-        logger.message(
-            f"2D: {x[slices0].shape=}, {self._get_weight(indices)[slices0].shape=}, {self._get_weight(indices).shape=}"
-        )
+        m0 = min(height, self.n_modes[0], self.max_n_modes[0])
+        m1 = min(width // 2 + 1, self.n_modes[1], self.max_n_modes[1])
+        pos0, neg0 = (m0 + 1) // 2, m0 // 2
+        w_mid0 = self.max_n_modes[0] // 2
 
-        w_real = self.weight[indices].real[
-            slices1[0], slices1[1], slices1[2], slices1[3]
-        ]
-        w_imag = self.weight[indices].imag[
-            slices1[0], slices1[1], slices1[2], slices1[3]
-        ]
+        h_slices = [(slice(pos0), slice(w_mid0, w_mid0 + pos0))]
+        if neg0 > 0:
+            h_slices.append((slice(-neg0, None), slice(w_mid0 - neg0, w_mid0)))
 
-        """Upper block (truncate high frequencies)."""
-        out_fft[slices0[0], slices0[1], slices0[2], slices0[3]] = self._contract(
-            x[slices0[0], slices0[1], slices0[2], slices0[3]],
-            w_real,
-            w_imag,
-            separable=self.separable,
-        )
-
-        w_real = self.weight[indices].real[
-            slices0[0], slices0[1], slices0[2], slices0[3]
-        ]
-        w_imag = self.weight[indices].imag[
-            slices0[0], slices0[1], slices0[2], slices0[3]
-        ]
-
-        """Lower block"""
-        out_fft[slices1[0], slices1[1], slices1[2], slices1[3]] = self._contract(
-            x[slices1[0], slices1[1], slices1[2], slices1[3]],
-            w_real,
-            w_imag,
-            separable=self.separable,
-        )
+        for x_h, w_h in h_slices:
+            x_slices = (slice(None), slice(None), x_h, slice(m1))
+            w_slices = (
+                (slice(None), w_h, slice(m1))
+                if self.separable
+                else (slice(None), slice(None), w_h, slice(m1))
+            )
+            w_real = self.weight[indices].real[w_slices]
+            w_imag = self.weight[indices].imag[w_slices]
+            out_fft[x_slices] = self._contract(
+                x[x_slices],
+                w_real,
+                w_imag,
+                separable=self.separable,
+            )
 
         if self.output_scaling_factor is not None:
-            width = round(width * self.output_scaling_factor[indices][0])
-            height = round(height * self.output_scaling_factor[indices][1])
+            height = round(height * self.output_scaling_factor[indices][0])
+            width = round(width * self.output_scaling_factor[indices][1])
 
         x = paddle.fft.irfft2(
             out_fft, s=(height, width), axes=(-2, -1), norm=self.fft_norm
@@ -935,105 +936,43 @@ class FactorizedSpectralConv3d(FactorizedSpectralConv):
             dtype=paddle.complex64,
         )
 
-        slices0 = (
-            slice(None),  # Equivalent to: [:,
-            slice(None),  # ............... :,
-            slice(self.n_modes[0] // 2),  # :half_n_modes[0],
-            slice(self.n_modes[1] // 2),  # :half_n_modes[1],
-            slice(self.n_modes[2]),  # :half_n_modes[2]]
-        )
-        slices1 = (
-            slice(None),  # Equivalent to:        [:,
-            slice(None),  # ...................... :,
-            slice(self.n_modes[0] // 2),  # ...... :half_n_modes[0],
-            slice(-self.n_modes[1] // 2, None),  # -half_n_modes[1]:,
-            slice(self.n_modes[2]),  # ......      :half_n_modes[0]]
-        )
-        slices2 = (
-            slice(None),  # Equivalent to:        [:,
-            slice(None),  # ...................... :,
-            slice(-self.n_modes[0] // 2, None),  # -half_n_modes[0]:,
-            slice(self.n_modes[1] // 2),  # ...... :half_n_modes[1],
-            slice(self.n_modes[2]),  # ......      :half_n_modes[2]]
-        )
-        slices3 = (
-            slice(None),  # Equivalent to:        [:,
-            slice(None),  # ...................... :,
-            slice(-self.n_modes[0] // 2, None),  # -half_n_modes[0],
-            slice(-self.n_modes[1] // 2, None),  # -half_n_modes[1],
-            slice(self.n_modes[2]),  # ......      :half_n_modes[2]]
-        )
+        m0 = min(height, self.n_modes[0], self.max_n_modes[0])
+        m1 = min(width, self.n_modes[1], self.max_n_modes[1])
+        m2 = min(depth // 2 + 1, self.n_modes[2], self.max_n_modes[2])
+        pos0, neg0 = (m0 + 1) // 2, m0 // 2
+        pos1, neg1 = (m1 + 1) // 2, m1 // 2
+        w_mid0 = self.max_n_modes[0] // 2
+        w_mid1 = self.max_n_modes[1] // 2
 
-        w_real = self.weight[indices].real[
-            slices3[0], slices3[1], slices3[2], slices3[3], slices3[4]
-        ]
-        w_imag = self.weight[indices].imag[
-            slices3[0], slices3[1], slices3[2], slices3[3], slices3[4]
-        ]
+        h_slices = [(slice(pos0), slice(w_mid0, w_mid0 + pos0))]
+        if neg0 > 0:
+            h_slices.append((slice(-neg0, None), slice(w_mid0 - neg0, w_mid0)))
 
-        """Upper block -- truncate high frequencies."""
-        out_fft[
-            slices0[0], slices0[1], slices0[2], slices0[3], slices0[4]
-        ] = self._contract(
-            x[slices0[0], slices0[1], slices0[2], slices0[3], slices0[4]],
-            w_real,
-            w_imag,
-            separable=self.separable,
-        )
+        w_dim_slices = [(slice(pos1), slice(w_mid1, w_mid1 + pos1))]
+        if neg1 > 0:
+            w_dim_slices.append((slice(-neg1, None), slice(w_mid1 - neg1, w_mid1)))
 
-        w_real = self.weight[indices].real[
-            slices2[0], slices2[1], slices2[2], slices2[3], slices2[4]
-        ]
-        w_imag = self.weight[indices].imag[
-            slices2[0], slices2[1], slices2[2], slices2[3], slices2[4]
-        ]
-        """Low-pass filter for indices 2 & 4, and high-pass filter for index 3."""
-        out_fft[
-            slices1[0], slices1[1], slices1[2], slices1[3], slices1[4]
-        ] = self._contract(
-            x[slices1[0], slices1[1], slices1[2], slices1[3], slices1[4]],
-            w_real,
-            w_imag,
-            separable=self.separable,
-        )
-
-        w_real = self.weight[indices].real[
-            slices1[0], slices1[1], slices1[2], slices1[3], slices1[4]
-        ]
-        w_imag = self.weight[indices].imag[
-            slices1[0], slices1[1], slices1[2], slices1[3], slices1[4]
-        ]
-        """Low-pass filter for indices 3 & 4, and high-pass filter for index 2."""
-        out_fft[
-            slices2[0], slices2[1], slices2[2], slices2[3], slices2[4]
-        ] = self._contract(
-            x[slices2[0], slices2[1], slices2[2], slices2[3], slices2[4]],
-            w_real,
-            w_imag,
-            separable=self.separable,
-        )
-
-        w_real = self.weight[indices].real[
-            slices0[0], slices0[1], slices0[2], slices0[3], slices0[4]
-        ]
-        w_imag = self.weight[indices].imag[
-            slices0[0], slices0[1], slices0[2], slices0[3], slices0[4]
-        ]
-        """Lower block -- low-cut filter in indices 2 & 3
-        and high-cut filter in index 4."""
-        out_fft[
-            slices3[0], slices3[1], slices3[2], slices3[3], slices3[4]
-        ] = self._contract(
-            x[slices3[0], slices3[1], slices3[2], slices3[3], slices3[4]],
-            w_real,
-            w_imag,
-            separable=self.separable,
-        )
+        for x_h, w_h in h_slices:
+            for x_w, w_w in w_dim_slices:
+                x_slices = (slice(None), slice(None), x_h, x_w, slice(m2))
+                w_slices = (
+                    (slice(None), w_h, w_w, slice(m2))
+                    if self.separable
+                    else (slice(None), slice(None), w_h, w_w, slice(m2))
+                )
+                w_real = self.weight[indices].real[w_slices]
+                w_imag = self.weight[indices].imag[w_slices]
+                out_fft[x_slices] = self._contract(
+                    x[x_slices],
+                    w_real,
+                    w_imag,
+                    separable=self.separable,
+                )
 
         if self.output_scaling_factor is not None:
-            width = round(width * self.output_scaling_factor[0])
-            height = round(height * self.output_scaling_factor[1])
-            depth = round(depth * self.output_scaling_factor[2])
+            height = round(height * self.output_scaling_factor[indices][0])
+            width = round(width * self.output_scaling_factor[indices][1])
+            depth = round(depth * self.output_scaling_factor[indices][2])
 
         x = paddle.fft.irfftn(
             out_fft, s=(height, width, depth), axes=[-3, -2, -1], norm=self.fft_norm
@@ -1157,7 +1096,7 @@ class FNOBlocks(nn.Layer):
         elif norm == "instance_norm":
             self.norm = nn.LayerList(
                 [
-                    getattr(nn, f"InstanceNorm{self.n_dim}d")(
+                    getattr(nn, f"InstanceNorm{self.n_dim}D")(
                         num_features=self.out_channels
                     )
                     for _ in range(n_layers * self.n_norms)
@@ -1179,7 +1118,7 @@ class FNOBlocks(nn.Layer):
             )
         else:
             raise ValueError(
-                f"Got {norm} but expected None or one of [instance_norm, group_norm, layer_norm]"
+                f"Got {norm} but expected None or one of [instance_norm, group_norm, ada_in]"
             )
 
     def forward(self, x, index=0, output_shape=None):

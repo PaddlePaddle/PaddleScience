@@ -185,7 +185,7 @@ def train(cfg: DictConfig):
         solver.eval()
         # visualize prediction after finished training
         pred_dict = solver.predict(
-            eval_data, batch_size=cfg._tEVAL.batch_size, return_numpy=True
+            eval_data, batch_size=cfg_t.EVAL.batch_size, return_numpy=True
         )
         U_pred = np.sqrt(pred_dict["u"] ** 2 + pred_dict["v"] ** 2).reshape(
             [len(x_star), len(y_star)]
@@ -264,16 +264,15 @@ def export(cfg: DictConfig):
 
 
 def inference(cfg: DictConfig):
-    from deploy.python_infer import pinn_predictor
+    from deploy.python_infer import GeneralPredictor
 
-    predictor = pinn_predictor.PINNPredictor(cfg)
+    predictor = GeneralPredictor(cfg)
     data = sio.loadmat(cfg.EVAL_DATA_PATH)
-    t_star = data["t"].flatten().astype(dtype)  # [nt, ]
     x_star = data["x"].flatten().astype(dtype)  # [nx, ]
     y_star = data["y"].flatten().astype(dtype)  # [ny, ]
-    tx_star = misc.cartesian_product(t_star, x_star).astype(dtype)
+    xy_star = misc.cartesian_product(x_star, y_star).astype(dtype)
 
-    input_dict = {"t": tx_star[:, 0:1], "x": tx_star[:, 1:2]}
+    input_dict = {"x": xy_star[:, 0:1], "y": xy_star[:, 1:2]}
     output_dict = predictor.predict(input_dict, cfg.INFER.batch_size)
     # mapping data to cfg.INFER.output_keys
     output_dict = {

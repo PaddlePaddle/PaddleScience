@@ -119,7 +119,7 @@ After unzipping, the `aneurysm/stl` folder stores the stl geometric files requir
 
 ???+ warning "Note"
 
-    **Before using the `Mesh` class, you must install the three geometric dependency packages open3d, pysdf, and PyMesh according to the [1.4.2 Install Mesh Geometry [Optional]](https://paddlescience-docs.readthedocs.io/zh-cn/latest/en/install_setup/#142-mesh) document.**
+    **Before using the `Mesh` class, you must install the three geometric dependency packages open3d, pysdf, and PyMesh according to the [1.4.2 Install Mesh Geometry [Optional]](../install_setup.md#142-install-mesh-geometry-optional) document.**
 
 Then use PaddleScience's built-in STL geometry class `Mesh` to read and parse these geometric files, and combine each computational domain through Boolean operations. The code is as follows:
 
@@ -238,11 +238,11 @@ examples/aneurysm/aneurysm.py:149:153
 
 ### 3.7 Validator Construction
 
-Usually during the training process, the training status of the current model is evaluated using the validation set (test set) at a certain epoch interval, so `ppsci.validate.GeometryValidator` is used to construct the validator.
+Usually during the training process, the training status of the current model is evaluated using the validation set (test set) at a certain epoch interval, so `ppsci.validate.SupervisedValidator` is used to construct the validator.
 
 ``` py linenums="155"
 --8<--
-examples/aneurysm/aneurysm.py:155:219
+examples/aneurysm/aneurysm.py:155:204
 --8<--
 ```
 
@@ -264,7 +264,7 @@ After completing the above settings, you only need to pass the instantiated obje
 
 ``` py linenums="221"
 --8<--
-examples/aneurysm/aneurysm.py:221:248
+examples/aneurysm/aneurysm.py:221:237
 --8<--
 ```
 

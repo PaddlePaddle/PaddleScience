@@ -26,6 +26,7 @@ def train(cfg: DictConfig):
     optimizer = ppsci.optimizer.Adam(cfg.TRAIN.learning_rate)(model)
 
     iters_per_epoch = coords.shape[0]
+    cfg.TRAIN.iters_per_epoch = iters_per_epoch
     sup_constraint_res = ppsci.constraint.SupervisedConstraint(
         {
             "dataset": {
@@ -68,12 +69,11 @@ def train(cfg: DictConfig):
         dydxi = _input["dydxis"]
         dxdeta = _input["dxdetas"]
         dydeta = _input["dydetas"]
-        output_v[:, 0, -pad_singleside:, pad_singleside:-pad_singleside] = 0
-        output_v[:, 0, :pad_singleside, pad_singleside:-pad_singleside] = 1
-        output_v[:, 0, pad_singleside:-pad_singleside, -pad_singleside:] = 1
-        output_v[:, 0, pad_singleside:-pad_singleside, 0:pad_singleside] = 1
-        output_v[:, 0, 0, 0] = 0.5 * (output_v[:, 0, 0, 1] + output_v[:, 0, 1, 0])
-        output_v[:, 0, 0, -1] = 0.5 * (output_v[:, 0, 0, -2] + output_v[:, 0, 1, -1])
+        # Build Dirichlet boundaries out-of-place for paddle.jit.to_static compatibility.
+        pad = pad_singleside
+        interior = output_v[:, :, pad:-pad, pad:-pad]
+        output_v = paddle.nn.functional.pad(interior, [pad, pad, pad, 0], value=1.0)
+        output_v = paddle.nn.functional.pad(output_v, [0, 0, 0, pad], value=0.0)
         dvdx = utils.dfdx(output_v, dydeta, dydxi, jinv)
         d2vdx2 = utils.dfdx(dvdx, dydeta, dydxi, jinv)
         dvdy = utils.dfdy(output_v, dxdxi, dxdeta, jinv)
@@ -85,10 +85,8 @@ def train(cfg: DictConfig):
     solver = ppsci.solver.Solver(
         model,
         sup_constraint,
-        cfg.output_dir,
-        optimizer,
-        epochs=cfg.epochs,
-        iters_per_epoch=iters_per_epoch,
+        optimizer=optimizer,
+        cfg=cfg,
     )
     solver.train()
     solver.plot_loss_history()
@@ -105,7 +103,7 @@ def evaluate(cfg: DictConfig):
     model = ppsci.arch.USCNN(**cfg.MODEL)
     solver = ppsci.solver.Solver(
         model,
-        pretrained_model_path=cfg.EVAL.pretrained_model_path,  ### the path of the model
+        cfg=cfg,
     )
     output_v = solver.predict({"coords": paddle.to_tensor(coords)})
     output_v = output_v["output_v"]
@@ -159,7 +157,7 @@ def export(cfg: DictConfig):
     # initialize solver
     solver = ppsci.solver.Solver(
         model,
-        pretrained_model_path=cfg.INFER.pretrained_model_path,
+        cfg=cfg,
     )
     # export model
     from paddle.static import InputSpec
@@ -174,9 +172,9 @@ def export(cfg: DictConfig):
 
 
 def inference(cfg: DictConfig):
-    from deploy.python_infer import pinn_predictor
+    from deploy.python_infer import GeneralPredictor
 
-    predictor = pinn_predictor.PINNPredictor(cfg)
+    predictor = GeneralPredictor(cfg)
     data = np.load(cfg.data_dir)
     coords = data["coords"]
     ofv_sb = data["OFV_sb"]

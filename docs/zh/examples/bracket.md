@@ -46,7 +46,7 @@
 
 | 预训练模型  | 指标 |
 |:--| :--|
-| [bracket_pretrained.pdparams](https://paddle-org.bj.bcebos.com/paddlescience/models/bracket/bracket_pretrained.pdparams) | loss(commercial_ref_u_v_w_sigmas): 32.28704<br>MSE.u(commercial_ref_u_v_w_sigmas): 0.00005<br>MSE.v(commercial_ref_u_v_w_sigmas): 0.00000<br>MSE.w(commercial_ref_u_v_w_sigmas): 0.00734<br>MSE.sigma_xx(commercial_ref_u_v_w_sigmas): 27.64751<br>MSE.sigma_yy(commercial_ref_u_v_w_sigmas): 1.23101<br>MSE.sigma_zz(commercial_ref_u_v_w_sigmas): 0.89106<br>MSE.sigma_xy(commercial_ref_u_v_w_sigmas): 0.84370<br>MSE.sigma_xz(commercial_ref_u_v_w_sigmas): 1.42126<br>MSE.sigma_yz(commercial_ref_u_v_w_sigmas): 0.24510 |
+| [bracket_pretrained.pdparams](https://paddle-org.bj.bcebos.com/paddlescience/models/bracket/bracket_pretrained.pdparams) | loss(commercial_ref_u_v_w_sigmas): 20.58277<br>MSE.u(commercial_ref_u_v_w_sigmas): 0.00008<br>MSE.v(commercial_ref_u_v_w_sigmas): 0.00000<br>MSE.w(commercial_ref_u_v_w_sigmas): 0.01144<br>MSE.sigma_xx(commercial_ref_u_v_w_sigmas): 16.29790<br>MSE.sigma_yy(commercial_ref_u_v_w_sigmas): 1.15730<br>MSE.sigma_zz(commercial_ref_u_v_w_sigmas): 0.82499<br>MSE.sigma_xy(commercial_ref_u_v_w_sigmas): 0.60679<br>MSE.sigma_xz(commercial_ref_u_v_w_sigmas): 1.42628<br>MSE.sigma_yz(commercial_ref_u_v_w_sigmas): 0.25798 |
 
 ## 1. 背景简介
 
@@ -175,7 +175,7 @@ tar -xvf bracket_dataset.tar
 
 ???+ warning "注意"
 
-    **使用 `Mesh` 类之前，必须先按照[1.4.2 安装Mesh几何[可选]](https://paddlescience-docs.readthedocs.io/zh-cn/latest/install_setup/#142-mesh)文档，安装好 open3d、pysdf、PyMesh 3 个几何依赖包。**
+    **使用 `Mesh` 类之前，必须先按照[1.4.2 安装Mesh几何[可选]](../install_setup.md#142-mesh)文档，安装好 open3d、pysdf、PyMesh 3 个几何依赖包。**
 
 然后通过 PaddleScience 内置的 STL 几何类 `Mesh` 来读取、解析这些几何文件，并且通过布尔运算，组合出各个计算域，代码如下：
 
@@ -269,7 +269,7 @@ examples/bracket/bracket.py:180:187
 
 ``` yaml linenums="74"
 --8<--
-examples/bracket/conf/bracket.yaml:74:77
+examples/bracket/conf/bracket.yaml:74:78
 --8<--
 ```
 
@@ -319,7 +319,7 @@ examples/bracket/bracket.py:305:322
 
 ``` py linenums="324"
 --8<--
-examples/bracket/bracket.py:324:351
+examples/bracket/bracket.py:324:341
 --8<--
 ```
 

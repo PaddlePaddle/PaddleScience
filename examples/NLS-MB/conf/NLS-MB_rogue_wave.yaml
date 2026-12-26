@@ -26,7 +26,7 @@ hydra:
 # general settings
 mode: train # running mode: train/eval
 seed: 42
-log_freq: 100
+log_freq: 10
 output_dir: ${hydra:run.dir}
 NPOINT_INTERIOR: 20000
 NPOINT_BC: 600
@@ -48,6 +48,7 @@ TRAIN:
     output_dir: ${output_dir}LBFGS
     learning_rate: 1.0
     max_iter: 1
+    max_eval: 26
     eval_freq: ${TRAIN.eval_freq}
     eval_during_train: ${TRAIN.eval_during_train}
   eval_during_train: true

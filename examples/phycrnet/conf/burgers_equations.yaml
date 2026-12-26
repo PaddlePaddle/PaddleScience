@@ -15,6 +15,9 @@ hydra:
   job:
     name: ${mode} # name of logfile
     chdir: false # keep current working directory unchanged
+  callbacks:
+    init_callback:
+      _target_: ppsci.utils.callbacks.InitCallback
   sweep:
     # output directory for multirun
     dir: ${hydra.run.dir}
@@ -24,6 +27,7 @@ hydra:
 mode: train # running mode: train/eval
 seed: 66
 output_dir: ${hydra:run.dir}
+log_freq: 10
 DATA_PATH: ./data/burgers_2001x2x128x128.mat
 case_name: 2D Burgers' equation
 num_convlstm: 1
@@ -53,7 +57,7 @@ TRAIN:
     step_size: 50
     gamma: 0.99
     learning_rate: 6.0e-4
-  save_freq: 50
+  save_freq: 0
   eval_with_no_grad: true
   pretrained_model_path: null
   checkpoint_path: null
@@ -61,6 +65,6 @@ TRAIN:
 # evaluation settings
 EVAL:
   pretrained_model_path: null
-  eval_with_no_grad: true
+  eval_with_no_grad: ${TRAIN.eval_with_no_grad}
   TIME_BATCH_SIZE: 2000
   TIME_STEPS: 2001

@@ -9,7 +9,6 @@ Initialize model weights
 
 
 def weight_init(model):
-
     for layer in model.sublayers():
         if isinstance(layer, (nn.Conv2D, nn.Conv1D)):
             nn.initializer.XavierUniform()(layer.weight)

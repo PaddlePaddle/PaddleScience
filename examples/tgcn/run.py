@@ -82,22 +82,13 @@ def train(cfg: DictConfig):
     )
     # init optimizer
     optimizer = ppsci.optimizer.Adam(learning_rate=cfg.TRAIN.learning_rate)(model)
-    # set iters_per_epoch by dataloader length
-    iters_per_epoch = len(sup_constraint.data_loader)
-
     # initialize solver
     solver = ppsci.solver.Solver(
         model=model,
         constraint=constraint,
-        output_dir=cfg.output_dir,
         optimizer=optimizer,
-        epochs=cfg.TRAIN.epochs,
-        iters_per_epoch=iters_per_epoch,
-        log_freq=cfg.log_freq,
-        eval_during_train=True,
         validator=validator,
-        pretrained_model_path=cfg.TRAIN.pretrained_model_path,
-        eval_with_no_grad=True,
+        cfg=cfg,
     )
     # train model
     solver.train()
@@ -154,11 +145,8 @@ def eval(cfg: DictConfig):
     # initialize solver
     solver = ppsci.solver.Solver(
         model=model,
-        output_dir=cfg.output_dir,
-        log_freq=cfg.log_freq,
         validator=validator,
-        pretrained_model_path=cfg.EVAL.pretrained_model_path,
-        eval_with_no_grad=True,
+        cfg=cfg,
     )
     # evaluate
     solver.eval()

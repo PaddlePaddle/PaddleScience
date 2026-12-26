@@ -128,9 +128,12 @@ class MeanL2Rel(base.Metric):
     def forward(self, output_dict, label_dict) -> Dict[str, "paddle.Tensor"]:
         metric_dict = {}
         for key in label_dict:
-            rel_l2 = paddle.norm(
-                label_dict[key] - output_dict[key], p=2, axis=1
-            ) / paddle.norm(label_dict[key], p=2, axis=1).clip(min=self.EPS)
+            batch_size = label_dict[key].shape[0]
+            diff = (label_dict[key] - output_dict[key]).reshape([batch_size, -1])
+            label = label_dict[key].reshape([batch_size, -1])
+            rel_l2 = paddle.norm(diff, p=2, axis=1) / paddle.norm(
+                label, p=2, axis=1
+            ).clip(min=self.EPS)
             if self.keep_batch:
                 metric_dict[key] = rel_l2
             else:

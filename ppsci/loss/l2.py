@@ -98,7 +98,10 @@ class L2Loss(base.Loss):
             if "area" in output_dict:
                 loss *= output_dict["area"]
 
-            loss = loss.sum(axis=1).sqrt()
+            sq_sum = loss.sum(axis=1) if loss.ndim >= 2 else loss
+            is_zero = sq_sum == 0
+            safe_sq_sum = paddle.where(is_zero, paddle.ones_like(sq_sum), sq_sum)
+            loss = paddle.where(is_zero, paddle.zeros_like(sq_sum), safe_sq_sum.sqrt())
 
             if self.reduction == "sum":
                 loss = loss.sum()
@@ -193,12 +196,21 @@ class PeriodicL2Loss(base.Loss):
                 output_dict[key][:n_output], output_dict[key][n_output:], "none"
             )
             if weight_dict and key in weight_dict:
-                loss *= weight_dict[key]
+                w = weight_dict[key]
+                if getattr(w, "ndim", 0) > 0 and len(w) == 2 * n_output:
+                    w = w[:n_output]
+                loss *= w
 
             if "area" in output_dict:
-                loss *= output_dict["area"]
+                area = output_dict["area"]
+                if getattr(area, "ndim", 0) > 0 and len(area) == 2 * n_output:
+                    area = area[:n_output]
+                loss *= area
 
-            loss = loss.sum(axis=1).sqrt()
+            sq_sum = loss.sum(axis=1) if loss.ndim >= 2 else loss
+            is_zero = sq_sum == 0
+            safe_sq_sum = paddle.where(is_zero, paddle.ones_like(sq_sum), sq_sum)
+            loss = paddle.where(is_zero, paddle.zeros_like(sq_sum), safe_sq_sum.sqrt())
 
             if self.reduction == "sum":
                 loss = loss.sum()
@@ -292,15 +304,20 @@ class L2RelLoss(base.Loss):
 
         for key in label_dict:
             loss = self.rel_loss(output_dict[key], label_dict[key])
-            if weight_dict:
-                loss *= weight_dict[key]
+            if weight_dict and key in weight_dict:
+                w = weight_dict[key]
+                if getattr(w, "ndim", 0) > 1 and (
+                    w.numel() == loss.numel() or w.numel() == 1
+                ):
+                    w = w.reshape([-1])
+                loss = loss * w
 
             if self.reduction == "sum":
                 loss = loss.sum()
             elif self.reduction == "mean":
                 loss = loss.mean()
 
-            if isinstance(self.weight, float):
+            if isinstance(self.weight, (float, int)):
                 loss *= self.weight
             elif isinstance(self.weight, dict) and key in self.weight:
                 loss *= self.weight[key]

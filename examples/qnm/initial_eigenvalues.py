@@ -88,7 +88,7 @@ def Kerrfinit(l, m, a, n=0, s=-2):
 
 
 def KerrAinit(l, m, a, n=0, s=-2):
-    finit = Kerrfinit(l, m, a, n=0, s=-2)
+    finit = Kerrfinit(l, m, a, n=n, s=s)
     mu = m / (l + 0.5)
     Ainit_temp = (l + 0.5) ** 2 - ((a * finit) ** 2 / 2) * (1 - mu**2)
     # Here we consider all initial A_lm in the 1-st quadrant

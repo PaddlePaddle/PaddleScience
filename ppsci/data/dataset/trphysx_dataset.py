@@ -23,10 +23,7 @@ from typing import Dict
 from typing import Optional
 from typing import Tuple
 
-try:
-    import h5py
-except ModuleNotFoundError:
-    pass
+import h5py
 import numpy as np
 import paddle
 from paddle import io
@@ -277,8 +274,6 @@ class CylinderDataset(io.Dataset):
     def read_data(self, file_path: str, block_size: int, stride: int):
         data = []
         visc = []
-        if not os.path.exists(file_path):
-            raise FileNotFoundError(f"{file_path} does not exist")
         with h5py.File(file_path, "r") as f:
             data_num = 0
             for key in f.keys():
@@ -319,10 +314,17 @@ class CylinderDataset(io.Dataset):
             input_item = {self.input_keys[0]: data_item[:-1, :]}
             label_item = {self.label_keys[0]: data_item[1:, :]}
             if len(self.label_keys) == 2:
-                label_item[self.label_keys[1]] = data_item[1:, :]
-        weight_shape = [1] * len(data_item.shape)
+                label_item[self.label_keys[1]] = self.data[i][1:]
         weight_item = {
-            key: np.full(weight_shape, value, paddle.get_default_dtype())
+            key: np.full(
+                (
+                    [1] * len(label_item[key].shape)
+                    if key in label_item
+                    else [1] * len(data_item.shape)
+                ),
+                value,
+                paddle.get_default_dtype(),
+            )
             for key, value in self.weight_dict.items()
         }
         return (input_item, label_item, weight_item)

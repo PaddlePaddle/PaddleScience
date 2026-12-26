@@ -168,7 +168,7 @@ The geometric area of this problem is specified by the stl file. Download and ex
 
 ???+ warning "Note"
 
-    **Before using the `Mesh` class, you must first install the open3d, pysdf, and PyMesh 3 geometric dependency packages according to the [1.4.2 Install Mesh Geometry [Optional]](https://paddlescience-docs.readthedocs.io/zh-cn/latest/en/install_setup/#142-mesh) document.**
+    **Before using the `Mesh` class, you must first install the open3d, pysdf, and PyMesh 3 geometric dependency packages according to the [1.4.2 Install Mesh Geometry [Optional]](../install_setup.md#142-install-mesh-geometry-optional) document.**
 
 Then, through the STL geometry class `ppsci.geometry.Mesh` built into PaddleScience, you can read and parse the geometry file, obtain the computational domain, and obtain the geometric structure boundary:
 
@@ -182,15 +182,15 @@ examples/heart/forward.py:36:44
 
 Next, you need to specify the number of training epochs in the configuration file. Here, based on experimental experience, 200 training epochs are used, with 1000 optimization steps per epoch.
 
-``` yaml linenums="61"
+``` yaml linenums="55"
 --8<--
-examples/heart/conf/forward.yaml:61:62
+examples/heart/conf/forward.yaml:55:57
 --8<--
 ```
 
 #### 3.1.6 Constraint Construction
 
-This problem involves 4 constraints in [2. Problem Definition](#2). Before constructing specific constraints, you can construct data reading configurations so that this configuration can be reused when constructing multiple constraints later.
+This problem involves 4 constraints in [2. Problem Definition](#2-problem-definition). Before constructing specific constraints, you can construct data reading configurations so that this configuration can be reused when constructing multiple constraints later.
 
 ``` py linenums="45"
 --8<--
@@ -204,7 +204,7 @@ Take `InteriorConstraint` acting on structural interior points as an example, th
 
 ``` py linenums="85"
 --8<--
-examples/heart/forward.py:85:102
+examples/heart/forward.py:85:101
 --8<--
 ```
 
@@ -216,9 +216,9 @@ The third parameter is the computational domain where the constraint equation ac
 
 The fourth parameter is the sampling configuration on the computational domain. Here, set `batch_size` as:
 
-``` yaml linenums="70"
+``` yaml linenums="65"
 --8<--
-examples/heart/conf/forward.yaml:70:74
+examples/heart/conf/forward.yaml:65:69
 --8<--
 ```
 

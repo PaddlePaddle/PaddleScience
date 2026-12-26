@@ -115,9 +115,11 @@ class PhyCRNet(base.Arch):
         effective_step: Tuple[int, ...] = (1,),
     ):
         super(PhyCRNet, self).__init__()
+        self.input_keys = ("input", "initial_state")
+        self.output_keys = ("outputs", "second_last_state")
 
         # input channels of layer includes input_channels and hidden_channels of cells
-        self.input_channels = [input_channels] + hidden_channels
+        self.input_channels = [input_channels] + list(hidden_channels)
         self.hidden_channels = hidden_channels
         self.input_kernel_size = input_kernel_size
         self.input_stride = input_stride
@@ -180,7 +182,7 @@ class PhyCRNet(base.Arch):
                 x = self._input_transform(x)
         output_x = x
 
-        self.initial_state = x["initial_state"]
+        initial_state = x["initial_state"]
         x = x["input"]
         internal_state = []
         outputs = []
@@ -197,7 +199,7 @@ class PhyCRNet(base.Arch):
             for i, lstm in enumerate(self.convlstm, self.num_encoder):
                 if step == 0:
                     (h, c) = lstm.init_hidden_tensor(
-                        prev_state=self.initial_state[i - self.num_encoder]
+                        prev_state=initial_state[i - self.num_encoder]
                     )
                     internal_state.append((h, c))
 
@@ -269,7 +271,7 @@ class ConvLSTMCell(nn.Layer):
             self.hidden_channels,
             self.hidden_kernel_size,
             1,
-            padding=1,
+            padding=self.padding,
             bias_attr=False,
             padding_mode="circular",
         )
@@ -289,7 +291,7 @@ class ConvLSTMCell(nn.Layer):
             self.hidden_channels,
             self.hidden_kernel_size,
             1,
-            padding=1,
+            padding=self.padding,
             bias_attr=False,
             padding_mode="circular",
         )
@@ -309,7 +311,7 @@ class ConvLSTMCell(nn.Layer):
             self.hidden_channels,
             self.hidden_kernel_size,
             1,
-            padding=1,
+            padding=self.padding,
             bias_attr=False,
             padding_mode="circular",
         )
@@ -329,7 +331,7 @@ class ConvLSTMCell(nn.Layer):
             self.hidden_channels,
             self.hidden_kernel_size,
             1,
-            padding=1,
+            padding=self.padding,
             bias_attr=False,
             padding_mode="circular",
         )

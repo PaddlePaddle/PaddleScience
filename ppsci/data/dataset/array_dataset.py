@@ -27,6 +27,25 @@ from paddle import vision
 from ppsci.utils import logger
 
 
+def _as_batch_indices(idx):
+    """Convert a list of batch indices to an ndarray, other indices are unchanged.
+
+    When auto collation is disabled, Paddle's `BatchSampler` yields a Python list of
+    ints, and numpy fancy indexing with a list is about 20 times slower than with an
+    ndarray for a large batch(e.g. 1.6 ms vs 0.07 ms for 8000 rows). Boolean lists
+    are left as they are to keep mask indexing semantics.
+
+    Args:
+        idx (Any): Index passed to `Dataset.__getitem__`.
+
+    Returns:
+        Any: `np.ndarray` for a list of integer indices, `idx` otherwise.
+    """
+    if isinstance(idx, list) and not (idx and isinstance(idx[0], (bool, np.bool_))):
+        return np.asarray(idx, dtype=np.intp)
+    return idx
+
+
 def _group_array_into_local_rank(
     data: Optional[np.ndarray], rank: int, world_size: int
 ) -> Optional[np.ndarray]:
@@ -127,6 +146,7 @@ class NamedArrayDataset(io.Dataset):
                 )
 
     def __getitem__(self, idx):
+        idx = _as_batch_indices(idx)
         input_item = {key: value[idx] for key, value in self.input.items()}
         label_item = {key: value[idx] for key, value in self.label.items()}
         weight_item = {key: value[idx] for key, value in self.weight.items()}
@@ -200,7 +220,9 @@ class IterableNamedArrayDataset(io.IterableDataset):
     def __iter__(self):
         if callable(self.transforms):
             input_, label_, weight_ = self.transforms(
-                self.input, self.label, self.weight
+                dict(self.input),
+                dict(self.label),
+                dict(self.weight) if self.weight is not None else None,
             )
         else:
             input_, label_, weight_ = self.input, self.label, self.weight
@@ -276,7 +298,14 @@ class ContinuousNamedArrayDataset(io.IterableDataset):
         def to_tensor_dict(_dict):
             if _dict is None:
                 return None
-            return {k: paddle.to_tensor(v) for k, v in _dict.items()}
+            # Keep tensors produced by input/label callbacks on their current
+            # device. Calling paddle.to_tensor on an existing tensor can
+            # allocate/copy again, which is especially expensive for
+            # continuously generated GPU batches.
+            return {
+                k: v if paddle.is_tensor(v) else paddle.to_tensor(v)
+                for k, v in _dict.items()
+            }
 
         while True:
             input_batch = self.input_fn()
@@ -379,7 +408,7 @@ class ChipHeatDataset(io.Dataset):
 
         if self.transforms is not None:
             input_item, label_item, weight_item = self.transforms(
-                (input_item, label_item, weight_item)
+                input_item, label_item, weight_item
             )
 
         return (input_item, label_item, weight_item)

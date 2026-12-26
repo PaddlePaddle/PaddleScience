@@ -10,8 +10,8 @@ __all__ = []
 
 
 @pytest.mark.parametrize("dim", (2, 3))
-def test_l1loss_mean(dim):
-    """Test for only mean."""
+def test_laplace(dim):
+    """Test Laplace equation residual against manual second derivatives."""
     batch_size = 13
     input_dims = ("x", "y", "z")[:dim]
     output_dims = ("u",)

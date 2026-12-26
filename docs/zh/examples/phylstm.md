@@ -78,9 +78,9 @@ $$
 
 在 PhyLSTM 问题中，建立 LSTM 网络 Deep LSTM network，用 PaddleScience 代码表示如下
 
-``` py linenums="102"
+``` py linenums="95"
 --8<--
-examples/phylstm/phylstm2.py:102:107
+examples/phylstm/phylstm2.py:95:100
 --8<--
 ```
 
@@ -96,9 +96,9 @@ wget -c -P ./ https://paddle-org.bj.bcebos.com/paddlescience/datasets/PhyLSTM/da
 
 本案例涉及读取数据构建，如下所示
 
-``` py linenums="37"
+``` py linenums="30"
 --8<--
-examples/phylstm/phylstm2.py:37:100
+examples/phylstm/phylstm2.py:30:93
 --8<--
 ```
 
@@ -106,9 +106,9 @@ examples/phylstm/phylstm2.py:37:100
 
 设置训练数据集和损失计算函数，返回字段，代码如下所示：
 
-``` py linenums="120"
+``` py linenums="113"
 --8<--
-examples/phylstm/phylstm2.py:120:146
+examples/phylstm/phylstm2.py:113:139
 --8<--
 ```
 
@@ -116,9 +116,9 @@ examples/phylstm/phylstm2.py:120:146
 
 设置评估数据集和损失计算函数，返回字段，代码如下所示：
 
-``` py linenums="148"
+``` py linenums="141"
 --8<--
-examples/phylstm/phylstm2.py:148:170
+examples/phylstm/phylstm2.py:141:163
 --8<--
 ```
 
@@ -126,9 +126,9 @@ examples/phylstm/phylstm2.py:148:170
 
 接下来我们需要指定训练轮数，此处我们按实验经验，使用 100 轮训练轮数。
 
-``` yaml linenums="38"
+``` yaml linenums="41"
 --8<--
-examples/phylstm/conf/phylstm2.yaml:38:40
+examples/phylstm/conf/phylstm2.yaml:41:43
 --8<--
 ```
 
@@ -136,9 +136,9 @@ examples/phylstm/conf/phylstm2.yaml:38:40
 
 训练过程会调用优化器来更新模型参数，此处选择 `Adam` 优化器并设定 `learning_rate` 为 1e-3。
 
-``` py linenums="172"
+``` py linenums="165"
 --8<--
-examples/phylstm/phylstm2.py:172:173
+examples/phylstm/phylstm2.py:165:166
 --8<--
 ```
 
@@ -146,17 +146,17 @@ examples/phylstm/phylstm2.py:172:173
 
 完成上述设置之后，只需要将上述实例化的对象按顺序传递给 `ppsci.solver.Solver`。
 
-``` py linenums="174"
+``` py linenums="167"
 --8<--
-examples/phylstm/phylstm2.py:174:180
+examples/phylstm/phylstm2.py:167:173
 --8<--
 ```
 
 最后启动训练、评估即可：
 
-``` py linenums="182"
+``` py linenums="175"
 --8<--
-examples/phylstm/phylstm2.py:182:185
+examples/phylstm/phylstm2.py:175:178
 --8<--
 ```
 

@@ -133,31 +133,33 @@ def train(cfg, model, config, inputs, labels, data, manifest):
         checkpoint_path=cfg.TRAIN.checkpoint_path,
     )
     solver.train()
-    output = Path(cfg.output_dir)
-    if manifest:
-        paddle.save(adapter_state(model), str(output / "adapter.pdparams"))
-        (output / "adapter_config.json").write_text(json.dumps(manifest, indent=2))
-    else:
-        paddle.save(model.state_dict(), str(output / "model.pdparams"))
-        (output / "config.json").write_text(json.dumps(config, indent=2))
-    (output / "training.json").write_text(
-        json.dumps(
-            {
-                "status": "completed",
-                "data": str(Path(cfg.DATA.train_path).resolve()),
-                "sample_indices": list(
-                    range(
-                        cfg.DATA.start_index,
-                        cfg.DATA.start_index + len(inputs["state"]),
-                    )
-                ),
-                "loss_type": cfg.TRAIN.loss,
-                "ensemble_members": cfg.TRAIN.members,
-                "epochs": cfg.TRAIN.epochs,
-            },
-            indent=2,
+    if solver.rank == 0:
+        output = Path(cfg.output_dir)
+        output.mkdir(parents=True, exist_ok=True)
+        if manifest:
+            paddle.save(adapter_state(model), str(output / "adapter.pdparams"))
+            (output / "adapter_config.json").write_text(json.dumps(manifest, indent=2))
+        else:
+            paddle.save(model.state_dict(), str(output / "model.pdparams"))
+            (output / "config.json").write_text(json.dumps(config, indent=2))
+        (output / "training.json").write_text(
+            json.dumps(
+                {
+                    "status": "completed",
+                    "data": str(Path(cfg.DATA.train_path).resolve()),
+                    "sample_indices": list(
+                        range(
+                            cfg.DATA.start_index,
+                            cfg.DATA.start_index + len(inputs["state"]),
+                        )
+                    ),
+                    "loss_type": cfg.TRAIN.loss,
+                    "ensemble_members": cfg.TRAIN.members,
+                    "epochs": cfg.TRAIN.epochs,
+                },
+                indent=2,
+            )
         )
-    )
 
 
 def evaluate(cfg, model, config, inputs, labels, data, std):
@@ -188,7 +190,10 @@ def evaluate(cfg, model, config, inputs, labels, data, std):
         log_freq=cfg.log_freq,
     )
     _, metrics = solver.eval()
-    (Path(cfg.output_dir) / "evaluation.json").write_text(json.dumps(metrics, indent=2))
+    if solver.rank == 0:
+        output = Path(cfg.output_dir)
+        output.mkdir(parents=True, exist_ok=True)
+        (output / "evaluation.json").write_text(json.dumps(metrics, indent=2))
 
 
 def inference(cfg, model, config, inputs, labels, data, mean, std):
@@ -231,26 +236,28 @@ def inference(cfg, model, config, inputs, labels, data, mean, std):
     error = (forecast - target).astype("float64")
     weights = latitude_weights(data["latitude"])[None, None, None, :, None]
     rmse = np.sqrt(np.mean(error**2 * weights, axis=(0, 1, 2, 3)))
-    output = Path(cfg.output_dir)
-    np.savez(
-        output / "prediction.npz",
-        forecast=forecast,
-        normalized=normalized,
-        longitude=data["longitude"],
-        latitude=data["latitude"],
-    )
-    report = {
-        "data_path": str(Path(cfg.DATA.infer_path).resolve()),
-        "sample_index": cfg.DATA.start_index,
-        "sample_count": len(forecast),
-        "rollout_steps": steps,
-        "seed": cfg.seed,
-        "amp_dtype": "float32",
-        "shape": list(forecast.shape),
-        "area_weighted_rmse": dict(zip(config["variables"], map(float, rmse))),
-    }
-    (output / "inference.json").write_text(json.dumps(report, indent=2))
-    ppsci.utils.logger.info(f"Forecast saved to {output / 'prediction.npz'}")
+    if solver.rank == 0:
+        output = Path(cfg.output_dir)
+        output.mkdir(parents=True, exist_ok=True)
+        np.savez(
+            output / "prediction.npz",
+            forecast=forecast,
+            normalized=normalized,
+            longitude=data["longitude"],
+            latitude=data["latitude"],
+        )
+        report = {
+            "data_path": str(Path(cfg.DATA.infer_path).resolve()),
+            "sample_index": cfg.DATA.start_index,
+            "sample_count": len(forecast),
+            "rollout_steps": steps,
+            "seed": cfg.seed,
+            "amp_dtype": "float32",
+            "shape": list(forecast.shape),
+            "area_weighted_rmse": dict(zip(config["variables"], map(float, rmse))),
+        }
+        (output / "inference.json").write_text(json.dumps(report, indent=2))
+        ppsci.utils.logger.info(f"Forecast saved to {output / 'prediction.npz'}")
 
 
 @hydra.main(version_base=None, config_path="conf", config_name="mosaic.yaml")
@@ -271,7 +278,6 @@ def main(cfg: DictConfig):
         and cfg.DATA.num_samples != 1
     ):
         raise ValueError("Set DATA.num_samples=1 for autoregressive inference")
-    Path(cfg.output_dir).mkdir(parents=True, exist_ok=True)
     config = json.loads(Path(cfg.MODEL.config_path).read_text())
     inputs, labels, data, mean, std = load_data(cfg, config)
     model, manifest = build_model(cfg, config)

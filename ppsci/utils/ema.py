@@ -28,6 +28,14 @@ __all__ = [
 ]
 
 
+def _to_master_shadow(tensor: paddle.Tensor) -> paddle.Tensor:
+    """Create a detached shadow tensor in FP32 master precision for low-precision floats."""
+    detached = tensor.detach()
+    if detached.dtype in (paddle.float16, paddle.bfloat16):
+        return detached.astype(paddle.float32)
+    return detached.clone()
+
+
 class AveragedModel(nn.Layer):
     """Base class for Averaged Model.
 
@@ -43,10 +51,19 @@ class AveragedModel(nn.Layer):
 
         self.params_shadow: Dict[str, paddle.Tensor] = {}  # ema param or buffer
         self.params_backup: Dict[str, paddle.Tensor] = {}  # used for apply and restore
+        has_dp = isinstance(self.model, paddle.DataParallel) or any(
+            isinstance(layer, paddle.DataParallel) for layer in self.model.sublayers()
+        )
         for name, param_or_buffer in itertools.chain(
             self.model.named_parameters(), self.model.named_buffers()
         ):
-            self.params_shadow[name] = param_or_buffer.clone().detach()
+            if has_dp:
+                name = name.replace("._layers.", ".").removeprefix("_layers.")
+            if not param_or_buffer.stop_gradient and (
+                paddle.is_floating_point(param_or_buffer)
+                or paddle.is_complex(param_or_buffer)
+            ):
+                self.params_shadow[name] = _to_master_shadow(param_or_buffer)
 
         self.register_buffer("n_avg", paddle.to_tensor(0, "int64"), True)
 
@@ -62,21 +79,28 @@ class AveragedModel(nn.Layer):
         for name, param_or_buffer in itertools.chain(
             self.model.named_parameters(), self.model.named_buffers()
         ):
-            if not param_or_buffer.stop_gradient:
+            if name not in self.params_shadow:
+                name = name.replace("._layers.", ".").removeprefix("_layers.")
+            # only update trainable floating and complex data
+            if not param_or_buffer.stop_gradient and (
+                paddle.is_floating_point(param_or_buffer)
+                or paddle.is_complex(param_or_buffer)
+            ):
                 assert (
                     name in self.params_shadow
                 ), f"Parameter: {name} should be in params_shadow dict, but not found."
-
-                # only update floating and complex data
-                if paddle.is_floating_point(param_or_buffer) or paddle.is_complex(
-                    param_or_buffer
-                ):
-                    with paddle.no_grad():
-                        self._update_fn_(
-                            self.params_shadow[name],
-                            param_or_buffer,
-                            self.n_avg,
-                        )
+                with paddle.no_grad():
+                    shadow = self.params_shadow[name]
+                    model_param = (
+                        param_or_buffer.detach().astype(shadow.dtype)
+                        if param_or_buffer.dtype != shadow.dtype
+                        else param_or_buffer
+                    )
+                    self._update_fn_(
+                        shadow,
+                        model_param,
+                        self.n_avg,
+                    )
         self.n_avg += 1
 
     def apply_shadow(self):
@@ -84,11 +108,16 @@ class AveragedModel(nn.Layer):
         for name, param_or_buffer in itertools.chain(
             self.model.named_parameters(), self.model.named_buffers()
         ):
+            if name not in self.params_shadow:
+                name = name.replace("._layers.", ".").removeprefix("_layers.")
             if name in self.params_shadow:
                 stop_gradient = param_or_buffer.stop_gradient
                 with paddle.no_grad():
-                    self.params_backup[name] = paddle.assign(param_or_buffer)
-                    paddle.assign(self.params_shadow[name], param_or_buffer)
+                    self.params_backup[name] = param_or_buffer.clone().detach()
+                    shadow = self.params_shadow[name]
+                    if shadow.dtype != param_or_buffer.dtype:
+                        shadow = shadow.astype(param_or_buffer.dtype)
+                    paddle.assign(shadow, param_or_buffer)
                 param_or_buffer.stop_gradient = stop_gradient
 
     def restore(self):
@@ -100,11 +129,16 @@ class AveragedModel(nn.Layer):
         for name, param_or_buffer in itertools.chain(
             self.model.named_parameters(), self.model.named_buffers()
         ):
+            if name not in self.params_backup:
+                name = name.replace("._layers.", ".").removeprefix("_layers.")
             if name in self.params_backup:
                 assert name in self.params_shadow
                 stop_gradient = param_or_buffer.stop_gradient
                 with paddle.no_grad():
-                    paddle.assign(self.params_backup[name], param_or_buffer)
+                    backup = self.params_backup[name]
+                    if backup.dtype != param_or_buffer.dtype:
+                        backup = backup.astype(param_or_buffer.dtype)
+                    paddle.assign(backup, param_or_buffer)
                 param_or_buffer.stop_gradient = stop_gradient
 
         self.params_backup = {}
@@ -113,8 +147,10 @@ class AveragedModel(nn.Layer):
         assert (
             "n_avg" in state_dict
         ), "state_dict should contain 'n_avg' key, but not found."
+        state_dict = dict(state_dict)
         self.n_avg.set_value(state_dict.pop("n_avg"))
-        self.params_shadow.update(state_dict)
+        for name, tensor in state_dict.items():
+            self.params_shadow[name] = _to_master_shadow(tensor)
 
     def state_dict(self) -> Dict[str, paddle.Tensor]:
         return {
@@ -165,8 +201,10 @@ class StochasticWeightAverage(AveragedModel):
 
     def __init__(self, model: nn.Layer):
         super().__init__(model, None)
-        self.n_avg += 1  # Set to 1 for model already initialized
 
     def _update_fn_(self, shadow_param, model_param, step):
-        dynamic_decay = step / (step + 1)
-        shadow_param.lerp_(model_param, 1.0 - dynamic_decay)
+        if int(step.item()) == 0:
+            paddle.assign(model_param, shadow_param)
+            return
+        weight = 1.0 / (step.astype(shadow_param.dtype) + 1.0)
+        shadow_param.lerp_(model_param, weight)

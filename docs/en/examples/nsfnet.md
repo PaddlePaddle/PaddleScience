@@ -85,97 +85,97 @@ $$p(x, y, z, t)= -\frac{1}{2} a^2\left[e^{2 a x}+e^{2 a y}+e^{2 a z}+2 \sin (a x
 ## 3. Problem Solving
 ### 3.1 Model Construction
 This paper uses the classic PINN MLP model for training.
-``` py linenums="175"
+``` py linenums="170"
 --8<--
-examples/nsfnet/VP_NSFNet3.py:175:175
+examples/nsfnet/VP_NSFNet3.py:170:170
 --8<--
 ```
 ### 3.2 Hyperparameter Setting
 Specify the number of residual points, boundary points, initial value points, and the weights of boundary loss function and initial value loss function can be specified
-``` py linenums="178"
+``` py linenums="173"
 --8<--
-examples/nsfnet/VP_NSFNet3.py:178:186
+examples/nsfnet/VP_NSFNet3.py:173:181
 --8<--
 ```
 ### 3.3 Data Generation
 Since the dataset is an analytical solution, we first construct the analytical solution function
-``` py linenums="10"
+``` py linenums="11"
 --8<--
-examples/nsfnet/VP_NSFNet3.py:10:51
+examples/nsfnet/VP_NSFNet3.py:11:52
 --8<--
 ```
 
 Then take boundary points, initial value points, and internal points for calculating residuals (see section 3.3 of [paper](https://arxiv.org/abs/2003.06496) for specific selection method) and generate test points.
-``` py linenums="187"
+``` py linenums="182"
 --8<--
-examples/nsfnet/VP_NSFNet3.py:187:214
+examples/nsfnet/VP_NSFNet3.py:182:209
 --8<--
 ```
 ### 3.4 Constraint Construction
 Since our boundary points and initial value points have analytical solutions, we use supervised constraints
-``` py linenums="266"
+``` py linenums="261"
 --8<--
-examples/nsfnet/VP_NSFNet3.py:266:277
+examples/nsfnet/VP_NSFNet3.py:261:272
 --8<--
 ```
 
 where alpha and beta are the weights of the loss function, which are both taken as 100 in this code, consistent with the description in the paper.
 
 Use internal points to construct residual constraints of Navier-Stokes equations
-``` py linenums="280"
+``` py linenums="275"
 --8<--
-examples/nsfnet/VP_NSFNet3.py:280:297
+examples/nsfnet/VP_NSFNet3.py:275:292
 --8<--
 ```
 ### 3.5 Validator Construction
 Use the test set generated during data generation for model evaluation:
-``` py linenums="305"
+``` py linenums="300"
 --8<--
-examples/nsfnet/VP_NSFNet3.py:305:319
+examples/nsfnet/VP_NSFNet3.py:300:314
 --8<--
 ```
 
 ### 3.6 Optimizer Construction
 Consistent with the description in the paper, we use piecewise learning rate to construct the Adam optimizer, where the number of training epochs can be adjusted by adjusting _epoch_list_.
-``` py linenums="321"
+``` py linenums="316"
 --8<--
-examples/nsfnet/VP_NSFNet3.py:321:331
+examples/nsfnet/VP_NSFNet3.py:316:326
 --8<--
 ```
 
 ### 3.7 Model Training and Evaluation
 After completing the above settings, you only need to pass the instantiated objects to `ppsci.solver.Solver`.
 
-``` py linenums="333"
+``` py linenums="327"
 --8<--
-examples/nsfnet/VP_NSFNet3.py:333:350
+examples/nsfnet/VP_NSFNet3.py:327:337
 --8<--
 ```
 
 Finally start training:
 
-``` py linenums="351"
+``` py linenums="338"
 --8<--
-examples/nsfnet/VP_NSFNet3.py:351:352
+examples/nsfnet/VP_NSFNet3.py:338:339
 --8<--
 ```
 
 
 ## 4. Complete Code
 NSFNet1:
-``` py linenums="1" title="NSFNet1.py"
+``` py linenums="1" title="VP_NSFNet1.py"
 --8<--
 examples/nsfnet/VP_NSFNet1.py
 --8<--
 ```
 NSFNet2:
-``` py linenums="1" title="NSFNet2.py"
+``` py linenums="1" title="VP_NSFNet2.py"
 --8<--
 examples/nsfnet/VP_NSFNet2.py
 --8<--
 ```
 NSFNet3:
-``` py linenums="1" title="NSFNet3.py"
+``` py linenums="1" title="VP_NSFNet3.py"
 --8<--
 examples/nsfnet/VP_NSFNet3.py
 --8<--
@@ -205,7 +205,7 @@ The $L_{2}$ error of Cylinder wake predicted at $t=0$. As shown in the table, th
 
 The velocity field of the NSFNet2 (2D Cylinder Flow) case is shown in the figure below. The two pictures in the first row are the cylinder wake region. The picture in the first row shows the numerical distribution of the flow velocity $u$ in the $x$ streamline direction. The left side is the DNS high-fidelity data as a reference, and the right side is the neural network predicted value. Blue is a smaller value and green is a larger value. The distribution area is $x=[1,8]$, $y=[-2, 2]$. The picture in the second row shows the distribution of the flow velocity $v$ in the $y$ spanwise direction. The left side is the DNS high-fidelity data reference value, and the right side is the neural network predicted value. The distribution area is $x=[1,8]$, $y=[-2, 2]$.
 
-![image](https://paddle-org.bj.bcebos.com/paddlescience/docs/NSFNet/Cylinder%20wake.gif)
+![image](https://paddle-org.bj.bcebos.com/paddlescience/docs/NSFNet/Cylinder%20wake.gif){ loading=lazy decoding=async }
 
 Based on the velocity field, we can calculate the vorticity field. As shown in the figure, it is the contour map of the vorticity field of the NSFNet2 (2D Cylinder Flow) case at time $t=4.0$. We calculate the vorticity map as shown in the figure based on the flow velocities $u$, $v$ in the $x$, $y$ directions through the vorticity calculation formula. The vorticity structure has good continuity and is consistent with the paper. The calculation distribution area is $x=[1, 8]$, $y=[-2, 2]$.
 
@@ -231,7 +231,7 @@ The predicted relative errors of Beltrami flow at time $ t=1 $ on the $ z=0 $ pl
 
 Beltrami flow velocity field, as shown in the figure, the left side is the analytical solution reference value, the right side is the neural network predicted value, blue is a smaller value, red is a larger value, the distribution area is $x=[-1,1]$, $y=[-1, 1]$, the first row is the distribution of flow velocity $u$ in the $x$ direction, the second row is the distribution of flow velocity $v$ in the $y$ direction, and the third row is the distribution of flow velocity $w$ in the $z$ direction.
 
-![image](https://paddle-org.bj.bcebos.com/paddlescience/docs/NSFNet/Beltrami%20flow.gif)
+![image](https://paddle-org.bj.bcebos.com/paddlescience/docs/NSFNet/Beltrami%20flow.gif){ loading=lazy decoding=async }
 
 ## 6. Results Description
 We use PINN to numerically solve the incompressible Navier-Stokes equations. In PINN, randomly selected time and space coordinates are used as input values, corresponding velocity fields and pressure fields are used as output values, and initial values, boundary conditions are used as supervised constraints and the Navier-Stokes equation itself is used as unsupervised constraints added to the loss function for training. We designed three different fluid cases for three different types of PINN Navier-Stokes equations, namely NSFNet1, NSFNet2, and NSFNet3. Through the decrease of the loss function, the comparison of the network prediction results with high-fidelity DNS data, and the reduction of the $L_{2}$ error of the analytical solution, the convergence of the neural network in solving the Navier-Stokes equation can be proven, indicating that the NSFNets architecture possesses the ability to solve the incompressible Navier-Stokes equation. The experimental results show that the three forward problem cases using NSFNet can well approximate the reference solution, and we found that increasing the weights of boundary constraints and initial value constraints can enable the neural network to have better approximation effects.

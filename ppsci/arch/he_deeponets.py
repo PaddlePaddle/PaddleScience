@@ -92,6 +92,10 @@ class HEDeepONets(base.Arch):
         use_bias: bool = True,
     ):
         super().__init__()
+        if len(output_keys) != 3:
+            raise ValueError(
+                f"HEDeepONets requires exactly 3 output_keys, but got {len(output_keys)}."
+            )
         self.trunk_input_keys = trunk_input_keys
         self.heat_input_keys = heat_input_keys
         self.cold_input_keys = cold_input_keys
@@ -159,34 +163,18 @@ class HEDeepONets(base.Arch):
         y_features = self.trunk_net(x)[self.trunk_net.output_keys[0]]
         y_features = self.trunk_act(y_features)
         # Dot product
-        G_u_h = paddle.sum(
-            heat_features[:, : self.num_features]
-            * y_features[:, : self.num_features]
-            * cold_features[:, : self.num_features],
-            axis=1,
-            keepdim=True,
-        )
-        G_u_c = paddle.sum(
-            heat_features[:, self.num_features : 2 * self.num_features]
-            * y_features[:, self.num_features : 2 * self.num_features]
-            * cold_features[:, self.num_features : 2 * self.num_features],
-            axis=1,
-            keepdim=True,
-        )
-        G_u_w = paddle.sum(
-            heat_features[:, 2 * self.num_features :]
-            * y_features[:, 2 * self.num_features :]
-            * cold_features[:, 2 * self.num_features :],
-            axis=1,
-            keepdim=True,
-        )
+        heat_h, heat_c, heat_w = paddle.split(heat_features, 3, axis=1)
+        cold_h, cold_c, cold_w = paddle.split(cold_features, 3, axis=1)
+        y_h, y_c, y_w = paddle.split(y_features, 3, axis=1)
+        G_u_h = paddle.sum(heat_h * y_h * cold_h, axis=1, keepdim=True)
+        G_u_c = paddle.sum(heat_c * y_c * cold_c, axis=1, keepdim=True)
+        G_u_w = paddle.sum(heat_w * y_w * cold_w, axis=1, keepdim=True)
         # Add bias
         if self.use_bias:
-            # slice instead of integer index: under paddle.jit.to_static the backward
-            # of `self.b[i]` (0-D result) gives a wrong gradient for self.b
-            G_u_h = G_u_h + self.b[0:1]
-            G_u_c = G_u_c + self.b[1:2]
-            G_u_w = G_u_w + self.b[2:3]
+            b_h, b_c, b_w = paddle.split(self.b, 3, axis=0)
+            G_u_h = G_u_h + b_h
+            G_u_c = G_u_c + b_c
+            G_u_w = G_u_w + b_w
 
         result_dict = {
             self.output_keys[0]: G_u_h,

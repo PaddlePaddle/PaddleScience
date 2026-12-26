@@ -145,7 +145,7 @@ In the vertical direction, both domains contain 34 sigma layers, and the model t
   - **`unet.py`**: U-Net structure implementation, used for image processing.
 - **`model/base_model.py`**: Defines the basic structure and framework of the model.
 - **`model/model.py`**: Model main definition file.
-- **`model/netsworks.py`**: Network structure definition.
+- **`model/networks.py`**: Network structure definition.
 - **`kmcast.py`**: Main execution script, integrates model running, training and prediction processes.
 
 ## 5 Result Display

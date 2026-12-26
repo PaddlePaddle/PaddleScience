@@ -94,9 +94,9 @@ export PYTHONPATH=$PYTHONPATH:$SU2_RUN
 
 In this problem, we use the neural network `CFDGCN` as the model, which receives graph structure data and outputs prediction results.
 
-``` py linenums="77"
+``` py linenums="70"
 --8<--
-examples/cfdgcn/cfdgcn.py:77:82
+examples/cfdgcn/cfdgcn.py:70:75
 --8<--
 ```
 
@@ -108,25 +108,25 @@ In this case, we use supervised datasets to train the model, so we need to build
 
 Before defining constraints, we need to specify the path of the dataset and other related configurations, and store this information in the corresponding YAML file, as shown below.
 
-``` yaml linenums="28"
+``` yaml linenums="31"
 --8<--
-examples/cfdgcn/conf/cfdgcn.yaml:28:34
+examples/cfdgcn/conf/cfdgcn.yaml:31:37
 --8<--
 ```
 
 Then define the calculation process of training loss function, as shown below.
 
-``` py linenums="31"
+``` py linenums="29"
 --8<--
-examples/cfdgcn/cfdgcn.py:31:36
+examples/cfdgcn/cfdgcn.py:29:34
 --8<--
 ```
 
 Finally construct supervised constraints, as shown below.
 
-``` py linenums="58"
+``` py linenums="51"
 --8<--
-examples/cfdgcn/cfdgcn.py:58:84
+examples/cfdgcn/cfdgcn.py:51:77
 --8<--
 ```
 
@@ -134,9 +134,9 @@ examples/cfdgcn/cfdgcn.py:58:84
 
 Set parameters such as training rounds, as shown below.
 
-``` yaml linenums="50"
+``` yaml linenums="53"
 --8<--
-examples/cfdgcn/conf/cfdgcn.yaml:50:56
+examples/cfdgcn/conf/cfdgcn.yaml:53:59
 --8<--
 ```
 
@@ -144,9 +144,9 @@ examples/cfdgcn/conf/cfdgcn.yaml:50:56
 
 The training process will call the optimizer to update model parameters. Here, the `Adam` optimizer is selected, and a fixed `5e-4` is used as the learning rate.
 
-``` py linenums="96"
+``` py linenums="89"
 --8<--
-examples/cfdgcn/cfdgcn.py:96:97
+examples/cfdgcn/cfdgcn.py:89:90
 --8<--
 ```
 
@@ -154,17 +154,17 @@ examples/cfdgcn/cfdgcn.py:96:97
 
 Usually during the training process, the training status of the current model is evaluated using the validation set (test set) at a certain epoch interval, so `ppsci.validate.SupervisedValidator` is used to construct the validator. The construction process is similar to [Constraint Construction](#34-constraint-construction), just change the data directory to the directory of the test set, and set `EVAL.batch_size=1` in the configuration file.
 
-``` py linenums="100"
+``` py linenums="93"
 --8<--
-examples/cfdgcn/cfdgcn.py:100:123
+examples/cfdgcn/cfdgcn.py:93:116
 --8<--
 ```
 
 The evaluation metric is the RMSE value of the predicted result and the real result, so a custom metric calculation function needs to be defined, as shown below.
 
-``` py linenums="39"
+``` py linenums="37"
 --8<--
-examples/cfdgcn/cfdgcn.py:39:48
+examples/cfdgcn/cfdgcn.py:37:46
 --8<--
 ```
 
@@ -174,9 +174,9 @@ The evaluation metric is the RMSE value of the predicted result and the real res
 
 After completing the above settings, you only need to pass the instantiated objects to `ppsci.solver.Solver` in order, and then start training.
 
-``` py linenums="125"
+``` py linenums="118"
 --8<--
-examples/cfdgcn/cfdgcn.py:125:140
+examples/cfdgcn/cfdgcn.py:118:125
 --8<--
 ```
 
@@ -184,9 +184,9 @@ examples/cfdgcn/cfdgcn.py:125:140
 
 After training, the program will predict the data in the test set and visualize the results in the form of images, as shown below.
 
-``` py linenums="145"
+``` py linenums="130"
 --8<--
-examples/cfdgcn/cfdgcn.py:145:157
+examples/cfdgcn/cfdgcn.py:130:142
 --8<--
 ```
 

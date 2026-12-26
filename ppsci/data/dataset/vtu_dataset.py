@@ -70,25 +70,31 @@ class VtuDataset(io.Dataset):
             _input, _label = reader.load_vtk_file(
                 file_path, time_step, time_index, input_keys, label_keys
             )
-            _label = {key: _label[key] for key in label_keys}
+            _label = (
+                {key: _label[key] for key in label_keys}
+                if label_keys is not None
+                else {}
+            )
         elif time_step is None and time_index is None:
             _input = reader.load_vtk_with_time_file(file_path)
             _label = {}
-            for key, value in labels.items():
-                if isinstance(value, (int, float)):
-                    _label[key] = np.full_like(
-                        next(iter(_input.values())), value, "float32"
-                    )
-                else:
-                    _label[key] = value
+            if labels is not None:
+                for key, value in labels.items():
+                    if isinstance(value, (int, float)):
+                        _label[key] = np.full_like(
+                            next(iter(_input.values())), value, "float32"
+                        )
+                    else:
+                        _label[key] = value
         else:
             raise ValueError(
                 "Error, read vtu with time_step and time_index, or neither"
             )
 
         # transform
-        _input = transforms(_input)
-        _label = transforms(_label)
+        if transforms is not None:
+            _input = transforms(_input)
+            _label = transforms(_label)
 
         self.input = _input
         self.label = _label

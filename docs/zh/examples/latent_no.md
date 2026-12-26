@@ -122,9 +122,9 @@ ppsci/data/dataset/latent_no_dataset.py:12:82
 
 在训练过程中，通过调用 `__getitem__` 方法，可以按索引返回一条数据的输入、标签及对应权重，从而无缝衔接到训练管线中。
 
-``` py linenums="166" title="ppsci/data/dataset/latent_no_dataset.py"
+``` py linenums="162" title="ppsci/data/dataset/latent_no_dataset.py"
 --8<--
-ppsci/data/dataset/latent_no_dataset.py:166:186
+ppsci/data/dataset/latent_no_dataset.py:162:182
 --8<--
 ```
 
@@ -205,7 +205,7 @@ ppsci/arch/latent_no.py:228:228
 
 ``` py linenums="392" title="ppsci/arch/latent_no.py"
 --8<--
-ppsci/arch/latent_no.py:392:462
+ppsci/arch/latent_no.py:392:463
 --8<--
 ```
 

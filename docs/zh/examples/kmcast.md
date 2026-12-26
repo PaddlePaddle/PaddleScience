@@ -147,7 +147,7 @@ NCEP全球预报系统（GFS）分析资料和预报数据可在 [https://rda.uc
   - **`unet.py`**：U-Net结构实现，用于图像处理。
 - **`model/base_model.py`**：定义模型的基础结构和框架。
 - **`model/model.py`**：模型的主定义文件。
-- **`model/netsworks.py`**：网络结构定义。
+- **`model/networks.py`**：网络结构定义。
 - **`kmcast.py`**：主执行脚本，整合模型运行、训练和预测流程。
 
 ## 5 结果展示
@@ -155,8 +155,7 @@ NCEP全球预报系统（GFS）分析资料和预报数据可在 [https://rda.uc
 如图所示，左侧为KMCast模型预测结果，中间为观测到的真实风场数据，右侧为输入的低分辨率GFS数据。
 
 <figure markdown>
-  ![result.png](https://paddle-org.bj.bcebos.com/paddlescience/docs/kmcast/result.png
-){ loading=lazy }
+  ![result.png](https://paddle-org.bj.bcebos.com/paddlescience/docs/kmcast/result.png){ loading=lazy }
 </figure>
 
 如图所示，KMCast模型在哥伦比亚北部预测结果与观测到的风场数据高度一致，验证了其在不同地理区域和气候条件下的泛化能力。

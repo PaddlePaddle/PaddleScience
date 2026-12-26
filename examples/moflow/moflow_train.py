@@ -50,14 +50,14 @@ def infer(model, batch_size=20, temp=0.7, z_mu=None, true_adj=None):
             sigma_diag[: model.b_size] = (
                 np.sqrt(np.exp(model.ln_var[0].item())) * sigma_diag[: model.b_size]
             )
-            sigma_diag[model.b_size + 1 :] = (
-                np.sqrt(np.exp(model.ln_var[1].item())) * sigma_diag[model.b_size + 1 :]
+            sigma_diag[model.b_size :] = (
+                np.sqrt(np.exp(model.ln_var[1].item())) * sigma_diag[model.b_size :]
             )
     sigma = temp * sigma_diag
     with paddle.no_grad():
         if z_mu is not None:
             mu = z_mu
-            sigma = 0.01 * np.eye(z_dim)
+            sigma = 0.1 * np.ones(z_dim)
         z = np.random.normal(mu, sigma, (batch_size, z_dim))
         z = paddle.to_tensor(data=z).astype(paddle.get_default_dtype())
         adj, x = model.reverse(z, true_adj=true_adj)
@@ -175,9 +175,6 @@ def train(cfg: DictConfig):
 
     constraint = {sup_constraint.name: sup_constraint}
 
-    # set iters_per_epoch by dataloader length
-    ITERS_PER_EPOCH = len(sup_constraint.data_loader)
-
     # init optimizer and lr scheduler
     optimizer = ppsci.optimizer.Adam(cfg.TRAIN.learning_rate)(model)
 
@@ -215,18 +212,9 @@ def train(cfg: DictConfig):
     solver = ppsci.solver.Solver(
         model,
         constraint,
-        cfg.output_dir,
-        optimizer,
-        None,
-        cfg.TRAIN.epochs,
-        ITERS_PER_EPOCH,
-        seed=cfg.seed,
+        optimizer=optimizer,
         validator=validator,
-        save_freq=cfg.TRAIN.save_freq,
-        eval_during_train=cfg.TRAIN.eval_during_train,
-        eval_freq=cfg.TRAIN.eval_freq,
-        compute_metric_by_batch=cfg.EVAL.compute_metric_by_batch,
-        eval_with_no_grad=cfg.EVAL.eval_with_no_grad,
+        cfg=cfg,
     )
     # train model
     solver.train()

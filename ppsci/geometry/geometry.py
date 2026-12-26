@@ -31,7 +31,7 @@ from ppsci.utils import logger
 from ppsci.utils import misc
 
 
-class Geometry:
+class Geometry(abc.ABC):
     """Base class for geometry.
 
     Args:
@@ -43,11 +43,24 @@ class Geometry:
     def __init__(self, ndim: int, bbox: Tuple[np.ndarray, np.ndarray], diam: float):
         self.ndim = ndim
         self.bbox = bbox
-        self.diam = min(diam, np.linalg.norm(bbox[1] - bbox[0]))
+        bbox_diag = float(
+            np.linalg.norm(
+                np.asarray(bbox[1], dtype=np.float64)
+                - np.asarray(bbox[0], dtype=np.float64)
+            )
+        )
+        self.diam = min(float(diam), bbox_diag)
 
     @property
     def dim_keys(self):
-        return ("x", "y", "z")[: self.ndim]
+        if self.ndim <= 3:
+            return ("x", "y", "z")[: self.ndim]
+        return tuple(f"x{i}" for i in range(self.ndim))
+
+    @property
+    def boundary_measure(self) -> Optional[float]:
+        """Boundary measure (counting measure in 1D, perimeter in 2D, area in 3D+)."""
+        return None
 
     @abc.abstractmethod
     def is_inside(self, x: np.ndarray) -> np.ndarray:
@@ -124,6 +137,147 @@ class Geometry:
         )
         return self.random_points(n)
 
+    def _sample_evenly_with_criteria(
+        self,
+        draw_fn: Callable[[int], np.ndarray],
+        n: int,
+        criteria: Optional[Callable[..., np.ndarray]],
+        err_label: str,
+    ) -> np.ndarray:
+        """Draw `n` evenly spaced points satisfying optional `criteria` without duplication."""
+        out_dtype = paddle.get_default_dtype()
+        if n == 0:
+            return np.empty((0, self.ndim), dtype=out_dtype)
+        if criteria is None:
+            pts = draw_fn(n)
+            return pts[:n] if len(pts) > n else pts
+
+        max_pool = getattr(self, "len", None)
+        batch = min(n, max_pool) if max_pool is not None else n
+        for _ in range(20):
+            raw = draw_fn(batch)
+            mask = (
+                np.asarray(criteria(*np.split(raw, self.ndim, axis=1)))
+                .ravel()
+                .astype(bool)
+            )
+            valid = raw[mask]
+            if len(valid) >= n:
+                idx = np.linspace(0, len(valid) - 1, n, dtype=np.int64)
+                return valid[idx]
+            if (max_pool is not None and batch >= max_pool) or len(raw) < batch:
+                raise ValueError(
+                    f"Sample {err_label} points failed: fewer than n uniform "
+                    "points satisfy the given criteria."
+                )
+            scale_up = (
+                max(2, int(np.ceil(n / len(valid) * 1.25))) if len(valid) > 0 else 2
+            )
+            next_batch = max(batch + 1, batch * scale_up)
+            batch = min(next_batch, max_pool) if max_pool is not None else next_batch
+        raise ValueError(
+            f"Sample {err_label} points failed, "
+            "please check correctness of geometry and given criteria."
+        )
+
+    def _sample_random_with_criteria(
+        self,
+        draw_fn: Callable[[int, str], np.ndarray],
+        n: int,
+        random: str,
+        criteria: Optional[Callable[..., np.ndarray]],
+        err_label: str,
+        max_zero_tries: int = 1000,
+    ) -> np.ndarray:
+        """Draw `n` random/QMC points satisfying optional `criteria` with bounded retries."""
+        out_dtype = paddle.get_default_dtype()
+        if n == 0:
+            return np.empty((0, self.ndim), dtype=out_dtype)
+        if criteria is None:
+            pts = draw_fn(n, random)
+            return pts[:n] if len(pts) > n else pts
+
+        is_qmc = random in ("Halton", "Hammersley", "Sobol")
+        max_qmc_no_hit = max(n * 32, min(n * max_zero_tries, 65_536))
+        max_qmc_drawn = max(n * 1024, 200_000)
+        x = np.empty((n, self.ndim), dtype=out_dtype)
+        _size, _ntry, _nsuc = 0, 0, 0
+        qmc_drawn = 0
+        max_tries = max_zero_tries * 10
+
+        while _size < n:
+            if is_qmc:
+                qmc_cap = max_qmc_no_hit if _nsuc == 0 else max_qmc_drawn
+                if random == "Hammersley":
+                    batch_n = n if _ntry == 0 else min(qmc_drawn * 2, qmc_cap)
+                    if _ntry > 0 and batch_n <= qmc_drawn:
+                        break
+                    points = draw_fn(batch_n, random)
+                    qmc_drawn = batch_n
+                    _size = 0
+                else:
+                    if qmc_drawn >= qmc_cap:
+                        break
+                    step_n = min(
+                        n if _ntry == 0 else max(n, qmc_drawn),
+                        qmc_cap - qmc_drawn,
+                    )
+                    full = draw_fn(qmc_drawn + step_n, random)
+                    points = full[qmc_drawn:]
+                    qmc_drawn += step_n
+            else:
+                points = draw_fn(n, random)
+
+            mask = (
+                np.asarray(criteria(*np.split(points, self.ndim, axis=1)))
+                .ravel()
+                .astype(bool)
+            )
+            valid = points[mask]
+            take = min(len(valid), n - _size)
+            if take > 0:
+                x[_size : _size + take] = valid[:take]
+                _size += take
+                _nsuc += 1
+
+            _ntry += 1
+            if (_ntry >= max_zero_tries and _nsuc == 0) or _ntry >= max_tries:
+                break
+
+        if _size < n:
+            raise ValueError(
+                f"Sample {err_label} points failed, "
+                "please check correctness of geometry and given criteria."
+            )
+        return x
+
+    def _prepare_sdf_deriv_inputs(
+        self, x: np.ndarray, epsilon: float
+    ) -> Tuple[np.ndarray, np.dtype]:
+        """Validate `epsilon` and normalize `x` into float64 `[N, ndim]` for SDF gradients."""
+        if not np.isfinite(epsilon) or epsilon <= 0.0:
+            raise ValueError(
+                f"epsilon must be finite and positive, but got {epsilon}."
+            )
+        raw = np.asarray(x)
+        out_dtype = (
+            raw.dtype
+            if np.issubdtype(raw.dtype, np.floating)
+            else np.dtype(paddle.get_default_dtype())
+        )
+        if raw.size == 0:
+            if raw.ndim == 2 and raw.shape[1] != self.ndim:
+                raise ValueError(
+                    f"Shape of given points should be [*, {self.ndim}], but got {raw.shape}"
+                )
+            return np.empty((0, self.ndim), dtype=np.float64), out_dtype
+        pts64 = np.atleast_2d(np.asarray(raw, dtype=np.float64))
+        if pts64.ndim != 2 or pts64.shape[1] != self.ndim:
+            raise ValueError(
+                f"Shape of given points should be [*, {self.ndim}], but got {pts64.shape}"
+            )
+        return pts64, out_dtype
+
     def sample_interior(
         self,
         n: int,
@@ -182,35 +336,18 @@ class Geometry:
                    [0.50008297]], dtype=float32), 'sdf__z': array([[ 0.50008297],
                    [-0.49948692]], dtype=float32)}
         """
-        x = np.empty(shape=(n, self.ndim), dtype=paddle.get_default_dtype())
-        _size, _ntry, _nsuc = 0, 0, 0
-        while _size < n:
-            if evenly:
-                points = self.uniform_points(n)
-            else:
-                if misc.typename(self) == "TimeXGeometry":
-                    points = self.random_points(n, random, criteria)
-                else:
-                    points = self.random_points(n, random)
-
-            if criteria is not None:
-                criteria_mask = criteria(*np.split(points, self.ndim, axis=1)).flatten()
-                points = points[criteria_mask]
-
-            if len(points) > n - _size:
-                points = points[: n - _size]
-            x[_size : _size + len(points)] = points
-
-            _size += len(points)
-            _ntry += 1
-            if len(points) > 0:
-                _nsuc += 1
-
-            if _ntry >= 1000 and _nsuc == 0:
-                raise ValueError(
-                    "Sample interior points failed, "
-                    "please check correctness of geometry and given criteria."
-                )
+        if n < 0:
+            raise ValueError(f"n must be non-negative, but got {n}.")
+        if evenly:
+            x = self._sample_evenly_with_criteria(
+                self.uniform_points, n, criteria, "interior"
+            )
+        elif getattr(self, "_is_timex", False):
+            x = self.random_points(n, random, criteria)
+        else:
+            x = self._sample_random_with_criteria(
+                self.random_points, n, random, criteria, "interior"
+            )
 
         # if sdf_func added, return x_dict and sdf_dict, else, only return the x_dict
         if hasattr(self, "sdf_func"):
@@ -281,63 +418,50 @@ class Geometry:
                    [0.]], dtype=float32), 'normal_z': array([[-1.],
                    [ 1.]], dtype=float32)}
         """
-        x = np.empty(shape=(n, self.ndim), dtype=paddle.get_default_dtype())
-        _size, _ntry, _nsuc = 0, 0, 0
-        while _size < n:
+        if n < 0:
+            raise ValueError(f"n must be non-negative, but got {n}.")
+        is_timex = getattr(self, "_is_timex", False)
+        is_timex_mesh = is_timex and getattr(self.geometry, "_is_mesh", False)
+
+        if is_timex_mesh:
             if evenly:
-                if (
-                    misc.typename(self) == "TimeXGeometry"
-                    and misc.typename(self.geometry) == "Mesh"
-                ):
-                    points, normal, area = self.uniform_boundary_points(n)
-                else:
-                    points = self.uniform_boundary_points(n)
+                x, normal, area = self.uniform_boundary_points(n, criteria=criteria)
             else:
-                if (
-                    misc.typename(self) == "TimeXGeometry"
-                    and misc.typename(self.geometry) == "Mesh"
-                ):
-                    points, normal, area = self.random_boundary_points(n, random)
+                x, normal, area = self.random_boundary_points(n, random, criteria)
+        else:
+            if evenly:
+                if is_timex:
+                    x = self.uniform_boundary_points(n, criteria=criteria)
                 else:
-                    if misc.typename(self) == "TimeXGeometry":
-                        points = self.random_boundary_points(n, random, criteria)
-                    else:
-                        points = self.random_boundary_points(n, random)
-
-            if criteria is not None:
-                criteria_mask = criteria(*np.split(points, self.ndim, axis=1)).flatten()
-                points = points[criteria_mask]
-
-            if len(points) > n - _size:
-                points = points[: n - _size]
-            x[_size : _size + len(points)] = points
-
-            _size += len(points)
-            _ntry += 1
-            if len(points) > 0:
-                _nsuc += 1
-
-            if _ntry >= 10000 and _nsuc == 0:
-                raise ValueError(
-                    "Sample boundary points failed, "
-                    "please check correctness of geometry and given criteria."
+                    x = self._sample_evenly_with_criteria(
+                        self.uniform_boundary_points, n, criteria, "boundary"
+                    )
+            elif is_timex:
+                x = self.random_boundary_points(n, random, criteria)
+            else:
+                x = self._sample_random_with_criteria(
+                    self.random_boundary_points,
+                    n,
+                    random,
+                    criteria,
+                    "boundary",
+                    max_zero_tries=10000,
                 )
-
-        if not (
-            misc.typename(self) == "TimeXGeometry"
-            and misc.typename(self.geometry) == "Mesh"
-        ):
             normal = self.boundary_normal(x)
 
+        if "t" in self.dim_keys:
+            t_idx = self.dim_keys.index("t")
+            keep_cols = [i for i in range(self.ndim) if i != t_idx]
+            spatial_normal = normal[:, keep_cols]
+        else:
+            spatial_normal = normal
+
         normal_dict = misc.convert_to_dict(
-            normal[:, 1:] if "t" in self.dim_keys else normal,
+            spatial_normal,
             [f"normal_{key}" for key in self.dim_keys if key != "t"],
         )
         x_dict = misc.convert_to_dict(x, self.dim_keys)
-        if (
-            misc.typename(self) == "TimeXGeometry"
-            and misc.typename(self.geometry) == "Mesh"
-        ):
+        if is_timex_mesh:
             area_dict = misc.convert_to_dict(area[:, 1:], ["area"])
             return {**x_dict, **normal_dict, **area_dict}
 
@@ -426,7 +550,9 @@ class Geometry:
                    [0.18182497, 0.1834045 , 1.        ]], dtype=float32)
         """
 
-    def periodic_point(self, x: np.ndarray, component: int):
+    def periodic_point(
+        self, x: Dict[str, np.ndarray], component: int
+    ) -> Dict[str, np.ndarray]:
         """Compute the periodic image of x(not implemented)."""
         raise NotImplementedError(f"{self}.periodic_point to be implemented")
 
@@ -470,14 +596,23 @@ class Geometry:
                 f"{misc.typename(self)}.sdf_func should be implemented "
                 "when using 'sdf_derivatives'."
             )
-        # Only compute sdf derivatives for those already implement `sdf_func` method.
-        sdf_derives = np.empty_like(x)
+        x_f64, out_dtype = self._prepare_sdf_deriv_inputs(x, epsilon)
+        if x_f64.shape[0] == 0:
+            return np.empty((0, self.ndim), dtype=out_dtype)
+        # Evaluate perturbations in float64 with a single reusable buffer to prevent
+        # float32 coordinate cancellation and reduce temporary allocations.
+        x_buf = x_f64.copy()
+        sdf_derives = np.empty_like(x_f64)
+        half_eps = 0.5 * float(epsilon)
         for i in range(self.ndim):
-            h = np.zeros_like(x)
-            h[:, i] += epsilon / 2
-            derives_at_i = (self.sdf_func(x + h) - self.sdf_func(x - h)) / epsilon
-            sdf_derives[:, i : i + 1] = derives_at_i
-        return sdf_derives
+            col = x_f64[:, i]
+            x_buf[:, i] = col + half_eps
+            f_plus = np.asarray(self.sdf_func(x_buf), dtype=np.float64)
+            x_buf[:, i] = col - half_eps
+            f_minus = np.asarray(self.sdf_func(x_buf), dtype=np.float64)
+            x_buf[:, i] = col
+            sdf_derives[:, i : i + 1] = (f_plus - f_minus) / float(epsilon)
+        return sdf_derives.astype(out_dtype)
 
     def union(self, other: "Geometry") -> "Geometry":
         """CSG Union.

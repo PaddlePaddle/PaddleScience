@@ -2,6 +2,7 @@ import hydra
 import matplotlib.pyplot as plt
 import numpy as np
 from omegaconf import DictConfig
+from omegaconf import OmegaConf
 
 import ppsci
 from ppsci.utils import logger
@@ -163,13 +164,7 @@ def main(cfg: DictConfig):
 
 
 def train(cfg: DictConfig):
-    OUTPUT_DIR = cfg.output_dir
-    logger.init_logger("ppsci", f"{OUTPUT_DIR}/train.log", "info")
-
-    # set random seed for reproducibility
-    SEED = cfg.seed
-    ppsci.utils.misc.set_random_seed(SEED)
-    ITERS_PER_EPOCH = cfg.iters_per_epoch
+    ITERS_PER_EPOCH = cfg.TRAIN.iters_per_epoch
 
     # set model
     model = ppsci.arch.MLP(**cfg.MODEL)
@@ -323,30 +318,22 @@ def train(cfg: DictConfig):
     new_epoch_list = []
     for i, _ in enumerate(epoch_list):
         new_epoch_list.append(sum(epoch_list[: i + 1]))
-    EPOCHS = new_epoch_list[-1]
+    EPOCHS = cfg.TRAIN.epochs
     lr_list = [1e-3, 1e-4, 1e-5, 1e-6, 1e-7]
     lr_scheduler = ppsci.optimizer.lr_scheduler.Piecewise(
         EPOCHS, ITERS_PER_EPOCH, new_epoch_list, lr_list
     )()
     optimizer = ppsci.optimizer.Adam(lr_scheduler)(model)
-    logger.init_logger("ppsci", f"{OUTPUT_DIR}/eval.log", "info")
     # initialize solver
     solver = ppsci.solver.Solver(
         model=model,
         constraint=constraint,
         optimizer=optimizer,
-        epochs=EPOCHS,
-        lr_scheduler=lr_scheduler,
-        iters_per_epoch=ITERS_PER_EPOCH,
-        eval_during_train=True,
-        log_freq=cfg.log_freq,
-        eval_freq=cfg.eval_freq,
-        seed=SEED,
         equation=equation,
         geom=geom,
         validator=validator,
         visualizer=None,
-        eval_with_no_grad=False,
+        cfg=cfg,
     )
     # train model
     solver.train()
@@ -358,15 +345,10 @@ def train(cfg: DictConfig):
 
 def evaluate(cfg: DictConfig):
     OUTPUT_DIR = cfg.output_dir
-    logger.init_logger("ppsci", f"{OUTPUT_DIR}/train.log", "info")
-
-    # set random seed for reproducibility
-    SEED = cfg.seed
-    ppsci.utils.misc.set_random_seed(SEED)
 
     # set model
     model = ppsci.arch.MLP(**cfg.MODEL)
-    ppsci.utils.load_pretrain(model, cfg.pretrained_model_path)
+    ppsci.utils.load_pretrain(model, cfg.EVAL.pretrained_model_path)
 
     # set the number of residual samples
     N_TRAIN = cfg.ntrain
@@ -431,11 +413,16 @@ def evaluate(cfg: DictConfig):
     validator = {residual_validator.name: residual_validator}
 
     # load solver
+    solver_cfg = OmegaConf.merge(
+        cfg,
+        {"TRAIN": {"checkpoint_path": None}, "EVAL": {"pretrained_model_path": None}},
+    )
     solver = ppsci.solver.Solver(
         model,
         equation=equation,
         geom=geom,
         validator=validator,
+        cfg=solver_cfg,
     )
 
     # print the relative error

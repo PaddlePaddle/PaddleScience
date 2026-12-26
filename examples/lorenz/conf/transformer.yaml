@@ -25,6 +25,9 @@ hydra:
           - output_dir
           - log_freq
           - EMBEDDING_MODEL_PATH
+  callbacks:
+    init_callback:
+      _target_: ppsci.utils.callbacks.InitCallback
   sweep:
     # output directory for multirun
     dir: ${hydra.run.dir}
@@ -34,7 +37,7 @@ hydra:
 mode: train # running mode: train/eval
 seed: 42
 output_dir: ${hydra:run.dir}
-log_freq: 20
+log_freq: 10
 TRAIN_BLOCK_SIZE: 64
 VALID_BLOCK_SIZE: 256
 TRAIN_FILE_PATH: ./datasets/lorenz_training_rk.hdf5
@@ -56,6 +59,7 @@ MODEL:
 # training settings
 TRAIN:
   epochs: 200
+  iters_per_epoch: -1
   batch_size: 16
   lr_scheduler:
     epochs: ${TRAIN.epochs}
@@ -74,6 +78,7 @@ TRAIN:
 EVAL:
   batch_size: 16
   pretrained_model_path: null
+  eval_with_no_grad: false
 
 # inference settings
 INFER:

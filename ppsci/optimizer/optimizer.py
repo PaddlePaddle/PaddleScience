@@ -24,9 +24,9 @@ from typing import Union
 from paddle import nn
 from paddle import optimizer as optim
 from paddle import regularizer
-from paddle.incubate import optimizer as incubate_optim
 from typing_extensions import Literal
 
+from ppsci.optimizer.lbfgs import LBFGS as LBFGS_impl
 from ppsci.optimizer.soap import SOAP as SOAP_impl
 from ppsci.utils import logger
 from ppsci.utils import misc
@@ -35,6 +35,25 @@ if TYPE_CHECKING:
     import paddle
 
 __all__ = ["SGD", "Momentum", "Adam", "RMSProp", "AdamW", "LBFGS", "OptimizerList"]
+
+
+def _normalize_model_list(
+    model_list: Optional[Union[nn.Layer, Tuple[nn.Layer, ...], List[nn.Layer]]]
+) -> Optional[Tuple[nn.Layer, ...]]:
+    if model_list is None:
+        return None
+    if isinstance(model_list, (tuple, list)):
+        return tuple(model_list)
+    return (model_list,)
+
+
+def _collect_parameters(
+    model_list: Optional[Union[nn.Layer, Tuple[nn.Layer, ...], List[nn.Layer]]]
+) -> Optional[List[paddle.Tensor]]:
+    models = _normalize_model_list(model_list)
+    if not models:
+        return None
+    return sum([m.parameters() for m in models], [])
 
 
 class SGD:
@@ -68,13 +87,9 @@ class SGD:
         self.weight_decay = weight_decay
         self.grad_clip = grad_clip
 
-    def __call__(self, model_list: Union[nn.Layer, Tuple[nn.Layer, ...]]):
+    def __call__(self, model_list: Optional[Union[nn.Layer, Tuple[nn.Layer, ...]]]):
         # model_list is None in static graph
-        if not isinstance(model_list, (tuple, list)):
-            model_list = (model_list,)
-        parameters = (
-            sum([m.parameters() for m in model_list], []) if model_list else None
-        )
+        parameters = _collect_parameters(model_list)
         opt = optim.SGD(
             learning_rate=self.learning_rate,
             parameters=parameters,
@@ -127,15 +142,22 @@ class Momentum:
             no_weight_decay_name.split() if no_weight_decay_name else []
         )
 
-    def __call__(self, model_list: Union[nn.Layer, Tuple[nn.Layer, ...]]):
+    def __call__(self, model_list: Optional[Union[nn.Layer, Tuple[nn.Layer, ...]]]):
         # model_list is None in static graph
-        if not isinstance(model_list, (tuple, list)):
-            model_list = (model_list,)
+        models = _normalize_model_list(model_list)
         parameters = None
-        if len(self.no_weight_decay_name_list) > 0:
+        if not models:
+            if len(self.no_weight_decay_name_list) > 0:
+                msg = (
+                    '"Momentum" does not support setting "no_weight_decay_name" '
+                    "in static graph. Please use dynamic graph."
+                )
+                logger.error(msg)
+                raise ValueError(msg)
+        elif len(self.no_weight_decay_name_list) > 0:
             params_with_decay = []
             params_without_decay = []
-            for m in model_list:
+            for m in models:
                 params = [
                     p
                     for n, p in m.named_parameters()
@@ -153,27 +175,16 @@ class Momentum:
                 {"params": params_without_decay, "weight_decay": 0.0},
             ]
         else:
-            parameters = (
-                sum([m.parameters() for m in model_list], []) if model_list else None
-            )
+            parameters = sum([m.parameters() for m in models], [])
         opt = optim.Momentum(
             learning_rate=self.learning_rate,
             momentum=self.momentum,
             weight_decay=self.weight_decay,
             grad_clip=self.grad_clip,
-            use_nesterov=self.use_nesterov,
             parameters=parameters,
+            use_nesterov=self.use_nesterov,
+            use_multi_tensor=True,
         )
-        if hasattr(opt, "_use_multi_tensor"):
-            opt = optim.Momentum(
-                learning_rate=self.learning_rate,
-                momentum=self.momentum,
-                weight_decay=self.weight_decay,
-                grad_clip=self.grad_clip,
-                parameters=parameters,
-                use_nesterov=self.use_nesterov,
-                use_multi_tensor=True,
-            )
         return opt
 
 
@@ -223,13 +234,9 @@ class Adam:
         self.lazy_mode = lazy_mode
         self.amsgrad = amsgrad
 
-    def __call__(self, model_list: Union[nn.Layer, Tuple[nn.Layer, ...]]):
+    def __call__(self, model_list: Optional[Union[nn.Layer, Tuple[nn.Layer, ...]]]):
         # model_list is None in static graph
-        if not isinstance(model_list, (tuple, list)):
-            model_list = (model_list,)
-        parameters = (
-            sum([m.parameters() for m in model_list], []) if model_list else None
-        )
+        parameters = _collect_parameters(model_list)
         import inspect
 
         extra_kwargs = {}
@@ -253,13 +260,26 @@ class LBFGS:
     """The L-BFGS is a quasi-Newton method for solving an unconstrained optimization
         problem over a differentiable function. Closely related is the Newton method for minimization.
 
+    NOTE: PaddleScience runs L-BFGS in a double loop. `Solver.train` calls
+    `optimizer.step(closure)` once per training iteration (there are
+    `epochs * iters_per_epoch` of them), and each call runs up to `max_iter`
+    inner L-BFGS iterations on that same batch. The total number of parameter
+    updates is thus bounded by `epochs * iters_per_epoch * max_iter`. Keep
+    `max_iter` small (the default of 1 is recommended) when batches are
+    randomly sampled, because all inner iterations reuse one batch; use the
+    outer loop to control evaluation/logging/checkpoint granularity. Training
+    stops early once L-BFGS converges on a batch.
+
     Args:
-        learning_rate (float, optional): The learning rate
+        learning_rate (Union[float, optim.lr.LRScheduler], optional): The learning rate
             used to update parameter(s). Defaults to 1.0.
-        max_iter (int, optional): Maximal number of iterations per optimization step.
+        max_iter (int, optional): Maximum number of iterations per optimization step.
             Defaults to 1.
-        max_eval (Optional[int]): Maximal number of function evaluations per
-            optimization step. Defaults to None.
+        max_eval (Optional[int]): Maximum number of function evaluations per
+            optimization step. Defaults to None (uses ``max_iter * 5 // 4``).
+            When ``max_iter == 1`` and ``line_search_fn == "strong_wolfe"``,
+            pass an explicit ``max_eval`` (for example, ``26``) to keep the
+            strong-Wolfe zoom budget.
         tolerance_grad (float, optional): Termination tolerance on first order optimality.
             Defaults to 1e-07.
         tolerance_change (float, optional): Termination tolerance on function
@@ -276,7 +296,7 @@ class LBFGS:
 
     def __init__(
         self,
-        learning_rate: float = 1.0,
+        learning_rate: Union[float, optim.lr.LRScheduler] = 1.0,
         max_iter: int = 1,
         max_eval: Optional[int] = None,
         tolerance_grad: float = 1e-07,
@@ -292,36 +312,19 @@ class LBFGS:
         self.history_size = history_size
         self.line_search_fn = line_search_fn
 
-    def __call__(self, model_list: Union[nn.Layer, Tuple[nn.Layer, ...]]):
+    def __call__(self, model_list: Optional[Union[nn.Layer, Tuple[nn.Layer, ...]]]):
         # model_list is None in static graph
-        if not isinstance(model_list, (tuple, list)):
-            model_list = (model_list,)
-        parameters = (
-            sum([m.parameters() for m in model_list], []) if model_list else None
+        parameters = _collect_parameters(model_list)
+        return LBFGS_impl(
+            learning_rate=self.lr,
+            max_iter=self.max_iter,
+            max_eval=self.max_eval,
+            tolerance_grad=self.tolerance_grad,
+            tolerance_change=self.tolerance_change,
+            history_size=self.history_size,
+            line_search_fn=self.line_search_fn,
+            parameters=parameters,
         )
-        try:
-            opt = getattr(optim, "LBFGS")(
-                learning_rate=self.lr,
-                max_iter=self.max_iter,
-                max_eval=self.max_eval,
-                tolerance_grad=self.tolerance_grad,
-                tolerance_change=self.tolerance_change,
-                history_size=self.history_size,
-                line_search_fn=self.line_search_fn,
-                parameters=parameters,
-            )
-        except AttributeError:
-            opt = getattr(incubate_optim, "LBFGS")(
-                learning_rate=self.lr,
-                max_iter=self.max_iter,
-                max_eval=self.max_eval,
-                tolerance_grad=self.tolerance_grad,
-                tolerance_change=self.tolerance_change,
-                history_size=self.history_size,
-                line_search_fn=self.line_search_fn,
-                parameters=parameters,
-            )
-        return opt
 
 
 class RMSProp:
@@ -365,13 +368,9 @@ class RMSProp:
         self.weight_decay = weight_decay
         self.grad_clip = grad_clip
 
-    def __call__(self, model_list: Union[nn.Layer, Tuple[nn.Layer, ...]]):
+    def __call__(self, model_list: Optional[Union[nn.Layer, Tuple[nn.Layer, ...]]]):
         # model_list is None in static graph
-        if not isinstance(model_list, (tuple, list)):
-            model_list = (model_list,)
-        parameters = (
-            sum([m.parameters() for m in model_list], []) if model_list else None
-        )
+        parameters = _collect_parameters(model_list)
         opt = optim.RMSProp(
             learning_rate=self.learning_rate,
             momentum=self.momentum,
@@ -393,7 +392,7 @@ class AdamW:
         beta1 (float, optional): The exponential decay rate for the 1st moment estimates. Defaults to 0.9.
         beta2 (float, optional): The exponential decay rate for the 2nd moment estimates. Defaults to 0.999.
         epsilon (float, optional): A small float value for numerical stability. Defaults to 1e-8.
-        weight_decay (float, optional): Regularization coefficient. Defaults to 0.01.
+        weight_decay (float, optional): Regularization coefficient. Defaults to 0.001.
         grad_clip (Optional[Union[nn.ClipGradByNorm, nn.ClipGradByValue, nn.ClipGradByGlobalNorm]]): Gradient clipping strategy. Defaults to None.
         no_weight_decay_name (Optional[str]): List of names of no weight decay parameters split by white space. Defaults to None.
         one_dim_param_no_weight_decay (bool, optional): Apply no weight decay on 1-D parameter(s). Defaults to False.
@@ -433,46 +432,38 @@ class AdamW:
         self.one_dim_param_no_weight_decay = one_dim_param_no_weight_decay
         self.amsgrad = amsgrad
 
-    def __call__(self, model_list: Union[nn.Layer, Tuple[nn.Layer, ...]]):
+    def __call__(self, model_list: Optional[Union[nn.Layer, Tuple[nn.Layer, ...]]]):
         # model_list is None in static graph
-        if not isinstance(model_list, (tuple, list)):
-            model_list = (model_list,)
-        parameters = (
-            sum([m.parameters() for m in model_list], []) if model_list else None
-        )
+        models = _normalize_model_list(model_list)
 
         # TODO(gaotingquan): Model_list is None when in static graph, "no_weight_decay" not work.
-        if model_list is None:
+        if not models:
             if (
                 self.one_dim_param_no_weight_decay
                 or len(self.no_weight_decay_name_list) != 0
             ):
                 msg = '"AdamW" does not support setting "no_weight_decay" in static graph. Please use dynamic graph.'
-                logger.error(Exception(msg))
-                raise Exception(msg)
+                logger.error(msg)
+                raise ValueError(msg)
 
-        self.no_weight_decay_param_name_list = (
-            [
+        parameters = sum([m.parameters() for m in models], []) if models else None
+
+        no_weight_decay_param_names = (
+            frozenset(
                 p.name
-                for model in model_list
+                for model in models
                 for n, p in model.named_parameters()
                 if any(nd in n for nd in self.no_weight_decay_name_list)
-            ]
-            if model_list
-            else []
+                or (self.one_dim_param_no_weight_decay and len(p.shape) == 1)
+            )
+            if models
+            and (self.no_weight_decay_name_list or self.one_dim_param_no_weight_decay)
+            else frozenset()
         )
 
-        if self.one_dim_param_no_weight_decay:
-            self.no_weight_decay_param_name_list += (
-                [
-                    p.name
-                    for model in model_list
-                    for n, p in model.named_parameters()
-                    if len(p.shape) == 1
-                ]
-                if model_list
-                else []
-            )
+        def _apply_decay_param_fun(name: str) -> bool:
+            return name not in no_weight_decay_param_names
+
         import inspect
 
         extra_kwargs = {}
@@ -487,13 +478,10 @@ class AdamW:
             parameters=parameters,
             weight_decay=self.weight_decay,
             grad_clip=self.grad_clip,
-            apply_decay_param_fun=self._apply_decay_param_fun,
+            apply_decay_param_fun=_apply_decay_param_fun,
             **extra_kwargs,
         )
         return opt
-
-    def _apply_decay_param_fun(self, name):
-        return name not in self.no_weight_decay_param_name_list
 
 
 class SOAP:
@@ -568,13 +556,9 @@ class SOAP:
         self.data_format = data_format
         self.correct_bias = correct_bias
 
-    def __call__(self, model_list: Union[nn.Layer, Tuple[nn.Layer, ...]]):
+    def __call__(self, model_list: Optional[Union[nn.Layer, Tuple[nn.Layer, ...]]]):
         # model_list is None in static graph
-        if not isinstance(model_list, (tuple, list)):
-            model_list = (model_list,)
-        parameters = (
-            sum([m.parameters() for m in model_list], []) if model_list else None
-        )
+        parameters = _collect_parameters(model_list)
         opt = SOAP_impl(
             parameters=parameters,
             learning_rate=self.learning_rate,
@@ -620,9 +604,9 @@ class OptimizerList:
         for opt in self._opt_list:
             opt.step()
 
-    def clear_grad(self):
+    def clear_grad(self, set_to_zero: bool = True) -> None:
         for opt in self._opt_list:
-            opt.clear_grad()
+            opt.clear_grad(set_to_zero=set_to_zero)
 
     def get_lr(self) -> float:
         """Return learning rate of first optimizer"""

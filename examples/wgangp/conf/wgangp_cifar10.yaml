@@ -15,6 +15,9 @@ hydra:
   job:
     name: ${mode} # name of logfile
     chdir: false # keep current working directory unchanged
+  callbacks:
+    init_callback:
+      _target_: ppsci.utils.callbacks.InitCallback
   sweep:
     # output directory for multirun
     dir: ${hydra.run.dir}
@@ -23,6 +26,7 @@ hydra:
 # general settings
 mode: eval # running mode: train/eval
 output_dir: ${hydra:run.dir}
+log_freq: 10
 seed: 42
 
 # model settings
@@ -102,6 +106,7 @@ TRAIN:
 
 # evaluation settings
 EVAL:
+  eval_with_no_grad: false
   dataset:
     "name": "NamedArrayDataset"
   inceptionscore:

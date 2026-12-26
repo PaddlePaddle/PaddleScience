@@ -87,11 +87,16 @@ def init_weights(net, init_type="kaiming", scale=1, std=0.02):
 def define_G(opt):
     model_opt = opt["model"]
     if model_opt["which_model_G"] == "ddpm":
-        from .ddpm_modules import diffusion
-        from .ddpm_modules import unet
+        raise NotImplementedError(
+            "ddpm_modules is not included; use which_model_G='sr3'"
+        )
     elif model_opt["which_model_G"] == "sr3":
         from .sr3_modules import diffusion
         from .sr3_modules import unet
+    else:
+        raise NotImplementedError(
+            f"Unsupported which_model_G: {model_opt['which_model_G']!r}; use 'sr3'"
+        )
     if (
         "norm_groups" not in model_opt["unet"]
         or model_opt["unet"]["norm_groups"] is None

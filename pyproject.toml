@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=65", "setuptools_scm"]
+requires = ["setuptools>=77", "setuptools-scm>=8"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,9 +7,10 @@ name = "paddlesci"
 dynamic = ["version", "dependencies"]
 description = "A library for scientific machine learning"
 readme = "README.md"
-license = { text = "Apache-2.0" }
+license = "Apache-2.0"
+license-files = ["LICENSE", "ppsci/arch/aurora/LICENSE.txt"]
 authors = [{ name = "PaddlePaddle" }]
-requires-python = ">=3.8"
+requires-python = ">=3.11"
 keywords = [
     "Machine learning",
     "Deep learning",
@@ -21,11 +22,9 @@ keywords = [
 classifiers = [
     "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Science/Research",
-    "License :: OSI Approved :: Apache Software License",
     "Programming Language :: Python :: 3 :: Only",
-    "Programming Language :: Python :: 3.8",
-    "Programming Language :: Python :: 3.9",
-    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
     "Topic :: Scientific/Engineering",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
     "Topic :: Scientific/Engineering :: Mathematics",
@@ -33,42 +32,48 @@ classifiers = [
 
 [project.urls]
 Homepage = "https://github.com/PaddlePaddle/PaddleScience"
+Repository = "https://github.com/PaddlePaddle/PaddleScience"
 "Bug Tracker" = "https://github.com/PaddlePaddle/PaddleScience/issues"
 Changelog = "https://github.com/PaddlePaddle/PaddleScience/releases"
-Documentation = "https://paddlescience-docs.readthedocs.io/zh/latest/"
+Documentation = "https://paddlepaddle.github.io/PaddleScience/"
 
 [tool.setuptools.packages.find]
 where = ["."]
-exclude = [
-    "docs*",
-    "examples*",
-    "jointContribution*",
-    "test_tipc*",
-    "test*",
-    "tools*",
-    "ppsci/externals*",
-    "ppsci/externals/*",
-]
+namespaces = false
+include = ["ppsci", "ppsci.*", "deploy", "deploy.*"]
+exclude = ["ppsci.externals.*"]
 
 [tool.ruff]
 line-length = 88
+target-version = "py311"
+extend-exclude = ["ppsci/externals"]
+
+[tool.ruff.lint]
+extend-select = ["B904", "PLW0127", "B019"]
 ignore = ["E501", "E741", "E731"]
-extend-exclude = [
-    "./ppsci/geometry/inflation.py",
-    "./ppsci/autodiff/__init__.py",
-]
+
+[tool.ruff.lint.per-file-ignores]
+"deploy/python_infer/base.py" = ["B904"]
+"examples/earthformer/earthformer_enso_train.py" = ["B904"]
+"examples/perovskite_solar_cells/psc_nn.py" = ["B904"]
+"examples/synthemol/synthemol/reactions/query_mol.py" = ["B019"]
 
 [tool.setuptools_scm]
 version_file = "ppsci/_version.py"
-tag_regex = "v(\\d+\\.\\d+\\.\\d+)"
-fallback_version = "1.4.0"
 version_scheme = "no-guess-dev"
+fallback_version = "0.0.0.dev0"
 
 [tool.setuptools.dynamic]
 dependencies = { file = ["requirements.txt"] }
 
-[tool.setuptools.package-data]
-"ppsci.arch.aurora" = ["LICENSE.txt"]
-
 [tool.isort]
 profile = "black"
+multi_line_output = 7
+force_single_line = true
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["test"]
+markers = [
+    "gpu: test variant that runs on a CUDA device",
+]

@@ -29,21 +29,23 @@ num_time_batch = None
 uv = None
 time_steps = None
 
+
 # transform
-def transform_in(input):
-    shape = input["initial_state_shape"][0]
+def transform_in(input, initial_state_shape):
     input_transformed = {
-        "initial_state": input["initial_state"][0].reshape(shape.tolist()),
+        "initial_state": input["initial_state"][0].reshape(initial_state_shape),
         "input": input["input"][0],
     }
     return input_transformed
 
 
-def transform_out(input, out, model):
+def transform_out(input, out, model, loss_func=None):
     # Stop the transform to avoid circulation
     model.enable_transform = False
 
-    loss_func = phycrnet.loss_generator(dt, dx)
+    phy_loss_func = (
+        loss_func if loss_func is not None else phycrnet.loss_generator(dt, dx)
+    )
     batch_loss = 0
     state_detached = []
     prev_output = []
@@ -68,7 +70,7 @@ def transform_out(input, out, model):
         output = paddle.concat((u0, output), axis=0)
 
         # get loss
-        loss = compute_loss(output, loss_func)
+        loss = compute_loss(output, phy_loss_func)
         batch_loss += loss
 
         # update the state and output for next batch
@@ -104,7 +106,7 @@ def tranform_output_val(input, out, name="results.npz"):
     # post-process
     ten_true = []
     ten_pred = []
-    for i in range(0, 1001):
+    for i in range(0, truth.shape[0]):
         u_star, u_pred, v_star, v_pred = post_process(
             output,
             truth,
@@ -252,7 +254,6 @@ class GaussianRF(object):
         self.size = tuple(self.size)
 
     def sample(self, N):
-
         coeff = paddle.randn((N, *self.size, 2))
 
         coeff[..., 0] = self.sqrt_eig * coeff[..., 0]
@@ -261,7 +262,7 @@ class GaussianRF(object):
         if self.dim == 2:
             u = paddle.as_real(paddle.fft.ifft2(paddle.as_complex(coeff)))
         else:
-            raise f"self.dim not in (2): {self.dim}"
+            raise ValueError(f"self.dim not in (2): {self.dim}")
 
         u = u[..., 0]
 
@@ -306,29 +307,23 @@ class Dataset:
     def get(self, epochs=1):
         input_dict_train = {
             "initial_state": [],
-            "initial_state_shape": [],
             "input": [],
         }
         label_dict_train = {"dummy_loss": []}
         input_dict_val = {
             "initial_state": [],
-            "initial_state_shape": [],
             "input": [],
         }
         label_dict_val = {"dummy_loss": []}
         for i in range(epochs):
-            shape = self.initial_state.shape
             input_dict_train["initial_state"].append(self.initial_state.reshape((-1,)))
-            input_dict_train["initial_state_shape"].append(paddle.to_tensor(shape))
             input_dict_train["input"].append(self.input)
             label_dict_train["dummy_loss"].append(paddle.to_tensor(0.0))
 
             if i == epochs - 1:
-                shape = self.initial_state.shape
                 input_dict_val["initial_state"].append(
                     self.initial_state.reshape((-1,))
                 )
-                input_dict_val["initial_state_shape"].append(paddle.to_tensor(shape))
                 input_dict_val["input"].append(self.input)
                 label_dict_val["dummy_loss"].append(paddle.to_tensor(0.0))
 

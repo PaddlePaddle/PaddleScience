@@ -90,18 +90,15 @@ class Epnn(base.Arch):
         self.node_sizes = node_sizes
         self.drop_p = drop_p
         self.layers = []
-        self.layers.append(
-            nn.Linear(in_features=node_sizes[0], out_features=node_sizes[1])
-        )
-        layer_sizes = zip(node_sizes[1:-2], node_sizes[2:-1])
-        self.layers.extend(
-            [nn.Linear(in_features=h1, out_features=h2) for h1, h2 in layer_sizes]
-        )
-        self.layers.append(
-            nn.Linear(
-                in_features=node_sizes[-2], out_features=node_sizes[-1], bias_attr=False
+        for i in range(len(node_sizes) - 1):
+            is_last = i == len(node_sizes) - 2
+            self.layers.append(
+                nn.Linear(
+                    in_features=node_sizes[i],
+                    out_features=node_sizes[i + 1],
+                    bias_attr=False if is_last else None,
+                )
             )
-        )
 
         self.layers = nn.LayerList(self.layers)
         self.dropout = nn.Dropout(p=drop_p)

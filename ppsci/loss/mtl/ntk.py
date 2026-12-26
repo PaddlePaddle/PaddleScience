@@ -64,34 +64,47 @@ class NTK(base.LossAggregator):
         update_freq: int = 1000,
     ) -> None:
         super().__init__(model)
+        if update_freq <= 0:
+            raise ValueError(
+                f"update_freq must be a positive integer, but got {update_freq}."
+            )
         self.step = 0
         self.num_losses = num_losses
         self.update_freq = update_freq
         self.register_buffer("weight", paddle.ones([num_losses]))
 
+    def should_update_weight(self, step: int) -> bool:
+        return step % self.update_freq == 0
+
     def _compute_weight(self, losses: Dict[str, paddle.Tensor]):
+        params = list(self.model.parameters())
+        norm_dtype = params[0].dtype
         ntk_sum = 0
         ntk_value = []
-        for loss in losses.values():
+        for key, loss in losses.items():
             grads = paddle.grad(
                 loss,
-                self.model.parameters(),
+                params,
                 create_graph=False,
                 retain_graph=True,
                 allow_unused=True,
             )
             with paddle.no_grad():
-                grad = paddle.concat(
-                    [grad.reshape([-1]) for grad in grads if grad is not None]
-                )
+                valid_grads = [g.reshape([-1]) for g in grads if g is not None]
+                if not valid_grads:
+                    raise ValueError(
+                        f"Loss '{key}' has no gradient with respect to any model parameter."
+                    )
+                grad = paddle.concat(valid_grads)
                 ntk_value.append(
                     paddle.sqrt(
                         paddle.sum(grad.detach() ** 2),
-                    )
+                    ).astype(norm_dtype)
                 )
 
         ntk_sum += paddle.sum(paddle.stack(ntk_value, axis=0))
-        ntk_weight = [(ntk_sum / x) for x in ntk_value]
+        eps = 1e-4 if ntk_sum.dtype in (paddle.float16, paddle.bfloat16) else 1e-12
+        ntk_weight = [ntk_sum / paddle.clip(x, min=eps) for x in ntk_value]
 
         return ntk_weight
 
@@ -107,12 +120,12 @@ class NTK(base.LossAggregator):
         # compute current loss with moving weights
         loss = 0
         for i, (k, v) in enumerate(losses.items()):
-            loss = loss + self.weight[i] * v
+            loss = loss + self.weight[i].clone() * v
 
         # update moving weights every 'update_freq' steps
-        if self.step % self.update_freq == 0:
+        if self.should_update_weight(self.step):
             computed_weight = self._compute_weight(losses)
             for i in range(self.num_losses):
-                self.weight[i].set_value(computed_weight[i])
+                self.weight[i].set_value(computed_weight[i].astype(self.weight.dtype))
 
         return loss

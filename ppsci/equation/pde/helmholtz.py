@@ -55,7 +55,8 @@ class Helmholtz(base.PDE):
     Args:
         dim (int): Dimension of equation.
         k (float): The wave number, which is a parameter that affects the frequency of the solution.
-        detach_keys (Optional[Tuple[str, ...]]): Keys used for detach during computing.
+        detach_keys (Optional[Tuple[str, ...]]): Reserved for API compatibility; passing
+            non-empty ``detach_keys`` is unsupported and raises ``NotImplementedError``.
             Defaults to None.
 
     Examples:
@@ -72,6 +73,10 @@ class Helmholtz(base.PDE):
         detach_keys: Optional[Tuple[str, ...]] = None,
     ):
         super().__init__()
+        if dim not in (1, 2, 3):
+            raise ValueError(f"dim should be 1, 2, or 3, but got {dim}.")
+        if detach_keys:
+            raise NotImplementedError("detach_keys is not supported for Helmholtz.")
         self.dim = dim
         self.k = k
         self.detach_keys = detach_keys
@@ -96,7 +101,7 @@ class Helmholtz(base.PDE):
                     lambda y_: self.model.forward_tensor(xs[0], y_), (xs[1],)
                 )
                 out = (self.k**2) * data_dict["u"] + u__x__x + u__y__y
-            elif self.dim == 3:
+            else:
                 u__x__x = hvp_revrev(
                     lambda x_: self.model.forward_tensor(x_, xs[1], xs[2]), (xs[0],)
                 )
@@ -107,13 +112,7 @@ class Helmholtz(base.PDE):
                     lambda z_: self.model.forward_tensor(xs[0], xs[1], z_), (xs[2],)
                 )
                 out = (self.k**2) * data_dict["u"] + u__x__x + u__y__y + u__z__z
-            else:
-                raise NotImplementedError(
-                    f"dim should be less or equal to 3, but got {self.dim}."
-                )
 
             return out
 
         self.add_equation("helmholtz", helmholtz)
-
-        self._apply_detach()

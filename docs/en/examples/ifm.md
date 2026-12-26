@@ -4,7 +4,7 @@
 
     1. Before starting training and evaluation, please download the molecules dataset [dataset.zip](https://paddle-org.bj.bcebos.com/paddlescience/datasets/IFM/dataset.zip), or [Google Drive (Original link)](https://drive.google.com/drive/folders/1ZYdYQ0TtmShJC-z6dr4BU1aPfeQSE9gD?usp=sharing), and modify `data_dir` in the yaml configuration file to the path of the decompressed dataset.
     2. If you need to use a pre-trained model for evaluation, please download the pre-trained model [pretrained.zip](https://paddle-org.bj.bcebos.com/paddlescience/models/IFM/pretrained.zip) and unzip it, for example to the `pretrained` path.
-    3. Before starting training and evaluation, please install `rdkit` and `scikit-learn`, etc. Execute `pip install requirements.txt` to install relevant dependencies.
+    3. Before starting training and evaluation, please install `rdkit` and `scikit-learn`, etc. Execute `pip install -r requirements.txt` to install relevant dependencies.
 
 === "Model Training Command"
 
@@ -106,9 +106,9 @@ This case solves the problem based on data-driven methods, so it is necessary to
 
 Data loading code is as follows:
 
-``` py linenums="72" title="examples/ifm/ifm.py"
+``` py linenums="73" title="examples/ifm/ifm.py"
 --8<--
-examples/ifm/ifm.py:72:92
+examples/ifm/ifm.py:73:93
 --8<--
 ```
 
@@ -116,9 +116,9 @@ Among them, the "dataset" field defines the `Dataset` class name used as `IFMMoe
 
 The code for defining supervised constraints is as follows:
 
-``` py linenums="94" title="examples/ifm/ifm.py"
+``` py linenums="95" title="examples/ifm/ifm.py"
 --8<--
-examples/ifm/ifm.py:94:100
+examples/ifm/ifm.py:95:101
 --8<--
 ```
 
@@ -132,17 +132,17 @@ The third parameter is the name of the constraint condition, which is convenient
 
 In this case, the molecular property prediction model is implemented based on the MLP network model, expressed in PaddleScience code as follows:
 
-``` py linenums="256" title="examples/ifm/ifm.py"
+``` py linenums="249" title="examples/ifm/ifm.py"
 --8<--
-examples/ifm/ifm.py:256:271
+examples/ifm/ifm.py:249:264
 --8<--
 ```
 
 The parameters of the network model are set through the configuration file as follows:
 
-``` yaml linenums="32" title="examples/ifm/conf/ifm.yaml"
+``` yaml linenums="35" title="examples/ifm/conf/ifm.yaml"
 --8<--
-examples/ifm/conf/ifm.yaml:32:35
+examples/ifm/conf/ifm.yaml:35:38
 --8<--
 ```
 
@@ -152,9 +152,9 @@ Among them, `input_keys` and `output_keys` represent the names of input and outp
 
 The learning rate size used in this case is set to `0.001`. The optimizer uses `Adam`, and groups parameters to use different `weight_decay`, expressed in PaddleScience code as follows:
 
-``` py linenums="141" title="examples/ifm/ifm.py"
+``` py linenums="142" title="examples/ifm/ifm.py"
 --8<--
-examples/ifm/ifm.py:141:143
+examples/ifm/ifm.py:142:144
 --8<--
 ```
 
@@ -162,9 +162,9 @@ examples/ifm/ifm.py:141:143
 
 During the training process of this case, the training status of the current model will be evaluated using the validation set at certain training round intervals, and `SupervisedValidator` is needed to construct the validator. The code is as follows:
 
-``` py linenums="145" title="examples/ifm/ifm.py"
+``` py linenums="146" title="examples/ifm/ifm.py"
 --8<--
-examples/ifm/ifm.py:145:182
+examples/ifm/ifm.py:146:183
 --8<--
 ```
 
@@ -174,9 +174,9 @@ The `SupervisedValidator` validator is quite similar to `SupervisedConstraint`, 
 
 After completing the above settings, you only need to pass the instantiated objects to `ppsci.solver.Solver`, and then start training and evaluation.
 
-``` py linenums="184" title="examples/ifm/ifm.py"
+``` py linenums="185" title="examples/ifm/ifm.py"
 --8<--
-examples/ifm/ifm.py:184:202
+examples/ifm/ifm.py:185:195
 --8<--
 ```
 
@@ -184,17 +184,17 @@ examples/ifm/ifm.py:184:202
 
 The code for building the model is:
 
-``` py linenums="256" title="examples/ifm/ifm.py"
+``` py linenums="249" title="examples/ifm/ifm.py"
 --8<--
-examples/ifm/ifm.py:256:271
+examples/ifm/ifm.py:249:264
 --8<--
 ```
 
 The code for building the validator is:
 
-``` py linenums="273" title="examples/ifm/ifm.py"
+``` py linenums="266" title="examples/ifm/ifm.py"
 --8<--
-examples/ifm/ifm.py:273:310
+examples/ifm/ifm.py:266:303
 --8<--
 ```
 

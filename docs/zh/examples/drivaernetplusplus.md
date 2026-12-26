@@ -76,12 +76,12 @@ $$
 ``` py
 # 源代码DeepSurrogates/train_RegPointNet.py中的R²计算
 def r2_score(output, target):
-"""Compute R-squared score."""
-target_mean = torch.mean(target)
-ss_tot = torch.sum((target - target_mean) ** 2)
-ss_res = torch.sum((target - output) ** 2)
-r2 = 1 - ss_res / ss_tot
-return r2
+    """Compute R-squared score."""
+    target_mean = torch.mean(target)
+    ss_tot = torch.sum((target - target_mean) ** 2)
+    ss_res = torch.sum((target - output) ** 2)
+    r2 = 1 - ss_res / ss_tot
+    return r2
 
 with torch.no_grad():
     for data, targets in test_dataloader:
@@ -269,7 +269,7 @@ vim ~/.globusonline/lta/config-paths
 
 9. 添加存储路径，更多信息可参考 Globus 官方教程。
 ``` sh
-   ~/,0,0
+~/,0,0
 你的路径地址,0,1
 ```
 
@@ -564,7 +564,7 @@ ppsci/data/dataset/drivaernetplusplus_dataset.py:40:106
 
 ```py linenums="109"
 --8<--
-ppsci/data/dataset/drivaernetplusplus_dataset.py:109:325
+ppsci/data/dataset/drivaernetplusplus_dataset.py:109:329
 --8<--
 ```
 
@@ -582,11 +582,11 @@ ppsci/data/dataset/drivaernetplusplus_dataset.py:109:325
 | 适用场景     | 复杂几何形状、点云局部关系显著的任务 | 点云分布均匀或较少点数的任务     |
 
 ``` py
-    model = ppsci.arch.RegPointNet(
-        input_keys=cfg.MODEL.input_keys,
-        output_keys=cfg.MODEL.output_keys,
-        weight_keys=cfg.MODEL.weight_keys,
-        args=cfg.MODEL)  # 根据自己的需求选择模型，RegDGCNN可参考DrivAerNet的设置。
+model = ppsci.arch.RegPointNet(
+    input_keys=cfg.MODEL.input_keys,
+    output_keys=cfg.MODEL.output_keys,
+    weight_keys=cfg.MODEL.weight_keys,
+    args=cfg.MODEL)  # 根据自己的需求选择模型，RegDGCNN可参考DrivAerNet的设置。
 ```
 
 模型参数具体如下：
@@ -610,9 +610,9 @@ MODEL:
 
 由于我们以监督学习方式进行训练，此处采用监督约束 `SupervisedConstraint`：
 
-```py linenums="35"
+```py linenums="34"
 --8<--
-examples/drivaernetplusplus/drivaernetplusplus.py:35:57
+examples/drivaernetplusplus/drivaernetplusplus.py:34:56
 --8<--
 
 ```
@@ -621,9 +621,9 @@ examples/drivaernetplusplus/drivaernetplusplus.py:35:57
 
 优化器是模型训练中的关键部分，用于通过梯度下降法（或其他算法）调整模型参数。在本场景中，使用了`Adam`和`SGD`优化器，并通过学习率调度器来动态调整学习率。
 
-```py linenums="84"
+```py linenums="83"
 --8<--
-examples/drivaernetplusplus/drivaernetplusplus.py:84:107
+examples/drivaernetplusplus/drivaernetplusplus.py:83:107
 --8<--
 ```
 
@@ -631,9 +631,9 @@ examples/drivaernetplusplus/drivaernetplusplus.py:84:107
 
 在训练过程中通常会按一定轮数间隔，用验证集（测试集）评估当前模型的训练情况，因此使用 `ppsci.validate.SupervisedValidator` 构建评估器。
 
-```py linenums="59"
+```py linenums="58"
 --8<--
-examples/drivaernetplusplus/drivaernetplusplus.py:59:82
+examples/drivaernetplusplus/drivaernetplusplus.py:58:81
 --8<--
 ```
 
@@ -645,15 +645,15 @@ examples/drivaernetplusplus/drivaernetplusplus.py:59:82
 
 ```py linenums="109"
 --8<--
-examples/drivaernetplusplus/drivaernetplusplus.py:109:125
+examples/drivaernetplusplus/drivaernetplusplus.py:109:121
 --8<--
 ```
 
 ## 4. 完整代码
 
-```py linenums="16"
+```py linenums="1"
 --8<--
-examples/drivaernetplusplus/drivaernetplusplus.py:16:199
+examples/drivaernetplusplus/drivaernetplusplus.py
 --8<--
 ```
 

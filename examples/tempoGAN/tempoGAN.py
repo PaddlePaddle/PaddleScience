@@ -20,13 +20,14 @@ import hydra
 import numpy as np
 import paddle
 from omegaconf import DictConfig
+from omegaconf import OmegaConf
 
 import ppsci
 from ppsci.utils import checker
 from ppsci.utils import logger
 from ppsci.utils import save_load
 
-if not checker.dynamic_import_to_globals("hdf5storage"):
+if not checker.is_installed("hdf5storage"):
     raise ImportError(
         "Could not import hdf5storage python package. "
         "Please install it with `pip install hdf5storage`."
@@ -35,10 +36,6 @@ import hdf5storage
 
 
 def train(cfg: DictConfig):
-    ppsci.utils.misc.set_random_seed(cfg.seed)
-    # initialize logger
-    logger.init_logger("ppsci", osp.join(cfg.output_dir, "train.log"), "info")
-
     gen_funcs = func_module.GenFuncs(
         cfg.WEIGHT_GEN, (cfg.WEIGHT_GEN_LAYER if cfg.USE_SPATIALDISC else None)
     )
@@ -244,43 +241,61 @@ def train(cfg: DictConfig):
         }
 
     # initialize solver
+    solver_gen_cfg = OmegaConf.merge(
+        cfg,
+        {
+            "use_amp": cfg.USE_AMP,
+            "amp_level": cfg.TRAIN.amp_level,
+            "TRAIN": {
+                "epochs": cfg.TRAIN.epochs_gen,
+                "checkpoint_path": None,
+                "pretrained_model_path": None,
+            },
+        },
+    )
     solver_gen = ppsci.solver.Solver(
         model_list,
         constraint_gen,
-        cfg.output_dir,
-        optimizer_gen,
-        lr_scheduler_gen,
-        cfg.TRAIN.epochs_gen,
-        cfg.TRAIN.iters_per_epoch,
-        eval_during_train=cfg.TRAIN.eval_during_train,
-        use_amp=cfg.USE_AMP,
-        amp_level=cfg.TRAIN.amp_level,
+        optimizer=optimizer_gen,
+        cfg=solver_gen_cfg,
     )
     if cfg.USE_SPATIALDISC:
+        solver_disc_cfg = OmegaConf.merge(
+            cfg,
+            {
+                "use_amp": cfg.USE_AMP,
+                "amp_level": cfg.TRAIN.amp_level,
+                "TRAIN": {
+                    "epochs": cfg.TRAIN.epochs_disc,
+                    "checkpoint_path": None,
+                    "pretrained_model_path": None,
+                },
+            },
+        )
         solver_disc = ppsci.solver.Solver(
             model_list,
             constraint_disc,
-            cfg.output_dir,
-            optimizer_disc,
-            lr_scheduler_disc,
-            cfg.TRAIN.epochs_disc,
-            cfg.TRAIN.iters_per_epoch,
-            eval_during_train=cfg.TRAIN.eval_during_train,
-            use_amp=cfg.USE_AMP,
-            amp_level=cfg.TRAIN.amp_level,
+            optimizer=optimizer_disc,
+            cfg=solver_disc_cfg,
         )
     if cfg.USE_TEMPODISC:
+        solver_disc_tempo_cfg = OmegaConf.merge(
+            cfg,
+            {
+                "use_amp": cfg.USE_AMP,
+                "amp_level": cfg.TRAIN.amp_level,
+                "TRAIN": {
+                    "epochs": cfg.TRAIN.epochs_disc_tempo,
+                    "checkpoint_path": None,
+                    "pretrained_model_path": None,
+                },
+            },
+        )
         solver_disc_tempo = ppsci.solver.Solver(
             model_list,
             constraint_disc_tempo,
-            cfg.output_dir,
-            optimizer_disc_tempo,
-            lr_scheduler_disc_tempo,
-            cfg.TRAIN.epochs_disc_tempo,
-            cfg.TRAIN.iters_per_epoch,
-            eval_during_train=cfg.TRAIN.eval_during_train,
-            use_amp=cfg.USE_AMP,
-            amp_level=cfg.TRAIN.amp_level,
+            optimizer=optimizer_disc_tempo,
+            cfg=solver_disc_tempo_cfg,
         )
 
     PRED_INTERVAL = 200
@@ -328,10 +343,6 @@ def evaluate(cfg: DictConfig):
         from matplotlib import image as Img
 
         os.makedirs(osp.join(cfg.output_dir, "eval_outs"), exist_ok=True)
-
-    ppsci.utils.misc.set_random_seed(cfg.seed)
-    # initialize logger
-    logger.init_logger("ppsci", osp.join(cfg.output_dir, "eval.log"), "info")
 
     gen_funcs = func_module.GenFuncs(cfg.WEIGHT_GEN, None)
 
@@ -419,7 +430,8 @@ def export(cfg: DictConfig):
 
     # load pretrained model
     solver = ppsci.solver.Solver(
-        model=model_list, pretrained_model_path=cfg.INFER.pretrained_model_path
+        model=model_list,
+        cfg=cfg,
     )
 
     # export models
@@ -432,10 +444,10 @@ def export(cfg: DictConfig):
 def inference(cfg: DictConfig):
     from matplotlib import image as Img
 
-    from deploy.python_infer import pinn_predictor
+    from deploy.python_infer import GeneralPredictor
 
     # set model predictor
-    predictor = pinn_predictor.PINNPredictor(cfg)
+    predictor = GeneralPredictor(cfg)
 
     # load dataset
     dataset_infer = {

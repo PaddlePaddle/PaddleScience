@@ -183,11 +183,9 @@ class KANLinear(paddle.nn.Layer):
         assert tuple(y.shape) == (x.shape[0], self.in_features, self.out_features)
 
         A = self.b_splines(x).transpose(
-            perm=dim2perm(self.b_splines(x).ndim, 0, 1)
+            perm=[1, 0, 2]
         )  # [in_features, batch_size, grid_size + spline_order]
-        B = y.transpose(
-            perm=dim2perm(y.ndim, 0, 1)
-        )  # [in_features, batch_size, out_features]
+        B = y.transpose(perm=[1, 0, 2])  # [in_features, batch_size, out_features]
         solution = paddle.linalg.lstsq(x=A, y=B)[
             0
         ]  # [in_features, grid_size + spline_order, out_features]
@@ -248,7 +246,7 @@ class KANLinear(paddle.nn.Layer):
         )  # [batch, in, out]
 
         # sort each channel individually to collect data distribution
-        x_sorted = (paddle.sort(x=x, axis=0), paddle.argsort(x=x, axis=0))[0]
+        x_sorted = paddle.sort(x=x, axis=0)
         grid_adaptive = x_sorted[
             paddle.linspace(
                 start=0, stop=batch - 1, num=self.grid_size + 1, dtype="int64"
@@ -454,6 +452,8 @@ class KAN_Laplace(paddle.nn.Layer):
         self.input_features = input_features
         self.output_features = output_features
         self.addbias = addbias
+        self.grid_size = max(1, int(round(initial_grid_size)))
+        # Kept as a parameter for checkpoint state_dict compatibility; forward uses Python int self.grid_size to avoid D2H sync.
         self.grid_size_param = paddle.base.framework.EagerParamBase.from_tensor(
             tensor=paddle.to_tensor(
                 data=initial_grid_size, dtype=paddle.get_default_dtype()
@@ -472,29 +472,27 @@ class KAN_Laplace(paddle.nn.Layer):
             )
 
     def forward(self, x):
-        grid_size = paddle.clip(x=self.grid_size_param, min=1).round().astype("int32")
-        xshape = tuple(x.shape)
-        outshape = xshape[:-1] + (self.output_features,)
-        x = paddle.reshape(x=x, shape=(-1, self.input_features))
+        grid_size = self.grid_size
+        out_shape = tuple(x.shape)[:-1] + (self.output_features,)
+        flat_dim = self.input_features * grid_size
         lambdas = paddle.reshape(
-            x=paddle.linspace(start=0.1, stop=1.0, num=grid_size),
-            shape=(1, 1, 1, grid_size),
+            x=paddle.linspace(start=0.1, stop=1.0, num=grid_size, dtype=x.dtype),
+            shape=(1, 1, grid_size),
         )
-        x_rshape = paddle.reshape(
-            x=x, shape=(tuple(x.shape)[0], 1, tuple(x.shape)[1], 1)
-        )
-        exp_neg = paddle.exp(x=-lambdas * x_rshape)
-        exp_pos = paddle.exp(x=lambdas * x_rshape)
-        y = paddle.sum(
-            x=exp_neg * self.laplace_coeffs[0:1, :, :, :grid_size], axis=(-2, -1)
-        )
-        y += paddle.sum(
-            x=exp_pos * self.laplace_coeffs[0:1, :, :, :grid_size], axis=(-2, -1)
+        x_3d = paddle.reshape(x=x, shape=(-1, self.input_features, 1))
+        scaled = paddle.reshape(x=lambdas * x_3d, shape=(-1, flat_dim))
+        exp_neg = paddle.exp(x=-scaled)
+        exp_pos = paddle.exp(x=scaled)
+        coeffs = self.laplace_coeffs[:, :, :, :grid_size]
+        w_neg = paddle.reshape(x=coeffs[0], shape=(self.output_features, flat_dim))
+        w_pos = paddle.reshape(x=coeffs[1], shape=(self.output_features, flat_dim))
+        y = paddle.matmul(exp_neg, w_neg, transpose_y=True) + paddle.matmul(
+            exp_pos, w_pos, transpose_y=True
         )
         if self.addbias:
-            y += self.bias
+            y = y + self.bias
 
-        y = paddle.reshape(x=y, shape=outshape)
+        y = paddle.reshape(x=y, shape=out_shape)
         return y
 
 
@@ -506,6 +504,8 @@ class KAN_Fourier(paddle.nn.Layer):
         self.addbias = addbias
         self.input_features = input_features
         self.output_features = output_features
+        self.grid_size = max(1, int(round(initial_grid_size)))
+        # Kept as a parameter for checkpoint state_dict compatibility; forward uses Python int self.grid_size to avoid D2H sync.
         self.grid_size_param = paddle.base.framework.EagerParamBase.from_tensor(
             tensor=paddle.to_tensor(
                 data=initial_grid_size, dtype=paddle.get_default_dtype()
@@ -528,34 +528,29 @@ class KAN_Fourier(paddle.nn.Layer):
             )
 
     def forward(self, x):
-        # x = paddle.cast(x, "float32")
         out_shape = tuple(x.shape)[:-1] + (self.output_features,)
-
-        grid_size = (
-            paddle.clip(x=self.grid_size_param, min=1).round().astype(dtype="int32")
+        grid_size = self.grid_size
+        flat_dim = self.input_features * grid_size
+        k = paddle.arange(start=1, end=grid_size + 1, dtype=x.dtype).reshape(
+            (1, 1, grid_size)
         )
-        k = paddle.arange(
-            start=1, end=grid_size + 1, dtype=paddle.get_default_dtype()
-        ).reshape((1, 1, 1, -1))
 
-        x_rshape = x.reshape((-1, 1, x.shape[-1], 1))
+        x_3d = paddle.reshape(x=x, shape=(-1, self.input_features, 1))
+        angles = paddle.reshape(x=k * x_3d, shape=(-1, flat_dim))
+        c = paddle.cos(angles)
+        s = paddle.sin(angles)
 
-        c = paddle.cos(x=k * x_rshape)
-        s = paddle.sin(x=k * x_rshape)
-
-        # coeffs = paddle.cast(self.fourier_coeffs[:, :, :, :grid_size], "float32")
         coeffs = self.fourier_coeffs[:, :, :, :grid_size]
-
-        y = paddle.sum(x=c * coeffs[0:1], axis=(-2, -1)) + paddle.sum(
-            x=s * coeffs[1:2], axis=(-2, -1)
+        w_cos = paddle.reshape(x=coeffs[0], shape=(self.output_features, flat_dim))
+        w_sin = paddle.reshape(x=coeffs[1], shape=(self.output_features, flat_dim))
+        y = paddle.matmul(c, w_cos, transpose_y=True) + paddle.matmul(
+            s, w_sin, transpose_y=True
         )
 
         if self.addbias:
-            # y += paddle.cast(self.bias, "float32")
-            y += self.bias
+            y = y + self.bias
 
         y = paddle.reshape(x=y, shape=out_shape)
-
         return y
 
 
@@ -760,6 +755,9 @@ class PiraKanNet(base.Arch):
                 cur_size, fourier["dim"], fourier["scale"]
             )
             cur_size = fourier["dim"]
+        else:
+            self.linear_emb = nn.Linear(cur_size, hidden_size[0])
+            cur_size = hidden_size[0]
 
         self.embed_u = nn.Sequential(
             (
@@ -854,6 +852,8 @@ class PiraKanNet(base.Arch):
 
         if self.fourier:
             y = self.fourier_emb(y)
+        else:
+            y = self.linear_emb(y)
 
         y = self.forward_tensor(y)
         y = self.split_to_dict(y, self.output_keys, axis=-1)

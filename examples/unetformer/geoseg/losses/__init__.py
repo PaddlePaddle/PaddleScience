@@ -1,13 +1,27 @@
-from .dice import __all__ as __dice_all__
-from .functional import __all__ as __functional_all__
-from .joint_loss import __all__ as __joint_loss_all__
-from .soft_ce import __all__ as __soft_ce_all__
-from .useful_loss import __all__ as __useful_loss_all__
+from .dice import DiceLoss
+from .functional import focal_loss_with_logits
+from .functional import soft_dice_score
+from .functional import soft_jaccard_score
+from .functional import softmax_focal_loss_with_logits
+from .functional import wing_loss
+from .joint_loss import JointLoss
+from .joint_loss import WeightedLoss
+from .soft_ce import SoftCrossEntropyLoss
+from .useful_loss import EdgeLoss
+from .useful_loss import OHEM_CELoss
+from .useful_loss import UnetFormerLoss
 
-__all__ = (
-    __dice_all__
-    + __functional_all__
-    + __joint_loss_all__
-    + __soft_ce_all__
-    + __useful_loss_all__
-)
+__all__ = [
+    "DiceLoss",
+    "focal_loss_with_logits",
+    "softmax_focal_loss_with_logits",
+    "soft_jaccard_score",
+    "soft_dice_score",
+    "wing_loss",
+    "JointLoss",
+    "WeightedLoss",
+    "SoftCrossEntropyLoss",
+    "EdgeLoss",
+    "OHEM_CELoss",
+    "UnetFormerLoss",
+]

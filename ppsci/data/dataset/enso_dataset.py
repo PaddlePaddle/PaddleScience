@@ -267,7 +267,7 @@ class ENSODataset(io.Dataset):
         self.input_keys = input_keys
         self.label_keys = label_keys
         self.data_dir = data_dir
-        self.weight_dict = {} if weight_dict is None else weight_dict
+        self.weight_dict = {}
         if weight_dict is not None:
             self.weight_dict = {key: 1.0 for key in self.label_keys}
             self.weight_dict.update(weight_dict)

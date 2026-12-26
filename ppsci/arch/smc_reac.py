@@ -9,6 +9,8 @@ class SuzukiMiyauraModel(base.Arch):
         self, input_dim, hidden_dim, hidden_dim2, hidden_dim3, hidden_dim4, output_dim
     ):
         super().__init__()
+        self.input_keys = ("v",)
+        self.output_keys = ("u",)
 
         self.r1_fc = nn.Sequential(
             nn.Linear(input_dim, hidden_dim),
@@ -66,13 +68,9 @@ class SuzukiMiyauraModel(base.Arch):
         )
 
     def weighted_average(self, features, weights):
-
-        weights = weights.clone().detach()
-
-        weighted_sum = sum(f * w for f, w in zip(features, weights))
-
+        weight_list = paddle.split(weights, len(features), axis=0)
+        weighted_sum = paddle.add_n([f * w for f, w in zip(features, weight_list)])
         total_weight = weights.sum()
-
         return weighted_sum / total_weight
 
     def forward(self, x):

@@ -1,15 +1,11 @@
 from typing import List
 from typing import Tuple
 
+import einops
 import paddle
 import paddle.nn as nn
 
 from ppsci.arch import base
-
-try:
-    import einops
-except ModuleNotFoundError:
-    pass
 
 
 class DGMR(base.Arch):
@@ -228,8 +224,9 @@ class Sampler(nn.Layer):
         Args:
             conditioning_states (List[paddle.Tensor]): Outputs from the `ContextConditioningStack` with the 4 input states, ordered from largest to smallest spatially
             latent_dim (paddle.Tensor): Output from `LatentConditioningStack` for input into the ConvGRUs
+
         Returns:
-            forecast_steps-length output of images for future timesteps
+            paddle.Tensor: Forecast of `forecast_steps`-length output of images for future timesteps
 
         """
         init_states = conditioning_states
@@ -372,13 +369,10 @@ class TemporalDiscriminator(nn.Layer):
 
     def forward(self, x: paddle.Tensor) -> paddle.Tensor:
         x = self.downsample(x)
-        if len(x.shape) == 4:
-            x = self.space2depth(x)
-        elif len(x.shape) == 5:
-            B, T = x.shape[0], x.shape[1]
-            x_reshaped = paddle.reshape(x, [-1] + list(x.shape[2:]))
-            x = self.space2depth(x_reshaped)
-            x = paddle.reshape(x, [B, T] + list(x.shape[1:]))
+        B, T = x.shape[0], x.shape[1]
+        x_reshaped = paddle.reshape(x, [-1] + list(x.shape[2:]))
+        x = self.space2depth(x_reshaped)
+        x = paddle.reshape(x, [B, T] + list(x.shape[1:]))
         x = paddle.transpose(x=x, perm=(0, 2, 1, 3, 4))
         x = self.d1(x)
         x = self.d2(x)
@@ -456,13 +450,7 @@ class SpatialDiscriminator(nn.Layer):
         representations = []
         for idx in idxs:
             rep = self.mean_pool(x[:, idx, :, :, :])
-            if len(rep.shape) == 4:
-                rep = self.space2depth(rep)
-            elif len(rep.shape) == 5:
-                B, T = rep.shape[0], rep.shape[1]
-                rep_reshaped = paddle.reshape(rep, [-1] + list(rep.shape[2:]))
-                rep = self.space2depth(rep_reshaped)
-                rep = paddle.reshape(rep, [B, T] + list(rep.shape[1:]))
+            rep = self.space2depth(rep)
             rep = self.d1(rep)
             for d in self.intermediate_dblocks:
                 rep = d(rep)
@@ -673,10 +661,10 @@ class DBlock(nn.Layer):
     def forward(self, x: paddle.Tensor) -> paddle.Tensor:
         if self.input_channels != self.output_channels:
             x1 = self.conv_1x1(x)
-            if not self.keep_same_output:
-                x1 = self.pooling(x1)
         else:
             x1 = x
+        if not self.keep_same_output:
+            x1 = self.pooling(x1)
         if self.first_relu:
             x = self.relu(x)
         x = self.first_conv_3x3(x)
@@ -821,19 +809,15 @@ class ContextConditioningStack(nn.Layer):
     def forward(
         self, x: paddle.Tensor
     ) -> Tuple[paddle.Tensor, paddle.Tensor, paddle.Tensor, paddle.Tensor]:
-        if len(x.shape) == 4:
-            x = self.space2depth(x)
-        elif len(x.shape) == 5:
-            B, T = x.shape[0], x.shape[1]
-            x_reshaped = paddle.reshape(x, [-1] + list(x.shape[2:]))
-            x = self.space2depth(x_reshaped)
-            x = paddle.reshape(x, [B, T] + list(x.shape[1:]))
-        steps = x.shape[1]
+        B, T = x.shape[0], x.shape[1]
+        x_reshaped = paddle.reshape(x, [-1] + list(x.shape[2:]))
+        x = self.space2depth(x_reshaped)
+        x = paddle.reshape(x, [B, T] + list(x.shape[1:]))
         scale_1 = []
         scale_2 = []
         scale_3 = []
         scale_4 = []
-        for i in range(steps):
+        for i in range(T):
             s1 = self.d1(x[:, i, :, :, :])
             s2 = self.d2(s1)
             s3 = self.d3(s2)
@@ -920,7 +904,8 @@ class LatentConditioningStack(nn.Layer):
         z = self.l_block1(z)
         z = self.l_block2(z)
         z = self.l_block3(z)
-        z = self.att_block(z)
+        if self.use_attention:
+            z = self.att_block(z)
         z = self.l_block4(z)
         return z
 
@@ -967,7 +952,7 @@ class AttentionLayer(nn.Layer):
             bias_attr=False,
         )
         self.last_conv = nn.Conv2D(
-            in_channels=self.output_channels // 8,
+            in_channels=self.output_channels // self.ratio_v,
             out_channels=self.output_channels,
             kernel_size=(1, 1),
             padding="valid",
@@ -1042,13 +1027,13 @@ class AddCoords(nn.Layer):
 
 
 class CoordConv(nn.Layer):
-    def __init__(self, in_channels, out_channels, with_r=False):
+    def __init__(self, in_channels, out_channels, kernel_size, with_r=False, **kwargs):
         super().__init__()
         self.addcoords = AddCoords(with_r=with_r)
         in_size = in_channels + 2
         if with_r:
             in_size += 1
-        self.conv = nn.Conv2D(in_size, out_channels)
+        self.conv = nn.Conv2D(in_size, out_channels, kernel_size, **kwargs)
 
     def forward(self, x):
         ret = self.addcoords(x)

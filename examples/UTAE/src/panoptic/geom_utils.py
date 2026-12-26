@@ -10,8 +10,8 @@ import paddle
 def get_bbox(bin_mask):
     """Input single (H,W) bin mask"""
     if isinstance(bin_mask, paddle.Tensor):
-        xl, xr = paddle.nonzero(bin_mask.sum(axis=-2))[0][[0, -1]]
-        yt, yb = paddle.nonzero(bin_mask.sum(axis=-1))[0][[0, -1]]
+        xl, xr = paddle.nonzero(bin_mask.sum(axis=-2), as_tuple=True)[0][[0, -1]]
+        yt, yb = paddle.nonzero(bin_mask.sum(axis=-1), as_tuple=True)[0][[0, -1]]
         return paddle.stack([xl, yt, xr, yb])
     else:
         xl, xr = np.where(bin_mask.sum(axis=-2))[0][[0, -1]]

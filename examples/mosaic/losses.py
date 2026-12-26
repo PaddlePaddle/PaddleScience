@@ -15,7 +15,6 @@
 """Weighted deterministic and fair ensemble scores, matching Mosaic losses.py."""
 
 import numpy as np
-import paddle
 from presets import LEVELS
 from presets import PRESSURE_VARIABLES
 from presets import SURFACE_VARIABLES
@@ -65,38 +64,3 @@ def weighted_loss(prediction, target, weights, kind="mse"):
                 prediction[:, first : first + 1] - prediction[:, second : second + 1]
             ).abs() / (members * (members - 1))
     return (score * weights).mean()
-
-
-def ensemble_forecast(model, inputs, members, recompute_members=True):
-    """Sequential explicit-noise members; optionally release each member graph.
-
-    Each call uses the single-member model, avoiding ensemble-scaled attention
-    tensors. Outer reentrant recomputation bounds retained activation memory.
-    """
-    if members < 1 or model.num_noise_samples != 1:
-        raise ValueError("Require positive members and single-member base model")
-    state, phase, noise = inputs["state"], inputs["time"], inputs["noise"]
-    if state.shape[1] != 1:
-        raise ValueError(
-            "Ensemble training helper supports one forecast context per batch"
-        )
-    if noise.shape[0] != members * state.shape[0] * state.shape[1]:
-        raise ValueError("Noise batch does not match requested ensemble")
-    batch = state.shape[0] * state.shape[1]
-
-    def predict(x, time, draw):
-        return model({"state": x, "time": time, "noise": draw})["forecast"]
-
-    outputs = []
-    for member in range(members):
-        draw = noise[member * batch : (member + 1) * batch]
-        if recompute_members and paddle.is_grad_enabled():
-            from paddle.distributed.fleet.utils import recompute
-
-            state.stop_gradient = False
-            outputs.append(recompute(predict, state, phase, draw, use_reentrant=True))
-        else:
-            outputs.append(predict(state, phase, draw))
-    # Preserve model ordering [B,N*E,...], with ensembles inside each N slot.
-    stacked = paddle.stack(outputs, axis=2)
-    return stacked.flatten(start_axis=1, stop_axis=2)

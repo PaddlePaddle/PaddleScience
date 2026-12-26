@@ -2,10 +2,6 @@
 
 PaddleScience 在代码结构上划分为 12 个模块。从一般深度学习工作流的角度来看，这 12 个模块分别负责构建输入数据、构建神经网络模型、构建损失函数、构建优化器，训练、评估、可视化等功能。从科学计算角度来看，部分模块承担了不同于 CV、NLP 任务的功能，比如用于物理机理驱动的 Equation 模块，定义方程公式和辅助高阶微分计算；用于涉及几何场景采样的 Geometry 模块，定义简单、复杂几何形状并在其内部、边界采样构造数据；Constraint 模块将不同的优化目标视为一种“约束”，使得套件能用一套训练代码统一物理机理驱动、数据驱动、数理融合三种不同的求解流程。
 
-<!-- --8<-- [start:panorama] -->
-<img src="https://paddle-org.bj.bcebos.com/paddlescience/docs/overview/panorama.png" alt="panorama" width="100%" height="auto">
-<!-- --8<-- [end:panorama] -->
-
 ## 1. 整体工作流
 
 <figure markdown>
@@ -32,6 +28,8 @@ Arch 模块负责各种神经网络模型的组网、参数初始化、前向计
 ### 2.2 [AutoDiff](./api/autodiff.md)
 
 AutoDiff 模块负责计算高阶微分功能，内置基于 Paddle 自动微分机制的全局单例 `jacobian`、`hessian` 供用户使用。
+
+此外提供了实验性的 jet（Taylor-mode）前向微分：把张量连同它沿若干输入方向的归一化 Taylor 系数一起传播，在一次前向中算出模型输出对输入坐标的各阶导数（含混合偏导），对参数的梯度仍走反向。`MLP`、`ModifiedMLP`、`PirateNet` 与 `SPINN` 的 `forward_jet` 已实现该传播，`ppsci.lambdify` 和 `Solver` 在 `jet=True` 时会自动接入（详见 [jet 前向微分](./user_guide.md#__tabbed_15_3)）。
 
 ### 2.3 [Constraint](./api/constraint.md)
 
@@ -89,8 +87,8 @@ Optimizer 模块包含 [`ppsci.optimizer.optimizer`](./api/optimizer.md) 与 [`p
 
 | 子模块名称 | 子模块功能 |
 | :-- | :-- |
-| [ppsci.utils.optimizer](./api/optimizer.md)| 优化器相关 |
-| [ppsci.utils.lr_scheduler](./api/lr_scheduler.md)| 学习率调节器相关 |
+| [ppsci.optimizer.optimizer](./api/optimizer.md)| 优化器相关 |
+| [ppsci.optimizer.lr_scheduler](./api/lr_scheduler.md)| 学习率调节器相关 |
 
 ### 2.9 [Solver](./api/solver.md)
 

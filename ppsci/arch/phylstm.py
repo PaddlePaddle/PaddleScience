@@ -55,8 +55,8 @@ class DeepPhyLSTM(base.Arch):
         ...     hidden_size=100,
         ...     model_type=3)
         >>> out = model(
-        ...     {"ag":paddle.rand([64, 16, 1]),
-        ...     "ag_c":paddle.rand([64, 16, 1]),
+        ...     {"ag":paddle.rand([64, 16, 16]),
+        ...     "ag_c":paddle.rand([64, 16, 16]),
         ...     "phi":paddle.rand([1, 16, 16])})
         >>> for k, v in out.items():
         ...     print(f"{k} {v.dtype} {v.shape}")
@@ -72,6 +72,27 @@ class DeepPhyLSTM(base.Arch):
 
     def __init__(self, input_size, output_size, hidden_size=100, model_type=2):
         super().__init__()
+        self.input_keys = ("ag", "ag_c", "phi")
+        if model_type == 2:
+            self.output_keys = (
+                "eta_pred",
+                "eta_dot_pred",
+                "g_pred",
+                "eta_t_pred_c",
+                "eta_dot_pred_c",
+                "lift_pred_c",
+            )
+        elif model_type == 3:
+            self.output_keys = (
+                "eta_pred",
+                "eta_dot_pred",
+                "g_pred",
+                "eta_t_pred_c",
+                "eta_dot_pred_c",
+                "lift_pred_c",
+                "g_t_pred_c",
+                "g_dot_pred_c",
+            )
         self.input_size = input_size
         self.output_size = output_size
         self.hidden_size = hidden_size
@@ -101,7 +122,7 @@ class DeepPhyLSTM(base.Arch):
             )
         elif self.model_type == 3:
             self.lstm_model = nn.Sequential(
-                nn.LSTM(1, hidden_size),
+                nn.LSTM(input_size, hidden_size),
                 nn.ReLU(),
                 nn.LSTM(hidden_size, hidden_size),
                 nn.ReLU(),
@@ -167,8 +188,7 @@ class DeepPhyLSTM(base.Arch):
         g_pred_c = output_c[:, :, 2 * self.output_size :]
         eta_t_pred_c = paddle.matmul(x["phi"], eta_pred_c)
         eta_tt_pred_c = paddle.matmul(x["phi"], eta_dot_pred_c)
-        eta_dot1_pred_c = eta_dot_pred_c[:, :, 0:1]
-        tmp = paddle.concat([eta_pred_c, eta_dot1_pred_c, g_pred_c], 2)
+        tmp = paddle.concat([eta_pred_c, eta_dot_pred_c, g_pred_c], 2)
         f = tmp
         for layer in self.lstm_model_f:
             f = layer(f)
@@ -220,8 +240,7 @@ class DeepPhyLSTM(base.Arch):
 
         lift_pred_c = eta_tt_pred_c + f
 
-        eta_dot1_pred_c = eta_dot_pred_c[:, :, 0:1]
-        g_dot_pred_c = paddle.concat([eta_dot1_pred_c, g_pred_c], 2)
+        g_dot_pred_c = paddle.concat([eta_dot_pred_c, g_pred_c], 2)
         for layer in self.lstm_model_g:
             g_dot_pred_c = layer(g_dot_pred_c)
             if isinstance(g_dot_pred_c, tuple):

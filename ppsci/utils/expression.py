@@ -20,20 +20,63 @@ from typing import Dict
 from typing import Optional
 from typing import Tuple
 
+import paddle
+import paddle.profiler as paddle_profiler
 from paddle import nn
 from paddle.framework import core
 
 if TYPE_CHECKING:
-    import paddle
     from ppsci import constraint
     from ppsci import validate
     from ppsci import arch
 
 from ppsci.autodiff import clear
+from ppsci.utils import symbolic
 
 __all__ = [
     "ExpressionSolver",
 ]
+
+
+@paddle.jit.not_to_static
+def _find_jet_node(
+    expr_dict: Optional[Dict[str, Callable]], model: "arch.Arch"
+) -> Optional[symbolic.JetNode]:
+    """Find the JetNode of `model` in expressions converted by `lambdify`."""
+    if not expr_dict:
+        return None
+    target = model._layers if isinstance(model, paddle.DataParallel) else model
+    for expr in expr_dict.values():
+        if isinstance(expr, symbolic.ComposedNode):
+            for node in expr.callable_nodes:
+                if isinstance(node, symbolic.JetNode) and node.model is target:
+                    return node
+    return None
+
+
+def _model_forward(
+    model: "arch.Arch",
+    input_dict: Dict[str, "paddle.Tensor"],
+    expr_dict: Optional[Dict[str, Callable]],
+) -> Tuple[Dict[str, "paddle.Tensor"], Dict[str, "paddle.Tensor"]]:
+    """Run model forward, return output dict and data dict for equation forward.
+
+    If expressions contain a JetNode of `model`(`lambdify` with `jet=True`),
+    the jet forward already gives model outputs together with their derivatives,
+    so the plain model forward is skipped.
+    """
+    data_dict = dict(input_dict)
+    jet_node = _find_jet_node(expr_dict, model)
+    if jet_node is None:
+        output_dict = model(input_dict)
+        data_dict.update(output_dict)
+    else:
+        data_dict = jet_node(data_dict)
+        # NOTE: avoid comprehensions here, see FusedDerivativeNode.forward
+        output_dict = {}
+        for key in jet_node.model.output_keys:
+            output_dict[key] = data_dict[key]
+    return output_dict, data_dict
 
 
 class ExpressionSolver(nn.Layer):
@@ -47,9 +90,12 @@ class ExpressionSolver(nn.Layer):
     """
 
     nvtx_flag: bool  # only for nsight analysis
+    profiler_flag: bool  # only for paddle profiler analysis
 
     def __init__(self):
         super().__init__()
+        self.nvtx_flag = False
+        self.profiler_flag = False
 
     def forward(self, *args, **kwargs):
         raise NotImplementedError(
@@ -64,7 +110,7 @@ class ExpressionSolver(nn.Layer):
         constraint: Dict[str, "constraint.Constraint"],
         label_dicts: Tuple[Dict[str, "paddle.Tensor"], ...],
         weight_dicts: Tuple[Dict[str, "paddle.Tensor"], ...],
-    ) -> Tuple[Dict[str, "paddle.Tensor"], Dict[str, float]]:
+    ) -> Tuple[Dict[str, "paddle.Tensor"], Dict[str, "paddle.Tensor"]]:
         """Forward computation for training, including model forward and equation
         forward.
 
@@ -77,69 +123,82 @@ class ExpressionSolver(nn.Layer):
             weight_dicts (Tuple[Dict[str, paddle.Tensor], ...]): Tuple of weight dicts.
 
         Returns:
-            Tuple[Dict[str, "paddle.Tensor"], Dict[str, float]]:
+            Tuple[Dict[str, "paddle.Tensor"], Dict[str, "paddle.Tensor"]]:
                 losses_all: A flat dictionary of all individual loss components.
                     This will be sent to the loss aggregator for computing the final scalar loss.
-                losses_constraint: A grouped dictionary where losses are aggregated by constraint.
-                    This will mainly be used for logging and monitoring purposes.
+                losses_constraint: A grouped dictionary of detached scalar tensors (or 0.0 when
+                    a constraint produces no losses) aggregated by constraint for logging,
+                    avoiding mid-step D2H synchronization before backward.
         """
         losses_all: Dict[str, "paddle.Tensor"] = {}
-        losses_constraint: Dict[str, float] = {}
+        losses_constraint: Dict[str, "paddle.Tensor"] = {}
 
         for i, cst_name in enumerate(constraint):
             cst_obj = constraint[cst_name]
 
-            # model forward
             if self.nvtx_flag:  # only for nsight analysis
                 core.nvprof_nvtx_push(f"Constraint {cst_name}")
-
-            output_dict = model(input_dicts[i])
-
-            # equation forward
-            data_dict = {k: v for k, v in input_dicts[i].items()}
-            data_dict.update(output_dict)
-            for name, expr in expr_dicts[i].items():
-                output_dict[name] = expr(data_dict)
-
-            # put field 'area' into output_dict
-            if "area" in input_dicts[i]:
-                output_dict["area"] = input_dicts[i]["area"]
-
-            # clear differentiation cache
-            clear()
-
-            # compute loss for each constraint according to its' own output, label and weight
-            losses: Dict[str, "paddle.Tensor"] = cst_obj.loss(
-                output_dict,
-                label_dicts[i],
-                weight_dicts[i],
+            profiler_event = (
+                paddle_profiler.RecordEvent(f"Constraint {cst_name}")
+                if self.profiler_flag
+                else None
             )
+            if profiler_event is not None:
+                profiler_event.begin()
 
-            # Update losses into two dictionaries: 'losses_all' and 'losses_constraint'
-            #
-            # - 'losses_all': A flat dictionary of all individual loss components.
-            #   This will be sent to the loss aggregator for computing the final scalar loss.
-            # - 'losses_constraint': A grouped dictionary where losses are aggregated by constraint.
-            #   This will mainly be used for logging and monitoring purposes.
-            #
-            # NOTE: Structure overview
-            """
-            | Constraints       | constraint_1(name=pde)   | constraint_2 (name=bc)               | Usage          |
-            |-------------------|--------------------------|--------------------------------------|----------------|
-            | Loss items        | loss_1, loss_2           | loss_3, loss_4                       | /              |
-            | losses_all        | {loss_1: loss_1, loss_2: loss_2, loss_3: loss_3, loss_4:loss_4} | loss computing |
-            | losses_constraint | {pde: loss_1 + loss_2}   | {bc: loss_3 + loss_4}                | logging        |
-            """
-            losses_constraint[cst_name] = 0.0
-            for key in losses:
-                losses_constraint[cst_name] += losses[key].item()
-                if key in losses_all:
-                    losses_all[key] += losses[key]
-                else:
-                    losses_all[key] = losses[key]
+            try:
+                # model forward
+                output_dict, data_dict = _model_forward(
+                    model, input_dicts[i], expr_dicts[i]
+                )
 
-            if self.nvtx_flag:  # only for nsight analysis
-                core.nvprof_nvtx_pop()
+                # equation forward
+                for name, expr in expr_dicts[i].items():
+                    output_dict[name] = expr(data_dict)
+
+                # put field 'area' into output_dict
+                if "area" in input_dicts[i]:
+                    output_dict["area"] = input_dicts[i]["area"]
+
+                # clear differentiation cache
+                clear()
+
+                # compute loss for each constraint according to its' own output, label and weight
+                losses: Dict[str, "paddle.Tensor"] = cst_obj.loss(
+                    output_dict,
+                    label_dicts[i],
+                    weight_dicts[i],
+                )
+
+                # Update losses into two dictionaries: 'losses_all' and 'losses_constraint'
+                #
+                # - 'losses_all': A flat dictionary of all individual loss components.
+                #   This will be sent to the loss aggregator for computing the final scalar loss.
+                # - 'losses_constraint': A grouped dictionary where losses are aggregated by constraint.
+                #   This will mainly be used for logging and monitoring purposes.
+                #
+                # NOTE: Structure overview
+                """
+                | Constraints       | constraint_1(name=pde)   | constraint_2 (name=bc)               | Usage          |
+                |-------------------|--------------------------|--------------------------------------|----------------|
+                | Loss items        | loss_1, loss_2           | loss_3, loss_4                       | /              |
+                | losses_all        | {loss_1: loss_1, loss_2: loss_2, loss_3: loss_3, loss_4:loss_4} | loss computing |
+                | losses_constraint | {pde: loss_1 + loss_2}   | {bc: loss_3 + loss_4}                | logging        |
+                """
+                losses_constraint[cst_name] = 0.0
+                for key in losses:
+                    losses_constraint[cst_name] = (
+                        losses_constraint[cst_name] + losses[key].detach()
+                    )
+                    if key in losses_all:
+                        losses_all[key] = losses_all[key] + losses[key]
+                    else:
+                        losses_all[key] = losses[key]
+            finally:
+                if profiler_event is not None:
+                    profiler_event.end()
+                if self.nvtx_flag:  # only for nsight analysis
+                    core.nvprof_nvtx_pop()
 
         return losses_all, losses_constraint
 
@@ -168,11 +227,9 @@ class ExpressionSolver(nn.Layer):
                 given validator.
         """
         # model forward
-        output_dict = model(input_dict)
+        output_dict, data_dict = _model_forward(model, input_dict, expr_dict)
 
         # equation forward
-        data_dict = {k: v for k, v in input_dict.items()}
-        data_dict.update(output_dict)
         for name, expr in expr_dict.items():
             output_dict[name] = expr(data_dict)
 
@@ -211,12 +268,10 @@ class ExpressionSolver(nn.Layer):
             Dict[str, paddle.Tensor]: Result dict for given expression dict.
         """
         # model forward
-        output_dict = model(input_dict)
+        output_dict, data_dict = _model_forward(model, input_dict, expr_dict)
 
         if isinstance(expr_dict, dict):
             # equation forward
-            data_dict = {k: v for k, v in input_dict.items()}
-            data_dict.update(output_dict)
             for name, expr in expr_dict.items():
                 output_dict[name] = expr(data_dict)
 

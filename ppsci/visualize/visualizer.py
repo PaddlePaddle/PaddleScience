@@ -164,44 +164,7 @@ class VisualizerVtu(base.Visualizer):
         )
 
 
-class Visualizer2D(base.Visualizer):
-    """Visualizer for 2D data.
-
-    Args:
-        input_dict (Dict[str, np.ndarray]): Input dict.
-        output_expr (Dict[str, Callable]): Output expression.
-        batch_size (int, optional): Batch size of data when computing result in visu.py. Defaults to 64.
-        num_timestamps (int, optional): Number of timestamps. Defaults to 1.
-        prefix (str, optional): Prefix for output file. Defaults to "plot2d".
-
-    Examples:
-        >>> import ppsci
-        >>> vis_points = {
-        ...     "x": np.random.randn(128, 1),
-        ...     "y": np.random.randn(128, 1),
-        ...     "u": np.random.randn(128, 1),
-        ...     "v": np.random.randn(128, 1),
-        ... }
-        >>> visualizer_u_v = ppsci.visualize.Visualizer2D(
-        ...     vis_points,
-        ...     {"u": lambda d: d["u"], "v": lambda d: d["v"]},
-        ...     num_timestamps=1,
-        ...     prefix="result_u_v",
-        ... )
-    """
-
-    def __init__(
-        self,
-        input_dict: Dict[str, np.ndarray],
-        output_expr: Dict[str, Callable],
-        batch_size: int = 64,
-        num_timestamps: int = 1,
-        prefix: str = "plot2d",
-    ):
-        super().__init__(input_dict, output_expr, batch_size, num_timestamps, prefix)
-
-
-class Visualizer2DPlot(Visualizer2D):
+class Visualizer2DPlot(base.Visualizer):
     """Visualizer for 2D data use matplotlib.
 
     Args:
@@ -306,12 +269,15 @@ class Visualizer3D(base.Visualizer):
     ):
         self.label = label_dict
         self.time_list = time_list
-        super().__init__(input_dict, output_expr, batch_size, len(time_list), prefix)
+        num_timestamps = len(time_list) if time_list is not None else 1
+        super().__init__(input_dict, output_expr, batch_size, num_timestamps, prefix)
 
     def save(self, filename: str, data_dict: Dict[str, np.ndarray]):
+        if self.num_timestamps == 0:
+            return
         n = int((next(iter(data_dict.values()))).shape[0] / self.num_timestamps)
         coord_keys = [x for x in self.input_dict if x != "t"]
-        for i in range(len(self.time_list)):
+        for i in range(self.num_timestamps):
             vtu.save_vtu_to_mesh(
                 osp.join(filename, f"predict_{i+1}.vtu"),
                 {key: (data_dict[key][i * n : (i + 1) * n]) for key in data_dict},

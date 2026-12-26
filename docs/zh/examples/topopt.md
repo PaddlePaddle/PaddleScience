@@ -120,15 +120,15 @@ $$
 
 生成训练集：原始代码利用所有的10000问题生成训练数据。
 
-``` py linenums="68"
+``` py linenums="69"
 --8<--
-examples/topopt/functions.py:68:101
+examples/topopt/functions.py:69:100
 --8<--
 ```
 
-``` py linenums="40"
+``` py linenums="39"
 --8<--
-examples/topopt/topopt.py:40:48
+examples/topopt/topopt.py:39:47
 --8<--
 ```
 
@@ -137,9 +137,9 @@ examples/topopt/topopt.py:40:48
 经过 SIMP 的 $N_{0}$ 次初始迭代步骤得到的图像 $I$ 可以看作是模糊了的最终结构。由于最终的优化解给出的图像 $I^*$ 并不包含中间过程的信息，因此 $I^*$ 可以被解释为图像 $I$ 的掩码。于是 $I \rightarrow I^*$ 这一优化过程可以看作是二分类的图像分割或者前景-背景分割过程，因此构建 Unet 模型进行预测，具体网络结构如图所示：
 ![Unet](https://ai-studio-static-online.cdn.bcebos.com/7a0e54df9c9d48e5841423546e851f620e73ea917f9e4258aefc47c498bba85e)
 
-``` py linenums="90"
+``` py linenums="94"
 --8<--
-examples/topopt/topopt.py:90:91
+examples/topopt/topopt.py:94:95
 --8<--
 ```
 
@@ -149,15 +149,15 @@ examples/topopt/topopt.py:90:91
 
 根据论文以及原始代码给出以下训练参数：
 
-``` yaml linenums="49"
+``` yaml linenums="67"
 --8<--
-examples/topopt/conf/topopt.yaml:49:54
+examples/topopt/conf/topopt.yaml:67:72
 --8<--
 ```
 
-``` py linenums="36"
+``` py linenums="35"
 --8<--
-examples/topopt/topopt.py:36:38
+examples/topopt/topopt.py:35:37
 --8<--
 ```
 
@@ -165,9 +165,9 @@ examples/topopt/topopt.py:36:38
 
 根据论文以及原始代码给出以下自定义的 data transform 代码，包括随机水平或垂直翻转和随机90度旋转，对 input 和 label 同时 transform：
 
-``` py linenums="102"
+``` py linenums="103"
 --8<--
-examples/topopt/functions.py:102:133
+examples/topopt/functions.py:103:135
 --8<--
 ```
 
@@ -175,9 +175,9 @@ examples/topopt/functions.py:102:133
 
 在本案例中，我们采用监督学习方式进行训练，所以使用监督约束 `SupervisedConstraint`，代码如下：
 
-``` py linenums="50"
+``` py linenums="51"
 --8<--
-examples/topopt/topopt.py:50:75
+examples/topopt/topopt.py:51:85
 --8<--
 ```
 
@@ -198,17 +198,17 @@ examples/topopt/topopt.py:50:75
 
 ### 3.6 采样器构建
 
-原始数据第二维有100个通道，对应的是 SIMP 算法 100 次的迭代结果，本案例模型目标是用 SIMP 中间某一步的迭代结果直接预测 SIMP 算法100步迭代后最终的优化求解结果，这里需要构建一个通道采样器，用来将输入模型数据的第二维按一定的概率分布随机抽取某一通道或直接指定某一通道，再输入网络进行训练或推理。本案例将采样步骤放入模型的 forward 方法中。
+原始数据第二维有100个通道，对应的是 SIMP 算法 100 次的迭代结果，本案例模型目标是用 SIMP 中间某一步的迭代结果直接预测 SIMP 算法100步迭代后最终的优化求解结果，这里需要构建一个通道采样器，用来将输入模型数据的第二维按一定的概率分布随机抽取某一通道或直接指定某一通道，再输入网络进行训练或推理。训练时，本案例在数据预处理中采样通道。评估时，本案例在模型 forward 方法中指定固定通道。
 
-``` py linenums="23"
+``` py linenums="24"
 --8<--
-examples/topopt/functions.py:23:67
+examples/topopt/functions.py:24:66
 --8<--
 ```
 
-``` py linenums="80"
+``` py linenums="138"
 --8<--
-examples/topopt/topopt.py:80:81
+examples/topopt/functions.py:138:174
 --8<--
 ```
 
@@ -216,9 +216,9 @@ examples/topopt/topopt.py:80:81
 
 训练过程会调用优化器来更新模型参数，此处选择 `Adam` 优化器。
 
-``` py linenums="93"
+``` py linenums="97"
 --8<--
-examples/topopt/topopt.py:93:96
+examples/topopt/topopt.py:97:100
 --8<--
 ```
 
@@ -246,9 +246,9 @@ $$
 
 loss 构建代码如下：
 
-``` py linenums="263"
+``` py linenums="269"
 --8<--
-examples/topopt/topopt.py:263:274
+examples/topopt/topopt.py:269:280
 --8<--
 ```
 
@@ -267,9 +267,9 @@ $$
 其中 $n_{0} = w_{00} + w_{01}$ ， $n_{1} = w_{10} + w_{11}$ ，$w_{tp}$ 表示实际是 $t$ 类且被预测为 $p$ 类的像素点的数量
 metric 构建代码如下：
 
-``` py linenums="277"
+``` py linenums="283"
 --8<--
-examples/topopt/topopt.py:277:317
+examples/topopt/topopt.py:283:323
 --8<--
 ```
 
@@ -277,17 +277,17 @@ examples/topopt/topopt.py:277:317
 
 本案例根据采样器的不同选择共有四组子案例，案例参数如下：
 
-``` yaml linenums="29"
+``` yaml linenums="48"
 --8<--
-examples/topopt/conf/topopt.yaml:29:31
+examples/topopt/conf/topopt.yaml:48:49
 --8<--
 ```
 
 训练代码如下：
 
-``` py linenums="77"
+``` py linenums="49"
 --8<--
-examples/topopt/topopt.py:77:111
+examples/topopt/topopt.py:49:118
 --8<--
 ```
 
@@ -299,9 +299,9 @@ examples/topopt/topopt.py:77:111
 
 为应用 PaddleScience API，此处在每一次评估时构建一个评估器 SupervisedValidator 进行评估：
 
-``` py linenums="218"
+``` py linenums="224"
 --8<--
-examples/topopt/topopt.py:218:245
+examples/topopt/topopt.py:224:252
 --8<--
 ```
 
@@ -311,9 +311,9 @@ examples/topopt/topopt.py:218:245
 
 使用 `ppsci.utils.misc.plot_curve()` 方法直接绘制 Binary Accuracy 和 IoU 的结果：
 
-``` py linenums="185"
+``` py linenums="187"
 --8<--
-examples/topopt/topopt.py:185:193
+examples/topopt/topopt.py:187:195
 --8<--
 ```
 

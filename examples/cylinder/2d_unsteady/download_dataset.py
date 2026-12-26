@@ -19,9 +19,11 @@ import wget
 
 DATASETS = "https://paddle-org.bj.bcebos.com/paddlescience/datasets/cylinder2d_unsteady_Re100/cylinder2d_unsteady_Re100_dataset.tar"
 
-dirname = os.path.dirname(os.path.abspath(__file__)) + "/"
+dirname = os.path.dirname(os.path.abspath(__file__))
 print("* Running [download_dataset.py]")
 wget.download(DATASETS, out=dirname)
 
-with tarfile.open("cylinder2d_unsteady_Re100_dataset.tar") as tar:
-    tar.extractall()
+with tarfile.open(
+    os.path.join(dirname, "cylinder2d_unsteady_Re100_dataset.tar")
+) as tar:
+    tar.extractall(path=dirname)

@@ -43,9 +43,9 @@ ERA5/
 
 该模块使用两层Transformer，提取空间特征更新节点特征：
 
-``` py linenums="243" title="ppsci/arch/meteoformer.py"
+``` py linenums="245" title="ppsci/arch/meteoformer.py"
 --8<--
-ppsci/arch/meteoformer.py:243:277
+ppsci/arch/meteoformer.py:245:279
 --8<--
 ```
 
@@ -53,9 +53,9 @@ ppsci/arch/meteoformer.py:243:277
 
 该模块使用两层Transformer，学习全局时间动态特性：
 
-``` py linenums="280" title="ppsci/arch/meteoformer.py"
+``` py linenums="282" title="ppsci/arch/meteoformer.py"
 --8<--
-ppsci/arch/meteoformer.py:280:325
+ppsci/arch/meteoformer.py:282:327
 --8<--
 ```
 
@@ -63,9 +63,9 @@ ppsci/arch/meteoformer.py:280:325
 
 该模块使用两层卷积，将时空表征解码为未来多气象要素：
 
-``` py linenums="329" title="ppsci/arch/meteoformer.py"
+``` py linenums="331" title="ppsci/arch/meteoformer.py"
 --8<--
-ppsci/arch/meteoformer.py:329:344
+ppsci/arch/meteoformer.py:331:346
 --8<--
 ```
 
@@ -80,25 +80,25 @@ ppsci/arch/meteoformer.py:329:344
 
 Meteoformer模型首先使用特征嵌入层对输入信号（过去几个时间帧的多气象要素）进行空间特征编码：
 
-``` py linenums="418" title="ppsci/arch/meteoformer.py"
+``` py linenums="420" title="ppsci/arch/meteoformer.py"
 --8<--
-ppsci/arch/meteoformer.py:418:420
+ppsci/arch/meteoformer.py:420:422
 --8<--
 ```
 
 然后模型利用演变器将学习空间特征的动态特性，预测未来几个时间帧的气象特征：
 
-``` py linenums="422" title="ppsci/arch/meteoformer.py"
+``` py linenums="424" title="ppsci/arch/meteoformer.py"
 --8<--
-ppsci/arch/meteoformer.py:422:425
+ppsci/arch/meteoformer.py:424:427
 --8<--
 ```
 
 最后模型将时空动态特性与初始气象底层特征结合，使用两层卷积预测未来短中期内的多气象要素值：
 
-``` py linenums="427" title="ppsci/arch/meteoformer.py"
+``` py linenums="429" title="ppsci/arch/meteoformer.py"
 --8<--
-ppsci/arch/meteoformer.py:427:429
+ppsci/arch/meteoformer.py:429:431
 --8<--
 ```
 
@@ -178,7 +178,7 @@ examples/meteoformer/main.py:97:102
 
 ``` py linenums="104" title="examples/meteoformer/main.py"
 --8<--
-examples/meteoformer/main.py:104:120
+examples/meteoformer/main.py:104:113
 --8<--
 ```
 
@@ -186,9 +186,9 @@ examples/meteoformer/main.py:104:120
 
 通过设置 `ppsci.solver.Solver` 中的 `eval_during_train` 参数，可以自动保存在验证集上效果最优的模型参数。
 
-``` py linenums="113" title="examples/meteoformer/main.py"
+``` yaml linenums="61" title="examples/meteoformer/conf/meteoformer.yaml"
 --8<--
-examples/meteoformer/main.py:113:113
+examples/meteoformer/conf/meteoformer.yaml:61:61
 --8<--
 ```
 
@@ -198,17 +198,17 @@ examples/meteoformer/main.py:113:113
 
 测试集数据加载的代码如下:
 
-``` py linenums="126" title="examples/meteoformer/main.py"
+``` py linenums="119" title="examples/meteoformer/main.py"
 --8<--
-examples/meteoformer/main.py:126:137
+examples/meteoformer/main.py:119:130
 --8<--
 ```
 
 定义监督评估器的代码如下：
 
-``` py linenums="139" title="examples/meteoformer/main.py"
+``` py linenums="132" title="examples/meteoformer/main.py"
 --8<--
-examples/meteoformer/main.py:139:149
+examples/meteoformer/main.py:132:142
 --8<--
 ```
 
@@ -218,17 +218,17 @@ examples/meteoformer/main.py:139:149
 
 设置预训练模型参数的加载路径并加载模型。
 
-``` py linenums="151" title="examples/meteoformer/main.py"
+``` py linenums="144" title="examples/meteoformer/main.py"
 --8<--
-examples/meteoformer/main.py:151:152
+examples/meteoformer/main.py:144:145
 --8<--
 ```
 
 实例化 `ppsci.solver.Solver`，然后启动评估。
 
-``` py linenums="154" title="examples/meteoformer/main.py"
+``` py linenums="147" title="examples/meteoformer/main.py"
 --8<--
-examples/meteoformer/main.py:154:165
+examples/meteoformer/main.py:147:154
 --8<--
 ```
 

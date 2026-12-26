@@ -72,7 +72,7 @@ class OHEM_CELoss(paddle.nn.Layer):
 
     def forward(self, logits, labels):
         if logits.shape[2:] != labels.shape[1:]:
-            logits = paddle.nn.interpolate(
+            logits = paddle.nn.functional.interpolate(
                 logits, size=labels.shape[1:], mode="bilinear", align_corners=True
             )
         if logits.shape[0] != labels.shape[0]:

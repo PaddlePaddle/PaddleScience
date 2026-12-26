@@ -18,6 +18,7 @@ import hydra
 import numpy as np
 from ednn_utils import Meter
 from omegaconf import DictConfig
+from omegaconf import OmegaConf
 from paddle.nn import BCEWithLogitsLoss
 from paddle.nn import MSELoss
 
@@ -185,17 +186,9 @@ def train(cfg: DictConfig):
     solver = ppsci.solver.Solver(
         model,
         constraint,
-        cfg.output_dir,
-        optimizer,
-        None,
-        cfg.HYPER_OPT[cfg.data_label].epoch,  # cfg.TRAIN.epochs,
-        iters_per_epoch,
-        save_freq=cfg.TRAIN.save_freq,
-        eval_during_train=cfg.TRAIN.eval_during_train,
-        eval_freq=cfg.TRAIN.eval_freq,
+        optimizer=optimizer,
         validator=validator,
-        eval_with_no_grad=cfg.EVAL.eval_with_no_grad,
-        checkpoint_path=cfg.TRAIN.checkpoint_path,
+        cfg=cfg,
     )
 
     # train model
@@ -312,19 +305,19 @@ def evaluate(cfg: DictConfig):
     if cfg.EVAL.pretrained_model_path:
         pretrained_model_path = cfg.EVAL.pretrained_model_path
     else:
-        t_epoch = cfg.HYPER_OPT[cfg.data_label].epoch
+        t_epoch = cfg.TRAIN.epochs
         load_epoch = t_epoch - t_epoch % cfg.TRAIN.save_freq
         pretrained_model_path = os.path.join(
             cfg.output_dir, "checkpoints", "epoch_" + str(load_epoch) + ".pdparams"
         )
 
+    solver_cfg = OmegaConf.merge(
+        cfg, {"EVAL": {"pretrained_model_path": pretrained_model_path}}
+    )
     solver = ppsci.solver.Solver(
         model,
-        output_dir=cfg.output_dir,
-        log_freq=cfg.log_freq,
         validator=validator,
-        pretrained_model_path=pretrained_model_path,
-        eval_with_no_grad=cfg.EVAL.eval_with_no_grad,
+        cfg=solver_cfg,
     )
 
     # evaluate model

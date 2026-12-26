@@ -98,6 +98,6 @@ class SupervisedValidator(base.Validator):
                 f"output_expr = {self.output_expr}",
                 f"len(dataloader) = {len(self.data_loader)}",
                 f"loss = {self.loss}",
-                f"metric = {list(self.metric.keys())}",
+                f"metric = {list(self.metric.keys()) if self.metric else []}",
             ]
         )

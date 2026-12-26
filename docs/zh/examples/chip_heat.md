@@ -228,7 +228,7 @@ examples/chip_heat/chip_heat.py:382:389
 
 ``` py linenums="391"
 --8<--
-examples/chip_heat/chip_heat.py:391:392
+examples/chip_heat/chip_heat.py:391:393
 --8<--
 ```
 
@@ -236,9 +236,9 @@ examples/chip_heat/chip_heat.py:391:392
 
 在训练过程中通常会按一定轮数间隔，用验证集（测试集）评估当前模型的训练情况，我们使用 `ppsci.validate.SupervisedValidator` 构建评估器。
 
-``` py linenums="394"
+``` py linenums="395"
 --8<--
-examples/chip_heat/chip_heat.py:394:495
+examples/chip_heat/chip_heat.py:395:496
 --8<--
 ```
 
@@ -248,9 +248,9 @@ examples/chip_heat/chip_heat.py:394:495
 
 完成上述设置之后，只需要将上述实例化的对象按顺序传递给 `ppsci.solver.Solver`，然后启动训练、评估。
 
-``` py linenums="497"
+``` py linenums="498"
 --8<--
-examples/chip_heat/chip_heat.py:497:513
+examples/chip_heat/chip_heat.py:498:509
 --8<--
 ```
 
@@ -258,9 +258,9 @@ examples/chip_heat/chip_heat.py:497:513
 
 最后在给定的可视化区域上进行预测并可视化，可视化数据是区域内的二维点集，每个坐标 $(x, y)$ 处，对应的温度值 $T$，在此我们画出 $T$ 在区域上的变化图像。同时可以根据需要，设置不同的边界类型、随机热源分布 $S(x)$ 和边界函数 $Q(x)$，代码如下：
 
-``` py linenums="514"
+``` py linenums="510"
 --8<--
-examples/chip_heat/chip_heat.py:514:535
+examples/chip_heat/chip_heat.py:510:531
 --8<--
 ```
 

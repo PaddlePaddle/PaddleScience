@@ -95,9 +95,9 @@ export PYTHONPATH=$PYTHONPATH:$SU2_RUN
 
 在本问题中，我们使用神经网络 `CFDGCN` 作为模型，其接收图结构数据，输出预测结果。
 
-``` py linenums="77"
+``` py linenums="70"
 --8<--
-examples/cfdgcn/cfdgcn.py:77:82
+examples/cfdgcn/cfdgcn.py:70:75
 --8<--
 ```
 
@@ -109,25 +109,25 @@ examples/cfdgcn/cfdgcn.py:77:82
 
 在定义约束之前，我们需要指定数据集的路径等相关配置，将这些信息存放到对应的 YAML 文件中，如下所示。
 
-``` yaml linenums="28"
+``` yaml linenums="31"
 --8<--
-examples/cfdgcn/conf/cfdgcn.yaml:28:34
+examples/cfdgcn/conf/cfdgcn.yaml:31:37
 --8<--
 ```
 
 接着定义训练损失函数的计算过程，如下所示。
 
-``` py linenums="31"
+``` py linenums="29"
 --8<--
-examples/cfdgcn/cfdgcn.py:31:36
+examples/cfdgcn/cfdgcn.py:29:34
 --8<--
 ```
 
 最后构建监督约束，如下所示。
 
-``` py linenums="58"
+``` py linenums="51"
 --8<--
-examples/cfdgcn/cfdgcn.py:58:84
+examples/cfdgcn/cfdgcn.py:51:77
 --8<--
 ```
 
@@ -135,9 +135,9 @@ examples/cfdgcn/cfdgcn.py:58:84
 
 设置训练轮数等参数，如下所示。
 
-``` yaml linenums="50"
+``` yaml linenums="53"
 --8<--
-examples/cfdgcn/conf/cfdgcn.yaml:50:56
+examples/cfdgcn/conf/cfdgcn.yaml:53:59
 --8<--
 ```
 
@@ -145,9 +145,9 @@ examples/cfdgcn/conf/cfdgcn.yaml:50:56
 
 训练过程会调用优化器来更新模型参数，此处选择较为常用的 `Adam` 优化器，并使用固定的 `5e-4` 作为学习率。
 
-``` py linenums="96"
+``` py linenums="89"
 --8<--
-examples/cfdgcn/cfdgcn.py:96:97
+examples/cfdgcn/cfdgcn.py:89:90
 --8<--
 ```
 
@@ -155,17 +155,17 @@ examples/cfdgcn/cfdgcn.py:96:97
 
 在训练过程中通常会按一定轮数间隔，用验证集(测试集)评估当前模型的训练情况，因此使用 `ppsci.validate.SupervisedValidator` 构建评估器，构建过程与 [约束构建](#34) 类似，只需把数据目录改为测试集的目录，并在配置文件中设置 `EVAL.batch_size=1` 即可。
 
-``` py linenums="100"
+``` py linenums="93"
 --8<--
-examples/cfdgcn/cfdgcn.py:100:123
+examples/cfdgcn/cfdgcn.py:93:116
 --8<--
 ```
 
 评估指标为预测结果和真实结果的 RMSE 值，因此需自定义指标计算函数，如下所示。
 
-``` py linenums="39"
+``` py linenums="37"
 --8<--
-examples/cfdgcn/cfdgcn.py:39:48
+examples/cfdgcn/cfdgcn.py:37:46
 --8<--
 ```
 
@@ -175,9 +175,9 @@ examples/cfdgcn/cfdgcn.py:39:48
 
 完成上述设置之后，只需要将上述实例化的对象按顺序传递给 `ppsci.solver.Solver`，然后启动训练。
 
-``` py linenums="125"
+``` py linenums="118"
 --8<--
-examples/cfdgcn/cfdgcn.py:125:140
+examples/cfdgcn/cfdgcn.py:118:125
 --8<--
 ```
 
@@ -185,9 +185,9 @@ examples/cfdgcn/cfdgcn.py:125:140
 
 训练完毕之后程序会对测试集中的数据进行预测，并以图片的形式对结果进行可视化，如下所示。
 
-``` py linenums="145"
+``` py linenums="130"
 --8<--
-examples/cfdgcn/cfdgcn.py:145:157
+examples/cfdgcn/cfdgcn.py:130:142
 --8<--
 ```
 

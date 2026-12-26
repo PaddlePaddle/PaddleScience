@@ -43,7 +43,6 @@ class IoU:
     """
 
     def get_miou_acc(self):
-
         # Overall accuracy
         acc = np.diag(self.confusion_matrix).sum() / (
             self.confusion_matrix.sum() + 1e-15
@@ -74,5 +73,4 @@ class IoU:
     """
 
     def reset(self):
-
         self.confusion_matrix.fill(0)

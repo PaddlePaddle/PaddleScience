@@ -27,8 +27,14 @@ def chemprop_predict_on_molecule(
     # print(len(batchs))
     # print("smiles",batchs,"/r/nfingerprint", fingerprint)
     pred = model(
-        batch=batchs, features_batch=[fingerprint] if fingerprint is not None else None
-    ).item()
+        {
+            "mol_batch": batchs,
+            "features_batch": [fingerprint] if fingerprint is not None else None,
+            "atom_descriptors_batch": None,
+            "atom_features_batch": None,
+            "bond_features_batch": None,
+        }
+    )["pred"].item()
 
     if scaler is not None:
         pred = scaler.inverse_transform([[pred]])[0][0]

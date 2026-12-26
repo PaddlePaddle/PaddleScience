@@ -101,7 +101,7 @@ The model inference result contains 60 NetCDF files, representing meteorological
 
 Use `examples/fuxi/visualize.py` for plotting and result visualization.
 
-```python
+```sh
 python3 visualize.py --data_dir outputs_fuxi/ --save_dir outputs_fuxi/ --step 6
 ```
 

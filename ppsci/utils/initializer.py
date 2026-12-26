@@ -61,7 +61,9 @@ def _no_grad_uniform_(tensor, a, b):
 
 def _no_grad_normal_(tensor, mean=0.0, std=1.0):
     with paddle.no_grad():
-        tensor.set_value(paddle.normal(mean=mean, std=std, shape=tensor.shape))
+        tensor.set_value(
+            paddle.randn(shape=tensor.shape, dtype=tensor.dtype) * std + mean
+        )
         return tensor
 
 
@@ -246,7 +248,7 @@ def _calculate_fan_in_and_fan_out(tensor, reverse=False):
             e.g. : conv.weight [cout, cin, kh, kw] is False; linear.weight [cin, cout]
             is True.
 
-    Return:
+    Returns:
         Tuple[float, float]: (fan_in, fan_out).
     """
     if tensor.ndim < 2:
@@ -450,7 +452,7 @@ def linear_init_(module: nn.Layer) -> None:
     kaiming_uniform_(module.weight, a=math.sqrt(5), reverse=True)
     if module.bias is not None:
         fan_in, _ = _calculate_fan_in_and_fan_out(module.weight, reverse=True)
-        bound = 1 / math.sqrt(fan_in) if fan_in > 0 else 0
+        bound = 1 / math.sqrt(fan_in)
         uniform_(module.bias, -bound, bound)
 
 
@@ -469,9 +471,8 @@ def conv_init_(module: nn.Layer) -> None:
     kaiming_uniform_(module.weight, a=math.sqrt(5))
     if module.bias is not None:
         fan_in, _ = _calculate_fan_in_and_fan_out(module.weight, reverse=False)
-        if fan_in != 0:
-            bound = 1 / math.sqrt(fan_in)
-            uniform_(module.bias, -bound, bound)
+        bound = 1 / math.sqrt(fan_in)
+        uniform_(module.bias, -bound, bound)
 
 
 def glorot_normal_(tensor: paddle.Tensor) -> paddle.Tensor:
@@ -494,7 +495,7 @@ def glorot_normal_(tensor: paddle.Tensor) -> paddle.Tensor:
     ), f"glorot_normal_ only support 2D tensor now, but got ndim={tensor.ndim}"
     fin, fout = tensor.shape
     var = 2.0 / (fin + fout)
-    stddev = math.sqrt(var) * 0.87962566103423978
+    stddev = math.sqrt(var) / 0.87962566103423978
     trunc_normal_(tensor)
     tensor.set_value(tensor * stddev)
     return tensor

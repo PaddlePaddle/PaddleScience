@@ -49,9 +49,9 @@
 
 在该案例中，实现了 FengWuPredictor用于ONNX模型的推理：
 
-``` py linenums="74" title="examples/fengwu/predict.py"
+``` py linenums="28" title="examples/fengwu/predict.py"
 --8<--
-examples/fengwu/predict.py:74:130
+examples/fengwu/predict.py:28:141
 --8<--
 ```
 
@@ -68,12 +68,12 @@ examples/fengwu/conf/fengwu.yaml:28:46
 模型推理结果包含 56 个 npy 文件，表示从预测时间点开始，未来 14 天内每隔6小时的气象数据。结果可视化需要先将数据从 npy 转换为 NetCDF 格式，然后采用 ncvue 进行查看。
 
 1. 安装相关依赖
-```python
+```sh
 pip install cdsapi netCDF4 ncvue
 ```
 
 2. 使用脚本进行数据转换
-```python
+```sh
 python convert_data.py
 ```
 

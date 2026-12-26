@@ -11,7 +11,7 @@ defaults:
 hydra:
   run:
     # dynamic output directory
-    dir: outputs_topopt/${now:%Y-%m-%d}/${now:%H-%M-%S}/${hydra.job.override_dirname}
+    dir: './output/'
   job:
     name: ${mode} # name of logfile
     chdir: false # keep current working directory unchanged
@@ -31,6 +31,9 @@ hydra:
           - mode
           - vol_coeff
           - log_freq
+  callbacks:
+    init_callback:
+      _target_: ppsci.utils.callbacks.InitCallback
   sweep:
     # output directory for multirun
     dir: ${hydra.run.dir}
@@ -40,7 +43,7 @@ hydra:
 mode: train # running mode: train/eval
 seed: 42
 output_dir: ${hydra:run.dir}
-log_freq: 20
+log_freq: 10
 
 # set default cases parameters
 CASE_PARAM: [[Poisson, 5], [Poisson, 10], [Poisson, 30], [Uniform, null]]
@@ -70,6 +73,7 @@ TRAIN:
 
 # evaluation settings
 EVAL:
+  eval_with_no_grad: false
   pretrained_model_path_dict: null # a dict: {casename1:path1, casename2:path2, casename3:path3, casename4:path4}
   num_val_step: 10 # the number of iteration for each evaluation case
   batch_size: 16

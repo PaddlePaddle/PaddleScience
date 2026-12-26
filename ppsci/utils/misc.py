@@ -35,8 +35,6 @@ from matplotlib import pyplot as plt
 from paddle import distributed as dist
 from paddle.incubate.distributed.models.moe.moe_layer import AllGather
 
-from ppsci.utils import logger
-
 __all__ = [
     "AverageMeter",
     "PrettyOrderedDict",
@@ -58,6 +56,33 @@ __all__ = [
     "plot_curve",
     "check_flag_enabled",
 ]
+
+
+def run_at_rank0(func: Callable) -> Callable:
+    """Run a function only on rank 0.
+
+    Args:
+        func (Callable): Function to wrap.
+
+    Returns:
+        Callable: Wrapped function. It returns ``None`` on non-zero ranks.
+
+    Examples:
+        >>> import paddle
+        >>> from ppsci.utils import misc
+        >>> @misc.run_at_rank0
+        ... def func():
+        ...     print(f"now_rank is {paddle.distributed.get_rank()}")
+        >>> func()
+        now_rank is 0
+    """
+
+    @functools.wraps(func)
+    def wrapped_func(*args, **kwargs):
+        if dist.get_rank() == 0:
+            return func(*args, **kwargs)
+
+    return wrapped_func
 
 
 class AverageMeter:
@@ -189,7 +214,7 @@ class RankZeroOnly:
         return self.is_master
 
     def __exit__(self, exc_type, exc_value, traceback):
-        if dist.get_world_size() > 1:
+        if dist.is_initialized() and dist.get_world_size() > 1:
             dist.barrier()
 
 
@@ -210,6 +235,7 @@ class RankZeroFirst(ContextDecorator):
     """
 
     def __init__(self, rank: Optional[int] = None):
+        self._rank = rank
         if dist.is_initialized():
             self.rank = rank if rank is not None else dist.get_rank()
             self.world_size = dist.get_world_size()
@@ -217,6 +243,9 @@ class RankZeroFirst(ContextDecorator):
             self.rank = 0
             self.world_size = 1
         self.is_master = self.rank == 0
+
+    def _recreate_cm(self):
+        return type(self)(self._rank)
 
     def __enter__(self):
         if self.world_size > 1 and not self.is_master:
@@ -247,6 +276,8 @@ class Synchronized(ContextDecorator):
 
     def __init__(self, enabled: bool = True):
         if enabled and not dist.is_initialized():
+            from ppsci.utils import logger
+
             logger.warning(
                 "Distributed environment is not initialized, but `Synchronized` is enabled. "
                 "This may cause unexpected behavior. Please ensure distributed environment is properly initialized "
@@ -272,6 +303,10 @@ class Timer(ContextDecorator):
             Defaults to "Timer".
         auto_print (bool, optional): Whether print time cost when exit context.
             Defaults to True.
+        sync (bool, optional): Whether call ``paddle.device.synchronize`` before and
+            after the timed block, so asynchronous GPU work is fully accounted for.
+            Disable it when the block is timed at a fine granularity, since the
+            synchronization itself costs wall time. Defaults to True.
 
     Examples:
         >>> import paddle
@@ -298,21 +333,26 @@ class Timer(ContextDecorator):
 
     interval: float  # Time cost for code within Timer context
 
-    def __init__(self, name: str = "Timer", auto_print: bool = True):
+    def __init__(self, name: str = "Timer", auto_print: bool = True, sync: bool = True):
         super().__init__()
         self.name = name
         self.auto_print = auto_print
+        self.sync = sync
 
     def __enter__(self):
-        paddle.device.synchronize()
+        if self.sync:
+            paddle.device.synchronize()
         self.start_time = time.perf_counter()
         return self
 
     def __exit__(self, type, value, traceback):
-        paddle.device.synchronize()
+        if self.sync:
+            paddle.device.synchronize()
         self.end_time = time.perf_counter()
         self.interval = self.end_time - self.start_time
         if self.auto_print:
+            from ppsci.utils import logger
+
             logger.message(f"{self.name}.time_cost = {self.interval * 1000:.2f} ms")
 
     def start(self, name: str = "Timer"):
@@ -321,15 +361,19 @@ class Timer(ContextDecorator):
         Args:
             name (str, optional): Name of code block to be clocked. Defaults to "Timer".
         """
-        paddle.device.synchronize()
+        if self.sync:
+            paddle.device.synchronize()
         self.start_time = time.perf_counter()
 
     def end(self):
         """End current timer context and print time cost."""
-        paddle.device.synchronize()
+        if self.sync:
+            paddle.device.synchronize()
         self.end_time = time.perf_counter()
         self.interval = self.end_time - self.start_time
         if self.auto_print:
+            from ppsci.utils import logger
+
             logger.message(f"{self.name}.time_cost = {self.interval:.2f} s")
 
 
@@ -646,35 +690,6 @@ def run_on_eval_mode(func: Callable) -> Callable:
     return function_with_eval_state
 
 
-def run_at_rank0(func: Callable) -> Callable:
-    """A decorator that allow given function run only at rank 0 to avoid
-    multiple logs or other events. Usually effected in distributed environment.
-
-    Args:
-        func (Callable): Given function.
-
-    Returns:
-        Callable: Wrapped function which will only run at at rank 0,
-            skipped at other rank.
-
-    Examples:
-        >>> import paddle
-        >>> from ppsci.utils import misc
-        >>> @misc.run_at_rank0
-        ... def func():
-        ...     print(f"now_rank is {paddle.distributed.get_rank()}")
-        >>> func()
-        now_rank is 0
-    """
-
-    @functools.wraps(func)
-    def wrapped_func(*args, **kwargs):
-        if dist.get_rank() == 0:
-            return func(*args, **kwargs)
-
-    return wrapped_func
-
-
 def plot_curve(
     data: Dict[str, List],
     xlabel: str = "X",
@@ -711,7 +726,6 @@ def plot_curve(
     plt.figure()
     if use_semilogy:
         plt.yscale("log")
-        plt.xscale("log")
     plt.plot(np.arange(data_arr.shape[0]) * smooth_step, data_arr)
     plt.legend(
         list(data.keys()),

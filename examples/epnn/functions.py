@@ -55,12 +55,10 @@ import paddle
 import ppsci
 from ppsci.utils import logger
 
-# log for loss(total, state_elasto, state_plastic, stress), eval error(total, state_elasto, state_plastic, stress)
-loss_log = {}  # for plotting
+# log for eval error(total, state_elasto, state_plastic, stress)
 eval_log = {}
 plot_keys = {"total", "state_elasto", "state_plastic", "stress"}
 for key in plot_keys:
-    loss_log[key] = []
     eval_log[key] = []
 
 
@@ -87,11 +85,8 @@ def transform_in_stress(input, model, out_key):
     input_state_m = paddle.concat(
         x=(
             input_elasto,
-            paddle.index_select(
-                input_transformed["state_x"],
-                paddle.to_tensor([0, 1, 2, 3, 7, 8, 9, 10, 11, 12]),
-                axis=1,
-            ),
+            input_transformed["state_x"][:, :4],
+            input_transformed["state_x"][:, 7:13],
         ),
         axis=1,
     )
@@ -125,13 +120,7 @@ def train_loss_func(output_dict, *args) -> paddle.Tensor:
         paddle.Tensor: Loss value.
     """
     # Use ppsci.loss.MAELoss to replace paddle.nn.L1Loss
-    loss, loss_elasto, loss_plastic, loss_stress = loss_func(
-        output_dict, ppsci.loss.MAELoss()
-    )
-    loss_log["total"].append(float(loss))
-    loss_log["state_elasto"].append(float(loss_elasto))
-    loss_log["state_plastic"].append(float(loss_plastic))
-    loss_log["stress"].append(float(loss_stress))
+    loss, _, _, _ = loss_func(output_dict, ppsci.loss.MAELoss())
     return {"train_loss": loss}
 
 
@@ -186,35 +175,29 @@ def loss_func(output_dict, criterion) -> paddle.Tensor:
         dtype=paddle.get_default_dtype(),
     )
     dstrain = output_dict["state_x"][:, 10:]
-    dstrain_real = (
-        paddle.multiply(x=dstrain + coeff2, y=paddle.to_tensor(range_stress)) / coeff1
-        + min_stress
-    )
+    dstrain_real = paddle.multiply(x=dstrain + coeff2, y=range_stress) / coeff1 + min_stress
     # predict label
     dstrainpl = target_plastic
     dstrainpl_real = (
-        paddle.multiply(x=dstrainpl + coeff2, y=paddle.to_tensor(range_elasto[1:4]))
-        / coeff1
+        paddle.multiply(x=dstrainpl + coeff2, y=range_elasto[1:4]) / coeff1
         + min_elasto[1:4]
     )
     # evaluate label
     dstrainel = dstrain_real - dstrainpl_real
-    mu = paddle.multiply(x=gkratio, y=paddle.to_tensor(input_stress[:, 0:1]))
-    mu_dstrainel = 2.0 * paddle.multiply(x=mu, y=paddle.to_tensor(dstrainel))
+    mu = paddle.multiply(x=gkratio, y=input_stress[:, 0:1])
+    mu_dstrainel = 2.0 * paddle.multiply(x=mu, y=dstrainel)
     stress_dstrainel = paddle.multiply(
         x=input_stress[:, 0:1] - 2.0 / 3.0 * mu,
-        y=paddle.to_tensor(
-            paddle.multiply(
-                x=paddle.matmul(x=dstrainel, y=oneten_state),
-                y=paddle.to_tensor(oneten_stress),
-            )
+        y=paddle.multiply(
+            x=paddle.matmul(x=dstrainel, y=oneten_state),
+            y=oneten_stress,
         ),
     )
     input_stress = (
         coeff1
         * paddle.divide(
             x=mu_dstrainel + stress_dstrainel - min_plastic,
-            y=paddle.to_tensor(range_plastic),
+            y=range_plastic,
         )
         - coeff2
     )

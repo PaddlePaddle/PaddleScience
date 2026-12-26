@@ -301,9 +301,9 @@ def export(cfg: DictConfig):
 
 
 def inference(cfg: DictConfig):
-    from deploy.python_infer import pinn_predictor
+    from deploy.python_infer import GeneralPredictor
 
-    predictor = pinn_predictor.PINNPredictor(cfg)
+    predictor = GeneralPredictor(cfg)
     test_inputs, test_outputs = prepare_ns_dataset(
         cfg.DATA.path,
         "test",
@@ -393,7 +393,7 @@ def inference(cfg: DictConfig):
 
         # plot reference
         for t in range(cfg.INFER.rollout_steps):
-            res = pred[t]
+            res = ref[t]
             im = axes[0, t].imshow(
                 res, cmap="turbo", vmin=res.min(), vmax=res.max(), aspect="auto"
             )
@@ -405,7 +405,7 @@ def inference(cfg: DictConfig):
         fig.colorbar(im, cax=cax)
         # plot prediction
         for t in range(cfg.INFER.rollout_steps):
-            res = ref[t]
+            res = pred[t]
             im = axes[1, t].imshow(
                 res, cmap="turbo", vmin=res.min(), vmax=res.max(), aspect="auto"
             )
@@ -417,7 +417,7 @@ def inference(cfg: DictConfig):
         fig.colorbar(im, cax=cax)
         # plot abs error
         for t in range(cfg.INFER.rollout_steps):
-            res = pred[t] - ref[t]
+            res = np.abs(pred[t] - ref[t])
             im = axes[2, t].imshow(
                 res, cmap="turbo", vmin=res.min(), vmax=res.max(), aspect="auto"
             )

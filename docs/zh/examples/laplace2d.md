@@ -197,7 +197,7 @@ examples/laplace/laplace2d.py:94:103
 
 ``` py linenums="105"
 --8<--
-examples/laplace/laplace2d.py:105:125
+examples/laplace/laplace2d.py:105:121
 --8<--
 ```
 

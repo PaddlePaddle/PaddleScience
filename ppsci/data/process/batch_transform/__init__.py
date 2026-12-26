@@ -26,8 +26,8 @@ from typing import Optional
 
 import numpy as np
 import paddle
+from paddle import vision
 
-from ppsci.data.process import transform
 from ppsci.data.process.batch_transform.preprocess import FunctionalBatchTransform
 
 if TYPE_CHECKING:
@@ -67,7 +67,7 @@ def default_collate_fn(batch: List[Any]) -> Any:
     elif isinstance(sample, np.ndarray):
         batch = np.stack(batch, axis=0)
         return batch
-    elif isinstance(sample, (paddle.Tensor, paddle.framework.core.eager.Tensor)):
+    elif isinstance(sample, paddle.Tensor):
         return paddle.stack(batch, axis=0)
     elif isinstance(sample, numbers.Number):
         batch = np.array(batch)
@@ -83,24 +83,33 @@ def default_collate_fn(batch: List[Any]) -> Any:
         return [default_collate_fn(fields) for fields in zip(*batch)]
     elif str(type(sample)) == "<class 'pgl.graph.Graph'>":
         # use str(type()) instead of isinstance() in case of pgl is not installed.
+        if len(batch) != 1:
+            raise ValueError(
+                "pgl.Graph in default_collate_fn currently only supports batch_size=1, "
+                f"but got {len(batch)}."
+            )
         graph = pgl.Graph(num_nodes=sample.num_nodes, edges=sample.edges)
-        graph.x = np.concatenate([g.x for g in batch])
-        graph.y = np.concatenate([g.y for g in batch])
-        graph.edge_index = np.concatenate([g.edge_index for g in batch], axis=1)
-
-        graph.edge_attr = np.concatenate([g.edge_attr for g in batch])
-        graph.pos = np.concatenate([g.pos for g in batch])
+        graph.x = sample.x
+        graph.y = sample.y
+        graph.edge_index = sample.edge_index
+        graph.edge_attr = sample.edge_attr
+        graph.pos = sample.pos
         if hasattr(sample, "aoa"):
-            graph.aoa = np.concatenate([g.aoa for g in batch])
+            graph.aoa = sample.aoa
         if hasattr(sample, "mach_or_reynolds"):
-            graph.mach_or_reynolds = np.concatenate([g.mach_or_reynolds for g in batch])
+            graph.mach_or_reynolds = sample.mach_or_reynolds
         graph.tensor()
-        graph.shape = [len(batch)]
+        graph.shape = [1]
         return graph
     elif (
         str(type(sample))
         == "<class 'ppsci.data.dataset.atmospheric_dataset.GraphGridMesh'>"
     ):
+        if len(batch) != 1:
+            raise ValueError(
+                "GraphGridMesh in default_collate_fn currently only supports "
+                f"batch_size=1, but got {len(batch)}."
+            )
         graph = sample
         graph.tensor()
         graph.shape = [1]
@@ -113,7 +122,7 @@ def default_collate_fn(batch: List[Any]) -> Any:
 
 def build_transforms(cfg: DictConfig):
     if not cfg:
-        return transform.Compose([])
+        return vision.Compose([])
     cfg = copy.deepcopy(cfg)
 
     transform_list = []
@@ -123,7 +132,7 @@ def build_transforms(cfg: DictConfig):
         transform_obj = eval(transform_cls)(**transform_cfg)
         transform_list.append(transform_obj)
 
-    return transform.Compose(transform_list)
+    return vision.Compose(transform_list)
 
 
 def build_batch_transforms(cfg, collate_fn: Optional[Callable]):

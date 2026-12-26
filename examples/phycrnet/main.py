@@ -31,14 +31,20 @@ def train(cfg: DictConfig):
     functions.dx = dx
     functions.time_steps = cfg.TIME_STEPS
     functions.num_time_batch = num_time_batch
+    initial_state_tensor = paddle.to_tensor(initial_state)
+    initial_state_shape = tuple(initial_state_tensor.shape)
+    loss_func = ppsci.arch.phycrnet.loss_generator(cfg.DT, dx)
     model = ppsci.arch.PhyCRNet(
         dt=cfg.DT, step=steps, effective_step=effective_step, **cfg.MODEL
     )
 
-    def _transform_out(_in, _out):
-        return functions.transform_out(_in, _out, model)
+    def _transform_in(_in):
+        return functions.transform_in(_in, initial_state_shape)
 
-    model.register_input_transform(functions.transform_in)
+    def _transform_out(_in, _out):
+        return functions.transform_out(_in, _out, model, loss_func)
+
+    model.register_input_transform(_transform_in)
     model.register_output_transform(_transform_out)
 
     # use Burgers_2d_solver_HighOrder.py to generate data
@@ -53,7 +59,7 @@ def train(cfg: DictConfig):
         input_dict_val,
         label_dict_val,
     ) = functions.Dataset(
-        paddle.to_tensor(initial_state),
+        initial_state_tensor,
         paddle.to_tensor(
             uv[
                 0:1,
@@ -109,14 +115,9 @@ def train(cfg: DictConfig):
     solver = ppsci.solver.Solver(
         model,
         constraint_pde,
-        cfg.output_dir,
-        optimizer,
-        scheduler,
-        cfg.TRAIN.epochs,
-        cfg.TRAIN.iters_per_epoch,
+        optimizer=optimizer,
         validator=validator_pde,
-        eval_with_no_grad=cfg.TRAIN.eval_with_no_grad,
-        pretrained_model_path=cfg.TRAIN.pretrained_model_path,
+        cfg=cfg,
     )
 
     # train model
@@ -145,22 +146,23 @@ def evaluate(cfg: DictConfig):
     functions.dt = cfg.DT
     functions.dx = dx
     functions.num_time_batch = num_time_batch
+    initial_state_tensor = paddle.to_tensor(initial_state)
+    initial_state_shape = tuple(initial_state_tensor.shape)
     model = ppsci.arch.PhyCRNet(
         dt=cfg.DT, step=steps, effective_step=effective_step, **cfg.MODEL
     )
 
-    def _transform_out(_in, _out):
-        return functions.transform_out(_in, _out, model)
+    def _transform_in(_in):
+        return functions.transform_in(_in, initial_state_shape)
 
-    model.register_input_transform(functions.transform_in)
-    model.register_output_transform(_transform_out)
+    model.register_input_transform(_transform_in)
 
     # use the generated data
     data = scio.loadmat(cfg.DATA_PATH)
     uv = data["uv"]  # [t,c,h,w]
     functions.uv = uv
     _, _, input_dict_val, _ = functions.Dataset(
-        paddle.to_tensor(initial_state),
+        initial_state_tensor,
         paddle.to_tensor(uv[0:1, ...], dtype=paddle.get_default_dtype()),
     ).get()
     ppsci.utils.load_pretrain(model, cfg.EVAL.pretrained_model_path)

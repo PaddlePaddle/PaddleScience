@@ -110,17 +110,17 @@
 
 本案例使用提出的 USCNN 模型进行训练，该模型的构建入方式如下所示。
 
-``` py linenums="23"
+``` py linenums="24"
 --8<--
-examples/phygeonet/heat_equation.py:23:23
+examples/phygeonet/heat_equation.py:24:24
 --8<--
 ```
 
 其中，构建模型所需的参数可以从对应的配置文件中获取。
 
-``` yaml linenums="34"
+``` yaml linenums="35"
 --8<--
-examples/phygeonet/conf/heat_equation.yaml:34:43
+examples/phygeonet/conf/heat_equation.yaml:35:44
 --8<--
 ```
 
@@ -128,9 +128,9 @@ examples/phygeonet/conf/heat_equation.yaml:34:43
 
 本案例使用的数据集存储在 `.npz` 文件中，使用如下的代码进行读取。
 
-``` py linenums="15"
+``` py linenums="16"
 --8<--
-examples/phygeonet/heat_equation.py:15:21
+examples/phygeonet/heat_equation.py:16:22
 --8<--
 ```
 
@@ -138,9 +138,9 @@ examples/phygeonet/heat_equation.py:15:21
 
 本文为强制边界约束，在训练时使用相对应的输出转化函数对模型的输出结果计算微分。
 
-``` py linenums="50"
+``` py linenums="54"
 --8<--
-examples/phygeonet/heat_equation.py:50:79
+examples/phygeonet/heat_equation.py:54:84
 --8<--
 ```
 
@@ -150,7 +150,7 @@ examples/phygeonet/heat_equation.py:50:79
 
 ``` py linenums="28"
 --8<--
-examples/phygeonet/heat_equation.py:28:48
+examples/phygeonet/heat_equation.py:28:52
 --8<--
 ```
 
@@ -158,9 +158,9 @@ examples/phygeonet/heat_equation.py:28:48
 
 与论文中描述相同，我们使用恒定学习率 0.001 构造 Adam 优化器。
 
-``` py linenums="25"
+``` py linenums="26"
 --8<--
-examples/phygeonet/heat_equation.py:25:25
+examples/phygeonet/heat_equation.py:26:26
 --8<--
 ```
 
@@ -168,17 +168,17 @@ examples/phygeonet/heat_equation.py:25:25
 
 完成上述设置之后，只需要将上述实例化的对象按顺序传递给 `ppsci.solver.Solver`。
 
-``` py linenums="82"
+``` py linenums="85"
 --8<--
-examples/phygeonet/heat_equation.py:82:89
+examples/phygeonet/heat_equation.py:85:90
 --8<--
 ```
 
 最后启动训练即可：
 
-``` py linenums="90"
+``` py linenums="91"
 --8<--
-examples/phygeonet/heat_equation.py:90:90
+examples/phygeonet/heat_equation.py:91:91
 --8<--
 ```
 
@@ -186,9 +186,9 @@ examples/phygeonet/heat_equation.py:90:90
 
 在模型训练完成之后，可以使用 evaluate() 函数对训练好的模型进行评估，并可视化。
 
-``` py linenums="94"
+``` py linenums="95"
 --8<--
-examples/phygeonet/heat_equation.py:94:151
+examples/phygeonet/heat_equation.py:95:152
 --8<--
 ```
 

@@ -1,3 +1,4 @@
+import contextlib
 from typing import Dict
 from typing import List
 from typing import Optional
@@ -11,7 +12,6 @@ from paddle import nn
 from ppsci.arch import base
 from ppsci.arch import fno_block
 from ppsci.arch.paddle_harmonics import sht as paddle_sht
-from ppsci.utils import initializer
 
 einsum_symbols = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
@@ -74,10 +74,17 @@ def _contract_dense_trick(x, weight_real, weight_imag, separable=False, dhconv=T
     return x
 
 
-def _contract_dense_separable(x, weight, separable=True):
+def _contract_dense_separable(
+    x, weight_real, weight_imag, separable=True, dhconv=False
+):
     if not separable:
         raise ValueError("This function is only for separable=True")
-    return x * weight
+    if dhconv:
+        weight_real = weight_real.unsqueeze(-1)
+        weight_imag = weight_imag.unsqueeze(-1)
+    o1_real = x.real() * weight_real - x.imag() * weight_imag
+    o1_imag = x.imag() * weight_real + x.real() * weight_imag
+    return paddle.complex(o1_real, o1_imag)
 
 
 def get_contract_fun(weight, implementation="reconstructed", separable=False):
@@ -113,9 +120,10 @@ class SHT(nn.Layer):
     Allows to call it with an interface similar to that of FFT
     """
 
-    def __init__(self, dtype=paddle.float32):
+    def __init__(self, dtype=paddle.float32, max_cache_size: int = 32):
         super().__init__()
         self.dtype = dtype
+        self.max_cache_size = max_cache_size
         self._SHT_cache = nn.LayerDict()
         self._iSHT_cache = nn.LayerDict()
 
@@ -135,15 +143,26 @@ class SHT(nn.Layer):
         try:
             sht = self._SHT_cache[cache_key]
         except KeyError:
-            sht = paddle_sht.RealSHT(
-                nlat=height,
-                nlon=width,
-                lmax=modes_height,
-                mmax=modes_width,
-                grid=grid,
-                norm=norm,
-            ).astype(dtype=self.dtype)
+            # Build quadrature tables eagerly during to_static tracing so the
+            # cache stores real Tensors (valid in subsequent eager eval())
+            # instead of dead pir.Values, without affecting pure static mode.
+            ctx = (
+                paddle.base.dygraph.guard()
+                if paddle.base.dygraph.base.in_to_static_mode()
+                else contextlib.nullcontext()
+            )
+            with ctx:
+                sht = paddle_sht.RealSHT(
+                    nlat=height,
+                    nlon=width,
+                    lmax=modes_height,
+                    mmax=modes_width,
+                    grid=grid,
+                    norm=norm,
+                ).to(dtype=self.dtype)
 
+            if len(self._SHT_cache) >= self.max_cache_size:
+                del self._SHT_cache[next(iter(self._SHT_cache))]
             self._SHT_cache[cache_key] = sht
 
         return sht(x)
@@ -164,14 +183,22 @@ class SHT(nn.Layer):
         try:
             isht = self._iSHT_cache[cache_key]
         except KeyError:
-            isht = paddle_sht.InverseRealSHT(
-                nlat=height,
-                nlon=width,
-                lmax=modes_height,
-                mmax=modes_width,
-                grid=grid,
-                norm=norm,
-            ).astype(dtype=self.dtype)
+            ctx = (
+                paddle.base.dygraph.guard()
+                if paddle.base.dygraph.base.in_to_static_mode()
+                else contextlib.nullcontext()
+            )
+            with ctx:
+                isht = paddle_sht.InverseRealSHT(
+                    nlat=height,
+                    nlon=width,
+                    lmax=modes_height,
+                    mmax=modes_width,
+                    grid=grid,
+                    norm=norm,
+                ).to(dtype=self.dtype)
+            if len(self._iSHT_cache) >= self.max_cache_size:
+                del self._iSHT_cache[next(iter(self._iSHT_cache))]
             self._iSHT_cache[cache_key] = isht
 
         return isht(x)
@@ -260,8 +287,6 @@ class SphericalConv(nn.Layer):
 
         if init_std == "auto":
             init_std = (2 / (in_channels + out_channels)) ** 0.5
-        else:
-            init_std = init_std
 
         if separable:
             if in_channels != out_channels:
@@ -274,11 +299,9 @@ class SphericalConv(nn.Layer):
         self.separable = separable
 
         if joint_factorization:
-            self.weight = paddle.create_parameter(
-                shape=(n_layers, *weight_shape),
-                dtype="float32",
+            self.weight = fno_block.FactorizedTensor(
+                (n_layers, *weight_shape), init_scale=init_std
             )
-            self.weight = initializer.normal_(self.weight, 0, init_std)
         else:
             self.weight = nn.LayerList(
                 [
@@ -336,8 +359,12 @@ class SphericalConv(nn.Layer):
             grid=self.sht_grids[indices],
         )
 
-        w_real = self.weight[indices].real[:, :, : self.n_modes[0]]
-        w_imag = self.weight[indices].imag[:, :, : self.n_modes[0]]
+        if self.separable:
+            w_real = self.weight[indices].real[:, : self.n_modes[0]]
+            w_imag = self.weight[indices].imag[:, : self.n_modes[0]]
+        else:
+            w_real = self.weight[indices].real[:, :, : self.n_modes[0]]
+            w_imag = self.weight[indices].imag[:, :, : self.n_modes[0]]
 
         out_fft = self._contract(
             out_fft[:, :, : self.n_modes[0], : self.n_modes[1] // 2],
@@ -377,7 +404,10 @@ class SphericalConv(nn.Layer):
             return x
         else:
             coefs = self.sht_handle.sht(
-                x, s=self.n_modes, norm=self.sht_norm, grid=self.sht_grids[layer_index]
+                x,
+                s=(self.n_modes[0], self.n_modes[1] // 2),
+                norm=self.sht_norm,
+                grid=self.sht_grids[layer_index],
             )
             return self.sht_handle.isht(
                 coefs,
@@ -526,7 +556,7 @@ class SFNONet(base.Arch):
         # with a hidden layer of size lifting_channels
         if self.lifting_channels:
             self.lifting = fno_block.MLP(
-                in_channels=in_channels,
+                in_channels=self.in_channels,
                 out_channels=self.hidden_channels,
                 hidden_channels=self.lifting_channels,
                 n_layers=2,
@@ -535,7 +565,7 @@ class SFNONet(base.Arch):
         # otherwise, make it a linear layer
         else:
             self.lifting = fno_block.MLP(
-                in_channels=in_channels,
+                in_channels=self.in_channels,
                 out_channels=self.hidden_channels,
                 hidden_channels=self.hidden_channels,
                 n_layers=1,

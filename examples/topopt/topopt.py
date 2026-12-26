@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+from functools import partial
 from os import path as osp
 from typing import Dict
 
@@ -21,6 +22,7 @@ import hydra
 import numpy as np
 import paddle
 from omegaconf import DictConfig
+from omegaconf import OmegaConf
 from paddle import nn
 from topoptmodel import TopOptNN
 
@@ -29,14 +31,10 @@ from ppsci.utils import logger
 
 
 def train(cfg: DictConfig):
-    # set random seed for reproducibility
-    ppsci.utils.misc.set_random_seed(cfg.seed)
-    # initialize logger
-    logger.init_logger("ppsci", osp.join(cfg.output_dir, f"{cfg.mode}.log"), "info")
-
     # 4 training cases parameters
     LEARNING_RATE = cfg.TRAIN.learning_rate / (1 + cfg.TRAIN.epochs // 15)
     ITERS_PER_EPOCH = int(cfg.n_samples * cfg.train_test_ratio / cfg.TRAIN.batch_size)
+    cfg.TRAIN.iters_per_epoch = ITERS_PER_EPOCH
 
     # read h5 data
     h5data = h5py.File(cfg.DATA_PATH, "r")
@@ -48,38 +46,43 @@ def train(cfg: DictConfig):
         data_iters, data_targets, cfg.train_test_ratio, cfg.n_samples
     )
 
-    # set constraints
-    sup_constraint = ppsci.constraint.SupervisedConstraint(
-        {
-            "dataset": {
-                "name": "NamedArrayDataset",
-                "input": {"input": inputs_train},
-                "label": {"output": labels_train},
-                "transforms": (
-                    {
-                        "FunctionalTransform": {
-                            "transform_func": func_module.augmentation,
-                        },
-                    },
-                ),
-            },
-            "batch_size": cfg.TRAIN.batch_size,
-            "sampler": {
-                "name": "BatchSampler",
-                "drop_last": False,
-                "shuffle": True,
-            },
-        },
-        ppsci.loss.FunctionalLoss(loss_wrapper(cfg)),
-        name="sup_constraint",
-    )
-    constraint = {sup_constraint.name: sup_constraint}
-
     # train models for 4 cases
     for sampler_key, num in cfg.CASE_PARAM:
-
-        # initialize SIMP iteration stop time sampler
-        SIMP_stop_point_sampler = func_module.generate_sampler(sampler_key, num)
+        # set constraints
+        sup_constraint = ppsci.constraint.SupervisedConstraint(
+            {
+                "dataset": {
+                    "name": "NamedArrayDataset",
+                    "input": {"input": inputs_train},
+                    "label": {"output": labels_train},
+                    "transforms": (
+                        {
+                            "FunctionalTransform": {
+                                "transform_func": partial(
+                                    func_module.sample_channel,
+                                    sampler_type=sampler_key,
+                                    num=num,
+                                ),
+                            },
+                        },
+                        {
+                            "FunctionalTransform": {
+                                "transform_func": func_module.augmentation,
+                            },
+                        },
+                    ),
+                },
+                "batch_size": cfg.TRAIN.batch_size,
+                "sampler": {
+                    "name": "BatchSampler",
+                    "drop_last": False,
+                    "shuffle": True,
+                },
+            },
+            ppsci.loss.FunctionalLoss(loss_wrapper(cfg)),
+            name="sup_constraint",
+        )
+        constraint = {sup_constraint.name: sup_constraint}
 
         # initialize logger for training
         sampler_name = sampler_key + str(num) if num else sampler_key
@@ -89,7 +92,7 @@ def train(cfg: DictConfig):
         logger.init_logger("ppsci", osp.join(OUTPUT_DIR, "train.log"), "info")
 
         # set model
-        model = TopOptNN(**cfg.MODEL, channel_sampler=SIMP_stop_point_sampler)
+        model = TopOptNN(**cfg.MODEL)
 
         # set optimizer
         optimizer = ppsci.optimizer.Adam(learning_rate=LEARNING_RATE, epsilon=1.0e-7)(
@@ -97,15 +100,18 @@ def train(cfg: DictConfig):
         )
 
         # initialize solver
+        solver_cfg = OmegaConf.merge(
+            cfg,
+            {
+                "output_dir": OUTPUT_DIR,
+                "TRAIN": {"checkpoint_path": None, "pretrained_model_path": None},
+            },
+        )
         solver = ppsci.solver.Solver(
             model,
             constraint,
-            OUTPUT_DIR,
-            optimizer,
-            epochs=cfg.TRAIN.epochs,
-            iters_per_epoch=ITERS_PER_EPOCH,
-            eval_during_train=cfg.TRAIN.eval_during_train,
-            seed=cfg.seed,
+            optimizer=optimizer,
+            cfg=solver_cfg,
         )
 
         # train model
@@ -114,11 +120,6 @@ def train(cfg: DictConfig):
 
 # evaluate 4 models
 def evaluate(cfg: DictConfig):
-    # set random seed for reproducibility
-    ppsci.utils.misc.set_random_seed(cfg.seed)
-    # initialize logger
-    logger.init_logger("ppsci", osp.join(cfg.output_dir, f"{cfg.mode}.log"), "info")
-
     # fixed iteration stop times for evaluation
     iterations_stop_times = range(5, 85, 5)
     model = TopOptNN(**cfg.MODEL)
@@ -198,12 +199,16 @@ def evaluate_model(
     cfg, model, pretrained_model_path, data_iters, data_targets, iterations_stop_times
 ):
     # load model parameters
+    solver_cfg = OmegaConf.merge(
+        cfg,
+        {
+            "TRAIN": {"checkpoint_path": None},
+            "EVAL": {"pretrained_model_path": pretrained_model_path},
+        },
+    )
     solver = ppsci.solver.Solver(
         model,
-        epochs=1,
-        iters_per_epoch=cfg.EVAL.num_val_step,
-        eval_with_no_grad=True,
-        pretrained_model_path=pretrained_model_path,
+        cfg=solver_cfg,
     )
 
     acc_results = []
@@ -324,12 +329,20 @@ def export(cfg: DictConfig):
     model = TopOptNN(**cfg.MODEL)
 
     # initialize solver
+    solver_cfg = OmegaConf.merge(
+        cfg,
+        {
+            "TRAIN": {"checkpoint_path": None},
+            "INFER": {
+                "pretrained_model_path": cfg.INFER.pretrained_model_path_dict[
+                    cfg.INFER.pretrained_model_name
+                ]
+            },
+        },
+    )
     solver = ppsci.solver.Solver(
         model,
-        eval_with_no_grad=True,
-        pretrained_model_path=cfg.INFER.pretrained_model_path_dict[
-            cfg.INFER.pretrained_model_name
-        ],
+        cfg=solver_cfg,
     )
 
     # export model
@@ -352,9 +365,9 @@ def inference(cfg: DictConfig):
     sampler = func_module.generate_sampler(cfg.INFER.sampler_key, cfg.INFER.sampler_num)
     data_iters = channel_sampling(sampler, data_iters)
 
-    from deploy.python_infer import pinn_predictor
+    from deploy.python_infer import GeneralPredictor
 
-    predictor = pinn_predictor.PINNPredictor(cfg)
+    predictor = GeneralPredictor(cfg)
 
     input_dict = {"input": data_iters}
     output_dict = predictor.predict(input_dict, cfg.INFER.batch_size)
@@ -395,7 +408,6 @@ def save_topopt_img(
     figsize: tuple = None,
     save_npy: bool = False,
 ):
-
     input = input_dict["input"]
     output = output_dict["output"]
     import os
@@ -425,7 +437,7 @@ def save_topopt_img(
         plt.savefig(osp.join(save_dir, f"Prediction_{i}.png"))
         plt.close()
         if save_npy:
-            with open(osp(save_dir, f"Prediction_{i}.npy"), "wb") as f:
+            with open(osp.join(save_dir, f"Prediction_{i}.npy"), "wb") as f:
                 np.save(f, output[i])
 
 

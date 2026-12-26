@@ -127,7 +127,7 @@ examples/stafnet/stafnet.py:46:51
 
 ### 3.6 Validator Construction
 
-During the training process, the training status of the current model is usually evaluated using the validation set (test set) at a certain epoch interval. Therefore, `ppsci.validate.SupervisedValidator` is used to construct the validator. The construction process is similar to [Constraint Construction 3.5](https://github.com/PaddlePaddle/PaddleScience/blob/develop/docs/en/examples/stafnet.md#36), just change the data directory to the directory of the test set, and set `EVAL.batch_size=1` in the configuration file.
+During the training process, the training status of the current model is usually evaluated using the validation set (test set) at a certain epoch interval. Therefore, `ppsci.validate.SupervisedValidator` is used to construct the validator. The construction process is similar to [Constraint Construction 3.5](#35-constraint-construction), just change the data directory to the directory of the test set, and set `EVAL.batch_size=1` in the configuration file.
 
 ``` py linenums="52" title="examples/stafnet/stafnet.py"
 --8<--
@@ -147,9 +147,9 @@ examples/stafnet/stafnet.py:55:55
 
 Since this problem is a time series prediction problem, `psci.loss.MAELoss('mean')` built in PaddleScience can be used as the loss function for the training process. At the same time, stochastic gradient descent is selected to optimize the network. After completing the above settings, just pass the above instantiated objects to `ppsci.solver.Solver` in order, and then start training. Specific code is as follows:
 
-``` py linenums="66" title="examples/stafnet/stafnet.py"
+``` py linenums="65" title="examples/stafnet/stafnet.py"
 --8<--
-examples/stafnet/stafnet.py:66:82
+examples/stafnet/stafnet.py:65:75
 --8<--
 ```
 

@@ -84,9 +84,9 @@ $$
 
 上式中 $m$ 即为 SPINN 模型本身，用 PaddleScience 代码表示如下
 
-``` py linenums="99"
+``` py linenums="138"
 --8<--
-examples/spinn/helmholtz3d.py:99:100
+examples/spinn/helmholtz3d.py:138:139
 --8<--
 ```
 
@@ -104,9 +104,9 @@ examples/spinn/conf/helmholtz3d.yaml:38:45
 
 Helmholtz 微分方程可以用如下代码表示：
 
-``` py linenums="102"
+``` py linenums="141"
 --8<--
-examples/spinn/helmholtz3d.py:102:104
+examples/spinn/helmholtz3d.py:141:149
 --8<--
 ```
 
@@ -118,17 +118,17 @@ examples/spinn/helmholtz3d.py:102:104
 
 以作用在内部点上的 `SupervisedConstraint` 为例，用于生成内部点训练数据的代码如下：
 
-``` py linenums="39"
+``` py linenums="40"
 --8<--
-examples/spinn/helmholtz3d.py:39:83
+examples/spinn/helmholtz3d.py:40:122
 --8<--
 ```
 
 用于构建内部点约束的代码如下：
 
-``` py linenums="106"
+``` py linenums="151"
 --8<--
-examples/spinn/helmholtz3d.py:106:156
+examples/spinn/helmholtz3d.py:151:171
 --8<--
 ```
 
@@ -144,9 +144,9 @@ examples/spinn/helmholtz3d.py:106:156
 
 第三个约束条件是边值约束，代码如下：
 
-``` py linenums="158"
+``` py linenums="173"
 --8<--
-examples/spinn/helmholtz3d.py:158:190
+examples/spinn/helmholtz3d.py:173:186
 --8<--
 ```
 
@@ -164,9 +164,9 @@ examples/spinn/conf/helmholtz3d.yaml:47:63
 
 训练过程会调用优化器来更新模型参数，此处选择较为常用的 `Adam` 优化器，并配合使用机器学习中常用的 ExponentialDecay 学习率调整策略。
 
-``` py linenums="192"
+``` py linenums="188"
 --8<--
-examples/spinn/helmholtz3d.py:192:196
+examples/spinn/helmholtz3d.py:188:192
 --8<--
 ```
 
@@ -174,9 +174,9 @@ examples/spinn/helmholtz3d.py:192:196
 
 完成上述设置之后，只需要将上述实例化的对象按顺序传递给 `ppsci.solver.Solver`，然后启动训练、评估、可视化。
 
-``` py linenums="198"
+``` py linenums="194"
 --8<--
-examples/spinn/helmholtz3d.py:198:227
+examples/spinn/helmholtz3d.py:194:223
 --8<--
 ```
 

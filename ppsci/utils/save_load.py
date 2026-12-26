@@ -22,9 +22,11 @@ from typing import Dict
 from typing import Optional
 
 import paddle
+import requests
 
 from ppsci.utils import download
 from ppsci.utils import logger
+from ppsci.utils import misc
 
 if TYPE_CHECKING:
     from paddle import amp
@@ -32,6 +34,7 @@ if TYPE_CHECKING:
     from paddle import optimizer
 
     from ppsci import equation
+    from ppsci.constraint import Constraint
     from ppsci.loss import mtl
     from ppsci.utils import ema
 
@@ -64,22 +67,22 @@ def _load_pretrain_from_path(
     model.set_state_dict(param_state_dict)
     logger.message(f"Finish loading pretrained model from: {path}.pdparams")
     if equation is not None:
-        if not osp.exists(f"{path}.pdeqn"):
-            num_learnable_params = sum(
-                [len(eq.learnable_parameters) for eq in equation.values()]
-            )
-            if num_learnable_params > 0:
+        num_learnable_params = sum(
+            [len(eq.learnable_parameters) for eq in equation.values()]
+        )
+        if num_learnable_params > 0:
+            if not osp.exists(f"{path}.pdeqn"):
                 logger.warning(
                     f"There are a total of {num_learnable_params} learnable parameters"
                     f" in the equation, but {path}.pdeqn not found."
                 )
-        else:
-            equation_dict = paddle.load(f"{path}.pdeqn")
-            for name, _equation in equation.items():
-                _equation.set_state_dict(equation_dict[name])
-            logger.message(
-                f"Finish loading pretrained equation parameters from: {path}.pdeqn"
-            )
+            else:
+                equation_dict = paddle.load(f"{path}.pdeqn")
+                for name, _equation in equation.items():
+                    _equation.set_state_dict(equation_dict[name])
+                logger.message(
+                    f"Finish loading pretrained equation parameters from: {path}.pdeqn"
+                )
 
 
 def load_pretrain(
@@ -106,23 +109,26 @@ def load_pretrain(
     """
     if path.startswith("http"):
         # download from path(url) and get its' physical path
-        eqn_path = path.replace(".pdparams", ".pdeqn", 1)
-        path = download.get_weights_path_from_url(path)
+        url = path
+        path = download.get_weights_path_from_url(url)
 
         # automatically download additional equation weights if available
-        def is_url_accessible(url: str):
-            try:
-                import requests
-
-                response = requests.head(url, timeout=5)
-                return response.status_code == requests.codes.ok
-            except requests.RequestException:
-                return False
-            except Exception:
-                return False
-
-        if is_url_accessible(eqn_path):
-            download.get_weights_path_from_url(eqn_path)
+        has_learnable_eqn = equation is not None and any(
+            len(eq.learnable_parameters) > 0 for eq in equation.values()
+        )
+        if has_learnable_eqn and url.endswith(".pdparams"):
+            eqn_url = f"{url[:-9]}.pdeqn"
+            eqn_local_path = download._map_path(eqn_url, download.WEIGHTS_HOME)
+            rank_id_curr_node = int(os.environ.get("PADDLE_RANK_IN_NODE", 0))
+            with misc.RankZeroOnly(rank_id_curr_node) as is_master:
+                if is_master and not osp.exists(eqn_local_path):
+                    response = requests.head(eqn_url, timeout=5)
+                    if response.status_code == 200:
+                        download._download(eqn_url, download.WEIGHTS_HOME)
+                    elif response.status_code != 404:
+                        raise RuntimeError(
+                            f"Failed to check {eqn_url}: HTTP {response.status_code}"
+                        )
 
     # remove ".pdparams" in suffix of path for convenient
     if path.endswith(".pdparams"):
@@ -138,6 +144,7 @@ def load_checkpoint(
     equation: Optional[Dict[str, equation.PDE]] = None,
     ema_model: Optional[ema.AveragedModel] = None,
     aggregator: Optional[mtl.LossAggregator] = None,
+    constraint: Optional[Dict[str, Constraint]] = None,
 ) -> Dict[str, Any]:
     """Load from checkpoint.
 
@@ -149,6 +156,9 @@ def load_checkpoint(
         equation (Optional[Dict[str, equation.PDE]]): Equations. Defaults to None.
         ema_model (Optional[ema.AveragedModel]): Average model. Defaults to None.
         aggregator (Optional[mtl.LossAggregator]): Loss aggregator. Defaults to None.
+        constraint (Optional[Dict[str, Constraint]]): Named training constraints.
+            When given, also restore the data state saved next to the checkpoint.
+            Defaults to None.
 
     Returns:
         Dict[str, Any]: Loaded metric information.
@@ -173,7 +183,12 @@ def load_checkpoint(
         scaler_dict = paddle.load(f"{path}.pdscaler")
 
     if equation is not None:
-        if not osp.exists(f"{path}.pdeqn"):
+        num_learnable_params = sum(
+            [len(eq.learnable_parameters) for eq in equation.values()]
+        )
+        if num_learnable_params == 0:
+            equation_dict = None
+        elif not osp.exists(f"{path}.pdeqn"):
             logger.warning(f"{path}.pdeqn not found.")
             equation_dict = None
         else:
@@ -220,6 +235,11 @@ def load_checkpoint(
         aggregator_dict = paddle.load(f"{path}.pdagg")
         aggregator.set_state_dict(aggregator_dict)
 
+    if constraint is not None:
+        from ppsci.data import dataloader
+
+        dataloader.load_data_state(path, constraint)
+
     logger.message(f"Finish loading checkpoint from {path}")
     return metric_dict
 
@@ -235,6 +255,7 @@ def save_checkpoint(
     print_log: bool = True,
     ema_model: Optional[ema.AveragedModel] = None,
     aggregator: Optional[mtl.LossAggregator] = None,
+    constraint: Optional[Dict[str, Constraint]] = None,
 ):
     """
     Save checkpoint, including model params, optimizer params, metric information.
@@ -252,6 +273,8 @@ def save_checkpoint(
             Defaults to True.
         ema_model (Optional[ema.AveragedModel]): Average model. Defaults to None.
         aggregator (Optional[mtl.LossAggregator]): Loss aggregator. Defaults to None.
+        constraint (Optional[Dict[str, Constraint]]): Named training constraints.
+            When given, also save the data-reading state. Defaults to None.
 
     Examples:
         >>> import ppsci
@@ -298,6 +321,13 @@ def save_checkpoint(
 
     if aggregator is not None and aggregator.should_persist:
         paddle.save(aggregator.state_dict(), f"{ckpt_path}.pdagg")
+
+    if constraint is not None:
+        from ppsci.data import dataloader
+
+        paddle.save(
+            dataloader.capture_data_state(constraint), f"{ckpt_path}.pddata"
+        )
 
     if print_log:
         log_str = f"Finish saving checkpoint to: {ckpt_path}"

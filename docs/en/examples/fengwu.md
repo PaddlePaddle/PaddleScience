@@ -49,9 +49,9 @@ The model uses pre-trained weights for inference. Next, the inference process of
 
 In this case, FengWuPredictor is implemented for inference of the ONNX model:
 
-``` py linenums="74" title="examples/fengwu/predict.py"
+``` py linenums="28" title="examples/fengwu/predict.py"
 --8<--
-examples/fengwu/predict.py:74:130
+examples/fengwu/predict.py:28:141
 --8<--
 ```
 
@@ -68,12 +68,12 @@ Among them, `input_file` and `input_next_file` represent the meteorological data
 The model inference result contains 56 npy files, representing meteorological data every 6 hours for the next 14 days starting from the prediction time point. Result visualization requires first converting the data from npy to NetCDF format, and then using ncvue for viewing.
 
 1. Install dependencies
-```python
+```sh
 pip install cdsapi netCDF4 ncvue
 ```
 
 2. Use script for data conversion
-```python
+```sh
 python convert_data.py
 ```
 

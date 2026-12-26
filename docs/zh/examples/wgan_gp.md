@@ -7,25 +7,25 @@
 
 === "模型训练命令"
 
-```sh
-# CIFAR10实验
-python wgangp_cifar10.py
-# MNIST实验
-python wgangp_mnist.py
-# 玩具数据集实验
-python wgangp_toy.py
-```
+    ```sh
+    # CIFAR10实验
+    python wgangp_cifar10.py
+    # MNIST实验
+    python wgangp_mnist.py
+    # 玩具数据集实验
+    python wgangp_toy.py
+    ```
 
 === "模型评估命令"
 
-```sh
-# CIFAR10实验
-python wgangp_cifar10.py mode=eval EVAL.pretrained_gen_model_path=https://paddle-org.bj.bcebos.com/paddlescience/models/wgangp/model_generator_cifar10.pdparams #EVAL.pretrained_dis_model_path为从https://paddle-org.bj.bcebos.com/paddlescience/models/wgangp/model_discriminator_cifar10.pdparams下载后模型地址
-# MNIST实验
-python wgangp_mnist.py mode=eval EVAL.pretrained_gen_model_path=https://paddle-org.bj.bcebos.com/paddlescience/models/wgangp/model_generator_mnist.pdparams #EVAL.pretrained_dis_model_path为从https://paddle-org.bj.bcebos.com/paddlescience/models/wgangp/model_discriminator_mnist.pdparams下载后模型地址
-# 玩具数据集实验
-python wgangp_toy.py mode=eval EVAL.pretrained_gen_model_path=https://paddle-org.bj.bcebos.com/paddlescience/models/wgangp/model_generator_toy_8gaussians.pdparams #EVAL.pretrained_dis_model_path为从https://paddle-org.bj.bcebos.com/paddlescience/models/wgangp/model_discriminator_toy_8gaussians.pdparams下载后模型地址
-```
+    ```sh
+    # CIFAR10实验
+    python wgangp_cifar10.py mode=eval EVAL.pretrained_gen_model_path=https://paddle-org.bj.bcebos.com/paddlescience/models/wgangp/model_generator_cifar10.pdparams #EVAL.pretrained_dis_model_path为从https://paddle-org.bj.bcebos.com/paddlescience/models/wgangp/model_discriminator_cifar10.pdparams下载后模型地址
+    # MNIST实验
+    python wgangp_mnist.py mode=eval EVAL.pretrained_gen_model_path=https://paddle-org.bj.bcebos.com/paddlescience/models/wgangp/model_generator_mnist.pdparams #EVAL.pretrained_dis_model_path为从https://paddle-org.bj.bcebos.com/paddlescience/models/wgangp/model_discriminator_mnist.pdparams下载后模型地址
+    # 玩具数据集实验
+    python wgangp_toy.py mode=eval EVAL.pretrained_gen_model_path=https://paddle-org.bj.bcebos.com/paddlescience/models/wgangp/model_generator_toy_8gaussians.pdparams #EVAL.pretrained_dis_model_path为从https://paddle-org.bj.bcebos.com/paddlescience/models/wgangp/model_discriminator_toy_8gaussians.pdparams下载后模型地址
+    ```
 
 | 预训练模型                                                                                      | 指标      |
 |:-------------------------------------------------------------------------------------------|:--------|
@@ -48,9 +48,9 @@ WGAN-GP提出一种替代权重剪裁的方法：对评论者输入梯度的范�
 WGAN-GP是一个条件对抗网络，包含了一个noise-to-image的生成器和一个CNN的判别器。下面显示了模型的整体结构。
 
 ```
-    noise===>generator===>fake_image==
-                                      ==>discriminator===>Wasserstein Loss+Gradient Penalty
-                               image==
+noise===>generator===>fake_image==
+                                  ==>discriminator===>Wasserstein Loss+Gradient Penalty
+                           image==
 ```
 
 - `Generator`是一种卷积神经网络。
@@ -77,7 +77,7 @@ $$
 
 ## 3. 模型构建
 
-接下来开始讲解如何使用PaddleScience框架实现WGAN-GP。以下内容仅对关键步骤进行阐述，其余细节请参考 [API文档](https://paddlescience-docs.readthedocs.io/zh-cn/latest/api/arch/)。
+接下来开始讲解如何使用PaddleScience框架实现WGAN-GP。以下内容仅对关键步骤进行阐述，其余细节请参考 [API文档](../api/arch.md)。
 
 ### 3.1 数据集介绍
 
@@ -110,49 +110,49 @@ Swissroll：三维非线性流形数据集，呈现连续卷曲的螺旋结构�
 由于Cifar10数据集由5个数据文件组成，由于数据集组织方式，我们无法直接使用PaddleScience内置的dataset API，所以先把所有数据读取出来，再使用```ppsci.data.dataset.array_dataset.NamedArrayDataset```。
 
 下面给出Cifar10数据集读取的代码：
-``` py linenums="167"
+``` py linenums="164"
 --8<--
-examples/wgangp/functions.py:167:177
+examples/wgangp/functions.py:164:173
 --8<--
 ```
 其中`data_path`传入的是CIFAR-10的路径。
 
 下面给出dataloader的配置代码：
-``` py linenums="108"
+``` py linenums="115"
 --8<--
-examples/wgangp/wgangp_cifar10.py:108:122
+examples/wgangp/wgangp_cifar10.py:115:129
 --8<--
 ```
 
 由于MNIST数据集无法直接使用PaddleScience内置的dataset API，所以先把所有数据读取出来，再使用```ppsci.data.dataset.array_dataset.NamedArrayDataset```。
 
 下面给出MNIST数据集读取的代码：
-``` py linenums="368"
+``` py linenums="365"
 --8<--
-examples/wgangp/functions.py:368:377
+examples/wgangp/functions.py:365:373
 --8<--
 ```
 
 下面给出dataloader的配置代码：
-``` py linenums="101"
+``` py linenums="108"
 --8<--
-examples/wgangp/wgangp_mnist.py:101:114
+examples/wgangp/wgangp_mnist.py:108:121
 --8<--
 ```
 
 由于玩具数据集无法直接使用PaddleScience内置的dataset API，所以先把所有数据生成出来，再使用```ppsci.data.dataset.array_dataset.NamedArrayDataset```。
 
 下面给出玩具数据集的生成代码
-``` py linenums="194"
+``` py linenums="191"
 --8<--
-examples/wgangp/functions.py:194:236
+examples/wgangp/functions.py:191:232
 --8<--
 ```
 
 下面给出dataloader的配置代码：
-``` py linenums="94"
+``` py linenums="101"
 --8<--
-examples/wgangp/wgangp_toy.py:94:107
+examples/wgangp/wgangp_toy.py:101:114
 --8<--
 ```
 
@@ -163,46 +163,46 @@ examples/wgangp/wgangp_toy.py:94:107
 模型的构建代码如下：
 
 `WganGpCifar10Generator`和`WganGpCifar10Discriminator`
-``` py linenums="92"
+``` py linenums="99"
 --8<--
-examples/wgangp/wgangp_cifar10.py:92:93
+examples/wgangp/wgangp_cifar10.py:99:100
 --8<--
 ```
 
 `WganGpMnistGenerator`和`WganGpMnistDiscriminator`
-``` py linenums="87"
+``` py linenums="94"
 --8<--
-examples/wgangp/wgangp_mnist.py:87:88
+examples/wgangp/wgangp_mnist.py:94:95
 --8<--
 ```
 
 `WganGpToyGenerator`和`WganGpToyDiscriminator`
-``` py linenums="80"
+``` py linenums="87"
 --8<--
-examples/wgangp/wgangp_toy.py:80:81
+examples/wgangp/wgangp_toy.py:87:88
 --8<--
 ```
 
 参数配置如下：
 
 `WganGpCifar10Generator`和`WganGpCifar10Discriminator`
-```yaml linenums="29"
+```yaml linenums="33"
 --8<--
-examples/wgangp/conf/wgangp_cifar10.yaml:29:43
+examples/wgangp/conf/wgangp_cifar10.yaml:33:47
 --8<--
 ```
 
 `WganGpMnistGenerator`和`WganGpMnistDiscriminator`
-```yaml linenums="29"
+```yaml linenums="33"
 --8<--
-examples/wgangp/conf/wgangp_mnist.yaml:29:38
+examples/wgangp/conf/wgangp_mnist.yaml:33:42
 --8<--
 ```
 
 `WganGpToyGenerator`和`WganGpToyDiscriminator`
-```yaml linenums="29"
+```yaml linenums="33"
 --8<--
-examples/wgangp/conf/wgangp_toy.yaml:29:37
+examples/wgangp/conf/wgangp_toy.yaml:33:41
 --8<--
 ```
 
@@ -213,46 +213,46 @@ WGAN-GP的损失函数较复杂，需要我们自定义实现。PaddleScience提
 #### 3.4.1 Generator的loss
 
 Cifar10_Generator的loss包含了对抗性损失和分类损失。这两项loss都有对应的权重，如果某一项 loss 的权重为 0，则表示训练中不添加该 loss 项。
-``` py linenums="16"
+``` py linenums="15"
 --8<--
-examples/wgangp/functions.py:16:44
+examples/wgangp/functions.py:15:42
 --8<--
 ```
 
 MNIST_Generator的loss只包含了对抗性损失。
-``` py linenums="313"
+``` py linenums="310"
 --8<--
-examples/wgangp/functions.py:313:328
+examples/wgangp/functions.py:310:324
 --8<--
 ```
 
 Toy_Generator的loss只包含了对抗性损失。
-``` py linenums="238"
+``` py linenums="235"
 --8<--
-examples/wgangp/functions.py:238:254
+examples/wgangp/functions.py:235:250
 --8<--
 ```
 
 #### 3.4.2 Discriminator的loss
 
 Cifar10_Discriminator的loss包含了Wasserstein损失和梯度惩罚以及分类损失。其中，只有分类损失项有权重参数。
-``` py linenums="46"
+``` py linenums="45"
 --8<--
-examples/wgangp/functions.py:46:95
+examples/wgangp/functions.py:45:93
 --8<--
 ```
 
 MNIST_Discriminator的loss包含了Wasserstein损失和梯度惩罚。
-``` py linenums="330"
+``` py linenums="327"
 --8<--
-examples/wgangp/functions.py:330:366
+examples/wgangp/functions.py:327:362
 --8<--
 ```
 
 Toy_Discriminator的loss包含了Wasserstein损失和梯度惩罚。
-``` py linenums="256"
+``` py linenums="253"
 --8<--
-examples/wgangp/functions.py:256:292
+examples/wgangp/functions.py:253:288
 --8<--
 ```
 
@@ -263,23 +263,23 @@ examples/wgangp/functions.py:256:292
 构建代码如下：
 
 针对Cifar10的实验
-``` py linenums="125"
+``` py linenums="132"
 --8<--
-examples/wgangp/wgangp_cifar10.py:125:141
+examples/wgangp/wgangp_cifar10.py:132:148
 --8<--
 ```
 
 针对MNIST的实验
-``` py linenums="117"
+``` py linenums="124"
 --8<--
-examples/wgangp/wgangp_mnist.py:117:132
+examples/wgangp/wgangp_mnist.py:124:139
 --8<--
 ```
 
 针对玩具数据集的实验
-``` py linenums="110"
+``` py linenums="117"
 --8<--
-examples/wgangp/wgangp_toy.py:110:125
+examples/wgangp/wgangp_toy.py:117:132
 --8<--
 ```
 
@@ -288,23 +288,23 @@ examples/wgangp/wgangp_toy.py:110:125
 WGANGP使用Adam优化器，可直接调用`ppsci.optimizer.Adam`构建，代码如下：
 
 针对Cifar10的实验
-``` py linenums="144"
+``` py linenums="151"
 --8<--
-examples/wgangp/wgangp_cifar10.py:144:158
+examples/wgangp/wgangp_cifar10.py:151:165
 --8<--
 ```
 
 针对MNIST的实验
-``` py linenums="135"
+``` py linenums="142"
 --8<--
-examples/wgangp/wgangp_mnist.py:135:137
+examples/wgangp/wgangp_mnist.py:142:144
 --8<--
 ```
 
 针对玩具数据集的实验
-``` py linenums="128"
+``` py linenums="135"
 --8<--
-examples/wgangp/wgangp_toy.py:128:131
+examples/wgangp/wgangp_toy.py:135:138
 --8<--
 ```
 
@@ -313,46 +313,46 @@ examples/wgangp/wgangp_toy.py:128:131
 将构建好的模型、约束、优化器和其它参数传递给 `ppsci.solver.Solver`。
 
 针对Cifar10的实验
-``` py linenums="161"
+``` py linenums="180"
 --8<--
-examples/wgangp/wgangp_cifar10.py:161:178
+examples/wgangp/wgangp_cifar10.py:180:203
 --8<--
 ```
 
 针对MNIST的实验
-``` py linenums="140"
+``` py linenums="159"
 --8<--
-examples/wgangp/wgangp_mnist.py:140:157
+examples/wgangp/wgangp_mnist.py:159:182
 --8<--
 ```
 
 针对玩具数据集的实验
-``` py linenums="134"
+``` py linenums="153"
 --8<--
-examples/wgangp/wgangp_toy.py:134:151
+examples/wgangp/wgangp_toy.py:153:176
 --8<--
 ```
 
 ### 3.8 模型训练
 
 针对Cifar10的实验
-``` py linenums="181"
+``` py linenums="206"
 --8<--
-examples/wgangp/wgangp_cifar10.py:181:186
+examples/wgangp/wgangp_cifar10.py:206:211
 --8<--
 ```
 
 针对MNIST的实验
-``` py linenums="160"
+``` py linenums="185"
 --8<--
-examples/wgangp/wgangp_mnist.py:160:165
+examples/wgangp/wgangp_mnist.py:185:190
 --8<--
 ```
 
 针对玩具数据集的实验
-``` py linenums="154"
+``` py linenums="179"
 --8<--
-examples/wgangp/wgangp_toy.py:154:159
+examples/wgangp/wgangp_toy.py:179:184
 --8<--
 ```
 
@@ -365,16 +365,16 @@ examples/wgangp/wgangp_toy.py:154:159
 PaddleScience提供了用于自定metric函数的API——`ppsci.metric.FunctionalMetric`。方法为先定义metric函数，再将函数名作为参数传给 `FunctionalMetric`。需要注意，自定义metric函数的输入输出需要是字典的格式。
 
 Inception Score的实现代码如下：
-``` py linenums="97"
+``` py linenums="96"
 --8<--
-examples/wgangp/functions.py:97:154
+examples/wgangp/functions.py:96:150
 --8<--
 ```
 
 invalid_metric的代码如下
-``` py linenums="389"
+``` py linenums="386"
 --8<--
-examples/wgangp/functions.py:389:391
+examples/wgangp/functions.py:386:387
 --8<--
 ```
 
@@ -383,23 +383,23 @@ examples/wgangp/functions.py:389:391
 本案例使用`ppsci.validate.SupervisedValidator`构建评估器。
 
 针对Cifar10的实验
-``` py linenums="53"
+``` py linenums="54"
 --8<--
-examples/wgangp/wgangp_cifar10.py:53:62
+examples/wgangp/wgangp_cifar10.py:54:63
 --8<--
 ```
 
 针对MNIST的实验
-``` py linenums="46"
+``` py linenums="47"
 --8<--
-examples/wgangp/wgangp_mnist.py:46:54
+examples/wgangp/wgangp_mnist.py:47:55
 --8<--
 ```
 
 针对玩具数据集的实验
-``` py linenums="46"
+``` py linenums="47"
 --8<--
-examples/wgangp/wgangp_toy.py:46:52
+examples/wgangp/wgangp_toy.py:47:53
 --8<--
 ```
 
@@ -408,23 +408,23 @@ examples/wgangp/wgangp_toy.py:46:52
 将模型、评估器和权重路径传递给`ppsci.solver.Solver`后，通过`solver.eval()`启动评估。
 
 针对Cifar10的实验
-``` py linenums="65"
+``` py linenums="73"
 --8<--
-examples/wgangp/wgangp_cifar10.py:65:74
+examples/wgangp/wgangp_cifar10.py:73:81
 --8<--
 ```
 
 针对MNIST的实验
-``` py linenums="56"
+``` py linenums="57"
 --8<--
-examples/wgangp/wgangp_mnist.py:56:65
+examples/wgangp/wgangp_mnist.py:57:72
 --8<--
 ```
 
 针对玩具数据集的实验
-``` py linenums="55"
+``` py linenums="63"
 --8<--
-examples/wgangp/wgangp_toy.py:55:63
+examples/wgangp/wgangp_toy.py:63:70
 --8<--
 ```
 
@@ -433,23 +433,23 @@ examples/wgangp/wgangp_toy.py:55:63
 评估完成后，我们以图片的形式对结果进行可视化，代码如下：
 
 针对Cifar10的实验
-``` py linenums="76"
+``` py linenums="83"
 --8<--
-examples/wgangp/wgangp_cifar10.py:76:87
+examples/wgangp/wgangp_cifar10.py:83:94
 --8<--
 ```
 
 针对MNIST的实验
-``` py linenums="67"
+``` py linenums="74"
 --8<--
-examples/wgangp/wgangp_mnist.py:67:83
+examples/wgangp/wgangp_mnist.py:74:90
 --8<--
 ```
 
 针对玩具数据集的实验
-``` py linenums="65"
+``` py linenums="72"
 --8<--
-examples/wgangp/wgangp_toy.py:65:75
+examples/wgangp/wgangp_toy.py:72:82
 --8<--
 ```
 

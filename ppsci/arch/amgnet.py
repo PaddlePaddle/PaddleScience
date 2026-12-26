@@ -212,7 +212,37 @@ def remove_self_loops(
         return edge_index, edge_attr[mask]
 
 
-def faster_graph_connectivity(perm, edge_index, edge_weight, score, pos, N, norm_layer):
+def _build_fast_connectivity_models(dim: int):
+    model_1 = nn.Sequential(
+        ("l1", nn.Linear(dim, 256)),
+        ("act1", nn.ReLU()),
+        ("l2", nn.Linear(256, 256)),
+        ("act2", nn.ReLU()),
+        ("l4", nn.Linear(256, 128)),
+        ("act4", nn.ReLU()),
+        ("l5", nn.Linear(128, 1)),
+    )
+    model_2 = nn.Sequential(
+        ("l1", nn.Linear(1, 64)),
+        ("act1", nn.ReLU()),
+        ("l2", nn.Linear(64, 128)),
+        ("act2", nn.ReLU()),
+        ("l4", nn.Linear(128, dim)),
+    )
+    return model_1, model_2
+
+
+def faster_graph_connectivity(
+    perm,
+    edge_index,
+    edge_weight,
+    score,
+    pos,
+    N,
+    norm_layer,
+    model_1: Optional[nn.Layer] = None,
+    model_2: Optional[nn.Layer] = None,
+):
     """
     Adapted from Ranjan, E., Sanyal, S., Talukdar, P. (2020, April). Asap: Adaptive structure aware pooling
     for learning hierarchical graph representations. AAAI(2020)
@@ -238,22 +268,12 @@ def faster_graph_connectivity(perm, edge_index, edge_weight, score, pos, N, norm
         value_A = edge_weight.clone()
 
     value_A = paddle.squeeze(value_A)
-    model_1 = nn.Sequential(
-        ("l1", nn.Linear(128, 256)),
-        ("act1", nn.ReLU()),
-        ("l2", nn.Linear(256, 256)),
-        ("act2", nn.ReLU()),
-        ("l4", nn.Linear(256, 128)),
-        ("act4", nn.ReLU()),
-        ("l5", nn.Linear(128, 1)),
-    )
-    model_2 = nn.Sequential(
-        ("l1", nn.Linear(1, 64)),
-        ("act1", nn.ReLU()),
-        ("l2", nn.Linear(64, 128)),
-        ("act2", nn.ReLU()),
-        ("l4", nn.Linear(128, 128)),
-    )
+    if model_1 is None or model_2 is None:
+        default_m1, default_m2 = _build_fast_connectivity_models(int(value_A.shape[-1]))
+        if model_1 is None:
+            model_1 = default_m1
+        if model_2 is None:
+            model_2 = default_m2
 
     val_A = model_1(value_A)
     val_A = paddle.squeeze(val_A)
@@ -304,7 +324,7 @@ def norm_graph_connectivity(perm, edge_index, edge_weight, score, pos, N, norm_l
         kN,
         norm_layer,
     )
-    for i in range(128):
+    for i in range(value_A.shape[1]):
         mask = (value_A[:, i] == 0).astype(paddle.get_default_dtype())
         val_A = paddle.full_like(mask, 1e-4) * mask + (1 - mask) * value_A[:, i]
         index_E, value_E = StAS(index_A, val_A, index_S, value_S, N, kN, norm_layer)
@@ -326,8 +346,8 @@ class GraphNetBlock(nn.Layer):
         self, model_fn, output_dim, message_passing_aggregator, attention=False
     ):
         super().__init__()
-        self.edge_model = model_fn(output_dim, 384)
-        self.node_model = model_fn(output_dim, 256)
+        self.edge_model = model_fn(output_dim, 3 * output_dim)
+        self.node_model = model_fn(output_dim, 2 * output_dim)
         self.message_passing_aggregator = message_passing_aggregator
 
     def _update_edge_features(self, graph):
@@ -410,6 +430,8 @@ class Processor(nn.Layer):
         message_passing_aggregator (str): Message passing aggregator.
         attention (bool, optional): Whether use attention. Defaults to False.
         use_stochastic_message_passing (bool, optional): Whether use stochastic message passing. Defaults to False.
+        speed (str, optional): Whether use vanilla method or fast method for graph_connectivity
+            computation. Defaults to "norm".
     """
 
     # Each mesh can be coarsened to have no fewer points than this value
@@ -423,6 +445,7 @@ class Processor(nn.Layer):
         message_passing_aggregator: str,
         attention: bool = False,
         use_stochastic_message_passing: bool = False,
+        speed: str = "norm",
     ):
         super().__init__()
         self.use_stochastic_message_passing = use_stochastic_message_passing
@@ -430,7 +453,12 @@ class Processor(nn.Layer):
         self.cofe_edge_blocks = nn.LayerList()
         self.pool_blocks = nn.LayerList()
         self.latent_dim = output_dim
-        self.normalization = nn.LayerNorm(128)
+        self.normalization = nn.LayerNorm(output_dim)
+        if speed == "fast":
+            self.model_1, self.model_2 = _build_fast_connectivity_models(output_dim)
+        else:
+            self.model_1 = None
+            self.model_2 = None
         for index in range(message_passing_steps):
             self.graphnet_blocks.append(
                 GraphNetBlock(
@@ -462,6 +490,11 @@ class Processor(nn.Layer):
                 coarsenodes = _get_corse_node(pre_matrix)
                 nodesfeatures = cofe_graph.x[coarsenodes]
                 if speed == "fast":
+                    if self.model_1 is None or self.model_2 is None:
+                        raise ValueError(
+                            "Processor was initialized with speed!='fast'; "
+                            "construct Processor(..., speed='fast') before calling forward(..., speed='fast')."
+                        )
                     subedge_index, edge_weight, subpos = faster_graph_connectivity(
                         perm=coarsenodes,
                         edge_index=cofe_graph.edge_index,
@@ -470,6 +503,8 @@ class Processor(nn.Layer):
                         pos=cofe_graph.pos,
                         N=cofe_graph.x.shape[0],
                         norm_layer=self.normalization,
+                        model_1=self.model_1,
+                        model_2=self.model_2,
                     )
                 elif speed == "norm":
                     subedge_index, edge_weight, subpos = norm_graph_connectivity(
@@ -550,9 +585,9 @@ class Decoder(nn.Layer):
     Encodes node and edge features into latent features.
     """
 
-    def __init__(self, make_mlp, output_dim):
+    def __init__(self, make_mlp, output_dim, latent_dim: int = 128):
         super(Decoder, self).__init__()
-        self.model = make_mlp(output_dim, 128)
+        self.model = make_mlp(output_dim, latent_dim)
 
     def forward(self, node_features):
         return self.model(node_features)
@@ -613,11 +648,13 @@ class AMGNet(nn.Layer):
             message_passing_steps=message_passing_steps,
             message_passing_aggregator=message_passing_aggregator,
             use_stochastic_message_passing=False,
+            speed=self.speed,
         )
-        self.post_processor = self._make_mlp(self._latent_dim, 128)
+        self.post_processor = self._make_mlp(self._latent_dim, self._latent_dim)
         self.decoder = Decoder(
             make_mlp=functools.partial(self._make_mlp, layer_norm=False),
             output_dim=self._output_dim,
+            latent_dim=self._latent_dim,
         )
 
     def forward(self, x: Dict[str, "pgl.Graph"]) -> Dict[str, paddle.Tensor]:

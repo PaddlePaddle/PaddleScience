@@ -25,7 +25,7 @@ __all__ = []
 
 @pytest.mark.parametrize("dim", (2, 3))
 def test_poisson(dim):
-    """Test for only mean."""
+    """Test Poisson equation residual against manual second derivatives."""
     batch_size = 13
     input_dims = ("x", "y", "z")[:dim]
     output_dims = ("p",)
@@ -58,7 +58,7 @@ def test_poisson(dim):
     if dim == 3:
         expected_result += hessian(p, z)
 
-    # compute result using built-in Laplace module
+    # compute result using built-in Poisson module
     poisson_equation = equation.Poisson(dim=dim)
     for name, expr in poisson_equation.equations.items():
         if isinstance(expr, sp.Basic):

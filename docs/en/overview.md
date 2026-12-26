@@ -2,10 +2,6 @@
 
 PaddleScience comprises 12 modules structured by code functionality. From a general deep learning workflow perspective, these modules handle input data construction, neural network model architecture, loss function definition, optimizer configuration, training, evaluation, and visualization. In the context of scientific computing, certain modules serve distinct functions compared to traditional CV and NLP tasks. For instance, the **Equation** module, designed for physics-driven tasks, defines governing equations and facilitates higher-order differential calculations; the **Geometry** module handles geometric scene sampling, defining both simple and complex shapes to sample interior and boundary data; and the **Constraint** module unifies different optimization objectives as "constraints." This design allows the suite to standardize three distinct solving paradigms—physics-driven, data-driven, and physics-data fusion—within a single training framework.
 
-<!-- --8<-- [start:panorama] -->
-<img src="https://paddle-org.bj.bcebos.com/paddlescience/docs/overview/panorama.png" alt="panorama" width="100%" height="auto">
-<!-- --8<-- [end:panorama] -->
-
 ## 1. Overall Workflow
 
 <figure markdown>
@@ -32,6 +28,8 @@ The **Arch** module handles network model assembly, parameter initialization, an
 ### 2.2 [AutoDiff](./api/autodiff.md)
 
 The **AutoDiff** module calculates higher-order differentials. It provides built-in global singletons, `jacobian` and `hessian`, based on PaddlePaddle's automatic differentiation mechanism.
+
+It also provides experimental jet (Taylor-mode) forward differentiation: a tensor is propagated together with its normalized Taylor coefficients along several input directions, so every derivative of the model outputs w.r.t. the input coordinates (including mixed partials) is computed in a single forward pass, while gradients w.r.t. parameters still use reverse mode. `MLP`, `ModifiedMLP`, `PirateNet`, and `SPINN` implement this propagation in `forward_jet`, and `ppsci.lambdify` and `Solver` pick it up automatically when `jet=True` (see [jet Forward-Mode Differentiation](./user_guide.md#__tabbed_15_3)).
 
 ### 2.3 [Constraint](./api/constraint.md)
 
@@ -91,8 +89,8 @@ The Optimizer module includes two submodules: [`ppsci.optimizer.optimizer`](./ap
 
 | Submodule Name | Submodule Function |
 | :-- | :-- |
-| [ppsci.utils.optimizer](./api/optimizer.md)| Optimizer related |
-| [ppsci.utils.lr_scheduler](./api/lr_scheduler.md)| Learning rate scheduler related |
+| [ppsci.optimizer.optimizer](./api/optimizer.md)| Optimizer related |
+| [ppsci.optimizer.lr_scheduler](./api/lr_scheduler.md)| Learning rate scheduler related |
 
 ### 2.9 [Solver](./api/solver.md)
 

@@ -35,9 +35,9 @@ This chapter briefly introduces the model principle of Climateformer.
 
 This module uses two layers of Transformer to extract spatial features and update node features:
 
-``` py linenums="243" title="ppsci/arch/climateformer.py"
+``` py linenums="245" title="ppsci/arch/climateformer.py"
 --8<--
-ppsci/arch/climateformer.py:243:277
+ppsci/arch/climateformer.py:245:279
 --8<--
 ```
 
@@ -45,9 +45,9 @@ ppsci/arch/climateformer.py:243:277
 
 This module uses two layers of Transformer to learn global temporal dynamic characteristics:
 
-``` py linenums="280" title="ppsci/arch/climateformer.py"
+``` py linenums="282" title="ppsci/arch/climateformer.py"
 --8<--
-ppsci/arch/climateformer.py:280:325
+ppsci/arch/climateformer.py:282:327
 --8<--
 ```
 
@@ -55,9 +55,9 @@ ppsci/arch/climateformer.py:280:325
 
 This module uses two layers of convolution to decode spatiotemporal representations into future multi-meteorological elements:
 
-``` py linenums="329" title="ppsci/arch/climateformer.py"
+``` py linenums="331" title="ppsci/arch/climateformer.py"
 --8<--
-ppsci/arch/climateformer.py:329:344
+ppsci/arch/climateformer.py:331:346
 --8<--
 ```
 
@@ -72,25 +72,25 @@ The overall structure of the model is shown in the figure:
 
 The Climateformer model first uses a feature embedding layer to encode spatial features of input signals (average time frames of multiple meteorological elements over the past few weeks):
 
-``` py linenums="418" title="ppsci/arch/climateformer.py"
+``` py linenums="420" title="ppsci/arch/climateformer.py"
 --8<--
-ppsci/arch/climateformer.py:418:420
+ppsci/arch/climateformer.py:420:422
 --8<--
 ```
 
 Then the model uses the evolver to learn the dynamic characteristics of spatial features and predict the meteorological characteristics of the average time frames of the next few weeks:
 
-``` py linenums="422" title="ppsci/arch/climateformer.py"
+``` py linenums="424" title="ppsci/arch/climateformer.py"
 --8<--
-ppsci/arch/climateformer.py:422:425
+ppsci/arch/climateformer.py:424:427
 --8<--
 ```
 
 Finally, the model combines spatiotemporal dynamic characteristics with initial underlying meteorological features, and uses two layers of convolution to predict the weekly average values of multiple meteorological elements for the next few weeks to months:
 
-``` py linenums="427" title="ppsci/arch/climateformer.py"
+``` py linenums="429" title="ppsci/arch/climateformer.py"
 --8<--
-ppsci/arch/climateformer.py:427:429
+ppsci/arch/climateformer.py:429:431
 --8<--
 ```
 
@@ -170,7 +170,7 @@ After completing the above settings, you only need to pass the instantiated obje
 
 ``` py linenums="107" title="examples/climateformer/main.py"
 --8<--
-examples/climateformer/main.py:107:123
+examples/climateformer/main.py:107:116
 --8<--
 ```
 
@@ -178,9 +178,9 @@ examples/climateformer/main.py:107:123
 
 By setting the `eval_during_train` parameter in `ppsci.solver.Solver`, the model parameters with the best effect on the validation set can be automatically saved.
 
-``` py linenums="116" title="examples/climateformer/main.py"
+``` yaml linenums="65" title="examples/climateformer/conf/climateformer.yaml"
 --8<--
-examples/climateformer/main.py:116:116
+examples/climateformer/conf/climateformer.yaml:65:65
 --8<--
 ```
 
@@ -190,17 +190,17 @@ examples/climateformer/main.py:116:116
 
 The code for loading test set data is as follows:
 
-``` py linenums="129" title="examples/climateformer/main.py"
+``` py linenums="122" title="examples/climateformer/main.py"
 --8<--
-examples/climateformer/main.py:129:141
+examples/climateformer/main.py:122:134
 --8<--
 ```
 
 The code for defining supervised validator is as follows:
 
-``` py linenums="143" title="examples/climateformer/main.py"
+``` py linenums="136" title="examples/climateformer/main.py"
 --8<--
-examples/climateformer/main.py:143:153
+examples/climateformer/main.py:136:146
 --8<--
 ```
 
@@ -210,17 +210,17 @@ Similar to `SupervisedValidator` for validation set, the evaluation metrics used
 
 Set the loading path of pretrained model parameters and load the model.
 
-``` py linenums="155" title="examples/climateformer/main.py"
+``` py linenums="148" title="examples/climateformer/main.py"
 --8<--
-examples/climateformer/main.py:155:156
+examples/climateformer/main.py:148:149
 --8<--
 ```
 
 Instantiate `ppsci.solver.Solver`, and then start evaluation.
 
-``` py linenums="158" title="examples/climateformer/main.py"
+``` py linenums="151" title="examples/climateformer/main.py"
 --8<--
-examples/climateformer/main.py:158:169
+examples/climateformer/main.py:151:158
 --8<--
 ```
 

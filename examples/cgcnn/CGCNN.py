@@ -14,7 +14,6 @@ warnings.filterwarnings("ignore")
 
 
 def train(cfg: DictConfig):
-
     dataset = CGCNNDataset(
         cfg.TRAIN_DIR, input_keys=("i",), label_keys=("l",), id_keys=("c",)
     )
@@ -89,7 +88,6 @@ def train(cfg: DictConfig):
 
 
 def evaluate(cfg: DictConfig):
-
     dataset = CGCNNDataset(
         cfg.TEST_DIR, input_keys=("i",), label_keys=("l",), id_keys=("c",)
     )

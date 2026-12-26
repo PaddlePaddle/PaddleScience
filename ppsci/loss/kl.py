@@ -43,9 +43,22 @@ class KLLoss(base.Loss):
 
         mu, log_sigma = output_dict["mu"], output_dict["log_sigma"]
 
-        base = paddle.exp(2.0 * log_sigma) + paddle.pow(mu, 2) - 1.0 - 2.0 * log_sigma
-        loss = 0.5 * paddle.sum(base) / mu.shape[0]
+        loss = 0.5 * (
+            paddle.exp(2.0 * log_sigma) + paddle.pow(mu, 2) - 1.0 - 2.0 * log_sigma
+        )
+        if weight_dict and "kl_loss" in weight_dict:
+            loss = loss * weight_dict["kl_loss"]
+
+        if self.reduction == "sum":
+            loss = paddle.sum(loss)
+        elif self.reduction == "mean":
+            loss = paddle.sum(loss) / mu.shape[0]
+
+        if isinstance(self.weight, (float, int)):
+            loss = loss * self.weight
+        elif isinstance(self.weight, dict) and "kl_loss" in self.weight:
+            loss = loss * self.weight["kl_loss"]
 
         losses["kl_loss"] = loss
 
-        return loss
+        return losses

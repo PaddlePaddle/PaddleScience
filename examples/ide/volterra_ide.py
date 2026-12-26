@@ -26,25 +26,20 @@ from omegaconf import DictConfig
 
 import ppsci
 from ppsci.autodiff import jacobian
-from ppsci.utils import logger
 
 
 def train(cfg: DictConfig):
-    # set random seed for reproducibility
-    ppsci.utils.misc.set_random_seed(cfg.seed)
-
     # set output directory
-    logger.init_logger("ppsci", osp.join(cfg.output_dir, "train.log"), "info")
 
     # set model
     model = ppsci.arch.MLP(**cfg.MODEL)
 
     # set geometry
-    geom = {"timedomain": ppsci.geometry.TimeDomain(*cfg.BOUNDS)}
+    geom = {"timedomain": ppsci.geometry.Interval(*cfg.BOUNDS)}
 
     # set equation
     def kernel_func(x, s):
-        return np.exp(s - x)
+        return paddle.exp(s - x)
 
     def func(out):
         x, u = out["x"], out["u"]
@@ -132,7 +127,7 @@ def train(cfg: DictConfig):
             "iters_per_epoch": cfg.TRAIN.iters_per_epoch,
         },
         ppsci.loss.MSELoss("mean"),
-        criteria=geom["timedomain"].on_initial,
+        criteria=lambda x: np.isclose(x, cfg.BOUNDS[0]),
         name="IC",
     )
     # wrap constraints together
@@ -164,18 +159,11 @@ def train(cfg: DictConfig):
     solver = ppsci.solver.Solver(
         model,
         constraint,
-        cfg.output_dir,
-        optimizer,
-        epochs=cfg.TRAIN.epochs,
-        iters_per_epoch=cfg.TRAIN.iters_per_epoch,
-        eval_during_train=cfg.TRAIN.eval_during_train,
-        eval_freq=cfg.TRAIN.eval_freq,
+        optimizer=optimizer,
         equation=equation,
         geom=geom,
         validator=validator,
-        pretrained_model_path=cfg.TRAIN.pretrained_model_path,
-        checkpoint_path=cfg.TRAIN.checkpoint_path,
-        eval_with_no_grad=cfg.EVAL.eval_with_no_grad,
+        cfg=cfg,
     )
     # train model
     solver.train()
@@ -195,17 +183,13 @@ def train(cfg: DictConfig):
 
 
 def evaluate(cfg: DictConfig):
-    # set random seed for reproducibility
-    ppsci.utils.misc.set_random_seed(cfg.seed)
-
     # set output directory
-    logger.init_logger("ppsci", osp.join(cfg.output_dir, "eval.log"), "info")
 
     # set model
     model = ppsci.arch.MLP(**cfg.MODEL)
 
     # set geometry
-    geom = {"timedomain": ppsci.geometry.TimeDomain(*cfg.BOUNDS)}
+    geom = {"timedomain": ppsci.geometry.Interval(*cfg.BOUNDS)}
     # set validator
 
     def u_solution_func(in_) -> np.ndarray:
@@ -231,11 +215,9 @@ def evaluate(cfg: DictConfig):
     # initialize solver
     solver = ppsci.solver.Solver(
         model,
-        output_dir=cfg.output_dir,
         geom=geom,
         validator=validator,
-        pretrained_model_path=cfg.EVAL.pretrained_model_path,
-        eval_with_no_grad=cfg.EVAL.eval_with_no_grad,
+        cfg=cfg,
     )
     # evaluate model
     solver.eval()
@@ -261,7 +243,7 @@ def export(cfg: DictConfig):
     # initialize solver
     solver = ppsci.solver.Solver(
         model,
-        pretrained_model_path=cfg.INFER.pretrained_model_path,
+        cfg=cfg,
     )
     # export model
     from paddle.static import InputSpec
@@ -276,12 +258,12 @@ def export(cfg: DictConfig):
 
 
 def inference(cfg: DictConfig):
-    from deploy.python_infer import pinn_predictor
+    from deploy.python_infer import GeneralPredictor
 
-    predictor = pinn_predictor.PINNPredictor(cfg)
+    predictor = GeneralPredictor(cfg)
 
     # set geometry
-    geom = {"timedomain": ppsci.geometry.TimeDomain(*cfg.BOUNDS)}
+    geom = {"timedomain": ppsci.geometry.Interval(*cfg.BOUNDS)}
 
     input_data = geom["timedomain"].uniform_points(cfg.EVAL.npoint_eval)
     input_dict = {"x": input_data}

@@ -119,7 +119,7 @@ tar -xvf aneurysm_dataset.tar
 
 ???+ warning "注意"
 
-    **使用 `Mesh` 类之前，必须先按照[1.4.2 安装Mesh几何[可选]](https://paddlescience-docs.readthedocs.io/zh-cn/latest/install_setup/#142-mesh)文档，安装好 open3d、pysdf、PyMesh 3 个几何依赖包。**
+    **使用 `Mesh` 类之前，必须先按照[1.4.2 安装Mesh几何[可选]](../install_setup.md#142-mesh)文档，安装好 open3d、pysdf、PyMesh 3 个几何依赖包。**
 
 然后通过 PaddleScience 内置的 STL 几何类 `Mesh` 来读取、解析这些几何文件，并且通过布尔运算，组合出各个计算域，代码如下：
 
@@ -238,11 +238,11 @@ examples/aneurysm/aneurysm.py:149:153
 
 ### 3.7 评估器构建
 
-在训练过程中通常会按一定轮数间隔，用验证集（测试集）评估当前模型的训练情况，因此使用 `ppsci.validate.GeometryValidator` 构建评估器。
+在训练过程中通常会按一定轮数间隔，用验证集（测试集）评估当前模型的训练情况，因此使用 `ppsci.validate.SupervisedValidator` 构建评估器。
 
 ``` py linenums="155"
 --8<--
-examples/aneurysm/aneurysm.py:155:219
+examples/aneurysm/aneurysm.py:155:204
 --8<--
 ```
 
@@ -264,7 +264,7 @@ examples/aneurysm/aneurysm.py:206:219
 
 ``` py linenums="221"
 --8<--
-examples/aneurysm/aneurysm.py:221:248
+examples/aneurysm/aneurysm.py:221:237
 --8<--
 ```
 

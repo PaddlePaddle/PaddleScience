@@ -76,7 +76,10 @@ def run_forward(
         array_func = np.array
         cat_func = np.concatenate
     else:
-        array_func = paddle.to_tensor(inputs[0])
+
+        def array_func(x):
+            return paddle.to_tensor(x, dtype=inputs[0].dtype)
+
         cat_func = paddle.concat
 
     num_diff_outputs = forward_driver.GetnDiff_Outputs()
@@ -145,7 +148,10 @@ def run_adjoint(
         array_func = np.array
         cat_func = np.concatenate
     else:
-        array_func = paddle.to_tensor(inputs[0])
+
+        def array_func(x):
+            return paddle.to_tensor(x, dtype=inputs[0].dtype)
+
         cat_func = paddle.concat
 
     num_diff_inputs = adjoint_driver.GetnDiff_Inputs()

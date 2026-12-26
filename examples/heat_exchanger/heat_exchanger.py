@@ -13,8 +13,6 @@
 # limitations under the License.
 
 
-from os import path as osp
-
 import hydra
 import matplotlib.pyplot as plt
 import numpy as np
@@ -25,11 +23,6 @@ from ppsci.utils import logger
 
 
 def train(cfg: DictConfig):
-    # set random seed for reproducibility
-    ppsci.utils.misc.set_random_seed(cfg.seed)
-    # initialize logger
-    logger.init_logger("ppsci", osp.join(cfg.output_dir, f"{cfg.mode}.log"), "info")
-
     # set model
     model = ppsci.arch.HEDeepONets(**cfg.MODEL)
 
@@ -352,16 +345,11 @@ def train(cfg: DictConfig):
     solver = ppsci.solver.Solver(
         model,
         constraint,
-        cfg.output_dir,
-        optimizer,
-        None,
-        cfg.TRAIN.epochs,
-        cfg.TRAIN.iters_per_epoch,
-        eval_during_train=cfg.TRAIN.eval_during_train,
-        eval_freq=cfg.TRAIN.eval_freq,
+        optimizer=optimizer,
         equation=equation,
         geom=geom,
         validator=validator,
+        cfg=cfg,
     )
     # train model
     solver.train()
@@ -371,18 +359,13 @@ def train(cfg: DictConfig):
     solver.plot_loss_history()
 
     # visualize prediction after finished training
-    visu_input["qm_c"] = np.full_like(visu_input["qm_c"], cfg.qm_h)
-    visu_input["qm_h"] = np.full_like(visu_input["qm_c"], cfg.qm_c)
+    visu_input["qm_c"] = np.full_like(visu_input["qm_c"], cfg.qm_c)
+    visu_input["qm_h"] = np.full_like(visu_input["qm_h"], cfg.qm_h)
     pred = solver.predict(visu_input, return_numpy=True)
     plot(visu_input, pred, cfg)
 
 
 def evaluate(cfg: DictConfig):
-    # set random seed for reproducibility
-    ppsci.utils.misc.set_random_seed(cfg.seed)
-    # initialize logger
-    logger.init_logger("ppsci", osp.join(cfg.output_dir, f"{cfg.mode}.log"), "info")
-
     # set model
     model = ppsci.arch.HEDeepONets(**cfg.MODEL)
 
@@ -525,17 +508,16 @@ def evaluate(cfg: DictConfig):
     # directly evaluate pretrained model(optional)
     solver = ppsci.solver.Solver(
         model,
-        output_dir=cfg.output_dir,
         equation=equation,
         geom=geom,
         validator=validator,
-        pretrained_model_path=cfg.EVAL.pretrained_model_path,
+        cfg=cfg,
     )
     solver.eval()
 
     # visualize prediction after finished training
-    visu_input["qm_c"] = np.full_like(visu_input["qm_c"], cfg.qm_h)
-    visu_input["qm_h"] = np.full_like(visu_input["qm_c"], cfg.qm_c)
+    visu_input["qm_c"] = np.full_like(visu_input["qm_c"], cfg.qm_c)
+    visu_input["qm_h"] = np.full_like(visu_input["qm_h"], cfg.qm_h)
     pred = solver.predict(visu_input, return_numpy=True)
     plot(visu_input, pred, cfg)
 
@@ -547,7 +529,7 @@ def export(cfg: DictConfig):
     # initialize solver
     solver = ppsci.solver.Solver(
         model,
-        pretrained_model_path=cfg.INFER.pretrained_model_path,
+        cfg=cfg,
     )
     # export model
     from paddle.static import InputSpec
@@ -559,9 +541,9 @@ def export(cfg: DictConfig):
 
 
 def inference(cfg: DictConfig):
-    from deploy.python_infer import pinn_predictor
+    from deploy.python_infer import GeneralPredictor
 
-    predictor = pinn_predictor.PINNPredictor(cfg)
+    predictor = GeneralPredictor(cfg)
 
     # set time-geometry
     timestamps = np.linspace(0.0, 2, cfg.NTIME + 1, endpoint=True)
@@ -577,8 +559,8 @@ def inference(cfg: DictConfig):
     # rearrange train data and eval data
     input_dict["qm_h"] = np.tile(test_h, (cfg.NPOINT * cfg.NTIME, 1))
     input_dict["qm_c"] = np.tile(test_c, (cfg.NPOINT * cfg.NTIME, 1))
-    input_dict["qm_c"] = np.full_like(input_dict["qm_c"], cfg.qm_h)
-    input_dict["qm_h"] = np.full_like(input_dict["qm_c"], cfg.qm_c)
+    input_dict["qm_c"] = np.full_like(input_dict["qm_c"], cfg.qm_c)
+    input_dict["qm_h"] = np.full_like(input_dict["qm_h"], cfg.qm_h)
     output_dict = predictor.predict(
         {key: input_dict[key] for key in cfg.INFER.input_keys}, cfg.INFER.batch_size
     )

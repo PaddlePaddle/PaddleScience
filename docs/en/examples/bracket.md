@@ -46,7 +46,7 @@
 
 | Pretrained Model | Metrics |
 |:--| :--|
-| [bracket_pretrained.pdparams](https://paddle-org.bj.bcebos.com/paddlescience/models/bracket/bracket_pretrained.pdparams) | loss(commercial_ref_u_v_w_sigmas): 32.28704<br>MSE.u(commercial_ref_u_v_w_sigmas): 0.00005<br>MSE.v(commercial_ref_u_v_w_sigmas): 0.00000<br>MSE.w(commercial_ref_u_v_w_sigmas): 0.00734<br>MSE.sigma_xx(commercial_ref_u_v_w_sigmas): 27.64751<br>MSE.sigma_yy(commercial_ref_u_v_w_sigmas): 1.23101<br>MSE.sigma_zz(commercial_ref_u_v_w_sigmas): 0.89106<br>MSE.sigma_xy(commercial_ref_u_v_w_sigmas): 0.84370<br>MSE.sigma_xz(commercial_ref_u_v_w_sigmas): 1.42126<br>MSE.sigma_yz(commercial_ref_u_v_w_sigmas): 0.24510 |
+| [bracket_pretrained.pdparams](https://paddle-org.bj.bcebos.com/paddlescience/models/bracket/bracket_pretrained.pdparams) | loss(commercial_ref_u_v_w_sigmas): 20.58277<br>MSE.u(commercial_ref_u_v_w_sigmas): 0.00008<br>MSE.v(commercial_ref_u_v_w_sigmas): 0.00000<br>MSE.w(commercial_ref_u_v_w_sigmas): 0.01144<br>MSE.sigma_xx(commercial_ref_u_v_w_sigmas): 16.29790<br>MSE.sigma_yy(commercial_ref_u_v_w_sigmas): 1.15730<br>MSE.sigma_zz(commercial_ref_u_v_w_sigmas): 0.82499<br>MSE.sigma_xy(commercial_ref_u_v_w_sigmas): 0.60679<br>MSE.sigma_xz(commercial_ref_u_v_w_sigmas): 1.42628<br>MSE.sigma_yz(commercial_ref_u_v_w_sigmas): 0.25798 |
 
 ## 1. Background Introduction
 
@@ -174,7 +174,7 @@ After unzipping, the `bracket/stl` folder stores the stl geometric files require
 
 ???+ warning "Note"
 
-    **Before using the `Mesh` class, you must install the three geometric dependency packages open3d, pysdf, and PyMesh according to the [1.4.2 Install Mesh Geometry [Optional]](https://paddlescience-docs.readthedocs.io/zh-cn/latest/en/install_setup/#142-mesh) document.**
+    **Before using the `Mesh` class, you must install the three geometric dependency packages open3d, pysdf, and PyMesh according to the [1.4.2 Install Mesh Geometry [Optional]](../install_setup.md#142-install-mesh-geometry-optional) document.**
 
 Then use PaddleScience's built-in STL geometry class `Mesh` to read and parse these geometric files, and combine each computational domain through Boolean operations. The code is as follows:
 
@@ -268,7 +268,7 @@ Next, you need to specify the number of training epochs in the configuration fil
 
 ``` yaml linenums="74"
 --8<--
-examples/bracket/conf/bracket.yaml:74:77
+examples/bracket/conf/bracket.yaml:74:78
 --8<--
 ```
 
@@ -318,7 +318,7 @@ After completing the above settings, you only need to pass the instantiated obje
 
 ``` py linenums="324"
 --8<--
-examples/bracket/bracket.py:324:351
+examples/bracket/bracket.py:324:341
 --8<--
 ```
 

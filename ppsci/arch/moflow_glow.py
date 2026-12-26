@@ -146,11 +146,13 @@ class GraphAffineCoupling(nn.Layer):
         if self.affine:
             out = masked_x + (1 - self.mask) * (input + t) * s
             logdet = paddle.sum(
-                x=paddle.log(x=paddle.abs(x=s)).reshape([tuple(input.shape)[0], -1]),
+                x=((1 - self.mask) * paddle.log(x=paddle.abs(x=s))).reshape(
+                    [tuple(input.shape)[0], -1]
+                ),
                 axis=1,
             )
         else:
-            out = masked_x + t * (1 - self.mask)
+            out = masked_x + (1 - self.mask) * (input + t)
             logdet = None
         return out, logdet
 

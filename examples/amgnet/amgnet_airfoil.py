@@ -14,7 +14,6 @@
 
 from __future__ import annotations
 
-from os import path as osp
 from typing import TYPE_CHECKING
 from typing import Dict
 from typing import List
@@ -53,11 +52,6 @@ def eval_rmse_func(
 
 
 def train(cfg: DictConfig):
-    # set random seed for reproducibility
-    ppsci.utils.misc.set_random_seed(cfg.seed)
-    # initialize logger
-    logger.init_logger("ppsci", osp.join(cfg.output_dir, "train.log"), "info")
-
     # set airfoil model
     model = ppsci.arch.AMGNet(**cfg.MODEL)
 
@@ -146,11 +140,6 @@ def train(cfg: DictConfig):
 
 
 def evaluate(cfg: DictConfig):
-    # set random seed for reproducibility
-    ppsci.utils.misc.set_random_seed(cfg.seed)
-    # initialize logger
-    logger.init_logger("ppsci", osp.join(cfg.output_dir, "eval.log"), "info")
-
     # set airfoil model
     model = ppsci.arch.AMGNet(**cfg.MODEL)
 
@@ -181,12 +170,8 @@ def evaluate(cfg: DictConfig):
 
     solver = ppsci.solver.Solver(
         model,
-        output_dir=cfg.output_dir,
-        log_freq=cfg.log_freq,
-        seed=cfg.seed,
         validator=validator,
-        pretrained_model_path=cfg.EVAL.pretrained_model_path,
-        eval_with_no_grad=cfg.EVAL.eval_with_no_grad,
+        cfg=cfg,
     )
     # evaluate model
     solver.eval()

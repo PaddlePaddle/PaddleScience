@@ -85,21 +85,27 @@ def get_grid_positional_encoding(
     return grid_x, grid_y
 
 
-def regular_grid(spatial_dims, grid_boundaries=[[0, 1], [0, 1]]):
+def regular_grid(spatial_dims, grid_boundaries=[[0, 1], [0, 1]], place=None):
     """
     Appends grid positional encoding to an input tensor, concatenating as additional dimensions along the channels
     """
     height, width = spatial_dims
 
-    xt = paddle.linspace(grid_boundaries[0][0], grid_boundaries[0][1], height + 1)[:-1]
-    yt = paddle.linspace(grid_boundaries[1][0], grid_boundaries[1][1], width + 1)[:-1]
+    # Build grid in NumPy and place explicitly to avoid mutating Paddle's
+    # process-global expected place from DataLoader worker threads.
+    xt = np.linspace(
+        grid_boundaries[0][0], grid_boundaries[0][1], height + 1, dtype="float64"
+    )[:-1]
+    yt = np.linspace(
+        grid_boundaries[1][0], grid_boundaries[1][1], width + 1, dtype="float64"
+    )[:-1]
 
-    grid_x, grid_y = paddle.meshgrid(xt, yt, indexing="ij")
-
-    grid_x = grid_x.tile((1, 1))
-    grid_y = grid_y.tile((1, 1))
-
-    return grid_x, grid_y
+    grid_x, grid_y = np.meshgrid(xt, yt, indexing="ij")
+    default_dtype = paddle.get_default_dtype()
+    return (
+        paddle.to_tensor(grid_x, dtype=default_dtype, place=place),
+        paddle.to_tensor(grid_y, dtype=default_dtype, place=place),
+    )
 
 
 class PositionalEmbedding2D:
@@ -108,21 +114,26 @@ class PositionalEmbedding2D:
         self._grid = None
         self._res = None
 
-    def grid(self, spatial_dims, dtype):
+    def grid(self, spatial_dims, dtype, place=None):
         """Grid generates 2D grid needed for pos encoding
         and caches the grid associated with MRU resolution
 
         Args:
             spatial_dims (tuple[int, ...]): Sizes of spatial resolution.
             dtype (str): Dtype to encode data.
+            place (Optional[paddle.Place]): Target place for the cached grid.
 
         Returns:
             paddle.Tensor: Output grids to concatenate
         """
         # handle case of multiple train resolutions
-        if self._grid is None or self._res != spatial_dims:
+        if (
+            self._grid is None
+            or self._res != spatial_dims
+            or (place is not None and self._grid[0].place != place)
+        ):
             grid_x, grid_y = regular_grid(
-                spatial_dims, grid_boundaries=self.grid_boundaries
+                spatial_dims, grid_boundaries=self.grid_boundaries, place=place
             )
 
             grid_x = grid_x.astype(dtype).unsqueeze(0).unsqueeze(0)
@@ -135,7 +146,7 @@ class PositionalEmbedding2D:
     def __call__(self, data):
         if data.ndim == 3:
             data = data.unsqueeze(0)
-        x, y = self.grid(data.shape[-2:], data.dtype)
+        x, y = self.grid(data.shape[-2:], data.dtype, place=data.place)
         out = paddle.concat(
             (data, x.expand([1, -1, -1, -1]), y.expand([1, -1, -1, -1])), axis=1
         )
@@ -171,7 +182,7 @@ class DarcyFlowDataset(io.Dataset):
         label_keys: Tuple[str, ...],
         data_dir: str,
         weight_dict: Optional[Dict[str, float]] = None,
-        test_resolutions: Tuple[int, ...] = [32],
+        test_resolutions: Tuple[int, ...] = (16, 32),
         train_resolution: int = 32,
         grid_boundaries: Tuple[Tuple[int, ...], ...] = [[0, 1], [0, 1]],
         positional_encoding: bool = True,
@@ -185,13 +196,13 @@ class DarcyFlowDataset(io.Dataset):
         for res in test_resolutions:
             if res not in [16, 32]:
                 raise ValueError(
-                    f"Only 32 and 64 are supported for test resolution, but got {test_resolutions}"
+                    f"Only 16 and 32 are supported for test resolution, but got {test_resolutions}"
                 )
 
         self.input_keys = input_keys
         self.label_keys = label_keys
         self.data_dir = data_dir
-        self.weight_dict = {} if weight_dict is None else weight_dict
+        self.weight_dict = {}
         if weight_dict is not None:
             self.weight_dict = {key: 1.0 for key in self.label_keys}
             self.weight_dict.update(weight_dict)
@@ -214,25 +225,31 @@ class DarcyFlowDataset(io.Dataset):
         )
         self.x_train, self.y_train = self.read_data(path_train)
         # test path
-        path_test_1 = (
-            Path(self.data_dir)
-            .joinpath(f"darcy_test_{self.test_resolutions[0]}.npy")
-            .as_posix()
-        )
-        self.x_test_1, self.y_test_1 = self.read_data(path_test_1)
-        path_test_2 = (
-            Path(self.data_dir)
-            .joinpath(f"darcy_test_{self.test_resolutions[1]}.npy")
-            .as_posix()
-        )
-        self.x_test_2, self.y_test_2 = self.read_data(path_test_2)
+        self.x_test_1, self.y_test_1 = None, None
+        self.x_test_2, self.y_test_2 = None, None
+        if len(self.test_resolutions) > 0:
+            path_test_1 = (
+                Path(self.data_dir)
+                .joinpath(f"darcy_test_{self.test_resolutions[0]}.npy")
+                .as_posix()
+            )
+            self.x_test_1, self.y_test_1 = self.read_data(path_test_1)
+        if len(self.test_resolutions) > 1:
+            path_test_2 = (
+                Path(self.data_dir)
+                .joinpath(f"darcy_test_{self.test_resolutions[1]}.npy")
+                .as_posix()
+            )
+            self.x_test_2, self.y_test_2 = self.read_data(path_test_2)
 
         # input encoder
         if self.encode_input:
             self.input_encoder = self.encode_data(self.x_train)
             self.x_train = self.input_encoder.encode(self.x_train)
-            self.x_test_1 = self.input_encoder.encode(self.x_test_1)
-            self.x_test_2 = self.input_encoder.encode(self.x_test_2)
+            if self.x_test_1 is not None:
+                self.x_test_1 = self.input_encoder.encode(self.x_test_1)
+            if self.x_test_2 is not None:
+                self.x_test_2 = self.input_encoder.encode(self.x_test_2)
         else:
             self.input_encoder = None
         # output encoder
@@ -244,17 +261,23 @@ class DarcyFlowDataset(io.Dataset):
 
         if positional_encoding:
             self.transform_x = PositionalEmbedding2D(grid_boundaries)
+        else:
+            self.transform_x = None
 
     def read_data(self, path):
         # load with numpy
         data = np.load(path, allow_pickle=True).item()
         x = (
-            paddle.to_tensor(data["x"])
+            paddle.to_tensor(data["x"], place=paddle.CPUPlace())
             .unsqueeze(self.channel_dim)
             .astype("float32")
             .clone()
         )
-        y = paddle.to_tensor(data["y"]).unsqueeze(self.channel_dim).clone()
+        y = (
+            paddle.to_tensor(data["y"], place=paddle.CPUPlace())
+            .unsqueeze(self.channel_dim)
+            .clone()
+        )
         del data
         return x, y
 
@@ -266,25 +289,33 @@ class DarcyFlowDataset(io.Dataset):
         input_encoder = UnitGaussianNormalizer(data, reduce_dim=reduce_dims)
         return input_encoder
 
-    def __len__(self):
+    def _get_split_data(self):
         if self.data_split == "train":
-            return self.x_train.shape[0]
-        elif self.data_split == "test_16x16":
-            return self.x_test_1.shape[0]
-        else:
-            return self.x_test_2.shape[0]
+            return self.x_train, self.y_train
+        if (
+            len(self.test_resolutions) > 0
+            and self.data_split
+            == f"test_{self.test_resolutions[0]}x{self.test_resolutions[0]}"
+        ):
+            return self.x_test_1, self.y_test_1
+        if (
+            len(self.test_resolutions) > 1
+            and self.data_split
+            == f"test_{self.test_resolutions[1]}x{self.test_resolutions[1]}"
+        ):
+            return self.x_test_2, self.y_test_2
+        raise ValueError(
+            f"Unsupported data_split '{self.data_split}' for test_resolutions={self.test_resolutions}."
+        )
+
+    def __len__(self):
+        x, _ = self._get_split_data()
+        return x.shape[0]
 
     def __getitem__(self, index):
-        if self.data_split == "train":
-            x = self.x_train[index]
-            y = self.y_train[index]
-
-        elif self.data_split == "test_16x16":
-            x = self.x_test_1[index]
-            y = self.y_test_1[index]
-        else:
-            x = self.x_test_2[index]
-            y = self.y_test_2[index]
+        x_split, y_split = self._get_split_data()
+        x = x_split[index]
+        y = y_split[index]
 
         if self.transform_x is not None:
             x = self.transform_x(x)

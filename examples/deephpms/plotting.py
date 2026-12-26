@@ -74,7 +74,7 @@ def draw_and_save_ns(figname, data_exact, data_learned, grid_data, save_path):
         fig,
         gs,
         "seismic",
-        [lb_x, lb_y, ub_x, ub_y],
+        [lb_x, ub_x, lb_y, ub_y],
         loc=0,
     )
     # Predicted p(t,x,y)
@@ -90,7 +90,7 @@ def draw_and_save_ns(figname, data_exact, data_learned, grid_data, save_path):
         fig,
         gs,
         "seismic",
-        [lb_x, lb_y, ub_x, ub_y],
+        [lb_x, ub_x, lb_y, ub_y],
         loc=1,
     )
     plt.savefig(osp.join(save_path, figname))

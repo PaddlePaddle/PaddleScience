@@ -39,7 +39,7 @@ Distributed under a creative commons Attribution license 4.0 (CC BY).
 === "Pretrained Model Fast Evaluation"
 
     ``` sh
-    python catheter.py mode=eval EVAL.pretrained_model=https://dataset.bj.bcebos.com/PaddleScience/2024 AI-aided geometric design of anti-infection catheters/result_GeoFNO.pdparams
+    python catheter.py mode=eval EVAL.pretrained_model_path=https://dataset.bj.bcebos.com/PaddleScience/2024%20AI-aided%20geometric%20design%20of%20anti-infection%20catheters/result_GeoFNO.pdparams
     ```
 
 In the fluid environment within narrow tubes, bacteria can migrate upstream with the help of hydrodynamic interactions, posing a serious threat of urinary tract infection to patients using indwelling catheters. Although coatings and structured surfaces have been proposed to inhibit bacterial growth in catheters, unfortunately, no surface structure or coating technology has fundamentally solved the contamination problem so far. In view of this, based on the physical principle of upstream swimming, we innovatively proposed a geometric design scheme and predicted and optimized bacterial inflow dynamics through an AI model. Compared with traditional simulation methods, the adopted Fourier Neural Operator AI technology achieved significant speed improvement.
@@ -347,7 +347,7 @@ In the paper, this model can learn and solve partial differential equations (SPD
 
 ```py
 --8<--
-ppsci/arch/geofno.py:95:205
+ppsci/arch/geofno.py:95:207
 --8<--
 ```
 
@@ -361,13 +361,11 @@ After completing above settings, just pass instantiated objects to `ppsci.solver
 
 ```python
 --8<--
-examples/catheter/catheter.py:162:177
+examples/catheter/catheter.py:163:173
 --8<--
 ```
 
 ## 4. Result Display
-
-=== "Training, Inference loss"
 
 Below shows first and last prediction results of model on test data after training.
 

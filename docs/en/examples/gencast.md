@@ -12,6 +12,7 @@ Before starting evaluation, please obtain relevant data on [Google Cloud Bucket]
     cd PaddleScience/jointContribution
     export PYTHONPATH=$PWD:$PYTHONPATH
     # Run training script
+    cd gencast/
     python run_gencast.py mode=train
     ```
 

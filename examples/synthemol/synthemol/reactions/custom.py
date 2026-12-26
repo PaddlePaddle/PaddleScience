@@ -5,7 +5,7 @@ from synthemol.reactions.reaction import Reaction
 CUSTOM_REACTIONS: tuple[Reaction] = None
 
 __all__ = [
-    QueryMol,
-    Reaction,
-    CUSTOM_REACTIONS,
+    "QueryMol",
+    "Reaction",
+    "CUSTOM_REACTIONS",
 ]

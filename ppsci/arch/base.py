@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from typing import Callable
 from typing import Dict
+from typing import Optional
 from typing import Tuple
 
 import numpy as np
@@ -33,13 +34,15 @@ class Arch(nn.Layer):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self._input_transform: Callable[
-            [Dict[str, paddle.Tensor]], Dict[str, paddle.Tensor]
+        self._input_transform: Optional[
+            Callable[[Dict[str, paddle.Tensor]], Dict[str, paddle.Tensor]]
         ] = None
 
-        self._output_transform: Callable[
-            [Dict[str, paddle.Tensor], Dict[str, paddle.Tensor]],
-            Dict[str, paddle.Tensor],
+        self._output_transform: Optional[
+            Callable[
+                [Dict[str, paddle.Tensor], Dict[str, paddle.Tensor]],
+                Dict[str, paddle.Tensor],
+            ]
         ] = None
 
     def forward(self, *args, **kwargs):
@@ -78,7 +81,7 @@ class Arch(nn.Layer):
     @staticmethod
     def concat_to_tensor(
         data_dict: Dict[str, paddle.Tensor], keys: Tuple[str, ...], axis=-1
-    ) -> Tuple[paddle.Tensor, ...]:
+    ) -> paddle.Tensor:
         """Concatenate tensors from dict in the order of given keys.
 
         Args:
@@ -87,7 +90,7 @@ class Arch(nn.Layer):
             axis (int, optional): Axis concatenate at. Defaults to -1.
 
         Returns:
-            Tuple[paddle.Tensor, ...]: Concatenated tensor.
+            paddle.Tensor: Concatenated tensor.
 
         Examples:
             >>> import paddle

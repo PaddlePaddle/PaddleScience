@@ -2,26 +2,26 @@
 
 开始训练、评估前，请先从 [Zenodo（record 7064308）](https://zenodo.org/records/7064308) 下载 ClimateBench v1.0 数据集，包括 `train_val.tar.gz`（839 MB）与 `test.tar.gz`（74 MB），分别解压。
 
-原始数据的空间分辨率不是 5.625°，需要用案例自带脚本做一次重采样。脚本依赖的 xesmf 需用 conda 安装：
+原始数据的空间分辨率不是 5.625°，需要重采样。推荐直接使用已经处理好的 [ClimateBench_5.625_degree](https://aistudio.baidu.com/dataset/detail/401312/intro)，从而跳过下面的重采样步骤。
 
-```sh
-conda install -c conda-forge xesmf
-```
-
-然后在 `examples/climax` 目录下运行：
+如需从原始数据重新生成，可在 `examples/climax` 目录下运行案例脚本：
 
 ```sh
 python regrid_climatebench.py <解压后的数据目录> --save_path <重采样输出目录> --ddeg_out 5.625
 ```
 
-test 的 ssp245 数据要与历史期拼接才能构成完整样本，而 ClimateBench 发布包里 `inputs_historical.nc`、`outputs_historical.nc` 只在 train_val 目录中。需要把这两个文件软链或复制到 test 目录，否则会导致加载测试集时文件缺失。
+该脚本依赖 `xesmf`。`xesmf` 的底层依赖 ESMPy 不在 PyPI 上，需先按照 [ESMF 官方说明](https://earthsystemmodeling.org/download/)手动编译 ESMF/ESMPy，然后安装 Python 包：
 
-对原始数据集经过上述处理后，直接可用于本案例的数据在 AI Studio 上可用：[ClimateBench_5.625_degree](https://aistudio.baidu.com/dataset/detail/401312/intro)
+```sh
+uv pip install "xesmf<0.9"
+```
+
+test 的 ssp245 数据要与历史期拼接才能构成完整样本，而 ClimateBench 发布包里 `inputs_historical.nc`、`outputs_historical.nc` 只在 train_val 目录中。需要把这两个文件软链或复制到 test 目录，否则会导致加载测试集时文件缺失。
 
 运行本案例还需要额外安装以下依赖：
 
 ```sh
-pip install -r examples/climax/requirements.txt
+uv pip install -r examples/climax/requirements.txt
 ```
 
 权重方面，ClimaX 官方在 [Hugging Face tungnd/climax](https://huggingface.co/tungnd/climax) 发布的 5.625° checkpoint（`5.625deg.ckpt`，412 MB）需要转换成 `.pdparams` 格式。转换后的 checkpoint 结构为 `{"state_dict": {"net.*": ...}}`，配置项 `TRAIN.init_state_path` 指向它即可完成严格加载（见 `examples/climax/main.py` 中的 `_load_weights_strict`）。
@@ -58,25 +58,25 @@ ClimaX 的骨干是一个 ViT 编码器。与处理单一变量图像的普通 V
 
 各个模块的构建代码如下：
 
-```py linenums="110" title="ppsci/arch/climax/arch.py"
+```py linenums="107" title="ppsci/arch/climax/arch.py"
 --8<--
-ppsci/arch/climax/arch.py:110:128
+ppsci/arch/climax/arch.py:107:130
 --8<--
 ```
 
 变量聚合的代码如下：
 
-```py linenums="222" title="ppsci/arch/climax/arch.py"
+```py linenums="224" title="ppsci/arch/climax/arch.py"
 --8<--
-ppsci/arch/climax/arch.py:222:233
+ppsci/arch/climax/arch.py:224:235
 --8<--
 ```
 
 序列加上二维正弦位置 embedding 之后，还要加一个 lead time embedding：它由线性层把预报时效（lead time）标量映射到 embed_dim 维，让同一个网络处理不同时效的预测。之后就是标准的 Transformer encoder：
 
-```py linenums="235" title="ppsci/arch/climax/arch.py"
+```py linenums="237" title="ppsci/arch/climax/arch.py"
 --8<--
-ppsci/arch/climax/arch.py:235:260
+ppsci/arch/climax/arch.py:237:260
 --8<--
 ```
 
@@ -84,25 +84,25 @@ ppsci/arch/climax/arch.py:235:260
 
 气候投影任务的输入是 `[B, T, Vi, H, W]` 的五维张量：T 个连续历史时间步上 Vi 个变量的全球场。`ClimaXClimateBench` 在 ClimaX 主干之外增加了处理时间维的模块，并把原来的多变量解码头换成单个线性头：
 
-```py linenums="110" title="ppsci/arch/climax/climatebench.py"
+```py linenums="112" title="ppsci/arch/climax/climatebench.py"
 --8<--
-ppsci/arch/climax/climatebench.py:110:127
+ppsci/arch/climax/climatebench.py:112:129
 --8<--
 ```
 
 前向计算的主流程是：每个时间步分别完成 patch embedding、变量聚合与 Transformer 编码，得到各时间步的 token 序列；序列加上时间位置 embedding 后，各时间步的 token 取均值并按时间排开，用 `time_agg` 这一层 cross-attention 把整个时间窗口压缩成一个全局向量；最后由线性头直接回归出整幅 tas 场。
 
-```py linenums="136" title="ppsci/arch/climax/climatebench.py"
+```py linenums="138" title="ppsci/arch/climax/climatebench.py"
 --8<--
-ppsci/arch/climax/climatebench.py:136:171
+ppsci/arch/climax/climatebench.py:138:173
 --8<--
 ```
 
 线性头输出 32×64=2048 个值，reshape 成 `[B, 1, H, W]` 的预测场：
 
-```py linenums="188" title="ppsci/arch/climax/climatebench.py"
+```py linenums="190" title="ppsci/arch/climax/climatebench.py"
 --8<--
-ppsci/arch/climax/climatebench.py:188:196
+ppsci/arch/climax/climatebench.py:190:198
 --8<--
 ```
 
@@ -160,9 +160,9 @@ examples/climax/main.py:68:83
 
 模型直接由配置文件实例化，本案例的全部模型超参（`img_size`、`patch_size`、`embed_dim`、`depth`、`num_heads` 等）都写在 `conf/climax.yaml` 的 `MODEL` 段：
 
-```py linenums="228" title="examples/climax/main.py"
+```py linenums="229" title="examples/climax/main.py"
 --8<--
-examples/climax/main.py:228:236
+examples/climax/main.py:229:236
 --8<--
 ```
 
@@ -184,9 +184,9 @@ examples/climax/main.py:156:179
 
 上述对象按顺序传给 `ppsci.solver.Solver`，然后启动训练。训练结束后会自动对测试集做一次评估：
 
-```py linenums="244" title="examples/climax/main.py"
+```py linenums="245" title="examples/climax/main.py"
 --8<--
-examples/climax/main.py:244:264
+examples/climax/main.py:245:258
 --8<--
 ```
 
@@ -198,9 +198,9 @@ examples/climax/main.py:244:264
 
 `mode=eval` 路径只构建测试集评估器。归一化统计量仍然在训练分区上重新拟合（与训练时同一套逻辑），保证评估口径不变：
 
-```py linenums="269" title="examples/climax/main.py"
+```py linenums="263" title="examples/climax/main.py"
 --8<--
-examples/climax/main.py:269:278
+examples/climax/main.py:263:272
 --8<--
 ```
 
@@ -208,9 +208,9 @@ examples/climax/main.py:269:278
 
 待评估的 checkpoint 由 `EVAL.pretrained_model_path` 指定，用 `_load_weights_strict` 严格加载。Solver 内置的加载函数无法解开 `{"state_dict": ...}` 包装结构，所以结构判断放在 `main.py` 里做：
 
-```py linenums="281" title="examples/climax/main.py"
+```py linenums="275" title="examples/climax/main.py"
 --8<--
-examples/climax/main.py:281:299
+examples/climax/main.py:275:294
 --8<--
 ```
 

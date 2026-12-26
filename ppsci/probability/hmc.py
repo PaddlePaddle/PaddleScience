@@ -30,15 +30,19 @@ class EnableGradient:
 
     def __init__(self, tensor_dict: Dict[str, paddle.Tensor]):
         self.tensor_dict = tensor_dict
+        self._prev_stop_gradient = []
 
     def __enter__(self):
-        for t in self.tensor_dict.values():
+        self._prev_stop_gradient = [
+            (t, t.stop_gradient) for t in self.tensor_dict.values()
+        ]
+        for t, _ in self._prev_stop_gradient:
             t.stop_gradient = False
             t.clear_grad()
 
     def __exit__(self, exec_type, exec_val, exec_tb):
-        for t in self.tensor_dict.values():
-            t.stop_gradient = True
+        for t, prev in self._prev_stop_gradient:
+            t.stop_gradient = prev
 
 
 class HamiltonianMonteCarlo:
@@ -70,6 +74,11 @@ class HamiltonianMonteCarlo:
         num_warmup_steps: int = 0,
         random_seed: int = 1024,
     ):
+        if step_size <= 0 or path_len < step_size:
+            raise ValueError(
+                "Require step_size > 0 and path_len >= step_size, "
+                f"but got path_len={path_len}, step_size={step_size}."
+            )
         self.distribution_fn = distribution_fn
         self.steps = int(path_len / step_size)
         self.step_size = step_size
@@ -84,8 +93,10 @@ class HamiltonianMonteCarlo:
         """
         Single step for sample
         """
-        q0 = q1 = last_position
-        p0 = p1 = self._sample_r(q0)
+        q0 = {k: v.clone().detach() for k, v in last_position.items()}
+        q1 = {k: v.clone().detach() for k, v in last_position.items()}
+        p0 = self._sample_r(q0)
+        p1 = {k: v.clone().detach() for k, v in p0.items()}
 
         for s in range(self.steps):
             grad = self._potential_energy_gradient(q1)
@@ -140,7 +151,7 @@ class HamiltonianMonteCarlo:
     def _k_energy_fn(self, r: Dict[str, paddle.Tensor]) -> paddle.Tensor:
         energy = 0.0
         for v in r.values():
-            energy = energy + v.dot(v)
+            energy = energy + paddle.sum(v * v)
         return 0.5 * energy
 
     def _sample_r(
@@ -150,9 +161,7 @@ class HamiltonianMonteCarlo:
         r = {}
         for k, v in params_dict.items():
             rv_r = distribution.Normal(paddle.zeros_like(v), paddle.ones_like(v))
-            r[k] = rv_r.sample([1])
-            if not (v.shape == [] or v.shape == 1):
-                r[k] = r[k].squeeze()
+            r[k] = rv_r.sample([1]).squeeze(axis=0)
         return r
 
     def _check_acceptance(

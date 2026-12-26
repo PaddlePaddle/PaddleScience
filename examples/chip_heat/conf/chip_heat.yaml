@@ -27,7 +27,7 @@ hydra:
 mode: train # running mode: train/eval
 seed: 42
 output_dir: ${hydra:run.dir}
-log_freq: 20
+log_freq: 10
 
 # set working condition
 DL: 1.0  # length of the domain
@@ -77,4 +77,5 @@ TRAIN:
 # evaluation settings
 EVAL:
   pretrained_model_path: null
+  eval_with_no_grad: false
   bc_type: 0 # 0: Dirichlet, 1: Neumann, 2: convection，3: heat radiation

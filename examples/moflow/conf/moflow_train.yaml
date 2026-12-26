@@ -15,6 +15,9 @@ hydra:
   job:
     name: ${mode} # name of logfile
     chdir: false # keep current working directory unchanged
+  callbacks:
+    init_callback:
+      _target_: ppsci.utils.callbacks.InitCallback
   sweep:
     # output directory for multirun
     dir: ${hydra.run.dir}
@@ -25,7 +28,7 @@ mode: train # running mode: train/eval
 data_name: qm9 # data select:qm9/zinc250k
 seed: 1
 output_dir: ${hydra:run.dir}
-log_freq: 20
+log_freq: 10
 
 # set training hyper-parameters
 qm9:
@@ -82,6 +85,7 @@ MODEL:
 # training settings
 TRAIN:
   epochs: 200
+  iters_per_epoch: -1
   save_freq: 50
   eval_during_train: true
   eval_freq: 20

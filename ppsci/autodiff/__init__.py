@@ -12,6 +12,14 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+from ppsci.autodiff import jet
 from ppsci.autodiff.ad import clear
 from ppsci.autodiff.ad import hessian
 from ppsci.autodiff.ad import jacobian
+
+__all__ = [
+    "clear",
+    "hessian",
+    "jacobian",
+    "jet",
+]

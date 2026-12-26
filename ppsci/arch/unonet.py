@@ -1,5 +1,6 @@
 from typing import Dict
 from typing import Optional
+from typing import Sequence
 from typing import Tuple
 from typing import Union
 
@@ -30,8 +31,9 @@ class UNONet(base.Arch):
         uno_n_modes (Tuple[Tuple[int, ...], ...]): Number of Fourier Modes to use in integral operation of each
             Fourier Layers (along each dimension).
             Example: For a five layer UNO with 2D input the uno_n_modes can be: [[5,5],[5,5],[5,5],[5,5],[5,5]]. Defaults to None.
-        uno_scalings (Tuple[Tuple[int, ...], ...]): Scaling Factors for each Fourier Layers.
-            Example: For a five layer UNO with 2D input, the uno_scalings can be : [[1.0,1.0],[0.5,0.5],[1,1],[1,1],[2,2]].Defaults to None.
+        uno_scalings (Sequence[Union[int, float, Sequence[Union[int, float]]]]): Scaling Factors for each Fourier Layers.
+            May be a 1D sequence of per-layer uniform scalars (e.g., [1.0, 0.5, 2.0]) or a 2D sequence
+            with one factor per dimension (e.g., [[1.0, 1.0], [0.5, 0.5], [1, 1], [1, 1], [2, 2]]). Defaults to None.
         horizontal_skips_map (Dict, optional): A map {...., b: a, ....} denoting horizontal skip connection
             from a-th layer to b-th layer. If None default skip connection is applied.
             Example: For a 5 layer UNO architecture, the skip connections can be horizontal_skips_map ={4:0,3:1}.Defaults to None.
@@ -84,7 +86,9 @@ class UNONet(base.Arch):
         n_layers: int = 4,
         uno_out_channels: Tuple[int, ...] = None,
         uno_n_modes: Tuple[Tuple[int, ...], ...] = None,
-        uno_scalings: Tuple[Tuple[int, ...], ...] = None,
+        uno_scalings: Optional[
+            Sequence[Union[int, float, Sequence[Union[int, float]]]]
+        ] = None,
         horizontal_skips_map: Dict = None,
         incremental_n_modes: Tuple[int, ...] = None,
         use_mlp: bool = False,
@@ -166,35 +170,33 @@ class UNONet(base.Arch):
         # To get the final (end to end) scaling factors we need to multiply
         # the scaling factors (a list) of all layer.
 
-        self.end_to_end_scaling_factor = [1] * len(self.uno_scalings[0])
+        self.end_to_end_scaling_factor = [1] * self.n_dim
         # multiplying scaling factors
         for k in self.uno_scalings:
+            layer_scales = [k] * self.n_dim if isinstance(k, (float, int)) else list(k)
+            if len(layer_scales) != self.n_dim:
+                raise ValueError(
+                    f"Each element of uno_scalings must have length {self.n_dim}, but got {k}."
+                )
             self.end_to_end_scaling_factor = [
-                i * j for (i, j) in zip(self.end_to_end_scaling_factor, k)
+                i * j for (i, j) in zip(self.end_to_end_scaling_factor, layer_scales)
             ]
-
-        # list with a single element is replaced by the scaler.
-        if len(self.end_to_end_scaling_factor) == 1:
-            self.end_to_end_scaling_factor = self.end_to_end_scaling_factor[0]
-
-        if isinstance(self.end_to_end_scaling_factor, (float, int)):
-            self.end_to_end_scaling_factor = [
-                self.end_to_end_scaling_factor
-            ] * self.n_dim
 
         if domain_padding is not None and (
             (isinstance(domain_padding, list) and sum(domain_padding) > 0)
             or (isinstance(domain_padding, (float, int)) and domain_padding > 0)
         ):
             self.domain_padding = fno_block.DomainPadding(
-                domain_padding=domain_padding, padding_mode=domain_padding_mode
+                domain_padding=domain_padding,
+                padding_mode=domain_padding_mode,
+                output_scaling_factor=self.end_to_end_scaling_factor,
             )
         else:
             self.domain_padding = None
         self.domain_padding_mode = domain_padding_mode
 
         self.lifting = fno_block.MLP(
-            in_channels=in_channels,
+            in_channels=self.in_channels,
             out_channels=self.hidden_channels,
             hidden_channels=self.lifting_channels,
             n_layers=2,

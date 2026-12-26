@@ -91,7 +91,7 @@ def train(cfg: DictConfig):
         geom["epi"],
         {**train_dataloader_cfg, "batch_size": cfg.TRAIN.batch_size.bc_epi},
         ppsci.loss.MSELoss("sum"),
-        weight_dict=cfg.TRAIN.weight.bc_endo,
+        weight_dict=cfg.TRAIN.weight.bc_epi,
         name="BC_EPI",
     )
     interior = ppsci.constraint.InteriorConstraint(

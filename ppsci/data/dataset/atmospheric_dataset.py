@@ -856,22 +856,22 @@ class GraphGridMesh:
         radius_query_fraction_edge_length: float,
         mesh2grid_edge_normalization_factor: float,
         resolution: float,
-        mesh2mesh_src_index: np.array = None,
-        mesh2mesh_dst_index: np.array = None,
-        grid2mesh_src_index: np.array = None,
-        grid2mesh_dst_index: np.array = None,
-        mesh2grid_src_index: np.array = None,
-        mesh2grid_dst_index: np.array = None,
+        mesh2mesh_src_index: np.ndarray = None,
+        mesh2mesh_dst_index: np.ndarray = None,
+        grid2mesh_src_index: np.ndarray = None,
+        grid2mesh_dst_index: np.ndarray = None,
+        mesh2grid_src_index: np.ndarray = None,
+        mesh2grid_dst_index: np.ndarray = None,
         mesh_num_nodes: int = None,
         grid_num_nodes: int = None,
         mesh_num_edges: int = None,
-        grid2mesh_num_edges: np.array = None,
-        mesh2grid_num_edges: np.array = None,
-        grid_node_feat: np.array = None,
-        mesh_node_feat: np.array = None,
-        mesh_edge_feat: np.array = None,
-        grid2mesh_edge_feat: np.array = None,
-        mesh2grid_edge_feat: np.array = None,
+        grid2mesh_num_edges: Optional[int] = None,
+        mesh2grid_num_edges: Optional[int] = None,
+        grid_node_feat: np.ndarray = None,
+        mesh_node_feat: np.ndarray = None,
+        mesh_edge_feat: np.ndarray = None,
+        grid2mesh_edge_feat: np.ndarray = None,
+        mesh2grid_edge_feat: np.ndarray = None,
     ):
         self.meshes = get_hierarchy_of_triangular_meshes_for_sphere(mesh_size)
 
@@ -1302,9 +1302,11 @@ def faces_to_edges(faces: np.ndarray):
     situation, the edges returned by the method are always bidirectional.
 
     Args:
-        faces: Integer array of shape [num_faces, 3]. Contains node indices adjacent to each face.
+        faces (np.ndarray): Integer array of shape [num_faces, 3]. Contains node indices adjacent to each face.
+
     Returns:
-        Tuple with sender/receiver indices, each of shape [num_edges=num_faces*3].
+        Tuple[np.ndarray, np.ndarray]: Sender and receiver indices, each of shape
+            [num_edges=num_faces*3].
     """
 
     assert faces.ndim == 2
@@ -1432,10 +1434,14 @@ def in_mesh_triangle_indices(
 
 def get_year_progress(seconds_since_epoch: np.ndarray) -> np.ndarray:
     """Computes year progress for times in seconds.
+
     Args:
-        seconds_since_epoch: Times in seconds since the "epoch" (the point at which UNIX time starts).
+        seconds_since_epoch (np.ndarray): Times in seconds since the "epoch" (the
+            point at which UNIX time starts).
+
     Returns:
-        Year progress normalized to be in the `[0, 1)` interval for each time point.
+        np.ndarray: Year progress normalized to be in the `[0, 1)` interval for
+            each time point.
     """
     # Start with the pure integer division, and then float at the very end.
     # We will try to keep as much precision as possible.
@@ -1454,11 +1460,16 @@ def get_day_progress(
     longitude: np.ndarray,
 ) -> np.ndarray:
     """Computes day progress for times in seconds at each longitude.
+
     Args:
-        seconds_since_epoch: 1D array of times in seconds since the 'epoch' (the point at which UNIX time starts).
-        longitude: 1D array of longitudes at which day progress is computed.
+        seconds_since_epoch (np.ndarray): 1D array of times in seconds since the
+            'epoch' (the point at which UNIX time starts).
+        longitude (np.ndarray): 1D array of longitudes at which day progress is
+            computed.
+
     Returns:
-        2D array of day progress values normalized to be in the [0, 1) interval for each time point at each longitude.
+        np.ndarray: 2D array of day progress values normalized to be in the
+            [0, 1) interval for each time point at each longitude.
     """
     # [0.0, 1.0) Interval.
     day_progress_greenwich = np.mod(seconds_since_epoch, SEC_PER_DAY) / SEC_PER_DAY
@@ -1661,7 +1672,8 @@ class GridMeshAtmosphericDataset(io.Dataset):
             self.target_variables = TASK_13_PRECIP_OUT_target_variables
             self.level_variables = PRESSURE_LEVELS[13]
 
-        nc_dataset = xarray.open_dataset(data_path)
+        with xarray.open_dataset(data_path) as ds:
+            nc_dataset = ds.load()
 
         longitude_offsets = nc_dataset.coords["lon"].data
         second_since_epoch = (
@@ -1689,13 +1701,12 @@ class GridMeshAtmosphericDataset(io.Dataset):
             nc_dataset, input_duration="12h", target_lead_times="6h"
         )
 
-        stddev_data = xarray.open_dataset(stddev_path).sel(
-            level=list(self.level_variables)
-        )
-        stddev_diffs_data = xarray.open_dataset(stddev_diffs_path).sel(
-            level=list(self.level_variables)
-        )
-        mean_data = xarray.open_dataset(mean_path).sel(level=list(self.level_variables))
+        with xarray.open_dataset(stddev_path) as ds:
+            stddev_data = ds.sel(level=list(self.level_variables)).load()
+        with xarray.open_dataset(stddev_diffs_path) as ds:
+            stddev_diffs_data = ds.sel(level=list(self.level_variables)).load()
+        with xarray.open_dataset(mean_path) as ds:
+            mean_data = ds.sel(level=list(self.level_variables)).load()
 
         missing_variables = set(self.target_variables) - set(self.input_variables)
         exist_variables = set(self.target_variables) - missing_variables

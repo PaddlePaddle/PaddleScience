@@ -15,8 +15,9 @@ hydra:
   job:
     name: ${mode} # name of logfile
     chdir: false # keep current working directory unchanged
-    config:
-
+  callbacks:
+    init_callback:
+      _target_: ppsci.utils.callbacks.InitCallback
   sweep:
     # output directory for multirun
     dir: ${hydra.run.dir}
@@ -26,6 +27,7 @@ hydra:
 mode: train # running mode: train/eval
 seed: 1
 output_dir: ${hydra:run.dir}
+log_freq: 10
 TRAIN_FILE_PATH: data.npz
 VALID_FILE_PATH: data.npz
 

@@ -22,6 +22,7 @@ import paddle
 import sympy as sp
 from mpl_toolkits.axes_grid1 import make_axes_locatable
 from omegaconf import DictConfig
+from omegaconf import OmegaConf
 from scipy.interpolate import griddata
 
 import ppsci
@@ -69,11 +70,6 @@ def plotting(figname, output_dir, data, griddata_points, griddata_xi, boundary):
 
 
 def train(cfg: DictConfig):
-    # set random seed for reproducibility
-    ppsci.utils.misc.set_random_seed(cfg.seed)
-    # initialize logger
-    logger.init_logger("ppsci", osp.join(cfg.output_dir, f"{cfg.mode}.log"), "info")
-
     # set models
     disp_net = ppsci.arch.MLP(**cfg.MODEL)
 
@@ -94,15 +90,10 @@ def train(cfg: DictConfig):
     plate = ppsci.geometry.Rectangle((0, 0), (cfg.LENGTH, cfg.WIDTH))
     geom = {"geo": plate}
 
-    # set dataloader config
+    # set dataloader config (keep sample count fixed at batch_size per full-batch step)
     train_dataloader_cfg = {
-        "dataset": "NamedArrayDataset",
-        "iters_per_epoch": cfg.TRAIN.iters_per_epoch,
-        "sampler": {
-            "name": "BatchSampler",
-            "drop_last": True,
-            "shuffle": True,
-        },
+        "dataset": "IterableNamedArrayDataset",
+        "iters_per_epoch": 1,
     }
 
     # set constraint
@@ -229,56 +220,39 @@ def train(cfg: DictConfig):
     solver_adam = ppsci.solver.Solver(
         disp_net,
         constraint,
-        cfg.output_dir,
-        optimizer_adam,
-        None,
-        cfg.TRAIN.epochs,
-        cfg.TRAIN.iters_per_epoch,
-        save_freq=cfg.TRAIN.save_freq,
-        log_freq=cfg.log_freq,
-        seed=cfg.seed,
+        optimizer=optimizer_adam,
         equation=equation,
         geom=geom,
-        checkpoint_path=cfg.TRAIN.checkpoint_path,
-        pretrained_model_path=cfg.TRAIN.pretrained_model_path,
+        cfg=cfg,
     )
     # train model
     solver_adam.train()
     # plot loss
     solver_adam.plot_loss_history(by_epoch=True)
     # initialize lbfgs solver
+    solver_lbfgs_cfg = OmegaConf.merge(
+        cfg, {"TRAIN": {"epochs": 1, "iters_per_epoch": 1}}
+    )
     solver_lbfgs = ppsci.solver.Solver(
         disp_net,
         constraint,
-        cfg.output_dir,
-        optimizer_lbfgs,
-        None,
-        1,
-        1,
-        save_freq=cfg.TRAIN.save_freq,
-        log_freq=cfg.log_freq,
-        seed=cfg.seed,
+        optimizer=optimizer_lbfgs,
         equation=equation,
         geom=geom,
-        checkpoint_path=cfg.TRAIN.checkpoint_path,
-        pretrained_model_path=cfg.TRAIN.pretrained_model_path,
+        cfg=solver_lbfgs_cfg,
     )
     # evaluate after finished training
     solver_lbfgs.train()
 
 
 def evaluate(cfg: DictConfig):
-    # set random seed for reproducibility
-    ppsci.utils.misc.set_random_seed(cfg.seed)
-    # initialize logger
-    logger.init_logger("ppsci", osp.join(cfg.output_dir, f"{cfg.mode}.log"), "info")
-
     # set models
     disp_net = ppsci.arch.MLP(**cfg.MODEL)
 
     # load pretrained model
     solver = ppsci.solver.Solver(
-        model=disp_net, pretrained_model_path=cfg.EVAL.pretrained_model_path
+        model=disp_net,
+        cfg=cfg,
     )
 
     # generate samples
@@ -359,7 +333,8 @@ def export(cfg: DictConfig):
 
     # load pretrained model
     solver = ppsci.solver.Solver(
-        model=disp_net, pretrained_model_path=cfg.INFER.pretrained_model_path
+        model=disp_net,
+        cfg=cfg,
     )
 
     class Wrapped_Model(nn.Layer):
@@ -394,10 +369,10 @@ def export(cfg: DictConfig):
 
 
 def inference(cfg: DictConfig):
-    from deploy.python_infer import pinn_predictor
+    from deploy.python_infer import GeneralPredictor
 
     # set model predictor
-    predictor = pinn_predictor.PINNPredictor(cfg)
+    predictor = GeneralPredictor(cfg)
 
     # generate samples
     num_x = 201

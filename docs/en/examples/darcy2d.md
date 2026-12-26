@@ -69,9 +69,9 @@ $$
 
 In the above formula, $f$ is the MLP model itself, expressed in PaddleScience code as follows:
 
-``` py linenums="33"
+``` py linenums="29"
 --8<--
-examples/darcy/darcy2d.py:33:34
+examples/darcy/darcy2d.py:29:30
 --8<--
 ```
 
@@ -83,9 +83,9 @@ We instantiate the MLP model with 5 hidden layers and 20 neurons per layer.
 
 Since this problem involves the 2D Poisson equation, we can directly use the built-in `Poisson` class in PaddleScience, setting the `dim` parameter to 2.
 
-``` py linenums="36"
+``` py linenums="32"
 --8<--
-examples/darcy/darcy2d.py:36:37
+examples/darcy/darcy2d.py:32:33
 --8<--
 ```
 
@@ -93,9 +93,9 @@ examples/darcy/darcy2d.py:36:37
 
 The 2D-Darcy problem is defined on a rectangular domain with diagonal corners at (0.0, 0.0) and (1.0, 1.0). We can directly use the built-in `Rectangle` geometry in PaddleScience.
 
-``` py linenums="39"
+``` py linenums="35"
 --8<--
-examples/darcy/darcy2d.py:39:40
+examples/darcy/darcy2d.py:35:36
 --8<--
 ```
 
@@ -105,9 +105,9 @@ We use two constraints to guide model training: the Darcy equation constraint on
 
 Before defining these constraints, we specify the sampling configuration, including the number of points for each constraint.
 
-``` py linenums="42"
+``` py linenums="38"
 --8<--
-examples/darcy/darcy2d.py:42:46
+examples/darcy/darcy2d.py:38:42
 --8<--
 ```
 
@@ -115,9 +115,9 @@ examples/darcy/darcy2d.py:42:46
 
 Taking `InteriorConstraint` acting on internal points as an example, the code is as follows:
 
-``` py linenums="48"
+``` py linenums="44"
 --8<--
-examples/darcy/darcy2d.py:48:65
+examples/darcy/darcy2d.py:44:61
 --8<--
 ```
 
@@ -133,9 +133,9 @@ examples/darcy/darcy2d.py:48:65
 
 We also construct constraints for the four boundaries of the rectangle. Since these apply to the boundary, we use the `BoundaryConstraint` class:
 
-``` py linenums="67"
+``` py linenums="63"
 --8<--
-examples/darcy/darcy2d.py:67:77
+examples/darcy/darcy2d.py:63:73
 --8<--
 ```
 
@@ -151,9 +151,9 @@ Other parameters for `BoundaryConstraint` are similar to those in `InteriorConst
 
 Finally, we encapsulate the constraints into a dictionary for easy access.
 
-``` py linenums="78"
+``` py linenums="74"
 --8<--
-examples/darcy/darcy2d.py:78:82
+examples/darcy/darcy2d.py:74:78
 --8<--
 ```
 
@@ -161,9 +161,9 @@ examples/darcy/darcy2d.py:78:82
 
 Next, we need to specify the number of training epochs and learning rate. Here, based on experimental experience, we use 10,000 training epochs.
 
-``` yaml linenums="39"
+``` yaml linenums="42"
 --8<--
-examples/darcy/conf/darcy2d.yaml:39:47
+examples/darcy/conf/darcy2d.yaml:42:50
 --8<--
 ```
 
@@ -171,9 +171,9 @@ examples/darcy/conf/darcy2d.yaml:39:47
 
 The training process will call the optimizer to update model parameters. Here, the more commonly used `Adam` optimizer is selected, and the OneCycle learning rate adjustment strategy commonly used in machine learning is used together.
 
-``` py linenums="84"
+``` py linenums="80"
 --8<--
-examples/darcy/darcy2d.py:84:86
+examples/darcy/darcy2d.py:80:82
 --8<--
 ```
 
@@ -181,9 +181,9 @@ examples/darcy/darcy2d.py:84:86
 
 Usually during the training process, the training status of the current model is evaluated using the validation set (test set) at a certain epoch interval, so `ppsci.validate.GeometryValidator` is used to construct the validator.
 
-``` py linenums="88"
+``` py linenums="84"
 --8<--
-examples/darcy/darcy2d.py:88:105
+examples/darcy/darcy2d.py:84:101
 --8<--
 ```
 
@@ -193,9 +193,9 @@ During model evaluation, if the evaluation result is data that can be visualized
 
 The output data in this article is a two-dimensional point set in an area, so we only need to save the evaluated output data as a **vtu format** file, and finally open it with visualization software to view. The code is as follows:
 
-``` py linenums="106"
+``` py linenums="102"
 --8<--
-examples/darcy/darcy2d.py:106:147
+examples/darcy/darcy2d.py:102:143
 --8<--
 ```
 
@@ -205,9 +205,9 @@ examples/darcy/darcy2d.py:106:147
 
 After completing the above settings, you only need to pass the instantiated objects to `ppsci.solver.Solver` in order, and then start training, evaluation, and visualization.
 
-``` py linenums="148"
+``` py linenums="144"
 --8<--
-examples/darcy/darcy2d.py:148:169
+examples/darcy/darcy2d.py:144:160
 --8<--
 ```
 
@@ -215,9 +215,9 @@ examples/darcy/darcy2d.py:148:169
 
 After training with the `Adam` optimizer, we can replace the optimizer with the second-order optimizer `L-BFGS` to continue training for a small number of rounds (here we use 10% of the `Adam` optimization rounds) to further improve model accuracy.
 
-``` py linenums="172"
+``` py linenums="163"
 --8<--
-examples/darcy/darcy2d.py:172:198
+examples/darcy/darcy2d.py:163:198
 --8<--
 
 ```

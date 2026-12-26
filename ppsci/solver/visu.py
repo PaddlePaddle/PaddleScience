@@ -62,7 +62,11 @@ def visualize_func(solver: "solver.Solver", epoch_id: Optional[int]):
                     )
                 else:
                     batch_input_dict[key] = input_dict[key][st:ed]
-                batch_input_dict[key].stop_gradient = False
+                if not solver.eval_with_no_grad and (
+                    paddle.is_floating_point(batch_input_dict[key])
+                    or paddle.is_complex(batch_input_dict[key])
+                ):
+                    batch_input_dict[key].stop_gradient = False
 
             # forward
             with solver.autocast_context_manager(
@@ -89,7 +93,7 @@ def visualize_func(solver: "solver.Solver", epoch_id: Optional[int]):
         with misc.RankZeroOnly(solver.rank) as is_master:
             if is_master:
                 visual_dir = osp.join(solver.output_dir, "visual")
-                if epoch_id:
+                if epoch_id is not None:
                     visual_dir = osp.join(visual_dir, f"epoch_{epoch_id}")
                 os.makedirs(visual_dir, exist_ok=True)
                 _visualizer.save(

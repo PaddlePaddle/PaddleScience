@@ -116,9 +116,9 @@ The official website of the dataset is: <https://zenodo.org/record/5148524#.ZDe7
 
 We first define the key hyperparameters in the configuration file:
 
-``` yaml linenums="26" title="examples/conf/enn.yaml"
+``` yaml linenums="29" title="examples/lorenz/conf/enn.yaml"
 --8<--
-examples/lorenz/conf/enn.yaml:26:34
+examples/lorenz/conf/enn.yaml:29:38
 --8<--
 ```
 
@@ -126,9 +126,9 @@ examples/lorenz/conf/enn.yaml:26:34
 
 Since this is a data-driven task, we use `SupervisedConstraint`. First, we configure the data loader:
 
-``` py linenums="51" title="examples/lorenz/train_enn.py"
+``` py linenums="44" title="examples/lorenz/train_enn.py"
 --8<--
-examples/lorenz/train_enn.py:51:70
+examples/lorenz/train_enn.py:44:63
 --8<--
 ```
 
@@ -139,9 +139,9 @@ examples/lorenz/train_enn.py:51:70
 
 The code for defining supervised constraints is as follows:
 
-``` py linenums="72" title="examples/lorenz/train_enn.py"
+``` py linenums="65" title="examples/lorenz/train_enn.py"
 --8<--
-examples/lorenz/train_enn.py:72:85
+examples/lorenz/train_enn.py:65:78
 --8<--
 ```
 
@@ -161,17 +161,17 @@ The Embedding model uses fully connected layers to map physical coordinates $(x,
 
 Expressed in PaddleScience code as follows:
 
-``` py linenums="91" title="examples/lorenz/train_enn.py"
+``` py linenums="84" title="examples/lorenz/train_enn.py"
 --8<--
-examples/lorenz/train_enn.py:91:97
+examples/lorenz/train_enn.py:84:90
 --8<--
 ```
 
 Among them, the first two parameters of `LorenzEmbedding` have been described above and will not be repeated here. The third and fourth parameters of the network model are the mean and variance of the training dataset, used to normalize the input data. The code for calculating the mean and variance is expressed as follows:
 
-``` py linenums="32" title="examples/lorenz/train_enn.py"
+``` py linenums="30" title="examples/lorenz/train_enn.py"
 --8<--
-examples/lorenz/train_enn.py:32:39
+examples/lorenz/train_enn.py:30:37
 --8<--
 ```
 
@@ -179,9 +179,9 @@ examples/lorenz/train_enn.py:32:39
 
 We use `ExponentialDecay` for the learning rate (initial lr=0.001) and the `Adam` optimizer with `ClipGradByGlobalNorm` for gradient clipping.
 
-``` py linenums="99" title="examples/lorenz/train_enn.py"
+``` py linenums="92" title="examples/lorenz/train_enn.py"
 --8<--
-examples/lorenz/train_enn.py:99:108
+examples/lorenz/train_enn.py:92:101
 --8<--
 ```
 
@@ -189,9 +189,9 @@ examples/lorenz/train_enn.py:99:108
 
 During the training process of this case, the training status of the current model will be evaluated using the validation set at certain training round intervals, and `SupervisedValidator` is needed to construct the validator. The code is as follows:
 
-``` py linenums="112" title="examples/lorenz/train_enn.py"
+``` py linenums="105" title="examples/lorenz/train_enn.py"
 --8<--
-examples/lorenz/train_enn.py:112:139
+examples/lorenz/train_enn.py:105:132
 --8<--
 ```
 
@@ -201,9 +201,9 @@ The `SupervisedValidator` validator is quite similar to `SupervisedConstraint`, 
 
 After completing the above settings, you only need to pass the instantiated objects to `ppsci.solver.Solver`, and then start training and evaluation.
 
-``` py linenums="142" title="examples/lorenz/train_enn.py"
+``` py linenums="135" title="examples/lorenz/train_enn.py"
 --8<--
-examples/lorenz/train_enn.py:142:156
+examples/lorenz/train_enn.py:135:145
 --8<--
 ```
 
@@ -211,9 +211,9 @@ examples/lorenz/train_enn.py:142:156
 
 Having trained the Embedding model, we now train the Transformer model using the fixed Embedding model. The process is similar, so we focus on the differences.
 
-``` yaml linenums="36" title="examples/lorenz/conf/transformer.yaml"
+``` yaml linenums="39" title="examples/lorenz/conf/transformer.yaml"
 --8<--
-examples/lorenz/conf/transformer.yaml:36:43
+examples/lorenz/conf/transformer.yaml:39:46
 --8<--
 ```
 
@@ -221,9 +221,9 @@ examples/lorenz/conf/transformer.yaml:36:43
 
 We again use `SupervisedConstraint`. The data loading configuration is:
 
-``` py linenums="68" title="examples/lorenz/train_transformer.py"
+``` py linenums="62" title="examples/lorenz/train_transformer.py"
 --8<--
-examples/lorenz/train_transformer.py:68:85
+examples/lorenz/train_transformer.py:62:79
 --8<--
 ```
 
@@ -231,9 +231,9 @@ examples/lorenz/train_transformer.py:68:85
 
 The code for defining supervised constraints is as follows:
 
-``` py linenums="87" title="examples/lorenz/train_transformer.py"
+``` py linenums="81" title="examples/lorenz/train_transformer.py"
 --8<--
-examples/lorenz/train_transformer.py:87:92
+examples/lorenz/train_transformer.py:81:86
 --8<--
 ```
 
@@ -248,9 +248,9 @@ The Transformer operates entirely within the latent encoding space.
 
 Expressed in PaddleScience code as follows:
 
-``` py linenums="98" title="examples/lorenz/train_transformer.py"
+``` py linenums="92" title="examples/lorenz/train_transformer.py"
 --8<--
-examples/lorenz/train_transformer.py:98:98
+examples/lorenz/train_transformer.py:92:92
 --8<--
 ```
 
@@ -260,9 +260,9 @@ In addition to filling in `input_keys` and `output_keys`, the class `PhysformerG
 
 The learning rate method used in this case is `CosineWarmRestarts`, and the learning rate size is set to 0.001. The optimizer uses `Adam`, and gradient clipping uses the `ClipGradByGlobalNorm` method built in Paddle. Expressed in PaddleScience code as follows:
 
-``` py linenums="101" title="examples/lorenz/train_transformer.py"
+``` py linenums="95" title="examples/lorenz/train_transformer.py"
 --8<--
-examples/lorenz/train_transformer.py:101:107
+examples/lorenz/train_transformer.py:95:101
 --8<--
 ```
 
@@ -270,9 +270,9 @@ examples/lorenz/train_transformer.py:101:107
 
 During the training process, the training status of the current model will be evaluated using the validation set at certain training round intervals, and `SupervisedValidator` is needed to construct the validator. Expressed in PaddleScience code as follows:
 
-``` py linenums="110" title="examples/lorenz/train_transformer.py"
+``` py linenums="104" title="examples/lorenz/train_transformer.py"
 --8<--
-examples/lorenz/train_transformer.py:110:135
+examples/lorenz/train_transformer.py:104:129
 --8<--
 ```
 
@@ -280,23 +280,23 @@ examples/lorenz/train_transformer.py:110:135
 
 To visualize results, we must map the Transformer's latent output back to physical space using the Decoder. We define an `OutputTransform` for this purpose:
 
-``` py linenums="34" title="examples/lorenz/train_transformer.py"
+``` py linenums="32" title="examples/lorenz/train_transformer.py"
 --8<--
-examples/lorenz/train_transformer.py:34:52
+examples/lorenz/train_transformer.py:32:50
 --8<--
 ```
 
-``` py linenums="64" title="examples/lorenz/train_transformer.py"
+``` py linenums="58" title="examples/lorenz/train_transformer.py"
 --8<--
-examples/lorenz/train_transformer.py:64:65
+examples/lorenz/train_transformer.py:58:59
 --8<--
 ```
 
 `OutputTransform` loads the Embedding model and decodes the latent vectors. We then construct the visualizer:
 
-``` py linenums="138" title="examples/lorenz/train_transformer.py"
+``` py linenums="132" title="examples/lorenz/train_transformer.py"
 --8<--
-examples/lorenz/train_transformer.py:138:155
+examples/lorenz/train_transformer.py:132:149
 --8<--
 ```
 
@@ -306,9 +306,9 @@ First, use the dataset in `mse_validator` above for visualization, and introduce
 
 After completing the above settings, you only need to pass the instantiated objects to `ppsci.solver.Solver`, and then start training and evaluation.
 
-``` py linenums="157" title="examples/lorenz/train_transformer.py"
+``` py linenums="151" title="examples/lorenz/train_transformer.py"
 --8<--
-examples/lorenz/train_transformer.py:157:175
+examples/lorenz/train_transformer.py:151:164
 --8<--
 ```
 

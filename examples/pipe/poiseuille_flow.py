@@ -29,7 +29,7 @@ from omegaconf import DictConfig
 import ppsci
 from ppsci.utils import checker
 
-if not checker.dynamic_import_to_globals("seaborn"):
+if not checker.is_installed("seaborn"):
     raise ModuleNotFoundError("Please install seaborn with `pip install seaborn>=0.13.0`.")  # fmt: skip
 
 import seaborn as sns
@@ -118,6 +118,7 @@ def train(cfg: DictConfig):
     ITERS_PER_EPOCH = int(
         (cfg.N_x * cfg.N_y * cfg.N_p) / cfg.TRAIN.batch_size.pde_constraint
     )
+    cfg.TRAIN.iters_per_epoch = ITERS_PER_EPOCH
 
     pde_constraint = ppsci.constraint.InteriorConstraint(
         equation["NavierStokes"].equations,
@@ -145,13 +146,9 @@ def train(cfg: DictConfig):
     solver = ppsci.solver.Solver(
         model,
         constraint,
-        cfg.output_dir,
-        optimizer,
-        epochs=cfg.TRAIN.epochs,
-        iters_per_epoch=ITERS_PER_EPOCH,
-        eval_during_train=cfg.TRAIN.eval_during_train,
-        save_freq=cfg.TRAIN.save_freq,
+        optimizer=optimizer,
         equation=equation,
+        cfg=cfg,
     )
     solver.train()
 
@@ -335,10 +332,8 @@ def evaluate(cfg: DictConfig):
     # initialize solver
     solver = ppsci.solver.Solver(
         model,
-        output_dir=cfg.output_dir,
         validator=validator,
-        pretrained_model_path=cfg.EVAL.pretrained_model_path,
-        eval_with_no_grad=cfg.EVAL.eval_with_no_grad,
+        cfg=cfg,
     )
     solver.eval()
 
@@ -475,7 +470,7 @@ def export(cfg: DictConfig):
 
     solver = ppsci.solver.Solver(
         model,
-        pretrained_model_path=cfg.INFER.pretrained_model_path,
+        cfg=cfg,
     )
     input_keys = ["x", "y", "nu"]
     input_spec = [
@@ -517,9 +512,9 @@ def inference(cfg: DictConfig):
     )
 
     # Initialize your custom predictor
-    from deploy.python_infer import pinn_predictor
+    from deploy.python_infer import GeneralPredictor
 
-    predictor = pinn_predictor.PINNPredictor(cfg)
+    predictor = GeneralPredictor(cfg)
 
     # Prepare input data
     input_dict = {

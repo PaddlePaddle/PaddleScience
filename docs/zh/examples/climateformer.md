@@ -35,9 +35,9 @@ Climateformer，正是一种面向长期气候预测的时空深度学习框架�
 
 该模块使用两层Transformer，提取空间特征更新节点特征：
 
-``` py linenums="243" title="ppsci/arch/climateformer.py"
+``` py linenums="245" title="ppsci/arch/climateformer.py"
 --8<--
-ppsci/arch/climateformer.py:243:277
+ppsci/arch/climateformer.py:245:279
 --8<--
 ```
 
@@ -45,9 +45,9 @@ ppsci/arch/climateformer.py:243:277
 
 该模块使用两层Transformer，学习全局时间动态特性：
 
-``` py linenums="280" title="ppsci/arch/climateformer.py"
+``` py linenums="282" title="ppsci/arch/climateformer.py"
 --8<--
-ppsci/arch/climateformer.py:280:325
+ppsci/arch/climateformer.py:282:327
 --8<--
 ```
 
@@ -55,9 +55,9 @@ ppsci/arch/climateformer.py:280:325
 
 该模块使用两层卷积，将时空表征解码为未来多气象要素：
 
-``` py linenums="329" title="ppsci/arch/climateformer.py"
+``` py linenums="331" title="ppsci/arch/climateformer.py"
 --8<--
-ppsci/arch/climateformer.py:329:344
+ppsci/arch/climateformer.py:331:346
 --8<--
 ```
 
@@ -72,25 +72,25 @@ ppsci/arch/climateformer.py:329:344
 
 Climateformer模型首先使用特征嵌入层对输入信号（多气象要素的过去几个周平均时间帧）进行空间特征编码：
 
-``` py linenums="418" title="ppsci/arch/climateformer.py"
+``` py linenums="420" title="ppsci/arch/climateformer.py"
 --8<--
-ppsci/arch/climateformer.py:418:420
+ppsci/arch/climateformer.py:420:422
 --8<--
 ```
 
 然后模型利用演变器将学习空间特征的动态特性，预测未来几个周平均时间帧的气象特征：
 
-``` py linenums="422" title="ppsci/arch/climateformer.py"
+``` py linenums="424" title="ppsci/arch/climateformer.py"
 --8<--
-ppsci/arch/climateformer.py:422:425
+ppsci/arch/climateformer.py:424:427
 --8<--
 ```
 
 最后模型将时空动态特性与初始气象底层特征结合，使用两层卷积预测未来数周至数月的多气象要素周平均值：
 
-``` py linenums="427" title="ppsci/arch/climateformer.py"
+``` py linenums="429" title="ppsci/arch/climateformer.py"
 --8<--
-ppsci/arch/climateformer.py:427:429
+ppsci/arch/climateformer.py:429:431
 --8<--
 ```
 
@@ -170,7 +170,7 @@ examples/climateformer/main.py:100:105
 
 ``` py linenums="107" title="examples/climateformer/main.py"
 --8<--
-examples/climateformer/main.py:107:123
+examples/climateformer/main.py:107:116
 --8<--
 ```
 
@@ -178,9 +178,9 @@ examples/climateformer/main.py:107:123
 
 通过设置 `ppsci.solver.Solver` 中的 `eval_during_train` 参数，可以自动保存在验证集上效果最优的模型参数。
 
-``` py linenums="116" title="examples/climateformer/main.py"
+``` yaml linenums="65" title="examples/climateformer/conf/climateformer.yaml"
 --8<--
-examples/climateformer/main.py:116:116
+examples/climateformer/conf/climateformer.yaml:65:65
 --8<--
 ```
 
@@ -190,17 +190,17 @@ examples/climateformer/main.py:116:116
 
 测试集数据加载的代码如下:
 
-``` py linenums="129" title="examples/climateformer/main.py"
+``` py linenums="122" title="examples/climateformer/main.py"
 --8<--
-examples/climateformer/main.py:129:141
+examples/climateformer/main.py:122:134
 --8<--
 ```
 
 定义监督评估器的代码如下：
 
-``` py linenums="143" title="examples/climateformer/main.py"
+``` py linenums="136" title="examples/climateformer/main.py"
 --8<--
-examples/climateformer/main.py:143:153
+examples/climateformer/main.py:136:146
 --8<--
 ```
 
@@ -210,17 +210,17 @@ examples/climateformer/main.py:143:153
 
 设置预训练模型参数的加载路径并加载模型。
 
-``` py linenums="155" title="examples/climateformer/main.py"
+``` py linenums="148" title="examples/climateformer/main.py"
 --8<--
-examples/climateformer/main.py:155:156
+examples/climateformer/main.py:148:149
 --8<--
 ```
 
 实例化 `ppsci.solver.Solver`，然后启动评估。
 
-``` py linenums="158" title="examples/climateformer/main.py"
+``` py linenums="151" title="examples/climateformer/main.py"
 --8<--
-examples/climateformer/main.py:158:169
+examples/climateformer/main.py:151:158
 --8<--
 ```
 

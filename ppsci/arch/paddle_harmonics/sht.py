@@ -131,20 +131,13 @@ class RealSHT(nn.Layer):
 
         # do the Legendre-Gauss quadrature
         x = paddle.as_real(x)
-        # distributed contraction: fork
-        out_shape = list(x.shape)
-        out_shape[-3] = self.lmax
-        out_shape[-2] = self.mmax
-        xout = paddle.zeros(out_shape, dtype=x.dtype)
+        x = x[..., : self.mmax, :]
+        weights = self.weights.astype(x.dtype)
 
         # contraction
-        xout[..., 0] = paddle.einsum(
-            "...km,mlk->...lm", x[..., : self.mmax, 0], self.weights.astype(x.dtype)
-        )
-        xout[..., 1] = paddle.einsum(
-            "...km,mlk->...lm", x[..., : self.mmax, 1], self.weights.astype(x.dtype)
-        )
-        x = paddle.as_complex(xout)
+        rl = paddle.einsum("...km,mlk->...lm", x[..., 0], weights)
+        im = paddle.einsum("...km,mlk->...lm", x[..., 1], weights)
+        x = paddle.as_complex(paddle.stack((rl, im), axis=-1))
 
         return x
 
@@ -282,9 +275,10 @@ class RealVectorSHT(nn.Layer):
         dpct = paddle.to_tensor(dpct)
 
         # combine integration weights, normalization factor in to one:
-        l = paddle.arange(0, self.lmax)
-        norm_factor = 1.0 / l / (l + 1)
-        norm_factor[0] = 1.0
+        l = paddle.arange(0, self.lmax, dtype=dpct.dtype)
+        norm_factor = paddle.ones_like(l)
+        if self.lmax > 1:
+            norm_factor[1:] = 1.0 / l[1:] / (l[1:] + 1)
         weights = paddle.einsum("dmlk,k,l->dmlk", dpct, weights, norm_factor)
         # since the second component is imaginary, we need to take complex conjugation into account
         weights[1] = -1 * weights[1]
@@ -303,57 +297,32 @@ class RealVectorSHT(nn.Layer):
 
         # do the Legendre-Gauss quadrature
         x = paddle.as_real(x)
-
-        # distributed contraction: fork
-        out_shape = list(x.shape)
-        out_shape[-3] = self.lmax
-        out_shape[-2] = self.mmax
-        xout = paddle.zeros(out_shape, dtype=x.dtype)
+        x = x[..., : self.mmax, :]
+        x0 = x[..., 0, :, :, :]
+        x1 = x[..., 1, :, :, :]
+        w0 = self.weights[0].astype(x.dtype)
+        w1 = self.weights[1].astype(x.dtype)
 
         # contraction - spheroidal component
-        # real component
-        xout[..., 0, :, :, 0] = paddle.einsum(
-            "...km,mlk->...lm",
-            x[..., 0, :, : self.mmax, 0],
-            self.weights[0].astype(x.dtype),
-        ) - paddle.einsum(
-            "...km,mlk->...lm",
-            x[..., 1, :, : self.mmax, 1],
-            self.weights[1].astype(x.dtype),
+        srl = paddle.einsum("...km,mlk->...lm", x0[..., 0], w0) - paddle.einsum(
+            "...km,mlk->...lm", x1[..., 1], w1
         )
-
-        # iamg component
-        xout[..., 0, :, :, 1] = paddle.einsum(
-            "...km,mlk->...lm",
-            x[..., 0, :, : self.mmax, 1],
-            self.weights[0].astype(x.dtype),
-        ) + paddle.einsum(
-            "...km,mlk->...lm",
-            x[..., 1, :, : self.mmax, 0],
-            self.weights[1].astype(x.dtype),
+        sim = paddle.einsum("...km,mlk->...lm", x0[..., 1], w0) + paddle.einsum(
+            "...km,mlk->...lm", x1[..., 0], w1
         )
 
         # contraction - toroidal component
-        # real component
-        xout[..., 1, :, :, 0] = -paddle.einsum(
-            "...km,mlk->...lm",
-            x[..., 0, :, : self.mmax, 1],
-            self.weights[1].astype(x.dtype),
-        ) - paddle.einsum(
-            "...km,mlk->...lm",
-            x[..., 1, :, : self.mmax, 0],
-            self.weights[0].astype(x.dtype),
+        trl = -paddle.einsum("...km,mlk->...lm", x0[..., 1], w1) - paddle.einsum(
+            "...km,mlk->...lm", x1[..., 0], w0
         )
-        # imag component
-        xout[..., 1, :, :, 1] = paddle.einsum(
-            "...km,mlk->...lm",
-            x[..., 0, :, : self.mmax, 0],
-            self.weights[1].astype(x.dtype),
-        ) - paddle.einsum(
-            "...km,mlk->...lm",
-            x[..., 1, :, : self.mmax, 1],
-            self.weights[0].astype(x.dtype),
+        tim = paddle.einsum("...km,mlk->...lm", x0[..., 0], w1) - paddle.einsum(
+            "...km,mlk->...lm", x1[..., 1], w0
         )
+
+        # reassemble
+        s = paddle.stack((srl, sim), axis=-1)
+        t = paddle.stack((trl, tim), axis=-1)
+        xout = paddle.stack((s, t), axis=-4)
 
         return paddle.as_complex(xout)
 

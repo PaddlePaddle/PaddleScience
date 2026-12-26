@@ -1,6 +1,8 @@
 defaults:
   - ppsci_default
   - TRAIN: train_default
+  - TRAIN/ema: ema_default
+  - TRAIN/swa: swa_default
   - EVAL: eval_default
   - hydra/job/config/override_dirname/exclude_keys: exclude_keys_default
   - _self_

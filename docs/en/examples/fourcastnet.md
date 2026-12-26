@@ -163,9 +163,9 @@ Data is sampled at 6-hour intervals (00:00, 06:00, 12:00, 18:00). Training and i
 
 First, the various parameter variables defined in the code are displayed. The specific meaning of each parameter will be explained when used below.
 
-``` yaml linenums="28" title="examples/fourcastnet/conf/fourcastnet_pretrain.yaml"
+``` yaml linenums="32" title="examples/fourcastnet/conf/fourcastnet_pretrain.yaml"
 --8<--
-examples/fourcastnet/conf/fourcastnet_pretrain.yaml:28:46
+examples/fourcastnet/conf/fourcastnet_pretrain.yaml:32:50
 --8<--
 ```
 
@@ -173,9 +173,9 @@ examples/fourcastnet/conf/fourcastnet_pretrain.yaml:28:46
 
 Since this is a data-driven task, we use PaddleScience's `SupervisedConstraint`. Before defining the constraint, we configure data loading and preprocessing parameters. The preprocessing steps are implemented as follows:
 
-``` py linenums="46" title="examples/fourcastnet/train_pretrain.py"
+``` py linenums="40" title="examples/fourcastnet/train_pretrain.py"
 --8<--
-examples/fourcastnet/train_pretrain.py:46:60
+examples/fourcastnet/train_pretrain.py:40:55
 --8<--
 ```
 
@@ -196,15 +196,15 @@ Full reproduction of FourCastNet requires over 5TB of storage and 64 GPUs. To ac
 
 In this method, the code for data loading is as follows:
 
-``` py linenums="64" title="examples/fourcastnet/train_pretrain.py"
+``` py linenums="58" title="examples/fourcastnet/train_pretrain.py"
 --8<--
-examples/fourcastnet/train_pretrain.py:64:80
+examples/fourcastnet/train_pretrain.py:58:75
 --8<--
 ```
 
 Among them, the "dataset" field defines the used `Dataset` class name as `ERA5Dataset`, the "sampler" field defines the used `Sampler` class name as `BatchSampler`, setting `batch_size` to 1 and `num_works` to 8.
 
-**Method B (Limited Storage):** The dataset is evenly partitioned across nodes. You can use `ppsci/fourcastnet/sample_data.py` to sample data. To use this method, set `USE_SAMPLED_DATA` to `True` (Method A is the default). Training uses local shuffle, where each node samples from its local partition. For example, splitting across 8 nodes reduces the per-node storage requirement to approximately 1.2TB.
+**Method B (Limited Storage):** The dataset is evenly partitioned across nodes. You can use `examples/fourcastnet/sample_data.py` to sample data. To use this method, set `USE_SAMPLED_DATA` to `True` (Method A is the default). Training uses local shuffle, where each node samples from its local partition. For example, splitting across 8 nodes reduces the per-node storage requirement to approximately 1.2TB.
 
 <figure markdown>
   ![fourcastnet-vars](https://paddle-org.bj.bcebos.com/paddlescience/docs/fourcastnet/fourcastnet_local_shuffle.png){ loading=lazy style="margin:0 auto;height:60%;width:60%"}
@@ -213,9 +213,9 @@ Among them, the "dataset" field defines the used `Dataset` class name as `ERA5Da
 
 In this method, the code for data loading is as follows:
 
-``` py linenums="82" title="examples/fourcastnet/train_pretrain.py"
+``` py linenums="77" title="examples/fourcastnet/train_pretrain.py"
 --8<--
-examples/fourcastnet/train_pretrain.py:82:99
+examples/fourcastnet/train_pretrain.py:77:94
 --8<--
 ```
 
@@ -225,9 +225,9 @@ When complete reproduction of FourCastNet is not required, simply use the defaul
 
 The code for defining supervised constraints is as follows:
 
-``` py linenums="100" title="examples/fourcastnet/train_pretrain.py"
+``` py linenums="95" title="examples/fourcastnet/train_pretrain.py"
 --8<--
-examples/fourcastnet/train_pretrain.py:100:106
+examples/fourcastnet/train_pretrain.py:95:101
 --8<--
 ```
 
@@ -241,17 +241,17 @@ The third parameter is the name of the constraint condition, which is convenient
 
 In this case, the wind speed model is based on the AFNONet network model, expressed in PaddleScience code as follows:
 
-``` py linenums="153" title="examples/fourcastnet/train_pretrain.py"
+``` py linenums="148" title="examples/fourcastnet/train_pretrain.py"
 --8<--
-examples/fourcastnet/train_pretrain.py:153:154
+examples/fourcastnet/train_pretrain.py:148:149
 --8<--
 ```
 
 The parameters of the network model are set through the configuration file as follows:
 
-``` yaml linenums="48" title="examples/fourcastnet/conf/fourcastnet_pretrain.yaml"
+``` yaml linenums="55" title="examples/fourcastnet/conf/fourcastnet_pretrain.yaml"
 --8<--
-examples/fourcastnet/conf/fourcastnet_pretrain.yaml:48:52
+examples/fourcastnet/conf/fourcastnet_pretrain.yaml:55:59
 --8<--
 ```
 
@@ -261,9 +261,9 @@ Among them, `input_keys` and `output_keys` represent the names of input and outp
 
 The learning rate method used in this case is `Cosine`, and the learning rate size is set to 5e-4. The optimizer uses `Adam`, expressed in PaddleScience code as follows:
 
-``` py linenums="156" title="examples/fourcastnet/train_pretrain.py"
+``` py linenums="151" title="examples/fourcastnet/train_pretrain.py"
 --8<--
-examples/fourcastnet/train_pretrain.py:156:161
+examples/fourcastnet/train_pretrain.py:151:156
 --8<--
 ```
 
@@ -271,9 +271,9 @@ examples/fourcastnet/train_pretrain.py:156:161
 
 In this case, the validation set is used to evaluate the training status of the current model at certain training epoch intervals during the training process, and `SupervisedValidator` is needed to construct the validator. The code is as follows:
 
-``` py linenums="111" title="examples/fourcastnet/train_pretrain.py"
+``` py linenums="106" title="examples/fourcastnet/train_pretrain.py"
 --8<--
-examples/fourcastnet/train_pretrain.py:111:151
+examples/fourcastnet/train_pretrain.py:106:146
 --8<--
 ```
 
@@ -283,9 +283,9 @@ The `SupervisedValidator` validator is similar to `SupervisedConstraint`, the di
 
 After completing the above settings, you only need to pass the instantiated objects to `ppsci.solver.Solver` in order, and then start training and evaluation.
 
-``` py linenums="163" title="examples/fourcastnet/train_pretrain.py"
+``` py linenums="158" title="examples/fourcastnet/train_pretrain.py"
 --8<--
-examples/fourcastnet/train_pretrain.py:163:181
+examples/fourcastnet/train_pretrain.py:158:169
 --8<--
 ```
 
@@ -293,33 +293,33 @@ examples/fourcastnet/train_pretrain.py:163:181
 
 Having covered pre-training, we now discuss fine-tuning the wind speed model. Since the process is similar, we focus only on the differences. Key parameters for fine-tuning are defined below:
 
-``` yaml linenums="28" title="examples/fourcastnet/conf/fourcastnet_finetune.yaml"
+``` yaml linenums="32" title="examples/fourcastnet/conf/fourcastnet_finetune.yaml"
 --8<--
-examples/fourcastnet/conf/fourcastnet_finetune.yaml:28:48
+examples/fourcastnet/conf/fourcastnet_finetune.yaml:32:52
 --8<--
 ```
 
 The fine-tuning model program adds a `num_timestamps` parameter to control the number of time steps iterated during model fine-tuning training. This parameter will first be used in the data loading setting to set the time step size of the ground truth generated by the dataset. The code is as follows:
 
-``` py linenums="84" title="examples/fourcastnet/train_finetune.py"
+``` py linenums="72" title="examples/fourcastnet/train_finetune.py"
 --8<--
-examples/fourcastnet/train_finetune.py:84:102
+examples/fourcastnet/train_finetune.py:72:96
 --8<--
 ```
 
 The `num_timestamps` parameter is set through the configuration file as follows:
 
-``` yaml linenums="66" title="examples/fourcastnet/conf/fourcastnet_finetune.yaml"
+``` yaml linenums="74" title="examples/fourcastnet/conf/fourcastnet_finetune.yaml"
 --8<--
-examples/fourcastnet/conf/fourcastnet_finetune.yaml:66:66
+examples/fourcastnet/conf/fourcastnet_finetune.yaml:74:74
 --8<--
 ```
 
 In addition, unlike pre-training, fine-tuning model construction also requires setting the `num_timestamps` parameter to control the time step size of the prediction results output by the model. The code is as follows:
 
-``` py linenums="160" title="examples/fourcastnet/train_finetune.py"
+``` py linenums="154" title="examples/fourcastnet/train_finetune.py"
 --8<--
-examples/fourcastnet/train_finetune.py:160:164
+examples/fourcastnet/train_finetune.py:154:160
 --8<--
 ```
 
@@ -329,25 +329,25 @@ The code for evaluating model performance on the test set and visualization code
 
 According to the settings in the paper, when evaluating the model on the test set, `num_timestamps` is set to 32 through the configuration file, and the interval between two adjacent test samples is 8.
 
-``` yaml linenums="70" title="examples/fourcastnet/conf/fourcastnet_finetune.yaml"
+``` yaml linenums="78" title="examples/fourcastnet/conf/fourcastnet_finetune.yaml"
 --8<--
-examples/fourcastnet/conf/fourcastnet_finetune.yaml:70:72
+examples/fourcastnet/conf/fourcastnet_finetune.yaml:78:84
 --8<--
 ```
 
 The code for constructing the model is:
 
-``` py linenums="221" title="examples/fourcastnet/train_finetune.py"
+``` py linenums="203" title="examples/fourcastnet/train_finetune.py"
 --8<--
-examples/fourcastnet/train_finetune.py:221:226
+examples/fourcastnet/train_finetune.py:203:208
 --8<--
 ```
 
 The code for constructing the validator is:
 
-``` py linenums="228" title="examples/fourcastnet/train_finetune.py"
+``` py linenums="210" title="examples/fourcastnet/train_finetune.py"
 --8<--
-examples/fourcastnet/train_finetune.py:228:273
+examples/fourcastnet/train_finetune.py:210:255
 --8<--
 ```
 
@@ -355,9 +355,9 @@ examples/fourcastnet/train_finetune.py:228:273
 
 The wind speed model employs autoregressive inference. We first configure the input data:
 
-``` py linenums="275" title="examples/fourcastnet/train_finetune.py"
+``` py linenums="257" title="examples/fourcastnet/train_finetune.py"
 --8<--
-examples/fourcastnet/train_finetune.py:275:285
+examples/fourcastnet/train_finetune.py:257:267
 --8<--
 ```
 
@@ -371,25 +371,25 @@ In the above code, the corresponding data is read for model input based on the s
 
 Since the model predicts zonal and meridional wind speeds separately, it is necessary to synthesize wind speeds in these two directions into real wind speed. The code is as follows:
 
-``` py linenums="287" title="examples/fourcastnet/train_finetune.py"
+``` py linenums="269" title="examples/fourcastnet/train_finetune.py"
 --8<--
-examples/fourcastnet/train_finetune.py:287:303
+examples/fourcastnet/train_finetune.py:269:285
 --8<--
 ```
 
 Finally, the code for constructing the visualizer is as follows:
 
-``` py linenums="304" title="examples/fourcastnet/train_finetune.py"
+``` py linenums="286" title="examples/fourcastnet/train_finetune.py"
 --8<--
-examples/fourcastnet/train_finetune.py:304:320
+examples/fourcastnet/train_finetune.py:286:302
 --8<--
 ```
 
 The constructed model, validator, and visualizer above will be passed to `ppsci.solver.Solver` for evaluating performance on the test set and visualization.
 
-``` py linenums="322" title="examples/fourcastnet/train_finetune.py"
+``` py linenums="304" title="examples/fourcastnet/train_finetune.py"
 --8<--
-examples/fourcastnet/train_finetune.py:322:333
+examples/fourcastnet/train_finetune.py:304:312
 --8<--
 ```
 
@@ -397,9 +397,9 @@ examples/fourcastnet/train_finetune.py:322:333
 
 First, the various parameter variables defined in the code are displayed. The specific meaning of each parameter will be explained when used below.
 
-``` yaml linenums="28" title="examples/fourcastnet/conf/fourcastnet_precip.yaml"
+``` yaml linenums="32" title="examples/fourcastnet/conf/fourcastnet_precip.yaml"
 --8<--
-examples/fourcastnet/conf/fourcastnet_precip.yaml:28:56
+examples/fourcastnet/conf/fourcastnet_precip.yaml:32:60
 --8<--
 ```
 
@@ -407,9 +407,9 @@ examples/fourcastnet/conf/fourcastnet_precip.yaml:28:56
 
 This case solves the problem based on data-driven methods, so it is necessary to use `SupervisedConstraint` built in PaddleScience to construct supervised constraints. Before defining constraints, you need to first specify various parameters used for data loading in supervised constraints. First introduce the data preprocessing part, the code is as follows:
 
-``` py linenums="66" title="examples/fourcastnet/train_precip.py"
+``` py linenums="60" title="examples/fourcastnet/train_precip.py"
 --8<--
-examples/fourcastnet/train_precip.py:66:85
+examples/fourcastnet/train_precip.py:60:80
 --8<--
 ```
 
@@ -422,9 +422,9 @@ The data preprocessing part contains a total of 4 preprocessing methods, namely:
 
 The code for data loading is as follows:
 
-``` py linenums="87" title="examples/fourcastnet/train_precip.py"
+``` py linenums="82" title="examples/fourcastnet/train_precip.py"
 --8<--
-examples/fourcastnet/train_precip.py:87:105
+examples/fourcastnet/train_precip.py:82:100
 --8<--
 ```
 
@@ -432,9 +432,9 @@ Among them, the "dataset" field defines the used `Dataset` class name as `ERA5Da
 
 The code for defining supervised constraints is as follows:
 
-``` py linenums="106" title="examples/fourcastnet/train_precip.py"
+``` py linenums="101" title="examples/fourcastnet/train_precip.py"
 --8<--
-examples/fourcastnet/train_precip.py:106:112
+examples/fourcastnet/train_precip.py:101:107
 --8<--
 ```
 
@@ -448,17 +448,17 @@ The third parameter is the name of the constraint condition, which is convenient
 
 We first define the wind speed model architecture and load its pre-trained weights. Then, we define the precipitation model:
 
-``` py linenums="157" title="examples/fourcastnet/train_precip.py"
+``` py linenums="152" title="examples/fourcastnet/train_precip.py"
 --8<--
-examples/fourcastnet/train_precip.py:157:162
+examples/fourcastnet/train_precip.py:152:157
 --8<--
 ```
 
 The parameters for defining the model are set through configuration as follows:
 
-``` yaml linenums="58" title="examples/fourcastnet/conf/fourcastnet_precip.yaml"
+``` yaml linenums="66" title="examples/fourcastnet/conf/fourcastnet_precip.yaml"
 --8<--
-examples/fourcastnet/conf/fourcastnet_precip.yaml:58:65
+examples/fourcastnet/conf/fourcastnet_precip.yaml:66:73
 --8<--
 ```
 
@@ -468,9 +468,9 @@ Among them, `input_keys` and `output_keys` represent the names of input and outp
 
 The learning rate method used in this case is `Cosine`, and the learning rate size is set to 2.5e-4. The optimizer uses `Adam`, expressed in PaddleScience code as follows:
 
-``` py linenums="164" title="examples/fourcastnet/train_precip.py"
+``` py linenums="159" title="examples/fourcastnet/train_precip.py"
 --8<--
-examples/fourcastnet/train_precip.py:164:168
+examples/fourcastnet/train_precip.py:159:163
 --8<--
 ```
 
@@ -478,9 +478,9 @@ examples/fourcastnet/train_precip.py:164:168
 
 In this case, the validation set is used to evaluate the training status of the current model at certain training epoch intervals during the training process, and `SupervisedValidator` is needed to construct the validator. The code is as follows:
 
-``` py linenums="117" title="examples/fourcastnet/train_precip.py"
+``` py linenums="112" title="examples/fourcastnet/train_precip.py"
 --8<--
-examples/fourcastnet/train_precip.py:117:155
+examples/fourcastnet/train_precip.py:112:150
 --8<--
 ```
 
@@ -490,9 +490,9 @@ The `SupervisedValidator` validator is similar to `SupervisedConstraint`, the di
 
 After completing the above settings, you only need to pass the instantiated objects to `ppsci.solver.Solver` in order, and then start training and evaluation.
 
-``` py linenums="170" title="examples/fourcastnet/train_precip.py"
+``` py linenums="165" title="examples/fourcastnet/train_precip.py"
 --8<--
-examples/fourcastnet/train_precip.py:170:187
+examples/fourcastnet/train_precip.py:165:176
 --8<--
 ```
 
@@ -502,17 +502,17 @@ According to the settings in the paper, when evaluating the model on the test se
 
 The code for constructing the model is:
 
-``` py linenums="199" title="examples/fourcastnet/train_precip.py"
+``` py linenums="183" title="examples/fourcastnet/train_precip.py"
 --8<--
-examples/fourcastnet/train_precip.py:199:210
+examples/fourcastnet/train_precip.py:183:194
 --8<--
 ```
 
 The code for constructing the validator is:
 
-``` py linenums="233" title="examples/fourcastnet/train_precip.py"
+``` py linenums="217" title="examples/fourcastnet/train_precip.py"
 --8<--
-examples/fourcastnet/train_precip.py:233:271
+examples/fourcastnet/train_precip.py:217:255
 --8<--
 ```
 
@@ -520,9 +520,9 @@ examples/fourcastnet/train_precip.py:233:271
 
 The precipitation model uses autoregressive method for inference, and the input data for model inference needs to be set first. The code is as follows:
 
-``` py linenums="273" title="examples/fourcastnet/train_precip.py"
+``` py linenums="257" title="examples/fourcastnet/train_precip.py"
 --8<--
-examples/fourcastnet/train_precip.py:273:284
+examples/fourcastnet/train_precip.py:257:268
 --8<--
 ```
 
@@ -536,25 +536,25 @@ In the above code, the corresponding data is read for model input based on the s
 
 Since the model performs logarithmic processing on precipitation, it is necessary to remap the model results back to linear space. The code is as follows:
 
-``` py linenums="286" title="examples/fourcastnet/train_precip.py"
+``` py linenums="270" title="examples/fourcastnet/train_precip.py"
 --8<--
-examples/fourcastnet/train_precip.py:286:299
+examples/fourcastnet/train_precip.py:270:283
 --8<--
 ```
 
 Finally, the code for constructing the visualizer is as follows:
 
-``` py linenums="300" title="examples/fourcastnet/train_precip.py"
+``` py linenums="284" title="examples/fourcastnet/train_precip.py"
 --8<--
-examples/fourcastnet/train_precip.py:300:317
+examples/fourcastnet/train_precip.py:284:301
 --8<--
 ```
 
 The constructed model, validator, and visualizer above will be passed to `ppsci.solver.Solver` for evaluating performance on the test set and visualization.
 
-``` py linenums="319" title="examples/fourcastnet/train_precip.py"
+``` py linenums="303" title="examples/fourcastnet/train_precip.py"
 --8<--
-examples/fourcastnet/train_precip.py:319:330
+examples/fourcastnet/train_precip.py:303:311
 --8<--
 ```
 

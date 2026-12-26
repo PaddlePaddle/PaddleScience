@@ -188,7 +188,7 @@ After completing the above settings, you only need to pass the instantiated obje
 
 ``` py linenums="105"
 --8<--
-examples/laplace/laplace2d.py:105:125
+examples/laplace/laplace2d.py:105:121
 --8<--
 ```
 

@@ -75,13 +75,12 @@ class ERA5MeteoDataset(io.Dataset):
         mean_file_path = os.path.join(self.file_path, "mean.nc")
         std_file_path = os.path.join(self.file_path, "std.nc")
 
-        mean_ds = xr.open_dataset(mean_file_path)
-        std_ds = xr.open_dataset(std_file_path)
+        with xr.open_dataset(mean_file_path) as mean_ds:
+            self.mean = mean_ds["mean"].values.reshape(-1, 1, 1)
+        with xr.open_dataset(std_file_path) as std_ds:
+            self.std = std_ds["std"].values.reshape(-1, 1, 1)
 
-        self.mean = mean_ds["mean"].values.reshape(-1, 1, 1)
-        self.std = std_ds["std"].values.reshape(-1, 1, 1)
-
-        self.weight_dict = {} if weight_dict is None else weight_dict
+        self.weight_dict = {}
         if weight_dict is not None:
             self.weight_dict = {key: 1.0 for key in self.label_keys}
             self.weight_dict.update(weight_dict)

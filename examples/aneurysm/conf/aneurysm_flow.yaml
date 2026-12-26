@@ -34,6 +34,7 @@ save_freq: 50
 # training settings
 TRAIN:
   epochs: 400
+  save_freq: ${save_freq}
   learning_rate: 1e-3
   beta1: 0.9
   beta2: 0.99
@@ -45,4 +46,4 @@ TRAIN:
 # evaluation settings
 EVAL:
   pretrained_model_path: null
-  eval_with_no_grad: true
+  eval_with_no_grad: false

@@ -71,9 +71,9 @@ The dataset is a 2d fluid dataset generated using the open source code package [
 
 Before running the code for this problem, please download [training dataset](https://paddle-org.bj.bcebos.com/paddlescience/datasets/tempoGAN/2d_train.mat) and [validation dataset](https://paddle-org.bj.bcebos.com/paddlescience/datasets/tempoGAN/2d_valid.mat), and store them separately in the path after downloading:
 
-``` yaml linenums="27"
+``` yaml linenums="31"
 --8<--
-examples/tempoGAN/conf/tempogan.yaml:27:28
+examples/tempoGAN/conf/tempogan.yaml:31:32
 --8<--
 ```
 
@@ -98,9 +98,9 @@ For specific code, please refer to the gan.py file in [Complete Code](#4-complet
 
 Since the intermediate results of the generator and discriminator in the GAN network need to be called mutually and participate in each other's loss calculation, Model List is used for implementation, expressed in PaddleScience code as follows:
 
-``` py linenums="57"
+``` py linenums="54"
 --8<--
-examples/tempoGAN/tempoGAN.py:57:76
+examples/tempoGAN/tempoGAN.py:54:73
 --8<--
 ```
 
@@ -140,9 +140,9 @@ In this way, we instantiate a neural network model `model list` possessing Gener
 
 We need to specify problem-related parameters, such as dataset path, weight parameters for various losses, etc.
 
-``` yaml linenums="27"
+``` yaml linenums="30"
 --8<--
-examples/tempoGAN/conf/tempogan.yaml:27:37
+examples/tempoGAN/conf/tempogan.yaml:30:40
 --8<--
 ```
 
@@ -150,9 +150,9 @@ Note that it contains 3 bool type variables `use_amp`, `use_spatialdisc` and `us
 
 At the same time, hyperparameters such as training epochs and learning rate need to be specified. Note that since the GAN network training process is different from general single-model networks, the setting of `EPOCHS` is also different.
 
-``` yaml linenums="73"
+``` yaml linenums="76"
 --8<--
-examples/tempoGAN/conf/tempogan.yaml:73:76
+examples/tempoGAN/conf/tempogan.yaml:76:79
 --8<--
 ```
 
@@ -160,9 +160,9 @@ examples/tempoGAN/conf/tempogan.yaml:73:76
 
 The training uses the Adam optimizer, and the learning rate is reduced to $1/20$ of the original when `Epoch` reaches half, so the `Step` method is used as the learning rate strategy. If `by_epoch` is set to True, the learning rate will change according to the training `Epoch`, otherwise it will change according to `Iteration`.
 
-``` py linenums="78"
+``` py linenums="75"
 --8<--
-examples/tempoGAN/tempoGAN.py:78:94
+examples/tempoGAN/tempoGAN.py:75:91
 --8<--
 ```
 
@@ -170,9 +170,9 @@ examples/tempoGAN/tempoGAN.py:78:94
 
 This problem adopts unsupervised learning method. Although it is not trained in a supervised learning manner, supervised constraint `SupervisedConstraint` can still be used here. Before defining constraints, data reading configurations such as file path need to be specified for supervised constraints. Since tempoGAN belongs to self-supervised learning, there is no label data in the dataset, but a part of input data is used as `label`, so `output_expr` of the constraint needs to be set.
 
-``` py linenums="122"
+``` py linenums="119"
 --8<--
-examples/tempoGAN/tempoGAN.py:122:125
+examples/tempoGAN/tempoGAN.py:119:122
 --8<--
 ```
 
@@ -180,9 +180,9 @@ examples/tempoGAN/tempoGAN.py:122:125
 
 The following is the specific content of the constraint, note the `output_expr` mentioned above:
 
-``` py linenums="98"
+``` py linenums="95"
 --8<--
-examples/tempoGAN/tempoGAN.py:98:127
+examples/tempoGAN/tempoGAN.py:95:124
 --8<--
 ```
 
@@ -191,7 +191,7 @@ The first parameter of `SupervisedConstraint` is the reading configuration of su
 1. `name`: Dataset type, here `NamedArrayDataset` represents dataset of `.mat` type read from Array;
 2. `input`: Input data of Array type;
 3. `label`: Label data of Array type;
-4. `transforms`: All data transform methods, here `FunctionalTransform` is a custom data transform class reserved by PaddleScience, which supports custom transform of input data when writing code. For specific code, please refer to [Custom loss and data transform](#38-loss-data-transform);
+4. `transforms`: All data transform methods, here `FunctionalTransform` is a custom data transform class reserved by PaddleScience, which supports custom transform of input data when writing code. For specific code, please refer to [Custom loss and data transform](#38-custom-loss-and-data-transform);
 
 `batch_size` field represents the size of batch;
 
@@ -201,7 +201,7 @@ The first parameter of `SupervisedConstraint` is the reading configuration of su
 2. `drop_last`: Whether to discard the last samples that cannot make up a mini-batch, default is False;
 3. `shuffle`: Whether to shuffle the order when generating sample subscripts, default is False;
 
-The second parameter is the loss function. Here `FunctionalLoss` is a custom loss function class reserved by PaddleScience, which supports custom loss calculation method when writing code, rather than using existing methods such as `MSE`. For specific code, please refer to [Custom loss and data transform](#38-loss-data-transform).
+The second parameter is the loss function. Here `FunctionalLoss` is a custom loss function class reserved by PaddleScience, which supports custom loss calculation method when writing code, rather than using existing methods such as `MSE`. For specific code, please refer to [Custom loss and data transform](#38-custom-loss-and-data-transform).
 
 The third parameter is `output_expr` of the constraint condition. As mentioned above, it is to allow the program to use input data as `label`.
 
@@ -209,31 +209,31 @@ The fourth parameter is the name of the constraint condition. We need to name ea
 
 After the constraints are constructed, encapsulate them into a dictionary with the name we just named as the keyword for subsequent access. Since `use_spatialdisc` and `use_tempodisc` are set in this problem, some constraints of Generator may not exist, so first encapsulate the certainly existing constraints into the dictionary, and when other constraints exist, add constraint elements to the dictionary.
 
-``` py linenums="129"
+``` py linenums="126"
 --8<--
-examples/tempoGAN/tempoGAN.py:129:160
+examples/tempoGAN/tempoGAN.py:126:157
 --8<--
 ```
 
 #### 3.6.2 Constraints of Discriminator
 
-``` py linenums="164"
+``` py linenums="161"
 --8<--
-examples/tempoGAN/tempoGAN.py:164:201
+examples/tempoGAN/tempoGAN.py:161:198
 --8<--
 ```
 
-The meaning of each parameter is the same as [Constraints of Generator](#361-generator).
+The meaning of each parameter is the same as [Constraints of Generator](#361-constraints-of-generator).
 
 #### 3.6.3 Constraints of Discriminator_tempo
 
-``` py linenums="205"
+``` py linenums="202"
 --8<--
-examples/tempoGAN/tempoGAN.py:205:244
+examples/tempoGAN/tempoGAN.py:202:241
 --8<--
 ```
 
-The meaning of each parameter is the same as [Constraints of Generator](#361-generator).
+The meaning of each parameter is the same as [Constraints of Generator](#361-constraints-of-generator).
 
 ### 3.7 Visualizer Construction
 
@@ -281,11 +281,11 @@ examples/tempoGAN/functions.py:412:428
 
 #### 3.8.4 Custom data transform
 
-This problem provides an input data processing method, randomly cropping a piece of input fluid density data, then judging the density value. If the density value of the cropped block is lower than the threshold, it is re-cropped until the density meets the condition or the number of cropping times reaches the threshold. This is mainly done to reduce the video memory required for training, and the judgment of the block density value ensures the richness of information in the block. In [Parameter and Hyperparameter Setting](#34), `tile_ratio` indicates how many times the original size is compared to the block size, that is, if `tile_ratio` is 2, the size of the cropped block is one-fourth of the entire original image.
+This problem provides an input data processing method, randomly cropping a piece of input fluid density data, then judging the density value. If the density value of the cropped block is lower than the threshold, it is re-cropped until the density meets the condition or the number of cropping times reaches the threshold. This is mainly done to reduce the video memory required for training, and the judgment of the block density value ensures the richness of information in the block. In [Parameter and Hyperparameter Setting](#34-parameter-and-hyperparameter-setting), `tile_ratio` indicates how many times the original size is compared to the block size, that is, if `tile_ratio` is 2, the size of the cropped block is one-fourth of the entire original image.
 
 ``` py linenums="431"
 --8<--
-examples/tempoGAN/functions.py:431:489
+examples/tempoGAN/functions.py:431:487
 --8<--
 ```
 
@@ -295,13 +295,13 @@ Note that the code here only provides the idea of data transform. The simple blo
 
 After completing the above settings, first pass the above instantiated objects to `ppsci.solver.Solver` in order, and then start training.
 
-``` py linenums="247"
+``` py linenums="256"
 --8<--
-examples/tempoGAN/tempoGAN.py:247:258
+examples/tempoGAN/tempoGAN.py:256:261
 --8<--
 ```
 
-Note that the GAN type network training method is alternating training of multiple models, which is different from single model or multi-model phased training, and `solver.train` API cannot be simply used. For specific code, please refer to tempoGAN.py file in [Complete Code](#4).
+Note that the GAN type network training method is alternating training of multiple models, which is different from single model or multi-model phased training, and `solver.train` API cannot be simply used. For specific code, please refer to tempoGAN.py file in [Complete Code](#4-complete-code).
 
 ### 3.10 Model Evaluation
 
@@ -309,43 +309,43 @@ Note that the GAN type network training method is alternating training of multip
 
 During training, only target results and model output results of specific images are saved at specific `Epoch`, and an evaluation is performed on the output result of the last `Epoch` after training ends, so as to intuitively evaluate the model optimization effect. Do not use the built-in evaluator in PaddleScience, nor evaluate during the training process:
 
-``` py linenums="287"
+``` py linenums="302"
 --8<--
-examples/tempoGAN/tempoGAN.py:287:293
---8<--
-```
-
-``` py linenums="307"
---8<--
-examples/tempoGAN/tempoGAN.py:307:323
+examples/tempoGAN/tempoGAN.py:302:308
 --8<--
 ```
 
-For specific code, please refer to tempoGAN.py file in [Complete Code](#4).
+``` py linenums="322"
+--8<--
+examples/tempoGAN/tempoGAN.py:322:338
+--8<--
+```
+
+For specific code, please refer to tempoGAN.py file in [Complete Code](#4-complete-code).
 
 #### 3.10.2 Evaluation in eval
 
 The evaluation metric for this problem is to compare the super-resolution result output by the model with the actual high-resolution image, and use three indicators MSE (Mean-Square Error), PSNR (Peak Signal-to-Noise Ratio), and SSIM (Structural SIMilarity) to evaluate image similarity. Therefore, the built-in evaluator in PaddleScience is not used, nor is there a `Solver.eval()` process.
 
-``` py linenums="326"
+``` py linenums="341"
 --8<--
-examples/tempoGAN/tempoGAN.py:326:406
+examples/tempoGAN/tempoGAN.py:341:417
 --8<--
 ```
 
 In addition, where:
 
-``` py linenums="396"
+``` py linenums="407"
 --8<--
-examples/tempoGAN/tempoGAN.py:396:403
+examples/tempoGAN/tempoGAN.py:407:414
 --8<--
 ```
 
 Provides the option to save the model output result, so as to see the result after super-resolution more intuitively. Whether to open is specified by `save_outs` in configuration file `EVAL`:
 
-``` yaml linenums="91"
+``` yaml linenums="94"
 --8<--
-examples/tempoGAN/conf/tempogan.yaml:91:94
+examples/tempoGAN/conf/tempogan.yaml:94:97
 --8<--
 ```
 
@@ -379,7 +379,7 @@ After using mixed precision training, evaluate MSE, PSNR, SSIM between target on
 | :---: | :---: | :---: |
 | 4.21e-5 | 47.19 | 0.9974 |
 
-The input of a fluid super-resolution example, model prediction result, and result directly generated by open source code package mantaflow in [Dataset Introduction](#31) are as follows. The model prediction result is basically consistent with the generated target result.
+The input of a fluid super-resolution example, model prediction result, and result directly generated by open source code package mantaflow in [Dataset Introduction](#31-dataset-introduction) are as follows. The model prediction result is basically consistent with the generated target result.
 
 <figure markdown>
   ![input](https://paddle-org.bj.bcebos.com/paddlescience/docs/tempoGAN/input.gif){ loading=lazy }

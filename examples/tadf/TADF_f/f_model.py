@@ -30,7 +30,7 @@ def load_data(cfg):
             data.append(num)
     smis = []
     with open(smis_txt_path) as f:
-        for line in open("./smis.txt"):
+        for line in f:
             smis.append(line.strip())
 
     return data, smis
@@ -119,9 +119,7 @@ def train(cfg: DictConfig, X, data):
         model,
         constraint={sup.name: sup},
         optimizer=optimizer,
-        epochs=cfg.TRAIN.epochs,
-        eval_during_train=False,
-        iters_per_epoch=cfg.TRAIN.iters_per_epoch,
+        cfg=cfg,
     )
     try:
         solver.train()

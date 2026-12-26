@@ -21,6 +21,7 @@ from typing import Dict
 from paddle import io
 
 from ppsci import data
+from ppsci.data import dataloader
 
 if TYPE_CHECKING:
     from ppsci import loss
@@ -36,6 +37,12 @@ class Constraint:
         name (str): Name of constraint.
     """
 
+    # Whether CUDA Graph is enabled for this run. When True, the DataLoader is
+    # built with a CPU place so that its background GPU prefetch cannot overlap
+    # with an outer CUDA Graph capture. Set by `InitCallback.on_job_start` from
+    # `cfg.cuda_graph`, which runs before any Constraint is constructed.
+    USE_CUDA_GRAPH: bool = False
+
     def __init__(
         self,
         dataset: io.Dataset,
@@ -43,7 +50,13 @@ class Constraint:
         loss: "loss.Loss",
         name: str,
     ):
-        self.data_loader = data.build_dataloader(dataset, dataloader_cfg)
+        self.data_loader = data.build_dataloader(
+            dataset, dataloader_cfg, stage_on_host=self.USE_CUDA_GRAPH
+        )
+        # Training consumes a fixed number of batches per epoch from a finite
+        # loader, so loop it forever. Restarting an exhausted Paddle reader
+        # needs cross-rank synchronization, which the wrapper owns (PR #1251).
+        self.data_loader = dataloader.InfiniteLoaderWrapper(self.data_loader)
         self.data_iter = iter(self.data_loader)
         self.loss = loss
         self.name = name

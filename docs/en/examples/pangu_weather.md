@@ -79,12 +79,12 @@ Among them, `input_file` and `input_surface_file` represent the upper-air meteor
 First convert the data from npy to NetCDF format, then use ncvue for visualization
 
 1. Install dependencies
-```python
+```sh
 pip install cdsapi netCDF4 ncvue
 ```
 
 2. Use script for data conversion
-```python
+```sh
 python convert_data.py
 ```
 

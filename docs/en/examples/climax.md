@@ -2,7 +2,9 @@
 
 Before starting training and evaluation, please download the ClimateBench v1.0 dataset from [Zenodo record 7064308](https://zenodo.org/record/7064308): [train_val.tar.gz](https://zenodo.org/record/7064308/files/train_val.tar.gz?download=1) (839 MB) and [test.tar.gz](https://zenodo.org/record/7064308/files/test.tar.gz?download=1) (74 MB), and extract both archives under `examples/climax/data/climatebench/`.
 
-Then regrid both partitions to the 5.625 degree grid used by this case:
+The source data must be regridded to the 5.625 degree grid. We recommend using the preprocessed [ClimateBench_5.625_degree](https://aistudio.baidu.com/dataset/detail/401312/intro) dataset and skipping the steps below.
+
+To regenerate the data from the raw release, run the case's regridding script:
 
 ```sh
 cd examples/climax
@@ -10,11 +12,19 @@ python regrid_climatebench.py data/climatebench/train_val --save_path data/clima
 python regrid_climatebench.py data/climatebench/test --save_path data/climatebench/5.625deg/test --ddeg_out 5.625
 ```
 
-The regrid script additionally uses `xesmf`, which is installed with `conda install -c conda-forge xesmf`. The remaining extra dependencies (`click`, `netCDF4`, `numpy`, `scipy`, `xarray`) are installed with `pip install -r examples/climax/requirements.txt`.
+The script depends on `xesmf`. Its underlying ESMPy dependency is not distributed on PyPI, so first compile and install ESMF/ESMPy by following the [ESMF installation instructions](https://earthsystemmodeling.org/download/), then install the Python package:
+
+```sh
+uv pip install "xesmf<0.9"
+```
+
+The remaining extra dependencies (`click`, `netCDF4`, `numpy`, `scipy`, `xarray`) are installed with:
+
+```sh
+uv pip install -r examples/climax/requirements.txt
+```
 
 Because the test partition concatenates the historical period with `ssp245`, `inputs_historical.nc` and `outputs_historical.nc` from the regridded `train_val` directory must also be symlinked or copied into `data/climatebench/5.625deg/test/`.
-
-The regridded data produced by the steps above is also available on AI Studio: [ClimateBench_5.625_degree](https://aistudio.baidu.com/dataset/detail/401312/intro).
 
 Before starting training, please prepare the pretrained weights. The released ClimaX checkpoint is hosted on HuggingFace ([tungnd/climax](https://huggingface.co/tungnd/climax)); its `5.625deg.ckpt` file (412 MB) matches the grid used by this case. The `.ckpt` file must be converted to a `.pdparams` file before use. The converted checkpoint wraps the parameters as `{"state_dict": ...}` with keys prefixed by `net.`, and is loaded through `TRAIN.init_state_path`.
 
@@ -64,7 +74,7 @@ The input of the climate-projection task is a `[B, T, Vi, H, W]` tensor, i.e. `T
 
 ```py linenums="139" title="ppsci/arch/climax/climatebench.py"
 --8<--
-ppsci/arch/climax/climatebench.py:139:156
+ppsci/arch/climax/climatebench.py:139:158
 --8<--
 ```
 
@@ -72,9 +82,9 @@ ppsci/arch/climax/climatebench.py:139:156
 
 The per-variable token sequences are pooled into one sequence by a cross-attention layer, where a learned query attends over the tokens of all variables:
 
-```py linenums="222" title="ppsci/arch/climax/arch.py"
+```py linenums="224" title="ppsci/arch/climax/arch.py"
 --8<--
-ppsci/arch/climax/arch.py:222:233
+ppsci/arch/climax/arch.py:224:235
 --8<--
 ```
 
@@ -82,9 +92,9 @@ ppsci/arch/climax/arch.py:222:233
 
 The aggregated sequence is unflattened back to `(B, T)` time steps, a time positional embedding is added, the lead time is embedded by a linear layer and added to every token, and the sequence is encoded by the ViT transformer blocks:
 
-```py linenums="157" title="ppsci/arch/climax/climatebench.py"
+```py linenums="159" title="ppsci/arch/climax/climatebench.py"
 --8<--
-ppsci/arch/climax/climatebench.py:157:167
+ppsci/arch/climax/climatebench.py:159:168
 --8<--
 ```
 
@@ -92,17 +102,17 @@ ppsci/arch/climax/climatebench.py:157:167
 
 The encoded time steps are averaged over the time dimension, and a cross-attention layer with a learned time query pools the result into a single token per sample:
 
-```py linenums="168" title="ppsci/arch/climax/climatebench.py"
+```py linenums="169" title="ppsci/arch/climax/climatebench.py"
 --8<--
-ppsci/arch/climax/climatebench.py:168:171
+ppsci/arch/climax/climatebench.py:169:173
 --8<--
 ```
 
 Finally, a linear head (`Linear(embed_dim, H * W)`) maps the pooled token to the predicted `tas` map:
 
-```py linenums="193" title="ppsci/arch/climax/climatebench.py"
+```py linenums="195" title="ppsci/arch/climax/climatebench.py"
 --8<--
-ppsci/arch/climax/climatebench.py:193:196
+ppsci/arch/climax/climatebench.py:195:198
 --8<--
 ```
 
@@ -122,9 +132,9 @@ Input normalization statistics are fitted on the training partition only and sha
 
 This case is implemented based on the `ClimaXClimateBench` model, configured from the `MODEL` section of `conf/climax.yaml`: `img_size=[32, 64]` (the 5.625 degree grid), `time_history=10`, `patch_size=2`, `embed_dim=1024`, `depth=8`, `num_heads=16`, and `freeze_encoder=true` (the transformer blocks are frozen except their normalization parameters). Expressed in PaddleScience code as follows:
 
-```py linenums="228" title="examples/climax/main.py"
+```py linenums="229" title="examples/climax/main.py"
 --8<--
-examples/climax/main.py:228:236
+examples/climax/main.py:229:236
 --8<--
 ```
 
@@ -142,9 +152,9 @@ examples/climax/main.py:184:194
 
 The training loss is a plain mean squared error on the normalized fields, wrapped by `ppsci.loss.FunctionalLoss`. The code for defining supervised constraint is as follows:
 
-```py linenums="196" title="examples/climax/main.py"
+```py linenums="197" title="examples/climax/main.py"
 --8<--
-examples/climax/main.py:196:202
+examples/climax/main.py:197:202
 --8<--
 ```
 
@@ -160,9 +170,9 @@ examples/climax/main.py:68:83
 
 The validation and test datasets reuse the normalization statistics fitted on the training partition (via `set_normalize`), and two validators are registered: `Val` for evaluation during training and `Test` for `mode=eval` and the post-training evaluation. The code for assembling them is as follows:
 
-```py linenums="207" title="examples/climax/main.py"
+```py linenums="208" title="examples/climax/main.py"
 --8<--
-examples/climax/main.py:207:226
+examples/climax/main.py:208:227
 --8<--
 ```
 
@@ -182,7 +192,7 @@ The code for initializing the learning rate scheduler and the optimizer is as fo
 
 ```py linenums="238" title="examples/climax/main.py"
 --8<--
-examples/climax/main.py:238:242
+examples/climax/main.py:238:243
 --8<--
 ```
 
@@ -190,9 +200,9 @@ examples/climax/main.py:238:242
 
 After completing the above settings, you only need to pass the instantiated objects to `ppsci.solver.Solver` in order, and then start training. `to_static` is controlled by the `CLIMAX_USE_CINN` environment variable. After training finishes, the model is evaluated on both the validation and the test set:
 
-```py linenums="244" title="examples/climax/main.py"
+```py linenums="245" title="examples/climax/main.py"
 --8<--
-examples/climax/main.py:244:264
+examples/climax/main.py:245:258
 --8<--
 ```
 
@@ -200,9 +210,9 @@ examples/climax/main.py:244:264
 
 By setting the `eval_during_train` and `eval_freq` parameters in `ppsci.solver.Solver`, the model is evaluated on the validators once per epoch (`eval_freq=1`) during training, and the model parameters with the best effect on the validation set are automatically saved.
 
-```py linenums="253" title="examples/climax/main.py"
+```yaml linenums="66" title="examples/climax/conf/climax.yaml"
 --8<--
-examples/climax/main.py:253:254
+examples/climax/conf/climax.yaml:66:67
 --8<--
 ```
 
@@ -212,9 +222,9 @@ examples/climax/main.py:253:254
 
 For standalone evaluation (`mode=eval`), the test dataset is constructed in the same way as in training, reusing the normalization statistics fitted on the training partition, and a `Test` validator is built over it:
 
-```py linenums="268" title="examples/climax/main.py"
+```py linenums="262" title="examples/climax/main.py"
 --8<--
-examples/climax/main.py:268:278
+examples/climax/main.py:262:272
 --8<--
 ```
 
@@ -222,9 +232,9 @@ examples/climax/main.py:268:278
 
 The evaluation checkpoint given by `EVAL.pretrained_model_path` is loaded strictly before the solver is built (the `{"state_dict": ...}` wrapper and the `net.` key prefix are unwrapped automatically), then `ppsci.solver.Solver` is instantiated and evaluation starts:
 
-```py linenums="280" title="examples/climax/main.py"
+```py linenums="274" title="examples/climax/main.py"
 --8<--
-examples/climax/main.py:280:299
+examples/climax/main.py:274:294
 --8<--
 ```
 

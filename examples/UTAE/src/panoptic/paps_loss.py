@@ -36,7 +36,6 @@ class PaPsLoss(nn.Layer):
         void_label=None,
         binary_threshold=0.4,
     ):
-
         super(PaPsLoss, self).__init__()
         self.l_center = l_center
         self.l_size = l_size

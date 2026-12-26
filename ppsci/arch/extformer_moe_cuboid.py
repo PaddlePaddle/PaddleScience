@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Dict
+from typing import Optional
 from typing import Sequence
 from typing import Tuple
 from typing import Union
@@ -26,7 +28,7 @@ class InitialEncoder(nn.Layer):
         out_dim,
         downsample_scale: Union[int, Sequence[int]],
         num_conv_layers: int = 2,
-        activation: str = "leaky",
+        activation: str = "leaky_relu",
         padding_type: str = "nearest",
         conv_init_mode: str = "0",
         linear_init_mode: str = "0",
@@ -127,7 +129,7 @@ class FinalDecoder(nn.Layer):
         target_thw: Tuple[int, ...],
         dim: int,
         num_conv_layers: int = 2,
-        activation: str = "leaky",
+        activation: str = "leaky_relu",
         conv_init_mode: str = "0",
         linear_init_mode: str = "0",
         norm_init_mode: str = "0",
@@ -204,8 +206,8 @@ class InitialStackPatchMergingEncoder(nn.Layer):
         in_dim: int,
         out_dim_list: Tuple[int, ...],
         downsample_scale_list: Tuple[float, ...],
-        num_conv_per_merge_list: Tuple[int, ...] = None,
-        activation: str = "leaky",
+        num_conv_per_merge_list: Optional[Tuple[int, ...]] = None,
+        activation: str = "leaky_relu",
         padding_type: str = "nearest",
         conv_init_mode: str = "0",
         linear_init_mode: str = "0",
@@ -220,14 +222,16 @@ class InitialStackPatchMergingEncoder(nn.Layer):
         self.in_dim = in_dim
         self.out_dim_list = out_dim_list[:num_merge]
         self.downsample_scale_list = downsample_scale_list[:num_merge]
-        self.num_conv_per_merge_list = num_conv_per_merge_list
+        self.num_conv_per_merge_list = (
+            (2,) * num_merge
+            if num_conv_per_merge_list is None
+            else num_conv_per_merge_list
+        )
         self.num_group_list = [max(1, out_dim // 4) for out_dim in self.out_dim_list]
         self.conv_block_list = nn.LayerList()
         self.patch_merge_list = nn.LayerList()
         for i in range(num_merge):
-            if i == 0:
-                in_dim = in_dim
-            else:
+            if i > 0:
                 in_dim = self.out_dim_list[i - 1]
             out_dim = self.out_dim_list[i]
             downsample_scale = self.downsample_scale_list[i]
@@ -310,8 +314,8 @@ class FinalStackUpsamplingDecoder(nn.Layer):
         self,
         target_shape_list: Tuple[Tuple[int, ...]],
         in_dim: int,
-        num_conv_per_up_list: Tuple[int, ...] = None,
-        activation: str = "leaky",
+        num_conv_per_up_list: Optional[Tuple[int, ...]] = None,
+        activation: str = "leaky_relu",
         conv_init_mode: str = "0",
         linear_init_mode: str = "0",
         norm_init_mode: str = "0",
@@ -327,14 +331,16 @@ class FinalStackUpsamplingDecoder(nn.Layer):
         ]
         self.num_upsample = len(target_shape_list)
         self.in_dim = in_dim
-        self.num_conv_per_up_list = num_conv_per_up_list
+        self.num_conv_per_up_list = (
+            (2,) * self.num_upsample
+            if num_conv_per_up_list is None
+            else num_conv_per_up_list
+        )
         self.num_group_list = [max(1, out_dim // 4) for out_dim in self.out_dim_list]
         self.conv_block_list = nn.LayerList()
         self.upsample_list = nn.LayerList()
         for i in range(self.num_upsample):
-            if i == 0:
-                in_dim = in_dim
-            else:
+            if i > 0:
                 in_dim = self.out_dim_list[i - 1]
             out_dim = self.out_dim_list[i]
             upsample = cuboid_decoder.Upsample3DLayer(
@@ -346,7 +352,7 @@ class FinalStackUpsamplingDecoder(nn.Layer):
             )
             self.upsample_list.append(upsample)
             conv_block = []
-            for j in range(num_conv_per_up_list[i]):
+            for j in range(self.num_conv_per_up_list[i]):
                 if j == 0:
                     conv_in_dim = in_dim
                 else:
@@ -486,7 +492,7 @@ class ExtFormerMoECuboid(base.Arch):
         cross_pattern (str, optional): The cross pattern. Defaults to "cross_1x1".
         z_init_method (str, optional): How the initial input to the decoder is initialized. Defaults to "nearest_interp".
         initial_downsample_type (str, optional): The downsample type of initial. Defaults to "conv".
-        initial_downsample_activation (str, optional): The downsample activation of initial. Defaults to "leaky".
+        initial_downsample_activation (str, optional): The downsample activation of initial. Defaults to "leaky_relu".
         initial_downsample_scale (int, optional): The downsample scale of initial. Defaults to 1.
         initial_downsample_conv_layers (int, optional): The conv layer of downsample of initial. Defaults to 2.
         final_upsample_conv_layers (int, optional): The conv layer of final upsample. Defaults to 2.
@@ -494,7 +500,7 @@ class ExtFormerMoECuboid(base.Arch):
         initial_downsample_stack_conv_dim_list (list, optional): The dim list of stack conv of initial downsample. Defaults to None.
         initial_downsample_stack_conv_downscale_list (list, optional): The downscale list of stack conv of initial downsample. Defaults to [1].
         initial_downsample_stack_conv_num_conv_list (list, optional): The num of stack conv list of initial downsample. Defaults to [2].
-        ffn_activation (str, optional): The activation of FFN. Defaults to "leaky".
+        ffn_activation (str, optional): The activation of FFN. Defaults to "leaky_relu".
         gated_ffn (bool, optional): Whether to use gate FFN. Defaults to False.
         norm_layer (str, optional): The type of normilize. Defaults to "layer_norm".
         padding_type (str, optional): The type of padding. Defaults to "ignore".
@@ -527,7 +533,7 @@ class ExtFormerMoECuboid(base.Arch):
         downsample_type: str = "patch_merge",
         upsample_type: str = "upsample",
         upsample_kernel_size: int = 3,
-        enc_depth: Tuple[int, ...] = [4, 4, 4],
+        enc_depth: Tuple[int, ...] = [4, 4],
         enc_attn_patterns: str = None,
         enc_cuboid_size: Tuple[Tuple[int, ...], ...] = [(4, 4, 4), (4, 4, 4)],
         enc_cuboid_strategy: Tuple[Tuple[str, ...], ...] = [
@@ -569,7 +575,7 @@ class ExtFormerMoECuboid(base.Arch):
         cross_pattern: str = "cross_1x1",
         z_init_method: str = "nearest_interp",
         initial_downsample_type: str = "conv",
-        initial_downsample_activation: str = "leaky",
+        initial_downsample_activation: str = "leaky_relu",
         initial_downsample_scale: int = 1,
         initial_downsample_conv_layers: int = 2,
         final_upsample_conv_layers: int = 2,
@@ -577,7 +583,7 @@ class ExtFormerMoECuboid(base.Arch):
         initial_downsample_stack_conv_dim_list: Tuple[int, ...] = None,
         initial_downsample_stack_conv_downscale_list: Tuple[int, ...] = [1],
         initial_downsample_stack_conv_num_conv_list: Tuple[int, ...] = [2],
-        ffn_activation: str = "leaky",
+        ffn_activation: str = "leaky_relu",
         gated_ffn: bool = False,
         norm_layer: str = "layer_norm",
         padding_type: str = "ignore",
@@ -750,7 +756,7 @@ class ExtFormerMoECuboid(base.Arch):
             moe_config=moe_config,
         )
 
-        if rnc_config["use_rnc"]:
+        if rnc_config is not None and rnc_config.get("use_rnc", False):
             self.rnc_cri = extformer_moe_utils.RnCLoss(rnc_config)
 
         self.reset_parameters()
@@ -867,24 +873,8 @@ class ExtFormerMoECuboid(base.Arch):
             self.init_global_vectors = initializer.trunc_normal_(
                 self.init_global_vectors, std=0.02
             )
-        if hasattr(self.initial_encoder, "reset_parameters"):
-            self.initial_encoder.reset_parameters()
-        else:
-            cuboid_utils.apply_initialization(
-                self.initial_encoder,
-                conv_mode=self.conv_init_mode,
-                linear_mode=self.down_up_linear_init_mode,
-                norm_mode=self.norm_init_mode,
-            )
-        if hasattr(self.final_decoder, "reset_parameters"):
-            self.final_decoder.reset_parameters()
-        else:
-            cuboid_utils.apply_initialization(
-                self.final_decoder,
-                conv_mode=self.conv_init_mode,
-                linear_mode=self.down_up_linear_init_mode,
-                norm_mode=self.norm_init_mode,
-            )
+        self.initial_encoder.reset_parameters()
+        self.final_decoder.reset_parameters()
         cuboid_utils.apply_initialization(
             self.dec_final_proj, linear_mode=self.down_up_linear_init_mode
         )
@@ -913,27 +903,30 @@ class ExtFormerMoECuboid(base.Arch):
                 x=final_mem[:, -1:, :, :, :], shape=(B, T_out) + final_mem.shape[2:]
             )
             initial_z = self.z_proj(initial_z)
-        elif self.z_init_method == "mean":
+        else:
             initial_z = paddle.broadcast_to(
-                x=final_mem.mean(axis=1, keepdims=True),
+                x=final_mem.mean(axis=1, keepdim=True),
                 shape=(B, T_out) + final_mem.shape[2:],
             )
             initial_z = self.z_proj(initial_z)
-        else:
-            raise NotImplementedError
         return initial_z
 
-    def forward(self, x: paddle.Tensor, verbose: bool = False) -> paddle.Tensor:
+    def forward(
+        self, x: Dict[str, paddle.Tensor], verbose: bool = False
+    ) -> Dict[str, Optional[paddle.Tensor]]:
         """
         Args:
-            x (paddle.Tensor): Tensor with shape (B, T, H, W, C).
-            verbose (bool): if True, print intermediate shapes.
+            x (Dict[str, paddle.Tensor]): Input dictionary mapping keys to tensors
+                with shape (B, T, H, W, C).
+            verbose (bool): If True, print intermediate shapes.
 
         Returns:
-            out (paddle.Tensor): The output Shape (B, T_out, H, W, C_out)
+            Dict[str, Optional[paddle.Tensor]]: Output dictionary mapping output
+                keys to output tensors (with shape (B, T_out, H, W, C_out)) and
+                optional auxiliary loss tensors.
         """
 
-        labels = x["sst_target"]
+        labels = x.get("sst_target")
         x = self.concat_to_tensor(x, self.input_keys)
         flag_ndim = x.ndim
         if flag_ndim == 6:
@@ -987,7 +980,11 @@ class ExtFormerMoECuboid(base.Arch):
         out_dict["aux_loss"] = aux_loss
 
         # rnc
-        if self.training and self.rnc_config["use_rnc"]:
+        if (
+            self.training
+            and self.rnc_config is not None
+            and self.rnc_config.get("use_rnc", False)
+        ):
             rank_loss = self.rnc_cri(dec_out, labels)
             rank_loss = rank_loss.unsqueeze(0)
         else:

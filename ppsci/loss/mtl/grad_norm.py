@@ -17,6 +17,7 @@ from __future__ import annotations
 from typing import ClassVar
 from typing import Dict
 from typing import List
+from typing import Optional
 
 import paddle
 from paddle import nn
@@ -52,7 +53,7 @@ class GradNorm(base.LossAggregator):
         num_losses (int, optional): Number of losses. Defaults to 1.
         update_freq (int, optional): Weight updating frequency. Defaults to 1000.
         momentum (float, optional): Momentum $m$ for moving weight. Defaults to 0.9.
-        init_weights (List[float]): Initial weights list. Defaults to None.
+        init_weights (Optional[List[float]], optional): Initial weights list. Defaults to None.
 
     Examples:
         >>> import paddle
@@ -77,9 +78,13 @@ class GradNorm(base.LossAggregator):
         num_losses: int = 1,
         update_freq: int = 1000,
         momentum: float = 0.9,
-        init_weights: List[float] = None,
+        init_weights: Optional[List[float]] = None,
     ) -> None:
         super().__init__(model)
+        if update_freq <= 0:
+            raise ValueError(
+                f"update_freq must be a positive integer, but got {update_freq}."
+            )
         self.step = 0
         self.num_losses = num_losses
         self.update_freq = update_freq
@@ -91,28 +96,49 @@ class GradNorm(base.LossAggregator):
             )
         self.register_buffer(
             "weight",
-            paddle.to_tensor(init_weights, dtype="float32")
+            paddle.to_tensor(init_weights, dtype=paddle.get_default_dtype())
             if init_weights is not None
             else paddle.ones([num_losses]),
         )
 
+    def should_update_weight(self, step: int) -> bool:
+        return step % self.update_freq == 0
+
     def _compute_weight(self, losses: List["paddle.Tensor"]) -> List["paddle.Tensor"]:
+        """Compute normalized task weights from per-loss gradient norms.
+
+        NOTE: use `paddle.grad(..., allow_unused=True)` instead of repeated
+        `loss.backward()`, so the per-parameter gradients are only computed and
+        never accumulate into `.grad`, leaving the optimizer state untouched.
+        Parameters that do not contribute to a given loss are skipped.
+        """
+        params = [p for p in self.model.parameters() if not p.stop_gradient]
+        norm_dtype = params[0].dtype
         grad_norms = []
-        for loss in losses:
-            loss.backward(retain_graph=True)  # NOTE: Keep graph for loss backward
+        for i, loss in enumerate(losses):
+            grads = paddle.grad(
+                loss,
+                params,
+                create_graph=False,
+                retain_graph=True,
+                allow_unused=True,
+            )
             with paddle.no_grad():
-                grad_vector = paddle.concat(
-                    [
-                        p.grad.reshape([-1])
-                        for p in self.model.parameters()
-                        if p.grad is not None
-                    ]
+                valid_grads = [g.reshape([-1]) for g in grads if g is not None]
+                if not valid_grads:
+                    raise ValueError(
+                        f"Loss at index {i} has no gradient with respect to any model parameter."
+                    )
+                grad_vector = paddle.concat(valid_grads)
+                grad_norms.append(
+                    paddle.linalg.norm(grad_vector, p=2).astype(norm_dtype)
                 )
-                grad_norms.append(paddle.linalg.norm(grad_vector, p=2))
-                self.model.clear_gradients()
 
         mean_grad_norm = paddle.mean(paddle.stack(grad_norms))
-        weight = [(mean_grad_norm / x) for x in grad_norms]
+        eps = (
+            1e-4 if mean_grad_norm.dtype in (paddle.float16, paddle.bfloat16) else 1e-12
+        )
+        weight = [mean_grad_norm / paddle.clip(x, min=eps) for x in grad_norms]
 
         return weight
 
@@ -129,17 +155,18 @@ class GradNorm(base.LossAggregator):
         loss = 0.0
         for i, key in enumerate(losses):
             if i == 0:
-                loss = self.weight[i] * losses[key]
+                loss = self.weight[i].clone() * losses[key]
             else:
-                loss += self.weight[i] * losses[key]
+                loss += self.weight[i].clone() * losses[key]
 
         # update moving weights every 'update_freq' steps
-        if self.step % self.update_freq == 0:
+        if self.should_update_weight(self.step):
             weight = self._compute_weight(list(losses.values()))
             for i in range(self.num_losses):
-                self.weight[i].set_value(
+                updated_weight = (
                     self.momentum * self.weight[i] + (1 - self.momentum) * weight[i]
-                )
+                ).astype(self.weight.dtype)
+                self.weight[i].set_value(updated_weight)
             # logger.message(f"weight at step {self.step}: {self.weight.numpy()}")
 
         return loss

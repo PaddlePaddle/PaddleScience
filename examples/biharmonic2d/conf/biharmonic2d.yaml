@@ -10,11 +10,14 @@ defaults:
 
 hydra:
   run:
-    # dynamic output directory according to running time and override name
-    dir: outputs_biharmonic2d/${now:%Y-%m-%d}/${now:%H-%M-%S}/${hydra.job.override_dirname}
+    # shared output directory for Hydra and Solver
+    dir: './output/'
   job:
     name: ${mode} # name of logfile
     chdir: false # keep current working directory unchanged
+  callbacks:
+    init_callback:
+      _target_: ppsci.utils.callbacks.InitCallback
   sweep:
     # output directory for multirun
     dir: ${hydra.run.dir}
@@ -63,14 +66,14 @@ TRAIN:
     interior: 1
   save_freq: 100
   eval_during_train: false
-  eval_freq: 100
+  eval_freq: 1
   pretrained_model_path: null
   checkpoint_path: null
 
 # evaluation settings
 EVAL:
   pretrained_model_path: null
-  eval_with_no_grad: true
+  eval_with_no_grad: false
   batch_size: 128
 
 INFER:

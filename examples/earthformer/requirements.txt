@@ -1,0 +1,3 @@
+h5netcdf
+h5py
+xarray

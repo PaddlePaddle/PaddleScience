@@ -66,14 +66,14 @@ def generate_mols(model, batch_size=20, temp=0.7, z_mu=None, true_adj=None):
             sigma_diag[: model.b_size] = (
                 np.sqrt(np.exp(model.ln_var[0].item())) * sigma_diag[: model.b_size]
             )
-            sigma_diag[model.b_size + 1 :] = (
-                np.sqrt(np.exp(model.ln_var[1].item())) * sigma_diag[model.b_size + 1 :]
+            sigma_diag[model.b_size :] = (
+                np.sqrt(np.exp(model.ln_var[1].item())) * sigma_diag[model.b_size :]
             )
     sigma = temp * sigma_diag
     with paddle.no_grad():
         if z_mu is not None:
             mu = z_mu
-            sigma = 0.01 * np.eye(z_dim)
+            sigma = 0.1 * np.ones(z_dim)
         z = np.random.normal(mu, sigma, (batch_size, z_dim))
         z = paddle.to_tensor(data=z).astype(paddle.get_default_dtype())
         adj, x = model.reverse(z, true_adj=true_adj)
@@ -139,7 +139,7 @@ def visualize_interpolation_between_2_points(
             # fp1 = AllChem.GetMorganFingerprint(mol1, 2)
             logger.info("seed smile0: {}, seed smile1: {}".format(smile0, smile1))
             x_tumple0 = {"nodes": x0, "edges": adj0}
-            # x_tumple1 = {"nodes": x1, "edges": adj1}
+            x_tumple1 = {"nodes": x1, "edges": adj1}
             output_dict = model(x_tumple0)
             z0 = output_dict["output"]
             z0[0] = z0[0].reshape([tuple(z0[0].shape)[0], -1])
@@ -147,7 +147,7 @@ def visualize_interpolation_between_2_points(
             z0 = paddle.concat(x=(z0[0], z0[1]), axis=1).squeeze(axis=0)
             z0 = _to_numpy_array(z0)
 
-            output_dict = model(x_tumple0)
+            output_dict = model(x_tumple1)
             z1 = output_dict["output"]
             z1[0] = z1[0].reshape([tuple(z1[0].shape)[0], -1])
             z1[1] = z1[1].reshape([tuple(z1[1].shape)[0], -1])
@@ -224,7 +224,7 @@ def visualize_interpolation(
     else:
         with paddle.no_grad():
             np.random.seed(seed)
-            mol_index = np.random.randint(0, len(true_data))
+            mol_index = np.random.randint(0, len(true_data["edges"]))
             adj = np.expand_dims(true_data["edges"][mol_index], axis=0)
             x = np.expand_dims(true_data["nodes"][mol_index], axis=0)
             # adj = paddle.to_tensor(data=adj)
@@ -342,8 +342,6 @@ def evaluate(cfg: DictConfig):
 
     logger.info("Model params:\n" + tabulate(model_params.print()))
 
-    batch_size = cfg.EVAL.batch_size
-
     # set model for testing
     model_cfg = dict(cfg.MODEL)
     model_cfg.update({"hyper_params": model_params})
@@ -360,6 +358,7 @@ def evaluate(cfg: DictConfig):
 
     # set select eval model
     cfg.EVAL.update(cfg.get(cfg.EVAL_mode))
+    batch_size = cfg.EVAL.batch_size
     # set select eval data
     valid_idx_path = osp.join(cfg.FILE_PATH, cfg.get(cfg.data_name).valid_idx)
     valid_idx = moflow_transform.get_val_ids(valid_idx_path, cfg.data_name)

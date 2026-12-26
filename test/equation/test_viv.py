@@ -12,7 +12,6 @@ from ppsci.equation.pde import Vibration
 def test_vibration(rho, k1, k2):
     """Test for Vibration equation."""
     batch_size = 13
-    rho = rho
     k11 = paddle.create_parameter(
         shape=[],
         dtype=paddle.get_default_dtype(),

@@ -18,14 +18,18 @@ Code below is heavily based on [https://github.com/lululxvi/deepxde](https://git
 
 from __future__ import annotations
 
-import itertools
 from typing import Tuple
 
 import numpy as np
 import paddle
 
-from ppsci.geometry import geometry_2d
 from ppsci.geometry import geometry_nd
+from ppsci.geometry import sampler
+
+
+def _grid_2d(a: np.ndarray, b: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+    """Return Cartesian product columns of 1D arrays a and b."""
+    return np.repeat(a, len(b)), np.tile(b, len(a))
 
 
 class Cuboid(geometry_nd.Hypercube):
@@ -43,120 +47,95 @@ class Cuboid(geometry_nd.Hypercube):
     def __init__(
         self, xmin: Tuple[float, float, float], xmax: Tuple[float, float, float]
     ):
+        if len(xmin) != 3 or len(xmax) != 3:
+            raise ValueError(
+                f"Cuboid requires 3D bounds, but got len(xmin)={len(xmin)}, len(xmax)={len(xmax)}."
+            )
         super().__init__(xmin, xmax)
-        dx = self.xmax - self.xmin
-        self.area = 2 * np.sum(dx * np.roll(dx, 2))
+        dx = self._side64
+        self.area = float(2.0 * np.sum(dx * np.roll(dx, 2)))
+
+    @property
+    def boundary_measure(self) -> float:
+        return float(self.area)
 
     def random_boundary_points(self, n, random="pseudo"):
-        pts = []
-        density = n / self.area
-        rect = geometry_2d.Rectangle(self.xmin[:-1], self.xmax[:-1])
-        for z in [self.xmin[-1], self.xmax[-1]]:
-            u = rect.random_points(int(np.ceil(density * rect.area)), random=random)
-            pts.append(
-                np.hstack(
-                    (u, np.full((len(u), 1), z, dtype=paddle.get_default_dtype()))
-                )
-            )
-        rect = geometry_2d.Rectangle(self.xmin[::2], self.xmax[::2])
-        for y in [self.xmin[1], self.xmax[1]]:
-            u = rect.random_points(int(np.ceil(density * rect.area)), random=random)
-            pts.append(
-                np.hstack(
-                    (
-                        u[:, 0:1],
-                        np.full((len(u), 1), y, dtype=paddle.get_default_dtype()),
-                        u[:, 1:],
-                    )
-                )
-            )
-        rect = geometry_2d.Rectangle(self.xmin[1:], self.xmax[1:])
-        for x in [self.xmin[0], self.xmax[0]]:
-            u = rect.random_points(int(np.ceil(density * rect.area)), random=random)
-            pts.append(
-                np.hstack(
-                    (np.full((len(u), 1), x, dtype=paddle.get_default_dtype()), u)
-                )
-            )
-        pts = np.vstack(pts)
-        if len(pts) > n:
-            return pts[np.random.choice(len(pts), size=n, replace=False)]
-        return pts
+        out_dtype = paddle.get_default_dtype()
+        if n == 0:
+            sampler.sample(0, 2, random)
+            return np.empty((0, 3), dtype=out_dtype)
+
+        lx, ly, lz = self._side64
+        face_areas = np.array(
+            [lx * ly, lx * ly, lx * lz, lx * lz, ly * lz, ly * lz], dtype=np.float64
+        )
+        probs = face_areas / np.sum(face_areas)
+        counts = np.random.multinomial(n, probs)
+
+        # Pair each face with its (u_axis, v_axis, fixed_axis, fixed_value).
+        faces = (
+            (0, 1, 2, self._xmin64[2]),
+            (0, 1, 2, self._xmax64[2]),
+            (0, 2, 1, self._xmin64[1]),
+            (0, 2, 1, self._xmax64[1]),
+            (1, 2, 0, self._xmin64[0]),
+            (1, 2, 0, self._xmax64[0]),
+        )
+        pts = np.empty((n, 3), dtype=out_dtype)
+        offset = 0
+        qmc_skip = 0
+        for count, (ax0, ax1, ax_fix, fix_val) in zip(counts, faces):
+            c = int(count)
+            if c == 0:
+                continue
+            uv = sampler.sample(c, 2, random, skip=qmc_skip).astype(np.float64)
+            qmc_skip += c
+            block = np.empty((c, 3), dtype=np.float64)
+            block[:, ax0] = self._xmin64[ax0] + uv[:, 0] * self._side64[ax0]
+            block[:, ax1] = self._xmin64[ax1] + uv[:, 1] * self._side64[ax1]
+            block[:, ax_fix] = fix_val
+            pts[offset : offset + c] = block.astype(out_dtype)
+            offset += c
+
+        return pts[np.random.permutation(n)]
 
     def uniform_boundary_points(self, n):
-        h = (self.area / n) ** 0.5
-        nx, ny, nz = np.ceil((self.xmax - self.xmin) / h).astype(int) + 1
-        x = np.linspace(
-            self.xmin[0], self.xmax[0], num=nx, dtype=paddle.get_default_dtype()
-        )
-        y = np.linspace(
-            self.xmin[1], self.xmax[1], num=ny, dtype=paddle.get_default_dtype()
-        )
-        z = np.linspace(
-            self.xmin[2], self.xmax[2], num=nz, dtype=paddle.get_default_dtype()
-        )
+        out_dtype = paddle.get_default_dtype()
+        if n == 0:
+            return np.empty((0, 3), dtype=out_dtype)
+        h = (self.area / float(n)) ** 0.5
+        nx, ny, nz = np.ceil(self._side64 / h).astype(int) + 1
+        x = np.linspace(self._xmin64[0], self._xmax64[0], num=nx, dtype=out_dtype)
+        y = np.linspace(self._xmin64[1], self._xmax64[1], num=ny, dtype=out_dtype)
+        z = np.linspace(self._xmin64[2], self._xmax64[2], num=nz, dtype=out_dtype)
 
         pts = []
-        for v in [self.xmin[-1], self.xmax[-1]]:
-            u = list(itertools.product(x, y))
+        gx, gy = _grid_2d(x, y)
+        for v in (self._xmin64[2], self._xmax64[2]):
             pts.append(
-                np.hstack(
-                    (u, np.full((len(u), 1), v, dtype=paddle.get_default_dtype()))
-                )
+                np.column_stack((gx, gy, np.full(len(gx), v, dtype=out_dtype)))
             )
         if nz > 2:
-            for v in [self.xmin[1], self.xmax[1]]:
-                u = np.array(
-                    list(itertools.product(x, z[1:-1])),
-                    dtype=paddle.get_default_dtype(),
-                )
+            gx_z, gz_i = _grid_2d(x, z[1:-1])
+            for v in (self._xmin64[1], self._xmax64[1]):
                 pts.append(
-                    np.hstack(
-                        (
-                            u[:, 0:1],
-                            np.full((len(u), 1), v, dtype=paddle.get_default_dtype()),
-                            u[:, 1:],
-                        )
+                    np.column_stack(
+                        (gx_z, np.full(len(gx_z), v, dtype=out_dtype), gz_i)
                     )
                 )
         if ny > 2 and nz > 2:
-            for v in [self.xmin[0], self.xmax[0]]:
-                u = list(itertools.product(y[1:-1], z[1:-1]))
+            gy_i, gz_i = _grid_2d(y[1:-1], z[1:-1])
+            for v in (self._xmin64[0], self._xmax64[0]):
                 pts.append(
-                    np.hstack(
-                        (np.full((len(u), 1), v, dtype=paddle.get_default_dtype()), u)
+                    np.column_stack(
+                        (np.full(len(gy_i), v, dtype=out_dtype), gy_i, gz_i)
                     )
                 )
-        pts = np.vstack(pts)
-        if len(pts) > n:
-            return pts[np.random.choice(len(pts), size=n, replace=False)]
-        return pts
-
-    def sdf_func(self, points: np.ndarray) -> np.ndarray:
-        """Compute signed distance field.
-
-        Args:
-            points (np.ndarray): The coordinate points used to calculate the SDF value,
-                the shape is [N, 3]
-
-        Returns:
-            np.ndarray: SDF values of input points without squared, the shape is [N, 1].
-
-        NOTE: This function usually returns ndarray with negative values, because
-        according to the definition of SDF, the SDF value of the coordinate point inside
-        the object(interior points) is negative, the outside is positive, and the edge
-        is 0. Therefore, when used for weighting, a negative sign is often added before
-        the result of this function.
-        """
-        if points.shape[1] != self.ndim:
-            raise ValueError(
-                f"Shape of given points should be [*, {self.ndim}], but got {points.shape}"
-            )
-        sdf = (
-            ((self.xmax - self.xmin) / 2 - abs(points - (self.xmin + self.xmax) / 2))
-        ).min(axis=1)
-        sdf = -sdf[..., np.newaxis]
-        return sdf
+        all_pts = np.vstack(pts)
+        if len(all_pts) > n:
+            idx = np.linspace(0, len(all_pts) - 1, n, dtype=np.int64)
+            return all_pts[idx]
+        return all_pts
 
 
 class Sphere(geometry_nd.Hypersphere):
@@ -168,36 +147,20 @@ class Sphere(geometry_nd.Hypersphere):
     """
 
     def __init__(self, center, radius):
+        if len(center) != 3:
+            raise ValueError(f"Sphere requires a 3D center, but got len={len(center)}.")
         super().__init__(center, radius)
 
     def uniform_boundary_points(self, n: int):
-        nl = np.arange(1, n + 1).astype(paddle.get_default_dtype())
-        g = (np.sqrt(5) - 1) / 2
-        z = (2 * nl - 1) / n - 1
-        x = np.sqrt(1 - z**2) * np.cos(2 * np.pi * nl * g)
-        y = np.sqrt(1 - z**2) * np.sin(2 * np.pi * nl * g)
-        return np.stack((x, y, z), axis=-1)
-
-    def sdf_func(self, points: np.ndarray) -> np.ndarray:
-        """Compute signed distance field.
-
-        Args:
-            points (np.ndarray): The coordinate points used to calculate the SDF value,
-                the shape is [N, 3]
-
-        Returns:
-            np.ndarray: SDF values of input points without squared, the shape is [N, 1].
-
-        NOTE: This function usually returns ndarray with negative values, because
-        according to the definition of SDF, the SDF value of the coordinate point inside
-        the object(interior points) is negative, the outside is positive, and the edge
-        is 0. Therefore, when used for weighting, a negative sign is often added before
-        the result of this function.
-        """
-        if points.shape[1] != self.ndim:
-            raise ValueError(
-                f"Shape of given points should be [*, {self.ndim}], but got {points.shape}"
-            )
-        sdf = self.radius - (((points - self.center) ** 2).sum(axis=1)) ** 0.5
-        sdf = -sdf[..., np.newaxis]
-        return sdf
+        out_dtype = paddle.get_default_dtype()
+        if n == 0:
+            return np.empty((0, 3), dtype=out_dtype)
+        nl = np.arange(1, n + 1, dtype=np.float64)
+        g = (np.sqrt(5.0) - 1.0) / 2.0
+        z = (2.0 * nl - 1.0) / float(n) - 1.0
+        r = np.sqrt(np.maximum(0.0, (1.0 - z) * (1.0 + z)))
+        theta = 2.0 * np.pi * ((nl * g) % 1.0)
+        x = r * np.cos(theta)
+        y = r * np.sin(theta)
+        X = np.stack((x, y, z), axis=-1)
+        return (self._radius64 * X + self._center64).astype(out_dtype)

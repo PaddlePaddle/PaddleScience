@@ -59,16 +59,13 @@ def load_csv_file(
     if alias_dict is None:
         alias_dict = {}
 
-    try:
-        # read all data from csv file
-        with open(file_path, "r", encoding=encoding) as csv_file:
-            reader = csv.DictReader(csv_file, delimiter=delimiter)
-            raw_data = collections.defaultdict(list)
-            for _, line_dict in enumerate(reader):
-                for key, value in line_dict.items():
-                    raw_data[key].append(value)
-    except FileNotFoundError as e:
-        raise e
+    # read all data from csv file
+    with open(file_path, "r", encoding=encoding) as csv_file:
+        reader = csv.DictReader(csv_file, delimiter=delimiter)
+        raw_data = collections.defaultdict(list)
+        for _, line_dict in enumerate(reader):
+            for key, value in line_dict.items():
+                raw_data[key].append(value)
 
     # convert to numpy array
     data_dict = {}
@@ -102,11 +99,8 @@ def load_mat_file(
     if alias_dict is None:
         alias_dict = {}
 
-    try:
-        # read all data from mat file
-        raw_data = sio.loadmat(file_path)
-    except FileNotFoundError as e:
-        raise e
+    # read all data from mat file
+    raw_data = sio.loadmat(file_path)
 
     # convert to numpy array
     data_dict = {}
@@ -140,21 +134,16 @@ def load_npz_file(
     if alias_dict is None:
         alias_dict = {}
 
-    try:
-        # read all data from npz file
-        raw_data = np.load(file_path, allow_pickle=True)
-    except FileNotFoundError as e:
-        raise e
-
-    # convert to numpy array
+    # read all data from npz file and convert to numpy array
     data_dict = {}
-    for key in keys:
-        fetch_key = alias_dict[key] if key in alias_dict else key
-        if fetch_key not in raw_data:
-            raise KeyError(f"fetch_key({fetch_key}) do not exist in raw_data.")
-        data_dict[key] = np.asarray(raw_data[fetch_key])
-        if data_dict[key].dtype in (np.float16, np.float32, np.float64):
-            data_dict[key] = data_dict[key].astype(paddle.get_default_dtype())
+    with np.load(file_path, allow_pickle=True) as raw_data:
+        for key in keys:
+            fetch_key = alias_dict[key] if key in alias_dict else key
+            if fetch_key not in raw_data:
+                raise KeyError(f"fetch_key({fetch_key}) do not exist in raw_data.")
+            data_dict[key] = np.asarray(raw_data[fetch_key])
+            if data_dict[key].dtype in (np.float16, np.float32, np.float64):
+                data_dict[key] = data_dict[key].astype(paddle.get_default_dtype())
 
     return data_dict
 
@@ -165,7 +154,7 @@ def load_vtk_file(
     time_index: Tuple[int, ...],
     input_keys: Tuple[str, ...],
     label_keys: Optional[Tuple[str, ...]],
-) -> Dict[str, np.ndarray]:
+) -> Tuple[Dict[str, np.ndarray], Dict[str, np.ndarray]]:
     """Load coordinates and attached label from the *.vtu file.
 
     Args:
@@ -176,10 +165,11 @@ def load_vtk_file(
         label_keys (Optional[Tuple[str, ...]]): Input label name keys.
 
     Returns:
-        Dict[str, np.ndarray]: Input coordinates dict, label coordinates dict
+        Tuple[Dict[str, np.ndarray], Dict[str, np.ndarray]]: Input coordinates dict and
+            label dict.
     """
     input_dict: Dict[str, list] = {var: [] for var in input_keys}
-    label_dict: Dict[str, list] = {var: [] for var in label_keys}
+    label_dict: Dict[str, list] = {var: [] for var in (label_keys or ())}
     for index in time_index:
         file = filename_without_timeid + f"{index}.vtu"
         mesh = meshio.read(file)
@@ -246,11 +236,9 @@ def load_dat_file(
     if alias_dict is None:
         alias_dict = {}
 
-    try:
-        # read all data from .dat file
-        raw_data = pickle.load(open(file_path, "rb"))
-    except FileNotFoundError as e:
-        raise e
+    # read all data from .dat file
+    with open(file_path, "rb") as f:
+        raw_data = pickle.load(f)
 
     # convert to numpy array
     data_dict = {}

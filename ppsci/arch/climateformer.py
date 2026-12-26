@@ -1,7 +1,9 @@
 from typing import Optional
 from typing import Tuple
+from typing import Union
 
 import numpy as np
+import paddle
 from paddle import nn
 
 from ppsci.arch import base
@@ -132,11 +134,11 @@ class Attention(nn.Layer):
         self,
         dim: int,
         num_heads: int = 8,
-        qkv_bias: Optional[int] = None,
-        qk_scale: Optional[int] = None,
+        qkv_bias: Optional[Union[bool, paddle.ParamAttr]] = None,
+        qk_scale: Optional[float] = None,
         attn_drop: float = 0.0,
         proj_drop: float = 0.0,
-        sr_ratio: float = 1.0,
+        sr_ratio: int = 1,
     ):
         super().__init__()
         assert (
@@ -158,7 +160,7 @@ class Attention(nn.Layer):
         self.sr_ratio = sr_ratio
         if sr_ratio > 1:
             self.sr = nn.Conv2D(dim, dim, kernel_size=sr_ratio, stride=sr_ratio)
-            self.norm = nn.LayerNorm(dim)
+        self.norm = nn.LayerNorm(dim)
 
     def forward(self, x, H, W):
         B, N, C = x.shape
@@ -203,14 +205,14 @@ class Block(nn.Layer):
         dim: int,
         num_heads: int,
         mlp_ratio: float = 4.0,
-        qkv_bias: Optional[int] = None,
-        qk_scale: Optional[int] = None,
+        qkv_bias: Optional[Union[bool, paddle.ParamAttr]] = None,
+        qk_scale: Optional[float] = None,
         drop: float = 0.0,
         attn_drop: float = 0.0,
         drop_path: float = 0.0,
         act_layer: nn.Layer = nn.GELU,
         norm_layer: nn.Layer = nn.LayerNorm,
-        sr_ratio: float = 1.0,
+        sr_ratio: int = 1,
     ):
         super().__init__()
         self.norm1 = norm_layer(dim)
@@ -410,13 +412,13 @@ class Climateformer(base.Arch):
         if self._input_transform is not None:
             x = self._input_transform(x)
 
-        x = self.concat_to_tensor(x, self.input_keys)
+        x_tensor = self.concat_to_tensor(x, self.input_keys)
 
-        B, T, C, H, W = x.shape
-        x = x.reshape([B * T, C, H, W])
+        B, T, C, H, W = x_tensor.shape
+        x_tensor = x_tensor.reshape([B * T, C, H, W])
 
         # encoded
-        embed = self.enc(x)
+        embed = self.enc(x_tensor)
         _, C_4, H_4, W_4 = embed[-1].shape
 
         # translator

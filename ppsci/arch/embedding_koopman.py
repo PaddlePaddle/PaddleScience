@@ -342,6 +342,9 @@ class CylinderEmbedding(base.Arch):
             xidx.append(np.arange(0, embed_size - i))
         self.xidx = paddle.to_tensor(np.concatenate(xidx), dtype="int64")
         self.yidx = paddle.to_tensor(np.concatenate(yidx), dtype="int64")
+        self.register_buffer(
+            "diag_idx", paddle.arange(embed_size, dtype="int64"), persistable=False
+        )
 
         mean = [0.0, 0.0, 0.0, 0.0] if mean is None else mean
         std = [1.0, 1.0, 1.0, 1.0] if std is None else std
@@ -478,32 +481,33 @@ class CylinderEmbedding(base.Arch):
             )
             < 1
         )
-        x[mask0] = 0
+        x = paddle.where(mask0, paddle.zeros_like(x), x)
         _, C, H, W = x.shape
         x = x.reshape([B, T, C, H, W])
         return x
 
     def get_koopman_matrix(self, g: paddle.Tensor, visc: paddle.Tensor):
-        # # Koopman operator
-        kMatrix = paddle.zeros([g.shape[0], self.embed_size, self.embed_size])
-        kMatrix.stop_gradient = False
-        # Populate the off diagonal terms
+        # Allocate [embed_size, embed_size, B] directly so kMatrix is contiguous,
+        # because Paddle eager index_put_ ignores transpose view strides.
+        # Use paddle.index_put directly so PIR does not emit extra set_value ops.
         kMatrixUT_data = self.k_ut_net(100 * visc)
         kMatrixLT_data = self.k_lt_net(100 * visc)
+        kMatrix = kMatrixUT_data.new_zeros(
+            [self.embed_size, self.embed_size, g.shape[0]]
+        )
 
-        kMatrix = kMatrix.transpose([1, 2, 0])
-        kMatrixUT_data_t = kMatrixUT_data.transpose([1, 0])
-        kMatrixLT_data_t = kMatrixLT_data.transpose([1, 0])
-        kMatrix[self.xidx, self.yidx] = kMatrixUT_data_t
-        kMatrix[self.yidx, self.xidx] = kMatrixLT_data_t
+        kMatrix = paddle.index_put(
+            kMatrix, [self.xidx, self.yidx], kMatrixUT_data.transpose([1, 0])
+        )
+        kMatrix = paddle.index_put(
+            kMatrix, [self.yidx, self.xidx], kMatrixLT_data.transpose([1, 0])
+        )
 
         # Populate the diagonal
-        ind = np.diag_indices(kMatrix.shape[1])
-        ind = paddle.to_tensor(ind, dtype="int64")
-
         kMatrixDiag = self.k_diag_net(100 * visc)
-        kMatrixDiag_t = kMatrixDiag.transpose([1, 0])
-        kMatrix[ind[0], ind[1]] = kMatrixDiag_t
+        kMatrix = paddle.index_put(
+            kMatrix, [self.diag_idx, self.diag_idx], kMatrixDiag.transpose([1, 0])
+        )
         return kMatrix.transpose([2, 0, 1])
 
     def koopman_operation(self, embed_data: paddle.Tensor, k_matrix: paddle.Tensor):

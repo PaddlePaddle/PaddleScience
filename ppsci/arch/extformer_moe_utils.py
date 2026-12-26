@@ -124,44 +124,48 @@ class GatingNet(nn.Layer):
             logits = raw_logits
 
         assert logits.shape[-1] == self.num_experts
-        logits = self.softmax(logits)  # [B, T, H, W, E]
         top_logits, top_indices = logits.topk(
             min(self.out_planes + 1, self.num_experts), axis=-1
         )
-        top_k_logits = top_logits[:, :, :, :, : self.out_planes]
         top_k_indices = top_indices[:, :, :, :, : self.out_planes]
-        top_k_gates = top_k_logits / (
-            top_k_logits.sum(axis=-1, keepdim=True) + eps
+        probs = self.softmax(logits)  # [B, T, H, W, E]
+        top_k_probs = paddle.take_along_axis(probs, indices=top_k_indices, axis=-1)
+        top_k_gates = top_k_probs / (
+            top_k_probs.sum(axis=-1, keepdim=True) + eps
         )  # normalization
 
         if dense_routing:
-            # zeros = paddle.zeros_like(logits)
-            # zeros.stop_gradient = False
-            # print(zeros.shape)
-            # print(top_k_gates.shape, top_k_gates[0, 0, 0, 0])
-            # routing_weights = paddle.put_along_axis(zeros, axis=-1, indices=top_k_indices, values=top_k_gates)
-            # print(routing_weights.shape, routing_weights.stop_gradient)
-            pass
+            zeros = paddle.zeros_like(probs)
+            zeros.stop_gradient = False
+            routing_weights = paddle.put_along_axis(
+                zeros, axis=-1, indices=top_k_indices, values=top_k_gates
+            )
         else:
             routing_weights = None
 
         if self.training:
             if self.aux_loss_style == "cell":
                 # importance_loss = self.importance_loss(routing_weights)
-                importance_loss = self.importance_loss_cell(logits)
-                load_loss = self.load_loss_cell(
-                    raw_logits, noisy_logits, noise, top_logits
-                )
+                importance_loss = self.importance_loss_cell(probs)
+                if self.out_planes == self.num_experts:
+                    load_loss = paddle.zeros([], dtype=raw_logits.dtype)
+                else:
+                    load_loss = self.load_loss_cell(
+                        raw_logits, noisy_logits, noise, top_logits
+                    )
             elif self.aux_loss_style == "all":
                 importance_loss = self.importance_loss_all(
-                    logits.reshape([B * T * H * W, E])
+                    probs.reshape([B * T * H * W, E])
                 )
-                load_loss = self.load_loss_all(
-                    raw_logits.reshape([B * T * H * W, E]),
-                    noisy_logits.reshape([B * T * H * W, E]),
-                    noise.reshape([B * T * H * W, E]),
-                    top_logits.reshape([B * T * H * W, -1]),
-                )
+                if self.out_planes == self.num_experts:
+                    load_loss = paddle.zeros([], dtype=raw_logits.dtype)
+                else:
+                    load_loss = self.load_loss_all(
+                        raw_logits.reshape([B * T * H * W, E]),
+                        noisy_logits.reshape([B * T * H * W, E]),
+                        noise.reshape([B * T * H * W, E]),
+                        top_logits.reshape([B * T * H * W, -1]),
+                    )
             else:
                 raise NotImplementedError
             loss = (
@@ -333,7 +337,7 @@ class SparseDispatcherScatter(object):
         sorted_experts, index_sorted_experts = paddle.nonzero(gates).sort(
             0
         ), paddle.nonzero(gates).argsort(0)
-        _, self._expert_index = sorted_experts.split(1, axis=1)
+        _, self._expert_index = sorted_experts.split(2, axis=1)
         self._batch_index = paddle.nonzero(gates)[index_sorted_experts[:, 1], 0]
         self._part_sizes = (gates > 0).sum(0).tolist()
         gates_exp = gates[self._batch_index.flatten()]

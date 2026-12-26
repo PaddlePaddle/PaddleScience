@@ -96,8 +96,6 @@ def eval(cfg: DictConfig):
         model,
         validator=validator,
         cfg=cfg,
-        pretrained_model_path=cfg.EVAL.pretrained_model_path,
-        eval_with_no_grad=cfg.EVAL.eval_with_no_grad,
     )
 
     # evaluate model

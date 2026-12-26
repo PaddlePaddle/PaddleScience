@@ -43,6 +43,7 @@ class Predictor:
         precision (Literal["fp32", "fp16", "int8"], optional): Precision to use for inference. Defaults to "fp32".
         onnx_path (Optional[str], optional): Path to the ONNX model file. Defaults to None.
         ir_optim (bool, optional): Whether to use IR optimization. Defaults to True.
+        memory_optim (bool, optional): Whether to enable memory optimization. Defaults to True.
         min_subgraph_size (int, optional): Minimum subgraph size for IR optimization. Defaults to 15.
         gpu_mem (int, optional): Initial size of GPU memory pool(MB). Defaults to 500(MB).
         gpu_id (int, optional): GPU ID to use. Defaults to 0.
@@ -59,6 +60,7 @@ class Predictor:
         precision: Literal["fp32", "fp16", "int8"] = "fp32",
         onnx_path: Optional[str] = None,
         ir_optim: bool = True,
+        memory_optim: bool = True,
         min_subgraph_size: int = 15,
         gpu_mem: int = 500,
         gpu_id: int = 0,
@@ -78,6 +80,7 @@ class Predictor:
 
         self.onnx_path = onnx_path
         self.ir_optim = ir_optim
+        self.memory_optim = memory_optim
         self.min_subgraph_size = min_subgraph_size
         self.gpu_mem = gpu_mem
         self.gpu_id = gpu_id
@@ -175,8 +178,8 @@ class Predictor:
                     "The 'mkldnn' engine is deprecated. Please use 'onednn' instead."
                 )
 
-        # enable memory optim
-        config.enable_memory_optim()
+        # configure memory optim
+        config.enable_memory_optim(self.memory_optim)
         # config.disable_glog_info()
         # enable zero copy
         config.switch_use_feed_fetch_ops(False)

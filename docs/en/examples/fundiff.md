@@ -61,9 +61,9 @@ examples/fundiff/conf/fae.yaml:36:63
 --8<--
 ```
 
-``` py linenums="87" title="main.py"
+``` py linenums="95" title="main.py"
 --8<--
-examples/fundiff/main.py:87:95
+examples/fundiff/main.py:95:103
 --8<--
 ```
 
@@ -71,9 +71,9 @@ examples/fundiff/main.py:87:95
 
 FAE uses the auto encoder decoder training paradigm, so the label is the input $u$.
 
-``` py linenums="97" title="main.py"
+``` py linenums="105" title="main.py"
 --8<--
-examples/fundiff/main.py:97:148
+examples/fundiff/main.py:105:156
 --8<--
 ```
 
@@ -89,9 +89,9 @@ examples/fundiff/conf/diffusion.yaml:66:76
 --8<--
 ```
 
-``` py linenums="186" title="main.py"
+``` py linenums="194" title="main.py"
 --8<--
-examples/fundiff/main.py:186:208
+examples/fundiff/main.py:194:216
 --8<--
 ```
 
@@ -107,15 +107,15 @@ Its corresponding forward calculation implementation code is as follows:
 
 ``` py linenums="44" title="main.py"
 --8<--
-examples/fundiff/main.py:44:85
+examples/fundiff/main.py:44:91
 --8<--
 ```
 
 The overall constraint construction is as follows:
 
-``` py linenums="210" title="main.py"
+``` py linenums="218" title="main.py"
 --8<--
-examples/fundiff/main.py:210:262
+examples/fundiff/main.py:218:270
 --8<--
 ```
 
@@ -147,9 +147,9 @@ examples/fundiff/conf/fae.yaml:65:80
 --8<--
 ```
 
-``` py linenums="159" title="main.py"
+``` py linenums="167" title="main.py"
 --8<--
-examples/fundiff/main.py:159:172
+examples/fundiff/main.py:167:180
 --8<--
 ```
 
@@ -159,9 +159,9 @@ examples/fundiff/conf/diffusion.yaml:78:104
 --8<--
 ```
 
-``` py linenums="273" title="main.py"
+``` py linenums="281" title="main.py"
 --8<--
-examples/fundiff/main.py:273:286
+examples/fundiff/main.py:281:294
 --8<--
 ```
 
@@ -169,15 +169,15 @@ examples/fundiff/main.py:273:286
 
 After completing the above settings, you only need to pass the instantiated objects to `ppsci.solver.Solver` in order, and then start training.
 
-``` py linenums="174"
+``` py linenums="182"
 --8<--
-examples/fundiff/main.py:174:182
+examples/fundiff/main.py:182:190
 --8<--
 ```
 
-``` py linenums="288"
+``` py linenums="296"
 --8<--
-examples/fundiff/main.py:288:296
+examples/fundiff/main.py:296:304
 --8<--
 ```
 

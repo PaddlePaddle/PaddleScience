@@ -4,7 +4,7 @@
 
     1. Before starting training and evaluation, please download the dataset used in the experiment [Data.zip](https://paddle-org.bj.bcebos.com/paddlescience/datasets/synthemol/Data.zip), and modify `data_dir` in the yaml configuration file to the path of the decompressed dataset. For example: "./data/Data/..."; download [resources.zip](https://paddle-org.bj.bcebos.com/paddlescience/datasets/synthemol/resources.zip), and unzip it to examples/synthemol/synthemol/.
     2. If you need to use a pre-trained model for evaluation, please download the pre-trained model [pretrained.zip](https://paddle-org.bj.bcebos.com/paddlescience/models/synthemol/pretrained.zip) and unzip it, for example to the path ./pretrained/pretrained_chemprop.pdparams, and specify the path in PRE_COMPUTE.model_path of the yaml configuration file.
-    3. Before starting training and generation, please install `rdkit` etc. For related dependencies, please execute `pip install requirements.txt` to install.
+    3. Before starting training and generation, please install `rdkit` etc. For related dependencies, please execute `pip install -r requirements.txt` to install.
 
 === "Property Predictor Model Training Command"
 
@@ -168,9 +168,9 @@ examples/synthemol/main.py:249:250
 
 The parameters of the network model are set through the configuration file as follows:
 
-``` yaml linenums="32" title="examples/synthemol/conf/synthemol.yaml"
+``` yaml linenums="35" title="examples/synthemol/conf/synthemol.yaml"
 --8<--
-examples/synthemol/conf/synthemol.yaml:32:36
+examples/synthemol/conf/synthemol.yaml:35:39
 --8<--
 ```
 
@@ -192,7 +192,7 @@ After completing the above settings, you only need to pass the instantiated obje
 
 ``` py linenums="258" title="examples/synthemol/main.py"
 --8<--
-examples/synthemol/main.py:258:275
+examples/synthemol/main.py:258:267
 --8<--
 ```
 
@@ -200,9 +200,9 @@ examples/synthemol/main.py:258:275
 
 The code for constructing the model is:
 
-``` py linenums="348" title="examples/synthemol/main.py"
+``` py linenums="342" title="examples/synthemol/main.py"
 --8<--
-examples/synthemol/main.py:348:348
+examples/synthemol/main.py:342:342
 --8<--
 ```
 
@@ -210,9 +210,9 @@ examples/synthemol/main.py:348:348
 
 The code for constructing Generator is:
 
-``` py linenums="514" title="examples/synthemol/main.py"
+``` py linenums="505" title="examples/synthemol/main.py"
 --8<--
-examples/synthemol/main.py:514:528
+examples/synthemol/main.py:505:518
 --8<--
 ```
 

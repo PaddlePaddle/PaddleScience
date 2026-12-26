@@ -133,29 +133,33 @@ def rollout(
             )
     if use_noise_accumulation and fine_lead_times is not None:
         model.set_noise_accumulation(n=len(fine_lead_times))
-    base_lead_times: Optional[paddle.Tensor] = None
-    if model.variable_lead_time:
-        base_lead_times = _make_lead_time_tensor(
-            batch, model.timestep.total_seconds() / 3600.0
-        )
-    for _ in range(steps):
-        if fine_lead_times is not None:
-            for lt_hours in fine_lead_times:
-                sub_lead_times = _make_lead_time_tensor(batch, lt_hours)
+    try:
+        base_lead_times: Optional[paddle.Tensor] = None
+        if model.variable_lead_time:
+            base_lead_times = _make_lead_time_tensor(
+                batch, model.timestep.total_seconds() / 3600.0
+            )
+        for _ in range(steps):
+            if fine_lead_times is not None:
+                for lt_hours in fine_lead_times:
+                    sub_lead_times = _make_lead_time_tensor(batch, lt_hours)
+                    pred = model.forward(
+                        batch, lead_times=sub_lead_times, generator=generator
+                    )
+                    yield pred
+                if apply_rollout_input_clipping:
+                    pred = model.apply_rollout_input_clipping(pred)
+                batch = _advance_batch(batch, pred)
+            else:
                 pred = model.forward(
-                    batch, lead_times=sub_lead_times, generator=generator
+                    batch, lead_times=base_lead_times, generator=generator
                 )
                 yield pred
-            if apply_rollout_input_clipping:
-                pred = model.apply_rollout_input_clipping(pred)
-            batch = _advance_batch(batch, pred)
-        else:
-            pred = model.forward(batch, lead_times=base_lead_times, generator=generator)
-            yield pred
-            if apply_rollout_input_clipping:
-                pred = model.apply_rollout_input_clipping(pred)
-            batch = _advance_batch(batch, pred)
-    model.set_noise_accumulation(n=0)
+                if apply_rollout_input_clipping:
+                    pred = model.apply_rollout_input_clipping(pred)
+                batch = _advance_batch(batch, pred)
+    finally:
+        model.set_noise_accumulation(n=0)
 
 
 def rollout_ensemble(

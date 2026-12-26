@@ -105,7 +105,7 @@ class LpLoss(object):
     def uniform_h(self, x):
         h = [0.0] * self.d
         for j in range(self.d, 0, -1):
-            h[-j] = self.L[-j] / x.size(-j)
+            h[-j] = self.L[-j] / x.shape[-j]
 
         return h
 
@@ -204,7 +204,6 @@ class H1Loss(object):
         fix_y_bnd=False,
         fix_z_bnd=False,
     ):
-
         super().__init__()
 
         assert d > 0 and d < 4, "Currently only implemented for 1, 2, and 3-D."

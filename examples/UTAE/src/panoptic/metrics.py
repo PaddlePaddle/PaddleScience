@@ -26,7 +26,6 @@ class PanopticMeter:
     def __init__(
         self, num_classes=20, background_label=0, void_label=19, iou_threshold=0.5
     ):
-
         self.num_classes = num_classes
         self.iou_threshold = iou_threshold
         self.class_list = [c for c in range(num_classes) if c != background_label]
@@ -61,13 +60,15 @@ class PanopticMeter:
             return
 
         if self.void_label is not None:
-            void_masks = (semantic_true == self.void_label).astype("float32")
+            void_masks = semantic_true == self.void_label
 
             # Ignore Void Objects
             for batch_idx in range(void_masks.shape[0]):
                 void_mask = void_masks[batch_idx]
                 if void_mask.any():
-                    void_instances = instance_true[batch_idx] * void_mask
+                    void_instances = instance_true[batch_idx] * void_mask.astype(
+                        instance_true.dtype
+                    )
                     unique_void, void_counts = paddle.unique(
                         void_instances, return_counts=True
                     )
@@ -94,20 +95,29 @@ class PanopticMeter:
                                 void_inst_area + pred_inst_area - inter
                             ).astype("float32")
                             if iou > self.iou_threshold:
+                                pred_mask = instance_pred[batch_idx] == pred_inst_id
                                 instance_pred[batch_idx] = paddle.where(
-                                    instance_pred[batch_idx] == pred_inst_id,
-                                    paddle.to_tensor(0),
+                                    pred_mask,
+                                    paddle.to_tensor(0, dtype=instance_pred.dtype),
                                     instance_pred[batch_idx],
                                 )
                                 semantic_pred[batch_idx] = paddle.where(
-                                    instance_pred[batch_idx] == pred_inst_id,
-                                    paddle.to_tensor(0),
+                                    pred_mask,
+                                    paddle.to_tensor(0, dtype=semantic_pred.dtype),
                                     semantic_pred[batch_idx],
                                 )
 
             # Ignore Void Pixels
-            instance_pred = paddle.where(void_masks, paddle.to_tensor(0), instance_pred)
-            semantic_pred = paddle.where(void_masks, paddle.to_tensor(0), semantic_pred)
+            instance_pred = paddle.where(
+                void_masks,
+                paddle.to_tensor(0, dtype=instance_pred.dtype),
+                instance_pred,
+            )
+            semantic_pred = paddle.where(
+                void_masks,
+                paddle.to_tensor(0, dtype=semantic_pred.dtype),
+                semantic_pred,
+            )
 
         # Compute metrics for each class
         for i, class_id in enumerate(self.class_list):
