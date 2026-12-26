@@ -473,28 +473,26 @@ class KAN_Laplace(paddle.nn.Layer):
 
     def forward(self, x):
         grid_size = self.grid_size
-        xshape = tuple(x.shape)
-        outshape = xshape[:-1] + (self.output_features,)
-        x = paddle.reshape(x=x, shape=(-1, self.input_features))
+        out_shape = tuple(x.shape)[:-1] + (self.output_features,)
+        flat_dim = self.input_features * grid_size
         lambdas = paddle.reshape(
-            x=paddle.linspace(start=0.1, stop=1.0, num=grid_size),
-            shape=(1, 1, 1, grid_size),
+            x=paddle.linspace(start=0.1, stop=1.0, num=grid_size, dtype=x.dtype),
+            shape=(1, 1, grid_size),
         )
-        x_rshape = paddle.reshape(
-            x=x, shape=(tuple(x.shape)[0], 1, tuple(x.shape)[1], 1)
-        )
-        exp_neg = paddle.exp(x=-lambdas * x_rshape)
-        exp_pos = paddle.exp(x=lambdas * x_rshape)
-        y = paddle.sum(
-            x=exp_neg * self.laplace_coeffs[0:1, :, :, :grid_size], axis=(-2, -1)
-        )
-        y += paddle.sum(
-            x=exp_pos * self.laplace_coeffs[1:2, :, :, :grid_size], axis=(-2, -1)
+        x_3d = paddle.reshape(x=x, shape=(-1, self.input_features, 1))
+        scaled = paddle.reshape(x=lambdas * x_3d, shape=(-1, flat_dim))
+        exp_neg = paddle.exp(x=-scaled)
+        exp_pos = paddle.exp(x=scaled)
+        coeffs = self.laplace_coeffs[:, :, :, :grid_size]
+        w_neg = paddle.reshape(x=coeffs[0], shape=(self.output_features, flat_dim))
+        w_pos = paddle.reshape(x=coeffs[1], shape=(self.output_features, flat_dim))
+        y = paddle.matmul(exp_neg, w_neg, transpose_y=True) + paddle.matmul(
+            exp_pos, w_pos, transpose_y=True
         )
         if self.addbias:
-            y += self.bias
+            y = y + self.bias
 
-        y = paddle.reshape(x=y, shape=outshape)
+        y = paddle.reshape(x=y, shape=out_shape)
         return y
 
 
@@ -530,32 +528,29 @@ class KAN_Fourier(paddle.nn.Layer):
             )
 
     def forward(self, x):
-        # x = paddle.cast(x, "float32")
         out_shape = tuple(x.shape)[:-1] + (self.output_features,)
-
         grid_size = self.grid_size
-        k = paddle.arange(
-            start=1, end=grid_size + 1, dtype=paddle.get_default_dtype()
-        ).reshape((1, 1, 1, -1))
+        flat_dim = self.input_features * grid_size
+        k = paddle.arange(start=1, end=grid_size + 1, dtype=x.dtype).reshape(
+            (1, 1, grid_size)
+        )
 
-        x_rshape = x.reshape((-1, 1, x.shape[-1], 1))
+        x_3d = paddle.reshape(x=x, shape=(-1, self.input_features, 1))
+        angles = paddle.reshape(x=k * x_3d, shape=(-1, flat_dim))
+        c = paddle.cos(angles)
+        s = paddle.sin(angles)
 
-        c = paddle.cos(x=k * x_rshape)
-        s = paddle.sin(x=k * x_rshape)
-
-        # coeffs = paddle.cast(self.fourier_coeffs[:, :, :, :grid_size], "float32")
         coeffs = self.fourier_coeffs[:, :, :, :grid_size]
-
-        y = paddle.sum(x=c * coeffs[0:1], axis=(-2, -1)) + paddle.sum(
-            x=s * coeffs[1:2], axis=(-2, -1)
+        w_cos = paddle.reshape(x=coeffs[0], shape=(self.output_features, flat_dim))
+        w_sin = paddle.reshape(x=coeffs[1], shape=(self.output_features, flat_dim))
+        y = paddle.matmul(c, w_cos, transpose_y=True) + paddle.matmul(
+            s, w_sin, transpose_y=True
         )
 
         if self.addbias:
-            # y += paddle.cast(self.bias, "float32")
-            y += self.bias
+            y = y + self.bias
 
         y = paddle.reshape(x=y, shape=out_shape)
-
         return y
 
 

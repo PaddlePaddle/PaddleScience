@@ -44,6 +44,8 @@ from ppsci.arch.chip_deeponets import ChipDeepONets
 from ppsci.arch.climateformer import Climateformer
 from ppsci.arch.climax import ClimaX
 from ppsci.arch.embedding_koopman import CylinderEmbedding
+from ppsci.arch.kan import KAN_Fourier
+from ppsci.arch.kan import KAN_Laplace
 from ppsci.arch.kan import KANLinear
 from ppsci.arch.kan import PiraKanNet
 from ppsci.arch.lno import LNO
@@ -377,6 +379,158 @@ def test_pirakannet_fourier_none_and_enabled():
     out_f = model_fourier(inp)
     assert out_f["u"].shape == [4, 1]
     assert bool(paddle.isfinite(out_f["u"]).all())
+
+
+@pytest.mark.parametrize(
+    ("shape", "grid_size", "addbias"),
+    [((5,), 1, False), ((6, 5), 4, True), ((2, 3, 5), 4, False)],
+)
+def test_kan_fourier_and_laplace_forward_and_second_order_grad(
+    shape, grid_size, addbias
+):
+    prev_dtype = paddle.get_default_dtype()
+    paddle.set_default_dtype("float64")
+    try:
+        paddle.seed(0)
+        rng = np.random.default_rng(0)
+        x_np = rng.standard_normal(shape)
+        x_4d = x_np.reshape((-1, 1, 5, 1))
+
+        fourier = KAN_Fourier(5, 7, grid_size, addbias=addbias)
+        if addbias:
+            bias_f_np = rng.standard_normal((1, 7))
+            paddle.assign(paddle.to_tensor(bias_f_np, dtype="float64"), fourier.bias)
+        x = paddle.to_tensor(x_np, dtype="float64")
+        x.stop_gradient = False
+        y = fourier(x)
+        assert tuple(y.shape) == shape[:-1] + (7,)
+
+        k_np = np.arange(1, grid_size + 1, dtype=np.float64).reshape((1, 1, 1, -1))
+        coeffs_f = fourier.fourier_coeffs.numpy()[:, :, :, :grid_size]
+        cos_kx = np.cos(k_np * x_4d)
+        sin_kx = np.sin(k_np * x_4d)
+        expected_f = np.sum(cos_kx * coeffs_f[0:1], axis=(-2, -1)) + np.sum(
+            sin_kx * coeffs_f[1:2], axis=(-2, -1)
+        )
+        if addbias:
+            expected_f = expected_f + fourier.bias.numpy()
+        # Allow float64 reduction-order and transcendental ULP drift between NumPy sum and Paddle matmul.
+        np.testing.assert_allclose(
+            y.numpy(), expected_f.reshape(y.shape), rtol=1e-13, atol=1e-14
+        )
+
+        g1_f = paddle.grad([y.sum()], [x], create_graph=True)[0]
+        g2_f = paddle.grad([g1_f.sum()], [x], create_graph=True)[0]
+        c_sum = coeffs_f[0].sum(axis=0)[None, :, :]
+        s_sum = coeffs_f[1].sum(axis=0)[None, :, :]
+        k_3d = k_np[:, 0, :, :]
+        expected_g1_f = np.sum(
+            k_3d * (-c_sum * sin_kx[:, 0] + s_sum * cos_kx[:, 0]), axis=-1
+        ).reshape(shape)
+        expected_g2_f = np.sum(
+            (k_3d**2) * (-c_sum * cos_kx[:, 0] - s_sum * sin_kx[:, 0]), axis=-1
+        ).reshape(shape)
+        np.testing.assert_allclose(g1_f.numpy(), expected_g1_f, rtol=1e-13, atol=1e-14)
+        np.testing.assert_allclose(g2_f.numpy(), expected_g2_f, rtol=1e-13, atol=1e-14)
+
+        ((y * y).sum() + (g2_f * g2_f).sum()).backward()
+        assert fourier.fourier_coeffs.grad is not None
+        assert bool(paddle.isfinite(fourier.fourier_coeffs.grad).all())
+        if addbias:
+            assert fourier.bias.grad is not None
+            expected_bias_grad_f = 2.0 * expected_f.sum(axis=0, keepdims=True)
+            np.testing.assert_allclose(
+                fourier.bias.grad.numpy(), expected_bias_grad_f, rtol=1e-13, atol=1e-14
+            )
+
+        laplace = KAN_Laplace(5, 7, grid_size, addbias=addbias)
+        if addbias:
+            bias_l_np = rng.standard_normal((1, 7))
+            paddle.assign(paddle.to_tensor(bias_l_np, dtype="float64"), laplace.bias)
+        x_l = paddle.to_tensor(x_np, dtype="float64")
+        x_l.stop_gradient = False
+        y_l = laplace(x_l)
+        assert tuple(y_l.shape) == shape[:-1] + (7,)
+
+        lam_np = np.linspace(0.1, 1.0, num=grid_size, dtype=np.float64).reshape(
+            (1, 1, 1, -1)
+        )
+        coeffs_l = laplace.laplace_coeffs.numpy()[:, :, :, :grid_size]
+        exp_neg = np.exp(-lam_np * x_4d)
+        exp_pos = np.exp(lam_np * x_4d)
+        expected_l = np.sum(exp_neg * coeffs_l[0:1], axis=(-2, -1)) + np.sum(
+            exp_pos * coeffs_l[1:2], axis=(-2, -1)
+        )
+        if addbias:
+            expected_l = expected_l + laplace.bias.numpy()
+        # Allow float64 reduction-order and exp ULP drift between NumPy sum and Paddle matmul.
+        np.testing.assert_allclose(
+            y_l.numpy(), expected_l.reshape(y_l.shape), rtol=1e-13, atol=1e-14
+        )
+
+        g1_l = paddle.grad([y_l.sum()], [x_l], create_graph=True)[0]
+        g2_l = paddle.grad([g1_l.sum()], [x_l], create_graph=True)[0]
+        a_sum = coeffs_l[0].sum(axis=0)[None, :, :]
+        d_sum = coeffs_l[1].sum(axis=0)[None, :, :]
+        lam_3d = lam_np[:, 0, :, :]
+        expected_g1_l = np.sum(
+            lam_3d * (-a_sum * exp_neg[:, 0] + d_sum * exp_pos[:, 0]), axis=-1
+        ).reshape(shape)
+        expected_g2_l = np.sum(
+            (lam_3d**2) * (a_sum * exp_neg[:, 0] + d_sum * exp_pos[:, 0]), axis=-1
+        ).reshape(shape)
+        np.testing.assert_allclose(g1_l.numpy(), expected_g1_l, rtol=1e-13, atol=1e-14)
+        np.testing.assert_allclose(g2_l.numpy(), expected_g2_l, rtol=1e-13, atol=1e-14)
+
+        ((y_l * y_l).sum() + (g2_l * g2_l).sum()).backward()
+        assert laplace.laplace_coeffs.grad is not None
+        assert bool(paddle.isfinite(laplace.laplace_coeffs.grad).all())
+        if addbias:
+            assert laplace.bias.grad is not None
+            expected_bias_grad_l = 2.0 * expected_l.sum(axis=0, keepdims=True)
+            np.testing.assert_allclose(
+                laplace.bias.grad.numpy(), expected_bias_grad_l, rtol=1e-13, atol=1e-14
+            )
+    finally:
+        paddle.set_default_dtype(prev_dtype)
+
+
+@pytest.mark.parametrize("layer_cls", [KAN_Fourier, KAN_Laplace])
+def test_kan_sliced_grid_fp16_and_static_dynamic_batch(layer_cls):
+    paddle.seed(0)
+    layer = layer_cls(5, 7, initial_grid_size=4, addbias=True)
+    layer.grid_size = 2
+
+    # Non-contiguous sliced-weight path in static graph with dynamic batch size
+    static_fn = paddle.jit.to_static(
+        layer,
+        input_spec=[paddle.static.InputSpec(shape=[None, 5], dtype="float32")],
+        full_graph=True,
+        backend=None,
+    )
+    for batch_size in (3, 7):
+        x = paddle.randn([batch_size, 5], dtype="float32")
+        np.testing.assert_allclose(
+            static_fn(x).numpy(), layer(x).numpy(), rtol=0.0, atol=0.0
+        )
+
+    # Non-default dtype execution outside auto_cast must match input/weight dtype
+    layer_fp64 = layer_cls(5, 7, initial_grid_size=3, addbias=True).to(dtype="float64")
+    x_fp64 = paddle.randn([4, 5], dtype="float64")
+    y_fp64 = layer_fp64(x_fp64)
+    assert y_fp64.dtype == paddle.float64
+    assert y_fp64.shape == [4, 7]
+    assert bool(paddle.isfinite(y_fp64).all())
+
+    if paddle.device.get_device().startswith("gpu"):
+        layer_fp16 = layer_cls(5, 7, initial_grid_size=3, addbias=True).to(
+            dtype="float16"
+        )
+        x_fp16 = paddle.randn([4, 5], dtype="float16")
+        y_fp16 = layer_fp16(x_fp16)
+        assert y_fp16.dtype == paddle.float16
+        assert y_fp16.shape == [4, 7]
+        assert bool(paddle.isfinite(y_fp16).all())
 
 
 def test_precipnet_freezes_wind_model_and_preserves_train_mode():
