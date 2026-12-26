@@ -126,7 +126,7 @@ This case involves 9 constraints. Before constructing specific constraints, data
 
 ``` py linenums="93"
 --8<--
-examples/biharmonic2d/biharmonic2d.py:93:102
+examples/biharmonic2d/biharmonic2d.py:93:97
 --8<--
 ```
 
@@ -134,9 +134,9 @@ examples/biharmonic2d/biharmonic2d.py:93:102
 
 Taking `InteriorConstraint` acting on the interior points of the backplane as an example, the code is as follows:
 
-``` py linenums="201"
+``` py linenums="196"
 --8<--
-examples/biharmonic2d/biharmonic2d.py:201:210
+examples/biharmonic2d/biharmonic2d.py:196:205
 --8<--
 ```
 
@@ -172,17 +172,17 @@ The eighth parameter is the name of the constraint condition. Each constraint co
 
 As mentioned in [2. Problem Definition](#2-problem-definition), the deflection $w$ at $x=0$ is 0. There are the following boundary conditions, and the other 7 boundary conditions are similar:
 
-``` py linenums="104"
+``` py linenums="99"
 --8<--
-examples/biharmonic2d/biharmonic2d.py:104:114
+examples/biharmonic2d/biharmonic2d.py:99:109
 --8<--
 ```
 
 After the equation constraint and boundary constraint are constructed, encapsulate them into a dictionary with the names just given as keys for subsequent access.
 
-``` py linenums="211"
+``` py linenums="206"
 --8<--
-examples/biharmonic2d/biharmonic2d.py:211:222
+examples/biharmonic2d/biharmonic2d.py:206:217
 --8<--
 ```
 
@@ -210,9 +210,9 @@ examples/biharmonic2d/conf/biharmonic2d.yaml:49:59
 
 After completing the above settings, you only need to pass the instantiated objects to `ppsci.solver.Solver` in order, and then start training. Note that the two optimization processes need to build `Solver` separately.
 
-``` py linenums="224"
+``` py linenums="219"
 --8<--
-examples/biharmonic2d/biharmonic2d.py:224:250
+examples/biharmonic2d/biharmonic2d.py:219:245
 --8<--
 ```
 
@@ -220,9 +220,9 @@ examples/biharmonic2d/biharmonic2d.py:224:250
 
 After training, the trained model can be evaluated and visualized in `eval` mode. Due to the specificity of the case, there is no need to build a validator and visualizer, but use custom code.
 
-``` py linenums="253"
+``` py linenums="248"
 --8<--
-examples/biharmonic2d/biharmonic2d.py:253:329
+examples/biharmonic2d/biharmonic2d.py:248:324
 --8<--
 ```
 

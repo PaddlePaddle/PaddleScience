@@ -56,32 +56,70 @@ def generate_train_helmholtz3d(a1, a2, a3, nc):
     # source term
     xcm, ycm, zcm = np.meshgrid(xc, yc, zc, indexing="ij")
     uc = _helmholtz3d_source_term(a1, a2, a3, xcm, ycm, zcm).astype(dtype)
-    # boundary (hard-coded)
-    xb = [
-        np.asarray([[1.0]], dtype=dtype),
-        np.asarray([[-1.0]], dtype=dtype),
-        xc,
-        xc,
-        xc,
-        xc,
-    ]
-    yb = [
-        yc,
-        yc,
-        np.asarray([[1.0]], dtype=dtype),
-        np.asarray([[-1.0]], dtype=dtype),
-        yc,
-        yc,
-    ]
-    zb = [
-        zc,
-        zc,
-        zc,
-        zc,
-        np.asarray([[1.0]], dtype=dtype),
-        np.asarray([[-1.0]], dtype=dtype),
-    ]
-    return xc, yc, zc, uc, xb, yb, zb
+    return xc, yc, zc, uc
+
+
+class Helmholtz3DSampler:
+    """Resampling generator for 3D (x, y, z) SPINN interior and BC grids."""
+
+    def __init__(self, a1: float, a2: float, a3: float, nc: int):
+        self.a1 = a1
+        self.a2 = a2
+        self.a3 = a3
+        self.nc = nc
+        self.iter = 0
+        self._pos1 = paddle.ones([1, 1], dtype=dtype)
+        self._neg1 = paddle.full([1, 1], -1.0, dtype=dtype)
+        bc_shapes = (
+            [1, nc, nc, 1],
+            [1, nc, nc, 1],
+            [nc, 1, nc, 1],
+            [nc, 1, nc, 1],
+            [nc, nc, 1, 1],
+            [nc, nc, 1, 1],
+        )
+        self._bc_labels = [
+            {"u": paddle.zeros(shape, dtype=dtype)} for shape in bc_shapes
+        ]
+        self._gen()
+
+    def _gen(self):
+        xc, yc, zc, uc = generate_train_helmholtz3d(
+            self.a1,
+            self.a2,
+            self.a3,
+            self.nc,
+        )
+        xc_t = paddle.to_tensor(xc)
+        yc_t = paddle.to_tensor(yc)
+        zc_t = paddle.to_tensor(zc)
+        self._interior_input = {"x": xc_t, "y": yc_t, "z": zc_t}
+        self._interior_label = {"helmholtz": paddle.to_tensor(uc)}
+        self._bc_inputs = [
+            {"x": self._pos1, "y": yc_t, "z": zc_t},
+            {"x": self._neg1, "y": yc_t, "z": zc_t},
+            {"x": xc_t, "y": self._pos1, "z": zc_t},
+            {"x": xc_t, "y": self._neg1, "z": zc_t},
+            {"x": xc_t, "y": yc_t, "z": self._pos1},
+            {"x": xc_t, "y": yc_t, "z": self._neg1},
+        ]
+
+    def interior_input(self):
+        self.iter += 1
+        if self.iter % 100 == 0:
+            self._gen()
+        # Return zero-copy detached views so per-step `stop_gradient=False` and
+        # eager `.grad` writes do not mutate or alias cached shared tensors.
+        return {k: v.detach() for k, v in self._interior_input.items()}
+
+    def interior_label(self, _batch):
+        return self._interior_label
+
+    def bc_input(self, idx: int):
+        return {k: v.detach() for k, v in self._bc_inputs[idx].items()}
+
+    def bc_label(self, idx: int):
+        return self._bc_labels[idx]
 
 
 def generate_test_helmholtz3d(a1, a2, a3, nc_test):
@@ -110,47 +148,17 @@ def train(cfg: DictConfig):
         equation = {"Helmholtz": ppsci.equation.Helmholtz(3, 1.0, model)}
         pde_expr = equation["Helmholtz"].equations
 
-    # set constraint
-    class InteriorDataGenerator:
-        def __init__(self):
-            self.iter = 0
-            self._gen()
+    # set data sampler
+    sampler = Helmholtz3DSampler(cfg.a1, cfg.a2, cfg.a3, cfg.TRAIN.nc)
 
-        def _gen(self):
-            global xb, yb, zb
-            xc, yc, zc, uc, xb, yb, zb = generate_train_helmholtz3d(
-                cfg.a1,
-                cfg.a2,
-                cfg.a3,
-                cfg.TRAIN.nc,
-            )
-            self.xc = xc
-            self.yc = yc
-            self.zc = zc
-            self.uc = uc
-
-        def __call__(self):
-            self.iter += 1
-
-            if self.iter % 100 == 0:
-                self._gen()
-
-            return {
-                "x": self.xc,
-                "y": self.yc,
-                "z": self.zc,
-                "uc": self.uc,
-            }
-
-    def gen_label_batch(input_batch):
-        return {"helmholtz": input_batch["uc"]}
-
+    # Wrap callbacks in lambdas so `build_dataset`'s `copy.deepcopy(cfg)` keeps
+    # all constraints sharing one sampler instance instead of cloning it.
     pde_constraint = ppsci.constraint.SupervisedConstraint(
         {
             "dataset": {
                 "name": "ContinuousNamedArrayDataset",
-                "input": InteriorDataGenerator(),
-                "label": gen_label_batch,
+                "input": lambda: sampler.interior_input(),
+                "label": lambda batch: sampler.interior_label(batch),
             },
         },
         output_expr=pde_expr,
@@ -162,32 +170,13 @@ def train(cfg: DictConfig):
         pde_constraint.name: pde_constraint,
     }
 
-    class BCDataGenerator:
-        def __init__(self, idx: int):
-            self.idx = idx
-
-        def __call__(self):
-            global xb, yb, zb
-            tmp = {
-                "x": xb[self.idx],
-                "y": yb[self.idx],
-                "z": zb[self.idx],
-            }
-            return tmp
-
-    def gen_bc_label(data_dict):
-        nx = len(data_dict["x"])
-        ny = len(data_dict["y"])
-        nz = len(data_dict["z"])
-        return {"u": np.zeros([nx, ny, nz, 1], dtype=dtype)}
-
     for i in range(6):
         bc_constraint_i = ppsci.constraint.SupervisedConstraint(
             {
                 "dataset": {
                     "name": "ContinuousNamedArrayDataset",
-                    "input": BCDataGenerator(i),
-                    "label": gen_bc_label,
+                    "input": lambda idx=i: sampler.bc_input(idx),
+                    "label": lambda _batch, idx=i: sampler.bc_label(idx),
                 },
             },
             output_expr={"u": lambda out: out["u"]},

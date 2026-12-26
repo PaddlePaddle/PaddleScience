@@ -84,9 +84,9 @@ $$
 
 In the above formula, $m$ is the SPINN model itself, expressed in PaddleScience code as follows
 
-``` py linenums="99"
+``` py linenums="138"
 --8<--
-examples/spinn/helmholtz3d.py:99:100
+examples/spinn/helmholtz3d.py:138:139
 --8<--
 ```
 
@@ -104,9 +104,9 @@ examples/spinn/conf/helmholtz3d.yaml:38:45
 
 The Helmholtz differential equation can be represented by the following code:
 
-``` py linenums="102"
+``` py linenums="141"
 --8<--
-examples/spinn/helmholtz3d.py:102:103
+examples/spinn/helmholtz3d.py:141:149
 --8<--
 ```
 
@@ -118,17 +118,17 @@ Note: Here we need to manually pass the model to `equation["Helmholtz"]` because
 
 Taking `SupervisedConstraint` acting on interior points as an example, the code for generating interior point training data is as follows:
 
-``` py linenums="39"
+``` py linenums="40"
 --8<--
-examples/spinn/helmholtz3d.py:39:83
+examples/spinn/helmholtz3d.py:40:122
 --8<--
 ```
 
 The code for constructing interior point constraints is as follows:
 
-``` py linenums="105"
+``` py linenums="151"
 --8<--
-examples/spinn/helmholtz3d.py:105:155
+examples/spinn/helmholtz3d.py:151:171
 --8<--
 ```
 
@@ -144,9 +144,9 @@ The fourth parameter is the name of the constraint condition. Each constraint co
 
 The third constraint condition is the boundary value constraint, and the code is as follows:
 
-``` py linenums="157"
+``` py linenums="173"
 --8<--
-examples/spinn/helmholtz3d.py:157:189
+examples/spinn/helmholtz3d.py:173:186
 --8<--
 ```
 
@@ -164,9 +164,9 @@ examples/spinn/conf/helmholtz3d.yaml:47:63
 
 The training process will call the optimizer to update model parameters. Here, the commonly used `Adam` optimizer is selected, and the ExponentialDecay learning rate adjustment strategy commonly used in machine learning is used together.
 
-``` py linenums="191"
+``` py linenums="188"
 --8<--
-examples/spinn/helmholtz3d.py:191:195
+examples/spinn/helmholtz3d.py:188:192
 --8<--
 ```
 
@@ -174,9 +174,9 @@ examples/spinn/helmholtz3d.py:191:195
 
 After completing the above settings, you only need to pass the instantiated objects to `ppsci.solver.Solver` in order, and then start training, evaluation, and visualization.
 
-``` py linenums="197"
+``` py linenums="194"
 --8<--
-examples/spinn/helmholtz3d.py:197:226
+examples/spinn/helmholtz3d.py:194:223
 --8<--
 ```
 

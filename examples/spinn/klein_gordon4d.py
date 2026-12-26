@@ -65,6 +65,9 @@ class KleinGordon4DSampler:
         self.nc = nc
         self.resample_freq = resample_freq
         self.iter = 0
+        self._t0 = paddle.zeros([1, 1], dtype=dtype)
+        self._pos1 = paddle.ones([1, 1], dtype=dtype)
+        self._neg1 = paddle.full([1, 1], -1.0, dtype=dtype)
         self._gen()
 
     def _gen(self):
@@ -72,40 +75,48 @@ class KleinGordon4DSampler:
         xc, yc, zc = (
             np.random.uniform(-1.0, 1.0, [self.nc, 1]).astype(dtype) for _ in range(3)
         )
-        self._interior = {
-            "t": tc,
-            "x": xc,
-            "y": yc,
-            "z": zc,
-            "fc": _klein_gordon4d_source_term(self.k, tc, xc, yc, zc),
+        tc_t = paddle.to_tensor(tc)
+        xc_t = paddle.to_tensor(xc)
+        yc_t = paddle.to_tensor(yc)
+        zc_t = paddle.to_tensor(zc)
+
+        self._interior_input = {"t": tc_t, "x": xc_t, "y": yc_t, "z": zc_t}
+        self._interior_label = {
+            "klein_gordon": paddle.to_tensor(
+                _klein_gordon4d_source_term(self.k, tc, xc, yc, zc)
+            )
         }
 
         xi, yi, zi = np.meshgrid(
             xc[:, 0], yc[:, 0], zc[:, 0], indexing="ij", sparse=True
         )
-        self._ic = {
-            "t": np.zeros([1, 1], dtype=dtype),
-            "x": xc,
-            "y": yc,
-            "z": zc,
-            "ui": (xi + yi + zi).astype(dtype)[None, ..., None],
-            "uti": (self.k * xi * yi * zi).astype(dtype)[None, ..., None],
+        self._ic_input = {"t": self._t0, "x": xc_t, "y": yc_t, "z": zc_t}
+        self._ic_label = {
+            "u": paddle.to_tensor((xi + yi + zi).astype(dtype)[None, ..., None]),
+            "u_t": paddle.to_tensor(
+                (self.k * xi * yi * zi).astype(dtype)[None, ..., None]
+            ),
         }
 
         # 6 spatial boundary faces: x = +-1, y = +-1, z = +-1
-        self._bcs = []
+        self._bc_inputs = []
+        self._bc_labels = []
         for axis in range(3):
-            for val in (1.0, -1.0):
+            for val, val_t in ((1.0, self._pos1), (-1.0, self._neg1)):
                 coords = [xc, yc, zc]
                 coords[axis] = np.asarray([[val]], dtype=dtype)
                 xb, yb, zb = coords
-                self._bcs.append(
+
+                coords_t = [xc_t, yc_t, zc_t]
+                coords_t[axis] = val_t
+                xb_t, yb_t, zb_t = coords_t
+
+                self._bc_inputs.append({"t": tc_t, "x": xb_t, "y": yb_t, "z": zb_t})
+                self._bc_labels.append(
                     {
-                        "t": tc,
-                        "x": xb,
-                        "y": yb,
-                        "z": zb,
-                        "ub": _klein_gordon4d_exact_u(self.k, tc, xb, yb, zb),
+                        "u": paddle.to_tensor(
+                            _klein_gordon4d_exact_u(self.k, tc, xb, yb, zb)
+                        )
                     }
                 )
 
@@ -113,13 +124,24 @@ class KleinGordon4DSampler:
         self.iter += 1
         if self.iter % self.resample_freq == 0:
             self._gen()
-        return self._interior
+        # Return zero-copy detached views so per-step `stop_gradient=False` and
+        # eager `.grad` writes do not mutate or alias cached shared tensors.
+        return {k: v.detach() for k, v in self._interior_input.items()}
+
+    def interior_label(self, _batch):
+        return self._interior_label
 
     def ic_input(self):
-        return self._ic
+        return {k: v.detach() for k, v in self._ic_input.items()}
+
+    def ic_label(self, _batch):
+        return self._ic_label
 
     def bc_input(self, idx: int):
-        return self._bcs[idx]
+        return {k: v.detach() for k, v in self._bc_inputs[idx].items()}
+
+    def bc_label(self, idx: int):
+        return self._bc_labels[idx]
 
 
 def generate_test_klein_gordon4d(k: float, t_max: float, nt_test: int, nc_test: int):
@@ -178,12 +200,14 @@ def train(cfg: DictConfig):
         resample_freq=cfg.TRAIN.resample_freq,
     )
 
+    # Wrap callbacks in lambdas so `build_dataset`'s `copy.deepcopy(cfg)` keeps
+    # all constraints sharing one sampler instance instead of cloning it.
     pde_constraint = ppsci.constraint.SupervisedConstraint(
         {
             "dataset": {
                 "name": "ContinuousNamedArrayDataset",
-                "input": sampler.interior_input,
-                "label": lambda batch: {"klein_gordon": batch["fc"]},
+                "input": lambda: sampler.interior_input(),
+                "label": lambda batch: sampler.interior_label(batch),
             },
         },
         output_expr=pde_expr,
@@ -195,8 +219,8 @@ def train(cfg: DictConfig):
         {
             "dataset": {
                 "name": "ContinuousNamedArrayDataset",
-                "input": sampler.ic_input,
-                "label": lambda batch: {"u": batch["ui"], "u_t": batch["uti"]},
+                "input": lambda: sampler.ic_input(),
+                "label": lambda batch: sampler.ic_label(batch),
             },
         },
         output_expr=ic_expr,
@@ -215,7 +239,7 @@ def train(cfg: DictConfig):
                 "dataset": {
                     "name": "ContinuousNamedArrayDataset",
                     "input": lambda idx=i: sampler.bc_input(idx),
-                    "label": lambda batch: {"u": batch["ub"]},
+                    "label": lambda _batch, idx=i: sampler.bc_label(idx),
                 },
             },
             output_expr={"u": lambda out: out["u"]},

@@ -90,15 +90,10 @@ def train(cfg: DictConfig):
     plate = ppsci.geometry.Rectangle((0, 0), (cfg.LENGTH, cfg.WIDTH))
     geom = {"geo": plate}
 
-    # set dataloader config
+    # set dataloader config (keep sample count fixed at batch_size per full-batch step)
     train_dataloader_cfg = {
-        "dataset": "NamedArrayDataset",
-        "iters_per_epoch": cfg.TRAIN.iters_per_epoch,
-        "sampler": {
-            "name": "BatchSampler",
-            "drop_last": True,
-            "shuffle": True,
-        },
+        "dataset": "IterableNamedArrayDataset",
+        "iters_per_epoch": 1,
     }
 
     # set constraint

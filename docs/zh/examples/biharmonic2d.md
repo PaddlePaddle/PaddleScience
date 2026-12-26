@@ -126,7 +126,7 @@ examples/biharmonic2d/biharmonic2d.py:89:91
 
 ``` py linenums="93"
 --8<--
-examples/biharmonic2d/biharmonic2d.py:93:102
+examples/biharmonic2d/biharmonic2d.py:93:97
 --8<--
 ```
 
@@ -134,9 +134,9 @@ examples/biharmonic2d/biharmonic2d.py:93:102
 
 以作用在背板内部点的 `InteriorConstraint` 为例，代码如下：
 
-``` py linenums="201"
+``` py linenums="196"
 --8<--
-examples/biharmonic2d/biharmonic2d.py:201:210
+examples/biharmonic2d/biharmonic2d.py:196:205
 --8<--
 ```
 
@@ -172,17 +172,17 @@ examples/biharmonic2d/conf/biharmonic2d.yaml:63:65
 
 如 [2. 问题定义](#2) 中所述，$x=0$ 处的挠度 $w$ 为 0，有如下边界条件，其他 7 个边界条件也与之类似：
 
-``` py linenums="104"
+``` py linenums="99"
 --8<--
-examples/biharmonic2d/biharmonic2d.py:104:114
+examples/biharmonic2d/biharmonic2d.py:99:109
 --8<--
 ```
 
 在方程约束、边界约束构建完毕之后，以刚才的命名为关键字，封装到一个字典中，方便后续访问。
 
-``` py linenums="211"
+``` py linenums="206"
 --8<--
-examples/biharmonic2d/biharmonic2d.py:211:222
+examples/biharmonic2d/biharmonic2d.py:206:217
 --8<--
 ```
 
@@ -210,9 +210,9 @@ examples/biharmonic2d/conf/biharmonic2d.yaml:49:59
 
 完成上述设置之后，只需要将上述实例化的对象按顺序传递给 `ppsci.solver.Solver`，然后启动训练，注意两个优化过程需要分别构建 `Solver`。
 
-``` py linenums="224"
+``` py linenums="219"
 --8<--
-examples/biharmonic2d/biharmonic2d.py:224:250
+examples/biharmonic2d/biharmonic2d.py:219:245
 --8<--
 ```
 
@@ -220,9 +220,9 @@ examples/biharmonic2d/biharmonic2d.py:224:250
 
 训练完成后，可以在 `eval` 模式中对训练好的模型进行评估和可视化。由于案例的特殊性，不需构建评估器和可视化器，而是使用自定义代码。
 
-``` py linenums="253"
+``` py linenums="248"
 --8<--
-examples/biharmonic2d/biharmonic2d.py:253:329
+examples/biharmonic2d/biharmonic2d.py:248:324
 --8<--
 ```
 

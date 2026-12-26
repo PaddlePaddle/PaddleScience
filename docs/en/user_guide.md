@@ -1296,38 +1296,38 @@ PaddleScience provides several training acceleration methods that can be enabled
 
     | Mode | Per-step time (median) | Speedup vs. eager | First iter time | Adam stage total time | Final loss |
     | :--- | :--- | :--- | :--- | :--- | :--- |
-    | Eager (default) | 149.97 ms | 1.00x | 1.01 s | 179 s | 0.01913 |
-    | `cuda_graph=1` | 34.96 ms | **4.29x** | 0.85 s | 36 s | 0.01913 |
-    | `cinn=1 jet=1` | 23.10 ms | 6.49x | 97.82 s (incl. compilation) | 24 s | 0.01913 |
-    | `cinn=1 jet=1 cuda_graph=1` | 16.62 ms | **9.02x** | 91.44 s (incl. compilation) | 17 s | 0.01913 |
+    | Eager (default) | 139.25 ms | 1.00x | 0.84 s | 149 s | 0.01888 |
+    | `cuda_graph=1` | 26.32 ms | **5.29x** | 0.95 s | 33 s | 0.01888 |
+    | `cinn=1 jet=1` | 12.41 ms | 11.22x | 91.65 s (incl. compilation) | 19 s | 0.01888 |
+    | `cinn=1 jet=1 cuda_graph=1` | **6.16 ms** | **22.61x** | 92.18 s (incl. compilation) | **12 s** | 0.01888 |
 
-    The final loss is identical in all four modes (0.01913), matching the value reported in the "jet Forward-Mode Differentiation" tab without `cuda_graph`; adding `cuda_graph` gives a further 1.39x per-step speedup.
+    The final loss is identical in all four modes (0.01888); adding `cuda_graph=1` on top of `cinn=1 jet=1` gives a further 2.01x per-step speedup.
 
     [SPINN](./examples/spinn.md) (Helmholtz3D) also supports combining all three acceleration methods. This benchmark uses the same test environment and the default 50 epochs (50000 iterations). Every row reports steady-state median per-step time and first-iteration time. The last two columns cover full 50-epoch runs (measured from the first log line to the last training log line, including compilation):
 
     | Mode | Per-step time (median) | Speedup vs. eager | First iter time | Full 50-epoch total time | Final accuracy (`l2_err` / `rmse`) |
     | :--- | :--- | :--- | :--- | :--- | :--- |
-    | Eager (default) | 160.16 ms | 1.00x | 0.81 s | — | — |
-    | `cuda_graph=1` | 19.65 ms | 8.15x | 0.50 s | — | — |
-    | `cinn=1 jet=1` | 13.98 ms | 11.46x | 90.62 s (incl. compilation) | — | — |
-    | `jet=1 cuda_graph=1` | 10.46 ms | 15.31x | 0.52 s | 8 min 48 s | 0.0301 / 0.0105 |
-    | `cinn=1 cuda_graph=1` | 6.28 ms | 25.50x | 135.41 s (incl. compilation) | 7 min 33 s (incl. compilation) | 0.0303 / 0.0105 |
-    | `cinn=1 jet=1 cuda_graph=1` | **4.95 ms** | **32.36x** | **90.16 s** (incl. compilation) | **6 min 23 s** (incl. compilation) | **0.0301 / 0.0105** |
+    | Eager (default) | 147.10 ms | 1.00x | 0.73 s | — | — |
+    | `cuda_graph=1` | 17.99 ms | 8.18x | 0.72 s | — | — |
+    | `cinn=1 jet=1` | 16.08 ms | 9.15x | 89.41 s (incl. compilation) | — | — |
+    | `jet=1 cuda_graph=1` | 8.74 ms | 16.83x | 0.47 s | 7 min 23 s | 0.0301 / 0.0105 |
+    | `cinn=1 cuda_graph=1` | 5.10 ms | 28.84x | 134.56 s (incl. compilation) | 6 min 32 s (incl. compilation) | 0.0297 / 0.0103 |
+    | `cinn=1 jet=1 cuda_graph=1` | **3.36 ms** | **43.78x** | **89.92 s** (incl. compilation) | **4 min 22 s** (incl. compilation) | **0.0300 / 0.0104** |
 
-    Compared with `cinn=1 cuda_graph=1`, adding `jet=1` reduces compilation time by 33% (135.41 s to 90.16 s). Adding `jet=1` also reduces per-step time by 21% (6.28 ms to 4.95 ms). With all three methods combined, per-step training runs **32.36x** faster than eager execution. All three full-run modes achieve consistent final accuracy (`l2_err` 0.0301 to 0.0303, `rmse` 0.0105). Adding `cuda_graph=1` on top of `cinn=1 jet=1` gives a further 2.82x per-step speedup.
+    Compared with `cinn=1 cuda_graph=1`, adding `jet=1` reduces compilation time by 33% (134.56 s to 89.92 s). Adding `jet=1` also reduces per-step time by 34% (5.10 ms to 3.36 ms). With all three methods combined, per-step training runs **43.78x** faster than eager execution. All three full-run modes achieve consistent final accuracy (`l2_err` 0.0297 to 0.0301, `rmse` 0.0103 to 0.0105). Adding `cuda_graph=1` on top of `cinn=1 jet=1` gives a further 4.79x per-step speedup.
 
     The time-dependent 4D case SPINN (Klein-Gordon 4D, `examples/spinn/klein_gordon4d.py`) also benefits. This benchmark uses the same test environment and the default 20 epochs (20000 iterations):
 
     | Mode | Per-step time (median) | Speedup vs. eager | First iter time | Full 20-epoch total time | Final accuracy (`l2_err` / `rmse`) |
     | :--- | :--- | :--- | :--- | :--- | :--- |
-    | Eager (default) | 213.64 ms | 1.00x | 0.63 s | — | — |
-    | `cuda_graph=1` | 24.19 ms | 8.83x | 0.91 s | 8 min 08 s | 3.2491e-03 / 2.4652e-03 |
-    | `cinn=1 jet=1` | 20.40 ms | 10.47x | 134.86 s (incl. compilation) | — | — |
-    | `jet=1 cuda_graph=1` | 13.15 ms | 16.25x | 0.61 s | **4 min 26 s** | 2.7594e-03 / 2.0937e-03 |
-    | `cinn=1 cuda_graph=1` | 8.50 ms | 25.13x | 198.27 s (incl. compilation) | 6 min 08 s (incl. compilation) | 2.6422e-03 / 2.0047e-03 |
-    | `cinn=1 jet=1 cuda_graph=1` | **6.46 ms** | **33.07x** | 140.44 s (incl. compilation) | 4 min 38 s (incl. compilation) | 3.2004e-03 / 2.4283e-03 |
+    | Eager (default) | 198.89 ms | 1.00x | 0.76 s | — | — |
+    | `cuda_graph=1` | 21.70 ms | 9.17x | 0.77 s | 7 min 18 s | 2.4286e-03 / 1.8426e-03 |
+    | `cinn=1 jet=1` | 15.75 ms | 12.63x | 130.29 s (incl. compilation) | — | — |
+    | `jet=1 cuda_graph=1` | 10.73 ms | 18.54x | 0.59 s | 3 min 39 s | 2.5738e-03 / 1.9528e-03 |
+    | `cinn=1 cuda_graph=1` | 6.16 ms | 32.29x | 191.01 s (incl. compilation) | 5 min 18 s (incl. compilation) | 2.3681e-03 / 1.7968e-03 |
+    | `cinn=1 jet=1 cuda_graph=1` | **4.18 ms** | **47.58x** | 130.57 s (incl. compilation) | **3 min 38 s** (incl. compilation) | 2.2476e-03 / 1.7053e-03 |
 
-    Compared with `cinn=1 cuda_graph=1`, adding `jet=1` reduces compilation time by 29% (198.27 s to 140.44 s) and cuts per-step time by another 24% (8.50 ms to 6.46 ms). With all three methods combined, per-step training runs **33.07x** faster than eager execution. Because 20 epochs is a shorter horizon, compile-free `jet=1 cuda_graph=1` achieves the shortest total wall-clock time (4 min 26 s vs. 4 min 38 s with compilation for `cinn=1 jet=1 cuda_graph=1`), while the full combination pulls ahead on longer runs. All four full-run modes reach consistent final accuracy (`l2_err` from `2.6422e-03` to `3.2491e-03`, `rmse` from `2.0047e-03` to `2.4652e-03`).
+    Compared with `cinn=1 cuda_graph=1`, adding `jet=1` reduces compilation time by 32% (191.01 s to 130.57 s) and cuts per-step time by another 32% (6.16 ms to 4.18 ms). With all three methods combined, per-step training runs **47.58x** faster than eager execution. Even over the shorter 20-epoch horizon, `cinn=1 jet=1 cuda_graph=1` finishes slightly faster end-to-end including compilation (3 min 38 s vs. 3 min 39 s for compile-free `jet=1 cuda_graph=1`), and the lead widens further on longer runs. All four full-run modes reach consistent final accuracy (`l2_err` from `2.2476e-03` to `2.5738e-03`, `rmse` from `1.7053e-03` to `1.9528e-03`).
 
     [Euler Beam](./examples/euler_beam.md) (1D fourth order) also supports all three acceleration methods together. This benchmark uses the same test environment and the default 10000 epochs, evaluated every 1000 epochs. Both CUDA Graph runs set `TRAIN.save_latest=false` to avoid per-epoch checkpoint I/O; eager and `cinn=1 jet=1` per-step times are taken from the "jet Forward-Mode Differentiation" tab:
 
@@ -1344,11 +1344,11 @@ PaddleScience provides several training acceleration methods that can be enabled
 
     | Case | Best switch combination | Per-step speedup | Details |
     | :--- | :--- | :--- | :--- |
-    | SPINN (Klein-Gordon 4D) | `cinn=1 jet=1 cuda_graph=1` | **33.07x** | CUDA Graph |
-    | SPINN (Helmholtz3D) | `cinn=1 jet=1 cuda_graph=1` | **32.36x** | CUDA Graph |
+    | SPINN (Klein-Gordon 4D) | `cinn=1 jet=1 cuda_graph=1` | **47.58x** | CUDA Graph |
+    | SPINN (Helmholtz3D) | `cinn=1 jet=1 cuda_graph=1` | **43.78x** | CUDA Graph |
     | Euler Beam | `cinn=1 jet=1 cuda_graph=1` | **31.86x** | CUDA Graph |
     | gPINN 1D Poisson | `cinn=1 jet=1 cuda_graph=1` | **25.79x** | CUDA Graph |
-    | Biharmonic2D | `cinn=1 jet=1 cuda_graph=1` | **9.02x** | CUDA Graph |
+    | Biharmonic2D | `cinn=1 jet=1 cuda_graph=1` | **22.61x** | CUDA Graph |
 
     Graph compilation, jet, and CUDA Graph are experimental. Compare the loss and final metrics on a small scale first, and confirm they agree with eager execution before training for a long time.
 
