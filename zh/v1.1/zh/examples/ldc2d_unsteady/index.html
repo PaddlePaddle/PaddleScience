@@ -1,0 +1,2932 @@
+
+
+
+<!doctype html>
+<html lang="zh" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="An out-of-the-box open source library for scientific computing based on deep learning.">
+      
+      
+        <meta name="author" content="PaddlePaddle">
+      
+      
+        <link rel="canonical" href="https://paddlepaddle.github.io/PaddleScience/zh/v1.1/zh/examples/ldc2d_unsteady/">
+      
+      
+      
+      
+        <link rel="prev" href="../ldc2d_steady/">
+      
+      
+        <link rel="next" href="../cylinder2d_unsteady/">
+      
+      
+        
+          <link rel="alternate" href="/PaddleScience/zh/v1.1/zh/examples/ldc2d_unsteady/" hreflang="zh">
+        
+          <link rel="alternate" href="/PaddleScience/en/" hreflang="en">
+        
+      
+      
+      <link rel="icon" href="../../../images/icons/favcion.png">
+      <meta name="generator" content="zensical-0.1.8">
+    
+    
+      
+        <title>LDC2D_unsteady - PaddleScience Docs</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../../../assets/stylesheets/modern/main.537d608f.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../../../assets/stylesheets/modern/palette.b60ce83d.min.css">
+      
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Noto+Serif+SC:300,300i,400,400i,500,500i,700,700i%7CRoboto+Mono:400,400i,700,700i&amp;display=fallback">
+        <style>:root{--md-text-font:"Noto Serif SC";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../../stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("../../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce((e,t)=>(e<<5)-e+t.charCodeAt(0),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-hidden="true"></label>
+    <div data-md-component="skip">
+      <a href="#__skip" class="md-skip">
+        跳转至
+      </a>
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="页眉">
+    <a href="../../.." title="PaddleScience Docs" class="md-header__button md-logo" aria-label="PaddleScience Docs" data-md-component="logo">
+      
+  <img src="../../../images/icons/paddle.png" alt="PaddleScience Docs">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+      <span class="md-visually-hidden">导航栏</span>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            PaddleScience Docs
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              LDC2D_unsteady
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="None" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="None" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="选择当前语言">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-languages" viewBox="0 0 24 24"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="/PaddleScience/zh/v1.1/zh/examples/ldc2d_unsteady/" hreflang="zh" class="md-select__link">
+              简体中文
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="/PaddleScience/en/" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+          <span class="md-visually-hidden">查找</span>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="查找">
+  <button type="button" class="md-search__button">
+    查找
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+        <a href="https://github.com/PaddlePaddle/PaddleScience" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    PaddleScience
+  </div>
+</a>
+      
+    </div>
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="标签" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    
+      
+    
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../.." class="md-tabs__link">
+          
+  
+  PaddleScience
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+      
+    
+    
+    
+      
+  
+  
+  
+    
+  
+  
+    
+      
+    
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../viv/" class="md-tabs__link">
+          
+  
+  经典案例
+
+        </a>
+      </li>
+    
+  
+
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+      
+    
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../api/arch/" class="md-tabs__link">
+          
+  
+  API文档
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../user_guide/" class="md-tabs__link">
+        
+  
+  使用指南
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+      
+    
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../development/" class="md-tabs__link">
+          
+  
+  开发与复现指南
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../technical_doc/" class="md-tabs__link">
+        
+  
+  技术稿件
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../cooperation/" class="md-tabs__link">
+        
+  
+  共创计划
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="https://aistudio.baidu.com/aistudio/projectoverview/public?topic=15" class="md-tabs__link">
+        
+  
+  实训社区
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="https://paddlescience.paddlepaddle.org.cn/index.html" class="md-tabs__link">
+        
+  
+  旧版文档
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="导航栏" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../.." title="PaddleScience Docs" class="md-nav__button md-logo" aria-label="PaddleScience Docs" data-md-component="logo">
+      
+  <img src="../../../images/icons/paddle.png" alt="PaddleScience Docs">
+
+    </a>
+    PaddleScience Docs
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/PaddlePaddle/PaddleScience" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    PaddleScience
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+  
+    <a href="../../.." class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  PaddleScience
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+      
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  经典案例
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  经典案例
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+      
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_1" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_2_1" id="__nav_2_1_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  PINNs
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_1_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_2_1">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  PINNs
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../viv/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ViV
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../darcy2d/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Darcy2D
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ldc2d_steady/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  LDC2D_steady
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  LDC2D_unsteady
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="././" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  LDC2D_unsteady
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="目录">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      目录
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        1. 问题简介
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        2. 问题定义
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3. 问题求解
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3. 问题求解">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#31" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3.1 模型构建
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#32" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3.2 方程构建
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#33" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3.3 计算域构建
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#34" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3.4 约束构建
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3.4 约束构建">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#341" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3.4.1 内部点约束
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#342" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3.4.2 边界约束
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#343" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3.4.3 初值约束
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#35" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3.5 超参数设定
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#36" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3.6 优化器构建
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#37" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3.7 评估器构建
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#38" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3.8 可视化器构建
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#39" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3.9 模型训练、评估与可视化
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        4. 完整代码
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        5. 结果展示
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cylinder2d_unsteady/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Cylinder2D_unsteady
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../laplace2d/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Laplace2D
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hpinns/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  hPINNs
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+      
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_2_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_2" id="__nav_2_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  数据驱动
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  数据驱动
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../fourcastnet/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  FourCastNet
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../lorenz/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Lorenz_transform_physx
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rossler/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Rossler_transform_physx
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cylinder2d_unsteady_transformer_physx/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Cylinder2D_unsteady_transform_physx
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../deephpms/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  DeepHPMs
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tempoGAN/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  tempoGAN
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+  
+    <a href="../../api/arch/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  API文档
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user_guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  使用指南
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+  
+    <a href="../../development/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  开发与复现指南
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../technical_doc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  技术稿件
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../cooperation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  共创计划
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://aistudio.baidu.com/aistudio/projectoverview/public?topic=15" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  实训社区
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://paddlescience.paddlepaddle.org.cn/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  旧版文档
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="目录">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      目录
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        1. 问题简介
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        2. 问题定义
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3. 问题求解
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3. 问题求解">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#31" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3.1 模型构建
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#32" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3.2 方程构建
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#33" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3.3 计算域构建
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#34" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3.4 约束构建
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3.4 约束构建">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#341" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3.4.1 内部点约束
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#342" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3.4.2 边界约束
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#343" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3.4.3 初值约束
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#35" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3.5 超参数设定
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#36" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3.6 优化器构建
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#37" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3.7 评估器构建
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#38" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3.8 可视化器构建
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#39" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3.9 模型训练、评估与可视化
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        4. 完整代码
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        5. 结果展示
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                <a id="__skip" tabindex="-1"></a>
+                
+                  
+
+  
+  
+
+
+<h1 id="2d-ldc2d-lid-driven-cavity-flow">2D-LDC(2D Lid Driven Cavity Flow)<a class="headerlink" href="#2d-ldc2d-lid-driven-cavity-flow" title="Permanent link">&para;</a></h1>
+<p><a href="https://aistudio.baidu.com/aistudio/projectdetail/6160749?contributionType=1&sUid=438690&shared=1&ts=1683961132625" class="md-button md-button--primary" style>AI Studio快速体验</a></p>
+<h2 id="1">1. 问题简介<a class="headerlink" href="#1" title="Permanent link">&para;</a></h2>
+<p>Lid Driven Cavity Flow，中文名称可译作“顶盖驱动方腔流”，一般指顶部平板以恒定速度驱动规则区域内封闭的不可压流体（例如水）的流动。在方腔流中可以观察到几乎所有可能发生在不可压流体中的流动现象，是一种典型的流体案例。</p>
+<h2 id="2">2. 问题定义<a class="headerlink" href="#2" title="Permanent link">&para;</a></h2>
+<p>质量守恒：</p>
+<div class="arithmatex">\[
+\dfrac{\partial u}{\partial x} + \dfrac{\partial v}{\partial y} = 0
+\]</div>
+<p><span class="arithmatex">\(x\)</span> 动量守恒：</p>
+<div class="arithmatex">\[
+\dfrac{\partial u}{\partial t} + u\dfrac{\partial u}{\partial x} + v\dfrac{\partial u}{\partial y} = -\dfrac{1}{\rho}\dfrac{\partial p}{\partial x} + \nu(\dfrac{\partial ^2 u}{\partial x ^2} + \dfrac{\partial ^2 u}{\partial y ^2})
+\]</div>
+<p><span class="arithmatex">\(y\)</span> 动量守恒：</p>
+<div class="arithmatex">\[
+\dfrac{\partial v}{\partial t} + u\dfrac{\partial v}{\partial x} + v\dfrac{\partial v}{\partial y} = -\dfrac{1}{\rho}\dfrac{\partial p}{\partial y} + \nu(\dfrac{\partial ^2 v}{\partial x ^2} + \dfrac{\partial ^2 v}{\partial y ^2})
+\]</div>
+<p><strong>令：</strong></p>
+<p><span class="arithmatex">\(t^* = \dfrac{L}{U_0}\)</span></p>
+<p><span class="arithmatex">\(x^*=y^* = L\)</span></p>
+<p><span class="arithmatex">\(u^*=v^* = U_0\)</span></p>
+<p><span class="arithmatex">\(p^* = \rho {U_0}^2\)</span></p>
+<p><strong>定义：</strong></p>
+<p>无量纲时间 <span class="arithmatex">\(\tau = \dfrac{t}{t^*}\)</span></p>
+<p>无量纲坐标 <span class="arithmatex">\(x：X = \dfrac{x}{x^*}\)</span>；无量纲坐标 <span class="arithmatex">\(y：Y = \dfrac{y}{y^*}\)</span></p>
+<p>无量纲速度 <span class="arithmatex">\(x：U = \dfrac{u}{u^*}\)</span>；无量纲速度 <span class="arithmatex">\(y：V = \dfrac{v}{u^*}\)</span></p>
+<p>无量纲压力 <span class="arithmatex">\(P = \dfrac{p}{p^*}\)</span></p>
+<p>雷诺数 <span class="arithmatex">\(Re = \dfrac{L U_0}{\nu}\)</span></p>
+<p>则可获得如下无量纲Navier-Stokes方程，施加于方腔内部：</p>
+<p>质量守恒：</p>
+<div class="arithmatex">\[
+\dfrac{\partial U}{\partial X} + \dfrac{\partial U}{\partial Y} = 0
+\]</div>
+<p><span class="arithmatex">\(x\)</span> 动量守恒：</p>
+<div class="arithmatex">\[
+\dfrac{\partial U}{\partial \tau} + U\dfrac{\partial U}{\partial X} + V\dfrac{\partial U}{\partial Y} = -\dfrac{\partial P}{\partial X} + \dfrac{1}{Re}(\dfrac{\partial ^2 U}{\partial X^2} + \dfrac{\partial ^2 U}{\partial Y^2})
+\]</div>
+<p><span class="arithmatex">\(y\)</span> 动量守恒：</p>
+<div class="arithmatex">\[
+\dfrac{\partial V}{\partial \tau} + U\dfrac{\partial V}{\partial X} + V\dfrac{\partial V}{\partial Y} = -\dfrac{\partial P}{\partial Y} + \dfrac{1}{Re}(\dfrac{\partial ^2 V}{\partial X^2} + \dfrac{\partial ^2 V}{\partial Y^2})
+\]</div>
+<p>对于方腔边界，则需施加 Dirichlet 边界条件：</p>
+<p>上边界：</p>
+<div class="arithmatex">\[
+u=1, v=0
+\]</div>
+<p>下边界</p>
+<div class="arithmatex">\[
+u=0, v=0
+\]</div>
+<p>左边界：</p>
+<div class="arithmatex">\[
+u=0, v=0
+\]</div>
+<p>右边界：</p>
+<div class="arithmatex">\[
+u=0, v=0
+\]</div>
+<h2 id="3">3. 问题求解<a class="headerlink" href="#3" title="Permanent link">&para;</a></h2>
+<p>接下来开始讲解如何将问题一步一步地转化为 PaddleScience 代码，用深度学习的方法求解该问题。
+为了快速理解 PaddleScience，接下来仅对模型构建、方程构建、计算域构建等关键步骤进行阐述，而其余细节请参考 <a href="../../api/arch/">API文档</a>。</p>
+<h3 id="31">3.1 模型构建<a class="headerlink" href="#31" title="Permanent link">&para;</a></h3>
+<p>在 2D-LDC 问题中，每一个已知的坐标点 <span class="arithmatex">\((t, x, y)\)</span> 都有自身的横向速度 <span class="arithmatex">\(u\)</span>、纵向速度 <span class="arithmatex">\(v\)</span>、压力 <span class="arithmatex">\(p\)</span>
+三个待求解的未知量，我们在这里使用比较简单的 MLP(Multilayer Perceptron, 多层感知机) 来表示 <span class="arithmatex">\((t, x, y)\)</span> 到 <span class="arithmatex">\((u, v, p)\)</span> 的映射函数 <span class="arithmatex">\(f: \mathbb{R}^3 \to \mathbb{R}^3\)</span> ，即：</p>
+<div class="arithmatex">\[
+u, v, p = f(t, x, y)
+\]</div>
+<p>上式中 <span class="arithmatex">\(f\)</span> 即为 MLP 模型本身，用 PaddleScience 代码表示如下</p>
+<div class="language-py highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-0-30">30</a></span>
+<span class="normal"><a href="#__codelineno-0-31">31</a></span>
+<span class="normal"><a href="#__codelineno-0-32">32</a></span>
+<span class="normal"><a href="#__codelineno-0-33">33</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-0-30"><a id="__codelineno-0-30" name="__codelineno-0-30"></a><span class="c1"># set model</span>
+</span><span id="__span-0-31"><a id="__codelineno-0-31" name="__codelineno-0-31"></a><span class="n">model</span> <span class="o">=</span> <span class="n">ppsci</span><span class="o">.</span><span class="n">arch</span><span class="o">.</span><span class="n">MLP</span><span class="p">(</span>
+</span><span id="__span-0-32"><a id="__codelineno-0-32" name="__codelineno-0-32"></a>    <span class="p">(</span><span class="s2">"t"</span><span class="p">,</span> <span class="s2">"x"</span><span class="p">,</span> <span class="s2">"y"</span><span class="p">),</span> <span class="p">(</span><span class="s2">"u"</span><span class="p">,</span> <span class="s2">"v"</span><span class="p">,</span> <span class="s2">"p"</span><span class="p">),</span> <span class="mi">9</span><span class="p">,</span> <span class="mi">50</span><span class="p">,</span> <span class="s2">"tanh"</span><span class="p">,</span> <span class="kc">False</span><span class="p">,</span> <span class="kc">False</span>
+</span><span id="__span-0-33"><a id="__codelineno-0-33" name="__codelineno-0-33"></a><span class="p">)</span>
+</span></code></pre></div></td></tr></table></div>
+<p>为了在计算时，准确快速地访问具体变量的值，我们在这里指定网络模型的输入变量名是 <code>["t", "x", "y"]</code>，输出变量名是 <code>["u", "v", "p"]</code>，这些命名与后续代码保持一致。</p>
+<p>接着通过指定 MLP 的层数、神经元个数以及激活函数，我们就实例化出了一个拥有 9 层隐藏神经元，每层神经元数为 50，使用 "tanh" 作为激活函数的神经网络模型 <code>model</code>。</p>
+<h3 id="32">3.2 方程构建<a class="headerlink" href="#32" title="Permanent link">&para;</a></h3>
+<p>由于 2D-LDC 使用的是 Navier-Stokes 方程的2维瞬态形式，因此可以直接使用 PaddleScience 内置的 <code>NavierStokes</code>。</p>
+<div class="language-py highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-1-34">34</a></span>
+<span class="normal"><a href="#__codelineno-1-35">35</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-1-34"><a id="__codelineno-1-34" name="__codelineno-1-34"></a><span class="c1"># set equation</span>
+</span><span id="__span-1-35"><a id="__codelineno-1-35" name="__codelineno-1-35"></a><span class="n">equation</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"NavierStokes"</span><span class="p">:</span> <span class="n">ppsci</span><span class="o">.</span><span class="n">equation</span><span class="o">.</span><span class="n">NavierStokes</span><span class="p">(</span><span class="mf">0.01</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="kc">True</span><span class="p">)}</span>
+</span></code></pre></div></td></tr></table></div>
+<p>在实例化 <code>NavierStokes</code> 类时需指定必要的参数：动力粘度 <span class="arithmatex">\(\nu=0.01\)</span>, 流体密度 <span class="arithmatex">\(\rho=1.0\)</span>。</p>
+<h3 id="33">3.3 计算域构建<a class="headerlink" href="#33" title="Permanent link">&para;</a></h3>
+<p>本文中 2D-LDC 问题作用在以 [-0.05, -0.05], [0.05, 0.05] 为对角线的二维矩形区域，且时间域为 16 个时刻 [0.0, 0.1, ..., 1.4, 1.5]，
+因此可以直接使用 PaddleScience 内置的空间几何 <code>Rectangle</code> 和时间域 <code>TimeDomain</code>，组合成时间-空间的 <code>TimeXGeometry</code> 计算域。</p>
+<div class="language-py highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-2-37">37</a></span>
+<span class="normal"><a href="#__codelineno-2-38">38</a></span>
+<span class="normal"><a href="#__codelineno-2-39">39</a></span>
+<span class="normal"><a href="#__codelineno-2-40">40</a></span>
+<span class="normal"><a href="#__codelineno-2-41">41</a></span>
+<span class="normal"><a href="#__codelineno-2-42">42</a></span>
+<span class="normal"><a href="#__codelineno-2-43">43</a></span>
+<span class="normal"><a href="#__codelineno-2-44">44</a></span>
+<span class="normal"><a href="#__codelineno-2-45">45</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-2-37"><a id="__codelineno-2-37" name="__codelineno-2-37"></a><span class="c1"># set timestamps(including initial t0)</span>
+</span><span id="__span-2-38"><a id="__codelineno-2-38" name="__codelineno-2-38"></a><span class="n">timestamps</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.5</span><span class="p">,</span> <span class="mi">16</span><span class="p">,</span> <span class="n">endpoint</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span id="__span-2-39"><a id="__codelineno-2-39" name="__codelineno-2-39"></a><span class="c1"># set time-geometry</span>
+</span><span id="__span-2-40"><a id="__codelineno-2-40" name="__codelineno-2-40"></a><span class="n">geom</span> <span class="o">=</span> <span class="p">{</span>
+</span><span id="__span-2-41"><a id="__codelineno-2-41" name="__codelineno-2-41"></a>    <span class="s2">"time_rect"</span><span class="p">:</span> <span class="n">ppsci</span><span class="o">.</span><span class="n">geometry</span><span class="o">.</span><span class="n">TimeXGeometry</span><span class="p">(</span>
+</span><span id="__span-2-42"><a id="__codelineno-2-42" name="__codelineno-2-42"></a>        <span class="n">ppsci</span><span class="o">.</span><span class="n">geometry</span><span class="o">.</span><span class="n">TimeDomain</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.5</span><span class="p">,</span> <span class="n">timestamps</span><span class="o">=</span><span class="n">timestamps</span><span class="p">),</span>
+</span><span id="__span-2-43"><a id="__codelineno-2-43" name="__codelineno-2-43"></a>        <span class="n">ppsci</span><span class="o">.</span><span class="n">geometry</span><span class="o">.</span><span class="n">Rectangle</span><span class="p">((</span><span class="o">-</span><span class="mf">0.05</span><span class="p">,</span> <span class="o">-</span><span class="mf">0.05</span><span class="p">),</span> <span class="p">(</span><span class="mf">0.05</span><span class="p">,</span> <span class="mf">0.05</span><span class="p">)),</span>
+</span><span id="__span-2-44"><a id="__codelineno-2-44" name="__codelineno-2-44"></a>    <span class="p">)</span>
+</span><span id="__span-2-45"><a id="__codelineno-2-45" name="__codelineno-2-45"></a><span class="p">}</span>
+</span></code></pre></div></td></tr></table></div>
+<details class="tip" open="open">
+<summary>提示</summary>
+<p><code>Rectangle</code> 和 <code>TimeDomain</code> 是两种可以单独使用的 <code>Geometry</code> 派生类。</p>
+<p>如输入数据只来自于二维矩形几何域，则可以直接使用 <code>ppsci.geometry.Rectangle(...)</code> 创建空间几何域对象；</p>
+<p>如输入数据只来自一维时间域，则可以直接使用 <code>ppsci.geometry.TimeDomain(...)</code> 构建时间域对象。</p>
+</details>
+<h3 id="34">3.4 约束构建<a class="headerlink" href="#34" title="Permanent link">&para;</a></h3>
+<p>根据 <a href="#2">2. 问题定义</a> 得到的无量纲公式和和边界条件，对应了在计算域中指导模型训练的两个约束条件，即：</p>
+<ol>
+<li>
+<p>施加在矩形内部点上的无量纲 Navier-Stokes 方程约束（经过简单移项）</p>
+<div class="arithmatex">\[
+\dfrac{\partial U}{\partial X} + \dfrac{\partial U}{\partial Y} = 0
+\]</div>
+<div class="arithmatex">\[
+\dfrac{\partial U}{\partial \tau} + U\dfrac{\partial U}{\partial X} + V\dfrac{\partial U}{\partial Y} + \dfrac{\partial P}{\partial X} - \dfrac{1}{Re}(\dfrac{\partial ^2 U}{\partial X^2} + \dfrac{\partial ^2 U}{\partial Y^2}) = 0
+\]</div>
+<div class="arithmatex">\[
+\dfrac{\partial V}{\partial \tau} + U\dfrac{\partial V}{\partial X} + V\dfrac{\partial V}{\partial Y} + \dfrac{\partial P}{\partial Y} - \dfrac{1}{Re}(\dfrac{\partial ^2 V}{\partial X^2} + \dfrac{\partial ^2 V}{\partial Y^2}) = 0
+\]</div>
+<p>为了方便获取中间变量，<code>NavierStokes</code> 类内部将上式左侧的结果分别命名为 <code>continuity</code>, <code>momentum_x</code>, <code>momentum_y</code>。</p>
+</li>
+<li>
+<p>施加在矩形上、下、左、右边界上的 Dirichlet 边界条件约束</p>
+<div class="arithmatex">\[
+上边界：u=1,v=0
+\]</div>
+<div class="arithmatex">\[
+下边界：u=0,v=0
+\]</div>
+<div class="arithmatex">\[
+左边界：u=0,v=0
+\]</div>
+<div class="arithmatex">\[
+右边界：u=0,v=0
+\]</div>
+</li>
+</ol>
+<p>接下来使用 PaddleScience 内置的 <code>InteriorConstraint</code> 和 <code>BoundaryConstraint</code> 构建上述两种约束条件。</p>
+<p>在定义约束之前，需要给每一种约束指定采样点个数，这表示某种约束在其对应计算域内采样数据的数量，以及指定通用的采样配置。</p>
+<div class="language-py highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-3-47">47</a></span>
+<span class="normal"><a href="#__codelineno-3-48">48</a></span>
+<span class="normal"><a href="#__codelineno-3-49">49</a></span>
+<span class="normal"><a href="#__codelineno-3-50">50</a></span>
+<span class="normal"><a href="#__codelineno-3-51">51</a></span>
+<span class="normal"><a href="#__codelineno-3-52">52</a></span>
+<span class="normal"><a href="#__codelineno-3-53">53</a></span>
+<span class="normal"><a href="#__codelineno-3-54">54</a></span>
+<span class="normal"><a href="#__codelineno-3-55">55</a></span>
+<span class="normal"><a href="#__codelineno-3-56">56</a></span>
+<span class="normal"><a href="#__codelineno-3-57">57</a></span>
+<span class="normal"><a href="#__codelineno-3-58">58</a></span>
+<span class="normal"><a href="#__codelineno-3-59">59</a></span>
+<span class="normal"><a href="#__codelineno-3-60">60</a></span>
+<span class="normal"><a href="#__codelineno-3-61">61</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-3-47"><a id="__codelineno-3-47" name="__codelineno-3-47"></a><span class="c1"># set dataloader config</span>
+</span><span id="__span-3-48"><a id="__codelineno-3-48" name="__codelineno-3-48"></a><span class="n">ITERS_PER_EPOCH</span> <span class="o">=</span> <span class="mi">1</span>
+</span><span id="__span-3-49"><a id="__codelineno-3-49" name="__codelineno-3-49"></a><span class="n">train_dataloader_cfg</span> <span class="o">=</span> <span class="p">{</span>
+</span><span id="__span-3-50"><a id="__codelineno-3-50" name="__codelineno-3-50"></a>    <span class="s2">"dataset"</span><span class="p">:</span> <span class="s2">"IterableNamedArrayDataset"</span><span class="p">,</span>
+</span><span id="__span-3-51"><a id="__codelineno-3-51" name="__codelineno-3-51"></a>    <span class="s2">"iters_per_epoch"</span><span class="p">:</span> <span class="n">ITERS_PER_EPOCH</span><span class="p">,</span>
+</span><span id="__span-3-52"><a id="__codelineno-3-52" name="__codelineno-3-52"></a><span class="p">}</span>
+</span><span id="__span-3-53"><a id="__codelineno-3-53" name="__codelineno-3-53"></a>
+</span><span id="__span-3-54"><a id="__codelineno-3-54" name="__codelineno-3-54"></a><span class="c1"># pde/bc constraint use t1~tn, initial constraint use t0</span>
+</span><span id="__span-3-55"><a id="__codelineno-3-55" name="__codelineno-3-55"></a><span class="n">NTIME_ALL</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">timestamps</span><span class="p">)</span>
+</span><span id="__span-3-56"><a id="__codelineno-3-56" name="__codelineno-3-56"></a><span class="n">NPOINT_PDE</span><span class="p">,</span> <span class="n">NTIME_PDE</span> <span class="o">=</span> <span class="mi">99</span><span class="o">**</span><span class="mi">2</span><span class="p">,</span> <span class="n">NTIME_ALL</span> <span class="o">-</span> <span class="mi">1</span>
+</span><span id="__span-3-57"><a id="__codelineno-3-57" name="__codelineno-3-57"></a><span class="n">NPOINT_TOP</span><span class="p">,</span> <span class="n">NTIME_TOP</span> <span class="o">=</span> <span class="mi">101</span><span class="p">,</span> <span class="n">NTIME_ALL</span> <span class="o">-</span> <span class="mi">1</span>
+</span><span id="__span-3-58"><a id="__codelineno-3-58" name="__codelineno-3-58"></a><span class="n">NPOINT_DOWN</span><span class="p">,</span> <span class="n">NTIME_DOWN</span> <span class="o">=</span> <span class="mi">101</span><span class="p">,</span> <span class="n">NTIME_ALL</span> <span class="o">-</span> <span class="mi">1</span>
+</span><span id="__span-3-59"><a id="__codelineno-3-59" name="__codelineno-3-59"></a><span class="n">NPOINT_LEFT</span><span class="p">,</span> <span class="n">NTIME_LEFT</span> <span class="o">=</span> <span class="mi">99</span><span class="p">,</span> <span class="n">NTIME_ALL</span> <span class="o">-</span> <span class="mi">1</span>
+</span><span id="__span-3-60"><a id="__codelineno-3-60" name="__codelineno-3-60"></a><span class="n">NPOINT_RIGHT</span><span class="p">,</span> <span class="n">NTIME_RIGHT</span> <span class="o">=</span> <span class="mi">99</span><span class="p">,</span> <span class="n">NTIME_ALL</span> <span class="o">-</span> <span class="mi">1</span>
+</span><span id="__span-3-61"><a id="__codelineno-3-61" name="__codelineno-3-61"></a><span class="n">NPOINT_IC</span><span class="p">,</span> <span class="n">NTIME_IC</span> <span class="o">=</span> <span class="mi">99</span><span class="o">**</span><span class="mi">2</span><span class="p">,</span> <span class="mi">1</span>
+</span></code></pre></div></td></tr></table></div>
+<h4 id="341">3.4.1 内部点约束<a class="headerlink" href="#341" title="Permanent link">&para;</a></h4>
+<p>以作用在矩形内部点上的 <code>InteriorConstraint</code> 为例，代码如下：</p>
+<div class="language-py highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-4-63">63</a></span>
+<span class="normal"><a href="#__codelineno-4-64">64</a></span>
+<span class="normal"><a href="#__codelineno-4-65">65</a></span>
+<span class="normal"><a href="#__codelineno-4-66">66</a></span>
+<span class="normal"><a href="#__codelineno-4-67">67</a></span>
+<span class="normal"><a href="#__codelineno-4-68">68</a></span>
+<span class="normal"><a href="#__codelineno-4-69">69</a></span>
+<span class="normal"><a href="#__codelineno-4-70">70</a></span>
+<span class="normal"><a href="#__codelineno-4-71">71</a></span>
+<span class="normal"><a href="#__codelineno-4-72">72</a></span>
+<span class="normal"><a href="#__codelineno-4-73">73</a></span>
+<span class="normal"><a href="#__codelineno-4-74">74</a></span>
+<span class="normal"><a href="#__codelineno-4-75">75</a></span>
+<span class="normal"><a href="#__codelineno-4-76">76</a></span>
+<span class="normal"><a href="#__codelineno-4-77">77</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-4-63"><a id="__codelineno-4-63" name="__codelineno-4-63"></a><span class="c1"># set constraint</span>
+</span><span id="__span-4-64"><a id="__codelineno-4-64" name="__codelineno-4-64"></a><span class="n">pde_constraint</span> <span class="o">=</span> <span class="n">ppsci</span><span class="o">.</span><span class="n">constraint</span><span class="o">.</span><span class="n">InteriorConstraint</span><span class="p">(</span>
+</span><span id="__span-4-65"><a id="__codelineno-4-65" name="__codelineno-4-65"></a>    <span class="n">equation</span><span class="p">[</span><span class="s2">"NavierStokes"</span><span class="p">]</span><span class="o">.</span><span class="n">equations</span><span class="p">,</span>
+</span><span id="__span-4-66"><a id="__codelineno-4-66" name="__codelineno-4-66"></a>    <span class="p">{</span><span class="s2">"continuity"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">"momentum_x"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">"momentum_y"</span><span class="p">:</span> <span class="mi">0</span><span class="p">},</span>
+</span><span id="__span-4-67"><a id="__codelineno-4-67" name="__codelineno-4-67"></a>    <span class="n">geom</span><span class="p">[</span><span class="s2">"time_rect"</span><span class="p">],</span>
+</span><span id="__span-4-68"><a id="__codelineno-4-68" name="__codelineno-4-68"></a>    <span class="p">{</span><span class="o">**</span><span class="n">train_dataloader_cfg</span><span class="p">,</span> <span class="s2">"batch_size"</span><span class="p">:</span> <span class="n">NPOINT_PDE</span> <span class="o">*</span> <span class="n">NTIME_PDE</span><span class="p">},</span>
+</span><span id="__span-4-69"><a id="__codelineno-4-69" name="__codelineno-4-69"></a>    <span class="n">ppsci</span><span class="o">.</span><span class="n">loss</span><span class="o">.</span><span class="n">MSELoss</span><span class="p">(</span><span class="s2">"sum"</span><span class="p">),</span>
+</span><span id="__span-4-70"><a id="__codelineno-4-70" name="__codelineno-4-70"></a>    <span class="n">evenly</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span><span id="__span-4-71"><a id="__codelineno-4-71" name="__codelineno-4-71"></a>    <span class="n">weight_dict</span><span class="o">=</span><span class="p">{</span>
+</span><span id="__span-4-72"><a id="__codelineno-4-72" name="__codelineno-4-72"></a>        <span class="s2">"continuity"</span><span class="p">:</span> <span class="mf">0.0001</span><span class="p">,</span> <span class="c1"># (1)</span>
+</span><span id="__span-4-73"><a id="__codelineno-4-73" name="__codelineno-4-73"></a>        <span class="s2">"momentum_x"</span><span class="p">:</span> <span class="mf">0.0001</span><span class="p">,</span>
+</span><span id="__span-4-74"><a id="__codelineno-4-74" name="__codelineno-4-74"></a>        <span class="s2">"momentum_y"</span><span class="p">:</span> <span class="mf">0.0001</span><span class="p">,</span>
+</span><span id="__span-4-75"><a id="__codelineno-4-75" name="__codelineno-4-75"></a>    <span class="p">},</span>
+</span><span id="__span-4-76"><a id="__codelineno-4-76" name="__codelineno-4-76"></a>    <span class="n">name</span><span class="o">=</span><span class="s2">"EQ"</span><span class="p">,</span>
+</span><span id="__span-4-77"><a id="__codelineno-4-77" name="__codelineno-4-77"></a><span class="p">)</span>
+</span></code></pre></div></td></tr></table></div>
+<ol>
+<li>本案例中PDE约束损失的数量级远大于边界约束损失，因此需要给PDE约束权重设置一个较小的值，有利于模型收敛</li>
+</ol>
+<p><code>InteriorConstraint</code> 的第一个参数是方程表达式，用于描述如何计算约束目标，此处填入在 <a href="#32">3.2 方程构建</a> 章节中实例化好的 <code>equation["NavierStokes"].equations</code>；</p>
+<p>第二个参数是约束变量的目标值，在本问题中我们希望 Navier-Stokes 方程产生的三个中间结果 <code>continuity</code>, <code>momentum_x</code>, <code>momentum_y</code> 被优化至 0，因此将它们的目标值全部设为 0；</p>
+<p>第三个参数是约束方程作用的计算域，此处填入在 <a href="#33">3.3 计算域构建</a> 章节实例化好的 <code>geom["time_rect"]</code> 即可；</p>
+<p>第四个参数是在计算域上的采样配置，此处我们使用全量数据点训练，因此 <code>dataset</code> 字段设置为 "IterableNamedArrayDataset" 且 <code>iters_per_epoch</code> 也设置为 1，采样点数 <code>batch_size</code> 设为 9801 * 15(表示99x99的等间隔网格，共有 15 个时刻的网格)；</p>
+<p>第五个参数是损失函数，此处我们选用常用的MSE函数，且 <code>reduction</code> 设置为 <code>"sum"</code>，即我们会将参与计算的所有数据点产生的损失项求和；</p>
+<p>第六个参数是选择是否在计算域上进行等间隔采样，此处我们选择开启等间隔采样，这样能让训练点均匀分布在计算域上，有利于训练收敛；</p>
+<p>第七个参数是权重系数，该配置可以精确调整每一个变量参与损失计算时的权重，设置为 0.0001 是一个比较合适的值；</p>
+<p>第八个参数是约束条件的名字，我们需要给每一个约束条件命名，方便后续对其索引。此处我们命名为 "EQ" 即可。</p>
+<h4 id="342">3.4.2 边界约束<a class="headerlink" href="#342" title="Permanent link">&para;</a></h4>
+<p>同理，我们还需要构建矩形的上、下、左、右四个边界的 Dirichlet 边界约束。但与构建 <code>InteriorConstraint</code> 约束不同的是，由于作用区域是边界，因此我们使用 <code>BoundaryConstraint</code> 类。</p>
+<p>其次约束的目标变量也不同，Dirichlet 条件约束对象是 MLP 模型输出的 <span class="arithmatex">\(u\)</span> 和 <span class="arithmatex">\(v\)</span>（本文不对 <span class="arithmatex">\(p\)</span> 做约束），因此第一个参数使用 lambda 表达式直接返回 MLP 的输出结果 <code>out["u"]</code> 和 <code>out["v"]</code> 作为程序运行时的约束对象。</p>
+<p>然后给 <span class="arithmatex">\(u\)</span> 和 <span class="arithmatex">\(v\)</span> 设置约束目标值，请注意在 <code>bc_top</code> 上边界中，<span class="arithmatex">\(u\)</span> 的约束目标值要设置为 1。</p>
+<p>采样点与损失函数配置和 <code>InteriorConstraint</code> 类似，单个时刻的点数设置为 100 左右。</p>
+<p>由于 <code>BoundaryConstraint</code> 默认会在所有边界上进行采样，而我们需要对四个边界分别施加约束，因此需通过设置 <code>criteria</code> 参数，进一步细化出四个边界，如上边界就是符合 <span class="arithmatex">\(y = 0.05\)</span> 的边界点集</p>
+<div class="language-py highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-5-78"> 78</a></span>
+<span class="normal"><a href="#__codelineno-5-79"> 79</a></span>
+<span class="normal"><a href="#__codelineno-5-80"> 80</a></span>
+<span class="normal"><a href="#__codelineno-5-81"> 81</a></span>
+<span class="normal"><a href="#__codelineno-5-82"> 82</a></span>
+<span class="normal"><a href="#__codelineno-5-83"> 83</a></span>
+<span class="normal"><a href="#__codelineno-5-84"> 84</a></span>
+<span class="normal"><a href="#__codelineno-5-85"> 85</a></span>
+<span class="normal"><a href="#__codelineno-5-86"> 86</a></span>
+<span class="normal"><a href="#__codelineno-5-87"> 87</a></span>
+<span class="normal"><a href="#__codelineno-5-88"> 88</a></span>
+<span class="normal"><a href="#__codelineno-5-89"> 89</a></span>
+<span class="normal"><a href="#__codelineno-5-90"> 90</a></span>
+<span class="normal"><a href="#__codelineno-5-91"> 91</a></span>
+<span class="normal"><a href="#__codelineno-5-92"> 92</a></span>
+<span class="normal"><a href="#__codelineno-5-93"> 93</a></span>
+<span class="normal"><a href="#__codelineno-5-94"> 94</a></span>
+<span class="normal"><a href="#__codelineno-5-95"> 95</a></span>
+<span class="normal"><a href="#__codelineno-5-96"> 96</a></span>
+<span class="normal"><a href="#__codelineno-5-97"> 97</a></span>
+<span class="normal"><a href="#__codelineno-5-98"> 98</a></span>
+<span class="normal"><a href="#__codelineno-5-99"> 99</a></span>
+<span class="normal"><a href="#__codelineno-5-100">100</a></span>
+<span class="normal"><a href="#__codelineno-5-101">101</a></span>
+<span class="normal"><a href="#__codelineno-5-102">102</a></span>
+<span class="normal"><a href="#__codelineno-5-103">103</a></span>
+<span class="normal"><a href="#__codelineno-5-104">104</a></span>
+<span class="normal"><a href="#__codelineno-5-105">105</a></span>
+<span class="normal"><a href="#__codelineno-5-106">106</a></span>
+<span class="normal"><a href="#__codelineno-5-107">107</a></span>
+<span class="normal"><a href="#__codelineno-5-108">108</a></span>
+<span class="normal"><a href="#__codelineno-5-109">109</a></span>
+<span class="normal"><a href="#__codelineno-5-110">110</a></span>
+<span class="normal"><a href="#__codelineno-5-111">111</a></span>
+<span class="normal"><a href="#__codelineno-5-112">112</a></span>
+<span class="normal"><a href="#__codelineno-5-113">113</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-5-78"><a id="__codelineno-5-78" name="__codelineno-5-78"></a><span class="n">bc_top</span> <span class="o">=</span> <span class="n">ppsci</span><span class="o">.</span><span class="n">constraint</span><span class="o">.</span><span class="n">BoundaryConstraint</span><span class="p">(</span>
+</span><span id="__span-5-79"><a id="__codelineno-5-79" name="__codelineno-5-79"></a>    <span class="p">{</span><span class="s2">"u"</span><span class="p">:</span> <span class="k">lambda</span> <span class="n">out</span><span class="p">:</span> <span class="n">out</span><span class="p">[</span><span class="s2">"u"</span><span class="p">],</span> <span class="s2">"v"</span><span class="p">:</span> <span class="k">lambda</span> <span class="n">out</span><span class="p">:</span> <span class="n">out</span><span class="p">[</span><span class="s2">"v"</span><span class="p">]},</span>
+</span><span id="__span-5-80"><a id="__codelineno-5-80" name="__codelineno-5-80"></a>    <span class="p">{</span><span class="s2">"u"</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span> <span class="s2">"v"</span><span class="p">:</span> <span class="mi">0</span><span class="p">},</span>
+</span><span id="__span-5-81"><a id="__codelineno-5-81" name="__codelineno-5-81"></a>    <span class="n">geom</span><span class="p">[</span><span class="s2">"time_rect"</span><span class="p">],</span>
+</span><span id="__span-5-82"><a id="__codelineno-5-82" name="__codelineno-5-82"></a>    <span class="p">{</span><span class="o">**</span><span class="n">train_dataloader_cfg</span><span class="p">,</span> <span class="s2">"batch_size"</span><span class="p">:</span> <span class="n">NPOINT_TOP</span> <span class="o">*</span> <span class="n">NTIME_TOP</span><span class="p">},</span>
+</span><span id="__span-5-83"><a id="__codelineno-5-83" name="__codelineno-5-83"></a>    <span class="n">ppsci</span><span class="o">.</span><span class="n">loss</span><span class="o">.</span><span class="n">MSELoss</span><span class="p">(</span><span class="s2">"sum"</span><span class="p">),</span>
+</span><span id="__span-5-84"><a id="__codelineno-5-84" name="__codelineno-5-84"></a>    <span class="n">criteria</span><span class="o">=</span><span class="k">lambda</span> <span class="n">t</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">isclose</span><span class="p">(</span><span class="n">y</span><span class="p">,</span> <span class="mf">0.05</span><span class="p">),</span>
+</span><span id="__span-5-85"><a id="__codelineno-5-85" name="__codelineno-5-85"></a>    <span class="n">name</span><span class="o">=</span><span class="s2">"BC_top"</span><span class="p">,</span>
+</span><span id="__span-5-86"><a id="__codelineno-5-86" name="__codelineno-5-86"></a><span class="p">)</span>
+</span><span id="__span-5-87"><a id="__codelineno-5-87" name="__codelineno-5-87"></a><span class="n">bc_down</span> <span class="o">=</span> <span class="n">ppsci</span><span class="o">.</span><span class="n">constraint</span><span class="o">.</span><span class="n">BoundaryConstraint</span><span class="p">(</span>
+</span><span id="__span-5-88"><a id="__codelineno-5-88" name="__codelineno-5-88"></a>    <span class="p">{</span><span class="s2">"u"</span><span class="p">:</span> <span class="k">lambda</span> <span class="n">out</span><span class="p">:</span> <span class="n">out</span><span class="p">[</span><span class="s2">"u"</span><span class="p">],</span> <span class="s2">"v"</span><span class="p">:</span> <span class="k">lambda</span> <span class="n">out</span><span class="p">:</span> <span class="n">out</span><span class="p">[</span><span class="s2">"v"</span><span class="p">]},</span>
+</span><span id="__span-5-89"><a id="__codelineno-5-89" name="__codelineno-5-89"></a>    <span class="p">{</span><span class="s2">"u"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">"v"</span><span class="p">:</span> <span class="mi">0</span><span class="p">},</span>
+</span><span id="__span-5-90"><a id="__codelineno-5-90" name="__codelineno-5-90"></a>    <span class="n">geom</span><span class="p">[</span><span class="s2">"time_rect"</span><span class="p">],</span>
+</span><span id="__span-5-91"><a id="__codelineno-5-91" name="__codelineno-5-91"></a>    <span class="p">{</span><span class="o">**</span><span class="n">train_dataloader_cfg</span><span class="p">,</span> <span class="s2">"batch_size"</span><span class="p">:</span> <span class="n">NPOINT_DOWN</span> <span class="o">*</span> <span class="n">NTIME_DOWN</span><span class="p">},</span>
+</span><span id="__span-5-92"><a id="__codelineno-5-92" name="__codelineno-5-92"></a>    <span class="n">ppsci</span><span class="o">.</span><span class="n">loss</span><span class="o">.</span><span class="n">MSELoss</span><span class="p">(</span><span class="s2">"sum"</span><span class="p">),</span>
+</span><span id="__span-5-93"><a id="__codelineno-5-93" name="__codelineno-5-93"></a>    <span class="n">criteria</span><span class="o">=</span><span class="k">lambda</span> <span class="n">t</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">isclose</span><span class="p">(</span><span class="n">y</span><span class="p">,</span> <span class="o">-</span><span class="mf">0.05</span><span class="p">),</span>
+</span><span id="__span-5-94"><a id="__codelineno-5-94" name="__codelineno-5-94"></a>    <span class="n">name</span><span class="o">=</span><span class="s2">"BC_down"</span><span class="p">,</span>
+</span><span id="__span-5-95"><a id="__codelineno-5-95" name="__codelineno-5-95"></a><span class="p">)</span>
+</span><span id="__span-5-96"><a id="__codelineno-5-96" name="__codelineno-5-96"></a><span class="n">bc_left</span> <span class="o">=</span> <span class="n">ppsci</span><span class="o">.</span><span class="n">constraint</span><span class="o">.</span><span class="n">BoundaryConstraint</span><span class="p">(</span>
+</span><span id="__span-5-97"><a id="__codelineno-5-97" name="__codelineno-5-97"></a>    <span class="p">{</span><span class="s2">"u"</span><span class="p">:</span> <span class="k">lambda</span> <span class="n">out</span><span class="p">:</span> <span class="n">out</span><span class="p">[</span><span class="s2">"u"</span><span class="p">],</span> <span class="s2">"v"</span><span class="p">:</span> <span class="k">lambda</span> <span class="n">out</span><span class="p">:</span> <span class="n">out</span><span class="p">[</span><span class="s2">"v"</span><span class="p">]},</span>
+</span><span id="__span-5-98"><a id="__codelineno-5-98" name="__codelineno-5-98"></a>    <span class="p">{</span><span class="s2">"u"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">"v"</span><span class="p">:</span> <span class="mi">0</span><span class="p">},</span>
+</span><span id="__span-5-99"><a id="__codelineno-5-99" name="__codelineno-5-99"></a>    <span class="n">geom</span><span class="p">[</span><span class="s2">"time_rect"</span><span class="p">],</span>
+</span><span id="__span-5-100"><a id="__codelineno-5-100" name="__codelineno-5-100"></a>    <span class="p">{</span><span class="o">**</span><span class="n">train_dataloader_cfg</span><span class="p">,</span> <span class="s2">"batch_size"</span><span class="p">:</span> <span class="n">NPOINT_LEFT</span> <span class="o">*</span> <span class="n">NTIME_LEFT</span><span class="p">},</span>
+</span><span id="__span-5-101"><a id="__codelineno-5-101" name="__codelineno-5-101"></a>    <span class="n">ppsci</span><span class="o">.</span><span class="n">loss</span><span class="o">.</span><span class="n">MSELoss</span><span class="p">(</span><span class="s2">"sum"</span><span class="p">),</span>
+</span><span id="__span-5-102"><a id="__codelineno-5-102" name="__codelineno-5-102"></a>    <span class="n">criteria</span><span class="o">=</span><span class="k">lambda</span> <span class="n">t</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">isclose</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="o">-</span><span class="mf">0.05</span><span class="p">),</span>
+</span><span id="__span-5-103"><a id="__codelineno-5-103" name="__codelineno-5-103"></a>    <span class="n">name</span><span class="o">=</span><span class="s2">"BC_left"</span><span class="p">,</span>
+</span><span id="__span-5-104"><a id="__codelineno-5-104" name="__codelineno-5-104"></a><span class="p">)</span>
+</span><span id="__span-5-105"><a id="__codelineno-5-105" name="__codelineno-5-105"></a><span class="n">bc_right</span> <span class="o">=</span> <span class="n">ppsci</span><span class="o">.</span><span class="n">constraint</span><span class="o">.</span><span class="n">BoundaryConstraint</span><span class="p">(</span>
+</span><span id="__span-5-106"><a id="__codelineno-5-106" name="__codelineno-5-106"></a>    <span class="p">{</span><span class="s2">"u"</span><span class="p">:</span> <span class="k">lambda</span> <span class="n">out</span><span class="p">:</span> <span class="n">out</span><span class="p">[</span><span class="s2">"u"</span><span class="p">],</span> <span class="s2">"v"</span><span class="p">:</span> <span class="k">lambda</span> <span class="n">out</span><span class="p">:</span> <span class="n">out</span><span class="p">[</span><span class="s2">"v"</span><span class="p">]},</span>
+</span><span id="__span-5-107"><a id="__codelineno-5-107" name="__codelineno-5-107"></a>    <span class="p">{</span><span class="s2">"u"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">"v"</span><span class="p">:</span> <span class="mi">0</span><span class="p">},</span>
+</span><span id="__span-5-108"><a id="__codelineno-5-108" name="__codelineno-5-108"></a>    <span class="n">geom</span><span class="p">[</span><span class="s2">"time_rect"</span><span class="p">],</span>
+</span><span id="__span-5-109"><a id="__codelineno-5-109" name="__codelineno-5-109"></a>    <span class="p">{</span><span class="o">**</span><span class="n">train_dataloader_cfg</span><span class="p">,</span> <span class="s2">"batch_size"</span><span class="p">:</span> <span class="n">NPOINT_RIGHT</span> <span class="o">*</span> <span class="n">NTIME_RIGHT</span><span class="p">},</span>
+</span><span id="__span-5-110"><a id="__codelineno-5-110" name="__codelineno-5-110"></a>    <span class="n">ppsci</span><span class="o">.</span><span class="n">loss</span><span class="o">.</span><span class="n">MSELoss</span><span class="p">(</span><span class="s2">"sum"</span><span class="p">),</span>
+</span><span id="__span-5-111"><a id="__codelineno-5-111" name="__codelineno-5-111"></a>    <span class="n">criteria</span><span class="o">=</span><span class="k">lambda</span> <span class="n">t</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">isclose</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="mf">0.05</span><span class="p">),</span>
+</span><span id="__span-5-112"><a id="__codelineno-5-112" name="__codelineno-5-112"></a>    <span class="n">name</span><span class="o">=</span><span class="s2">"BC_right"</span><span class="p">,</span>
+</span><span id="__span-5-113"><a id="__codelineno-5-113" name="__codelineno-5-113"></a><span class="p">)</span>
+</span></code></pre></div></td></tr></table></div>
+<h4 id="343">3.4.3 初值约束<a class="headerlink" href="#343" title="Permanent link">&para;</a></h4>
+<p>最后我们还需要对 <span class="arithmatex">\(t=t_0\)</span> 时刻的矩形内部点施加 N-S 方程约束，代码如下：</p>
+<div class="language-py highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-6-114">114</a></span>
+<span class="normal"><a href="#__codelineno-6-115">115</a></span>
+<span class="normal"><a href="#__codelineno-6-116">116</a></span>
+<span class="normal"><a href="#__codelineno-6-117">117</a></span>
+<span class="normal"><a href="#__codelineno-6-118">118</a></span>
+<span class="normal"><a href="#__codelineno-6-119">119</a></span>
+<span class="normal"><a href="#__codelineno-6-120">120</a></span>
+<span class="normal"><a href="#__codelineno-6-121">121</a></span>
+<span class="normal"><a href="#__codelineno-6-122">122</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-6-114"><a id="__codelineno-6-114" name="__codelineno-6-114"></a><span class="n">ic</span> <span class="o">=</span> <span class="n">ppsci</span><span class="o">.</span><span class="n">constraint</span><span class="o">.</span><span class="n">InitialConstraint</span><span class="p">(</span>
+</span><span id="__span-6-115"><a id="__codelineno-6-115" name="__codelineno-6-115"></a>    <span class="p">{</span><span class="s2">"u"</span><span class="p">:</span> <span class="k">lambda</span> <span class="n">out</span><span class="p">:</span> <span class="n">out</span><span class="p">[</span><span class="s2">"u"</span><span class="p">],</span> <span class="s2">"v"</span><span class="p">:</span> <span class="k">lambda</span> <span class="n">out</span><span class="p">:</span> <span class="n">out</span><span class="p">[</span><span class="s2">"v"</span><span class="p">]},</span>
+</span><span id="__span-6-116"><a id="__codelineno-6-116" name="__codelineno-6-116"></a>    <span class="p">{</span><span class="s2">"u"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">"v"</span><span class="p">:</span> <span class="mi">0</span><span class="p">},</span>
+</span><span id="__span-6-117"><a id="__codelineno-6-117" name="__codelineno-6-117"></a>    <span class="n">geom</span><span class="p">[</span><span class="s2">"time_rect"</span><span class="p">],</span>
+</span><span id="__span-6-118"><a id="__codelineno-6-118" name="__codelineno-6-118"></a>    <span class="p">{</span><span class="o">**</span><span class="n">train_dataloader_cfg</span><span class="p">,</span> <span class="s2">"batch_size"</span><span class="p">:</span> <span class="n">NPOINT_IC</span> <span class="o">*</span> <span class="n">NTIME_IC</span><span class="p">},</span>
+</span><span id="__span-6-119"><a id="__codelineno-6-119" name="__codelineno-6-119"></a>    <span class="n">ppsci</span><span class="o">.</span><span class="n">loss</span><span class="o">.</span><span class="n">MSELoss</span><span class="p">(</span><span class="s2">"sum"</span><span class="p">),</span>
+</span><span id="__span-6-120"><a id="__codelineno-6-120" name="__codelineno-6-120"></a>    <span class="n">evenly</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span><span id="__span-6-121"><a id="__codelineno-6-121" name="__codelineno-6-121"></a>    <span class="n">name</span><span class="o">=</span><span class="s2">"IC"</span><span class="p">,</span>
+</span><span id="__span-6-122"><a id="__codelineno-6-122" name="__codelineno-6-122"></a><span class="p">)</span>
+</span></code></pre></div></td></tr></table></div>
+<p>在微分方程约束、边界约束、初值约束构建完毕之后，以我们刚才的命名为关键字，封装到一个字典中，方便后续访问。</p>
+<div class="language-py highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-7-123">123</a></span>
+<span class="normal"><a href="#__codelineno-7-124">124</a></span>
+<span class="normal"><a href="#__codelineno-7-125">125</a></span>
+<span class="normal"><a href="#__codelineno-7-126">126</a></span>
+<span class="normal"><a href="#__codelineno-7-127">127</a></span>
+<span class="normal"><a href="#__codelineno-7-128">128</a></span>
+<span class="normal"><a href="#__codelineno-7-129">129</a></span>
+<span class="normal"><a href="#__codelineno-7-130">130</a></span>
+<span class="normal"><a href="#__codelineno-7-131">131</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-7-123"><a id="__codelineno-7-123" name="__codelineno-7-123"></a><span class="c1"># wrap constraints together</span>
+</span><span id="__span-7-124"><a id="__codelineno-7-124" name="__codelineno-7-124"></a><span class="n">constraint</span> <span class="o">=</span> <span class="p">{</span>
+</span><span id="__span-7-125"><a id="__codelineno-7-125" name="__codelineno-7-125"></a>    <span class="n">pde_constraint</span><span class="o">.</span><span class="n">name</span><span class="p">:</span> <span class="n">pde_constraint</span><span class="p">,</span>
+</span><span id="__span-7-126"><a id="__codelineno-7-126" name="__codelineno-7-126"></a>    <span class="n">bc_top</span><span class="o">.</span><span class="n">name</span><span class="p">:</span> <span class="n">bc_top</span><span class="p">,</span>
+</span><span id="__span-7-127"><a id="__codelineno-7-127" name="__codelineno-7-127"></a>    <span class="n">bc_down</span><span class="o">.</span><span class="n">name</span><span class="p">:</span> <span class="n">bc_down</span><span class="p">,</span>
+</span><span id="__span-7-128"><a id="__codelineno-7-128" name="__codelineno-7-128"></a>    <span class="n">bc_left</span><span class="o">.</span><span class="n">name</span><span class="p">:</span> <span class="n">bc_left</span><span class="p">,</span>
+</span><span id="__span-7-129"><a id="__codelineno-7-129" name="__codelineno-7-129"></a>    <span class="n">bc_right</span><span class="o">.</span><span class="n">name</span><span class="p">:</span> <span class="n">bc_right</span><span class="p">,</span>
+</span><span id="__span-7-130"><a id="__codelineno-7-130" name="__codelineno-7-130"></a>    <span class="n">ic</span><span class="o">.</span><span class="n">name</span><span class="p">:</span> <span class="n">ic</span><span class="p">,</span>
+</span><span id="__span-7-131"><a id="__codelineno-7-131" name="__codelineno-7-131"></a><span class="p">}</span>
+</span></code></pre></div></td></tr></table></div>
+<h3 id="35">3.5 超参数设定<a class="headerlink" href="#35" title="Permanent link">&para;</a></h3>
+<p>接下来我们需要指定训练轮数和学习率，此处我们按实验经验，使用两万轮训练轮数和带有 warmup 的 Cosine 余弦衰减学习率。</p>
+<div class="language-py highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-8-133">133</a></span>
+<span class="normal"><a href="#__codelineno-8-134">134</a></span>
+<span class="normal"><a href="#__codelineno-8-135">135</a></span>
+<span class="normal"><a href="#__codelineno-8-136">136</a></span>
+<span class="normal"><a href="#__codelineno-8-137">137</a></span>
+<span class="normal"><a href="#__codelineno-8-138">138</a></span>
+<span class="normal"><a href="#__codelineno-8-139">139</a></span>
+<span class="normal"><a href="#__codelineno-8-140">140</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-8-133"><a id="__codelineno-8-133" name="__codelineno-8-133"></a><span class="c1"># set training hyper-parameters</span>
+</span><span id="__span-8-134"><a id="__codelineno-8-134" name="__codelineno-8-134"></a><span class="n">EPOCHS</span> <span class="o">=</span> <span class="mi">20000</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">args</span><span class="o">.</span><span class="n">epochs</span> <span class="k">else</span> <span class="n">args</span><span class="o">.</span><span class="n">epochs</span>
+</span><span id="__span-8-135"><a id="__codelineno-8-135" name="__codelineno-8-135"></a><span class="n">lr_scheduler</span> <span class="o">=</span> <span class="n">ppsci</span><span class="o">.</span><span class="n">optimizer</span><span class="o">.</span><span class="n">lr_scheduler</span><span class="o">.</span><span class="n">Cosine</span><span class="p">(</span>
+</span><span id="__span-8-136"><a id="__codelineno-8-136" name="__codelineno-8-136"></a>    <span class="n">EPOCHS</span><span class="p">,</span>
+</span><span id="__span-8-137"><a id="__codelineno-8-137" name="__codelineno-8-137"></a>    <span class="n">ITERS_PER_EPOCH</span><span class="p">,</span>
+</span><span id="__span-8-138"><a id="__codelineno-8-138" name="__codelineno-8-138"></a>    <span class="mf">0.001</span><span class="p">,</span>
+</span><span id="__span-8-139"><a id="__codelineno-8-139" name="__codelineno-8-139"></a>    <span class="n">warmup_epoch</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="mf">0.05</span> <span class="o">*</span> <span class="n">EPOCHS</span><span class="p">),</span>
+</span><span id="__span-8-140"><a id="__codelineno-8-140" name="__codelineno-8-140"></a><span class="p">)()</span>
+</span></code></pre></div></td></tr></table></div>
+<h3 id="36">3.6 优化器构建<a class="headerlink" href="#36" title="Permanent link">&para;</a></h3>
+<p>训练过程会调用优化器来更新模型参数，此处选择较为常用的 <code>Adam</code> 优化器。</p>
+<div class="language-py highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-9-142">142</a></span>
+<span class="normal"><a href="#__codelineno-9-143">143</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-9-142"><a id="__codelineno-9-142" name="__codelineno-9-142"></a><span class="c1"># set optimizer</span>
+</span><span id="__span-9-143"><a id="__codelineno-9-143" name="__codelineno-9-143"></a><span class="n">optimizer</span> <span class="o">=</span> <span class="n">ppsci</span><span class="o">.</span><span class="n">optimizer</span><span class="o">.</span><span class="n">Adam</span><span class="p">(</span><span class="n">lr_scheduler</span><span class="p">)((</span><span class="n">model</span><span class="p">,))</span>
+</span></code></pre></div></td></tr></table></div>
+<h3 id="37">3.7 评估器构建<a class="headerlink" href="#37" title="Permanent link">&para;</a></h3>
+<p>在训练过程中通常会按一定轮数间隔，用验证集（测试集）评估当前模型的训练情况，因此使用 <code>ppsci.validate.GeometryValidator</code> 构建评估器。</p>
+<div class="language-py highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-10-145">145</a></span>
+<span class="normal"><a href="#__codelineno-10-146">146</a></span>
+<span class="normal"><a href="#__codelineno-10-147">147</a></span>
+<span class="normal"><a href="#__codelineno-10-148">148</a></span>
+<span class="normal"><a href="#__codelineno-10-149">149</a></span>
+<span class="normal"><a href="#__codelineno-10-150">150</a></span>
+<span class="normal"><a href="#__codelineno-10-151">151</a></span>
+<span class="normal"><a href="#__codelineno-10-152">152</a></span>
+<span class="normal"><a href="#__codelineno-10-153">153</a></span>
+<span class="normal"><a href="#__codelineno-10-154">154</a></span>
+<span class="normal"><a href="#__codelineno-10-155">155</a></span>
+<span class="normal"><a href="#__codelineno-10-156">156</a></span>
+<span class="normal"><a href="#__codelineno-10-157">157</a></span>
+<span class="normal"><a href="#__codelineno-10-158">158</a></span>
+<span class="normal"><a href="#__codelineno-10-159">159</a></span>
+<span class="normal"><a href="#__codelineno-10-160">160</a></span>
+<span class="normal"><a href="#__codelineno-10-161">161</a></span>
+<span class="normal"><a href="#__codelineno-10-162">162</a></span>
+<span class="normal"><a href="#__codelineno-10-163">163</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-10-145"><a id="__codelineno-10-145" name="__codelineno-10-145"></a><span class="c1"># set validator</span>
+</span><span id="__span-10-146"><a id="__codelineno-10-146" name="__codelineno-10-146"></a><span class="n">NPOINT_EVAL</span> <span class="o">=</span> <span class="n">NPOINT_PDE</span> <span class="o">*</span> <span class="n">NTIME_ALL</span>
+</span><span id="__span-10-147"><a id="__codelineno-10-147" name="__codelineno-10-147"></a><span class="n">residual_validator</span> <span class="o">=</span> <span class="n">ppsci</span><span class="o">.</span><span class="n">validate</span><span class="o">.</span><span class="n">GeometryValidator</span><span class="p">(</span>
+</span><span id="__span-10-148"><a id="__codelineno-10-148" name="__codelineno-10-148"></a>    <span class="n">equation</span><span class="p">[</span><span class="s2">"NavierStokes"</span><span class="p">]</span><span class="o">.</span><span class="n">equations</span><span class="p">,</span>
+</span><span id="__span-10-149"><a id="__codelineno-10-149" name="__codelineno-10-149"></a>    <span class="p">{</span><span class="s2">"momentum_x"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">"continuity"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">"momentum_y"</span><span class="p">:</span> <span class="mi">0</span><span class="p">},</span>
+</span><span id="__span-10-150"><a id="__codelineno-10-150" name="__codelineno-10-150"></a>    <span class="n">geom</span><span class="p">[</span><span class="s2">"time_rect"</span><span class="p">],</span>
+</span><span id="__span-10-151"><a id="__codelineno-10-151" name="__codelineno-10-151"></a>    <span class="p">{</span>
+</span><span id="__span-10-152"><a id="__codelineno-10-152" name="__codelineno-10-152"></a>        <span class="s2">"dataset"</span><span class="p">:</span> <span class="s2">"NamedArrayDataset"</span><span class="p">,</span>
+</span><span id="__span-10-153"><a id="__codelineno-10-153" name="__codelineno-10-153"></a>        <span class="s2">"total_size"</span><span class="p">:</span> <span class="n">NPOINT_EVAL</span><span class="p">,</span>
+</span><span id="__span-10-154"><a id="__codelineno-10-154" name="__codelineno-10-154"></a>        <span class="s2">"batch_size"</span><span class="p">:</span> <span class="mi">8192</span><span class="p">,</span>
+</span><span id="__span-10-155"><a id="__codelineno-10-155" name="__codelineno-10-155"></a>        <span class="s2">"sampler"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"BatchSampler"</span><span class="p">},</span>
+</span><span id="__span-10-156"><a id="__codelineno-10-156" name="__codelineno-10-156"></a>    <span class="p">},</span>
+</span><span id="__span-10-157"><a id="__codelineno-10-157" name="__codelineno-10-157"></a>    <span class="n">ppsci</span><span class="o">.</span><span class="n">loss</span><span class="o">.</span><span class="n">MSELoss</span><span class="p">(</span><span class="s2">"sum"</span><span class="p">),</span>
+</span><span id="__span-10-158"><a id="__codelineno-10-158" name="__codelineno-10-158"></a>    <span class="n">evenly</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span><span id="__span-10-159"><a id="__codelineno-10-159" name="__codelineno-10-159"></a>    <span class="n">metric</span><span class="o">=</span><span class="p">{</span><span class="s2">"MSE"</span><span class="p">:</span> <span class="n">ppsci</span><span class="o">.</span><span class="n">metric</span><span class="o">.</span><span class="n">MSE</span><span class="p">()},</span>
+</span><span id="__span-10-160"><a id="__codelineno-10-160" name="__codelineno-10-160"></a>    <span class="n">with_initial</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span><span id="__span-10-161"><a id="__codelineno-10-161" name="__codelineno-10-161"></a>    <span class="n">name</span><span class="o">=</span><span class="s2">"Residual"</span><span class="p">,</span>
+</span><span id="__span-10-162"><a id="__codelineno-10-162" name="__codelineno-10-162"></a><span class="p">)</span>
+</span><span id="__span-10-163"><a id="__codelineno-10-163" name="__codelineno-10-163"></a><span class="n">validator</span> <span class="o">=</span> <span class="p">{</span><span class="n">residual_validator</span><span class="o">.</span><span class="n">name</span><span class="p">:</span> <span class="n">residual_validator</span><span class="p">}</span>
+</span></code></pre></div></td></tr></table></div>
+<p>方程设置与 <a href="#34">约束构建</a> 的设置相同，表示如何计算所需评估的目标变量；</p>
+<p>此处我们为 <code>momentum_x</code>, <code>continuity</code>, <code>momentum_y</code> 三个目标变量设置标签值为 0；</p>
+<p>计算域与 <a href="#34">约束构建</a> 的设置相同，表示在指定计算域上进行评估；</p>
+<p>采样点配置则需要指定总的评估点数 <code>total_size</code>，此处我们设置为 9801 * 16(99x99等间隔网格，共 16 个评估时刻)；</p>
+<p>评价指标 <code>metric</code> 选择 <code>ppsci.metric.MSE</code> 即可；</p>
+<p>其余配置与 <a href="#34">约束构建</a> 的设置类似。</p>
+<h3 id="38">3.8 可视化器构建<a class="headerlink" href="#38" title="Permanent link">&para;</a></h3>
+<p>在模型评估时，如果评估结果是可以可视化的数据，我们可以选择合适的可视化器来对输出结果进行可视化。</p>
+<p>本文中的输出数据是一个区域内的二维点集，每个时刻 <span class="arithmatex">\(t\)</span> 的坐标是 <span class="arithmatex">\((x^t_i,y^t_i)\)</span>，对应值是 <span class="arithmatex">\((u^t_i, v^t_i, p^t_i)\)</span>，因此我们只需要将评估的输出数据按时刻保存成 16 个 <strong>vtu格式</strong> 文件，最后用可视化软件打开查看即可。代码如下：</p>
+<div class="language-py highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-11-165">165</a></span>
+<span class="normal"><a href="#__codelineno-11-166">166</a></span>
+<span class="normal"><a href="#__codelineno-11-167">167</a></span>
+<span class="normal"><a href="#__codelineno-11-168">168</a></span>
+<span class="normal"><a href="#__codelineno-11-169">169</a></span>
+<span class="normal"><a href="#__codelineno-11-170">170</a></span>
+<span class="normal"><a href="#__codelineno-11-171">171</a></span>
+<span class="normal"><a href="#__codelineno-11-172">172</a></span>
+<span class="normal"><a href="#__codelineno-11-173">173</a></span>
+<span class="normal"><a href="#__codelineno-11-174">174</a></span>
+<span class="normal"><a href="#__codelineno-11-175">175</a></span>
+<span class="normal"><a href="#__codelineno-11-176">176</a></span>
+<span class="normal"><a href="#__codelineno-11-177">177</a></span>
+<span class="normal"><a href="#__codelineno-11-178">178</a></span>
+<span class="normal"><a href="#__codelineno-11-179">179</a></span>
+<span class="normal"><a href="#__codelineno-11-180">180</a></span>
+<span class="normal"><a href="#__codelineno-11-181">181</a></span>
+<span class="normal"><a href="#__codelineno-11-182">182</a></span>
+<span class="normal"><a href="#__codelineno-11-183">183</a></span>
+<span class="normal"><a href="#__codelineno-11-184">184</a></span>
+<span class="normal"><a href="#__codelineno-11-185">185</a></span>
+<span class="normal"><a href="#__codelineno-11-186">186</a></span>
+<span class="normal"><a href="#__codelineno-11-187">187</a></span>
+<span class="normal"><a href="#__codelineno-11-188">188</a></span>
+<span class="normal"><a href="#__codelineno-11-189">189</a></span>
+<span class="normal"><a href="#__codelineno-11-190">190</a></span>
+<span class="normal"><a href="#__codelineno-11-191">191</a></span>
+<span class="normal"><a href="#__codelineno-11-192">192</a></span>
+<span class="normal"><a href="#__codelineno-11-193">193</a></span>
+<span class="normal"><a href="#__codelineno-11-194">194</a></span>
+<span class="normal"><a href="#__codelineno-11-195">195</a></span>
+<span class="normal"><a href="#__codelineno-11-196">196</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-11-165"><a id="__codelineno-11-165" name="__codelineno-11-165"></a><span class="c1"># set visualizer(optional)</span>
+</span><span id="__span-11-166"><a id="__codelineno-11-166" name="__codelineno-11-166"></a><span class="n">NPOINT_BC</span> <span class="o">=</span> <span class="n">NPOINT_TOP</span> <span class="o">+</span> <span class="n">NPOINT_DOWN</span> <span class="o">+</span> <span class="n">NPOINT_LEFT</span> <span class="o">+</span> <span class="n">NPOINT_RIGHT</span>
+</span><span id="__span-11-167"><a id="__codelineno-11-167" name="__codelineno-11-167"></a><span class="n">vis_initial_points</span> <span class="o">=</span> <span class="n">geom</span><span class="p">[</span><span class="s2">"time_rect"</span><span class="p">]</span><span class="o">.</span><span class="n">sample_initial_interior</span><span class="p">(</span>
+</span><span id="__span-11-168"><a id="__codelineno-11-168" name="__codelineno-11-168"></a>    <span class="p">(</span><span class="n">NPOINT_IC</span> <span class="o">+</span> <span class="n">NPOINT_BC</span><span class="p">),</span> <span class="n">evenly</span><span class="o">=</span><span class="kc">True</span>
+</span><span id="__span-11-169"><a id="__codelineno-11-169" name="__codelineno-11-169"></a><span class="p">)</span>
+</span><span id="__span-11-170"><a id="__codelineno-11-170" name="__codelineno-11-170"></a><span class="n">vis_pde_points</span> <span class="o">=</span> <span class="n">geom</span><span class="p">[</span><span class="s2">"time_rect"</span><span class="p">]</span><span class="o">.</span><span class="n">sample_interior</span><span class="p">(</span>
+</span><span id="__span-11-171"><a id="__codelineno-11-171" name="__codelineno-11-171"></a>    <span class="p">(</span><span class="n">NPOINT_PDE</span> <span class="o">+</span> <span class="n">NPOINT_BC</span><span class="p">)</span> <span class="o">*</span> <span class="n">NTIME_PDE</span><span class="p">,</span> <span class="n">evenly</span><span class="o">=</span><span class="kc">True</span>
+</span><span id="__span-11-172"><a id="__codelineno-11-172" name="__codelineno-11-172"></a><span class="p">)</span>
+</span><span id="__span-11-173"><a id="__codelineno-11-173" name="__codelineno-11-173"></a><span class="n">vis_points</span> <span class="o">=</span> <span class="n">vis_initial_points</span>
+</span><span id="__span-11-174"><a id="__codelineno-11-174" name="__codelineno-11-174"></a><span class="c1"># manually collate input data for visualization,</span>
+</span><span id="__span-11-175"><a id="__codelineno-11-175" name="__codelineno-11-175"></a><span class="c1"># (interior+boundary) x all timestamps</span>
+</span><span id="__span-11-176"><a id="__codelineno-11-176" name="__codelineno-11-176"></a><span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">NTIME_PDE</span><span class="p">):</span>
+</span><span id="__span-11-177"><a id="__codelineno-11-177" name="__codelineno-11-177"></a>    <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">vis_points</span><span class="p">:</span>
+</span><span id="__span-11-178"><a id="__codelineno-11-178" name="__codelineno-11-178"></a>        <span class="n">vis_points</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span>
+</span><span id="__span-11-179"><a id="__codelineno-11-179" name="__codelineno-11-179"></a>            <span class="p">(</span>
+</span><span id="__span-11-180"><a id="__codelineno-11-180" name="__codelineno-11-180"></a>                <span class="n">vis_points</span><span class="p">[</span><span class="n">key</span><span class="p">],</span>
+</span><span id="__span-11-181"><a id="__codelineno-11-181" name="__codelineno-11-181"></a>                <span class="n">vis_pde_points</span><span class="p">[</span><span class="n">key</span><span class="p">][</span>
+</span><span id="__span-11-182"><a id="__codelineno-11-182" name="__codelineno-11-182"></a>                    <span class="n">t</span>
+</span><span id="__span-11-183"><a id="__codelineno-11-183" name="__codelineno-11-183"></a>                    <span class="o">*</span> <span class="p">(</span><span class="n">NPOINT_PDE</span> <span class="o">+</span> <span class="n">NPOINT_BC</span><span class="p">)</span> <span class="p">:</span> <span class="p">(</span><span class="n">t</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+</span><span id="__span-11-184"><a id="__codelineno-11-184" name="__codelineno-11-184"></a>                    <span class="o">*</span> <span class="p">(</span><span class="n">NPOINT_PDE</span> <span class="o">+</span> <span class="n">NPOINT_BC</span><span class="p">)</span>
+</span><span id="__span-11-185"><a id="__codelineno-11-185" name="__codelineno-11-185"></a>                <span class="p">],</span>
+</span><span id="__span-11-186"><a id="__codelineno-11-186" name="__codelineno-11-186"></a>            <span class="p">)</span>
+</span><span id="__span-11-187"><a id="__codelineno-11-187" name="__codelineno-11-187"></a>        <span class="p">)</span>
+</span><span id="__span-11-188"><a id="__codelineno-11-188" name="__codelineno-11-188"></a>
+</span><span id="__span-11-189"><a id="__codelineno-11-189" name="__codelineno-11-189"></a><span class="n">visualizer</span> <span class="o">=</span> <span class="p">{</span>
+</span><span id="__span-11-190"><a id="__codelineno-11-190" name="__codelineno-11-190"></a>    <span class="s2">"visulzie_u_v"</span><span class="p">:</span> <span class="n">ppsci</span><span class="o">.</span><span class="n">visualize</span><span class="o">.</span><span class="n">VisualizerVtu</span><span class="p">(</span>
+</span><span id="__span-11-191"><a id="__codelineno-11-191" name="__codelineno-11-191"></a>        <span class="n">vis_points</span><span class="p">,</span>
+</span><span id="__span-11-192"><a id="__codelineno-11-192" name="__codelineno-11-192"></a>        <span class="p">{</span><span class="s2">"u"</span><span class="p">:</span> <span class="k">lambda</span> <span class="n">d</span><span class="p">:</span> <span class="n">d</span><span class="p">[</span><span class="s2">"u"</span><span class="p">],</span> <span class="s2">"v"</span><span class="p">:</span> <span class="k">lambda</span> <span class="n">d</span><span class="p">:</span> <span class="n">d</span><span class="p">[</span><span class="s2">"v"</span><span class="p">],</span> <span class="s2">"p"</span><span class="p">:</span> <span class="k">lambda</span> <span class="n">d</span><span class="p">:</span> <span class="n">d</span><span class="p">[</span><span class="s2">"p"</span><span class="p">]},</span>
+</span><span id="__span-11-193"><a id="__codelineno-11-193" name="__codelineno-11-193"></a>        <span class="n">num_timestamps</span><span class="o">=</span><span class="n">NTIME_ALL</span><span class="p">,</span>
+</span><span id="__span-11-194"><a id="__codelineno-11-194" name="__codelineno-11-194"></a>        <span class="n">prefix</span><span class="o">=</span><span class="s2">"result_u_v"</span><span class="p">,</span>
+</span><span id="__span-11-195"><a id="__codelineno-11-195" name="__codelineno-11-195"></a>    <span class="p">)</span>
+</span><span id="__span-11-196"><a id="__codelineno-11-196" name="__codelineno-11-196"></a><span class="p">}</span>
+</span></code></pre></div></td></tr></table></div>
+<h3 id="39">3.9 模型训练、评估与可视化<a class="headerlink" href="#39" title="Permanent link">&para;</a></h3>
+<p>完成上述设置之后，只需要将上述实例化的对象按顺序传递给 <code>ppsci.solver.Solver</code>，然后启动训练、评估、可视化。</p>
+<div class="language-py highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-12-198">198</a></span>
+<span class="normal"><a href="#__codelineno-12-199">199</a></span>
+<span class="normal"><a href="#__codelineno-12-200">200</a></span>
+<span class="normal"><a href="#__codelineno-12-201">201</a></span>
+<span class="normal"><a href="#__codelineno-12-202">202</a></span>
+<span class="normal"><a href="#__codelineno-12-203">203</a></span>
+<span class="normal"><a href="#__codelineno-12-204">204</a></span>
+<span class="normal"><a href="#__codelineno-12-205">205</a></span>
+<span class="normal"><a href="#__codelineno-12-206">206</a></span>
+<span class="normal"><a href="#__codelineno-12-207">207</a></span>
+<span class="normal"><a href="#__codelineno-12-208">208</a></span>
+<span class="normal"><a href="#__codelineno-12-209">209</a></span>
+<span class="normal"><a href="#__codelineno-12-210">210</a></span>
+<span class="normal"><a href="#__codelineno-12-211">211</a></span>
+<span class="normal"><a href="#__codelineno-12-212">212</a></span>
+<span class="normal"><a href="#__codelineno-12-213">213</a></span>
+<span class="normal"><a href="#__codelineno-12-214">214</a></span>
+<span class="normal"><a href="#__codelineno-12-215">215</a></span>
+<span class="normal"><a href="#__codelineno-12-216">216</a></span>
+<span class="normal"><a href="#__codelineno-12-217">217</a></span>
+<span class="normal"><a href="#__codelineno-12-218">218</a></span>
+<span class="normal"><a href="#__codelineno-12-219">219</a></span>
+<span class="normal"><a href="#__codelineno-12-220">220</a></span>
+<span class="normal"><a href="#__codelineno-12-221">221</a></span>
+<span class="normal"><a href="#__codelineno-12-222">222</a></span>
+<span class="normal"><a href="#__codelineno-12-223">223</a></span>
+<span class="normal"><a href="#__codelineno-12-224">224</a></span>
+<span class="normal"><a href="#__codelineno-12-225">225</a></span>
+<span class="normal"><a href="#__codelineno-12-226">226</a></span>
+<span class="normal"><a href="#__codelineno-12-227">227</a></span>
+<span class="normal"><a href="#__codelineno-12-228">228</a></span>
+<span class="normal"><a href="#__codelineno-12-229">229</a></span>
+<span class="normal"><a href="#__codelineno-12-230">230</a></span>
+<span class="normal"><a href="#__codelineno-12-231">231</a></span>
+<span class="normal"><a href="#__codelineno-12-232">232</a></span>
+<span class="normal"><a href="#__codelineno-12-233">233</a></span>
+<span class="normal"><a href="#__codelineno-12-234">234</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-12-198"><a id="__codelineno-12-198" name="__codelineno-12-198"></a><span class="c1"># initialize solver</span>
+</span><span id="__span-12-199"><a id="__codelineno-12-199" name="__codelineno-12-199"></a><span class="n">solver</span> <span class="o">=</span> <span class="n">ppsci</span><span class="o">.</span><span class="n">solver</span><span class="o">.</span><span class="n">Solver</span><span class="p">(</span>
+</span><span id="__span-12-200"><a id="__codelineno-12-200" name="__codelineno-12-200"></a>    <span class="n">model</span><span class="p">,</span>
+</span><span id="__span-12-201"><a id="__codelineno-12-201" name="__codelineno-12-201"></a>    <span class="n">constraint</span><span class="p">,</span>
+</span><span id="__span-12-202"><a id="__codelineno-12-202" name="__codelineno-12-202"></a>    <span class="n">OUTPUT_DIR</span><span class="p">,</span>
+</span><span id="__span-12-203"><a id="__codelineno-12-203" name="__codelineno-12-203"></a>    <span class="n">optimizer</span><span class="p">,</span>
+</span><span id="__span-12-204"><a id="__codelineno-12-204" name="__codelineno-12-204"></a>    <span class="n">lr_scheduler</span><span class="p">,</span>
+</span><span id="__span-12-205"><a id="__codelineno-12-205" name="__codelineno-12-205"></a>    <span class="n">EPOCHS</span><span class="p">,</span>
+</span><span id="__span-12-206"><a id="__codelineno-12-206" name="__codelineno-12-206"></a>    <span class="n">ITERS_PER_EPOCH</span><span class="p">,</span>
+</span><span id="__span-12-207"><a id="__codelineno-12-207" name="__codelineno-12-207"></a>    <span class="n">eval_during_train</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span><span id="__span-12-208"><a id="__codelineno-12-208" name="__codelineno-12-208"></a>    <span class="n">eval_freq</span><span class="o">=</span><span class="mi">200</span><span class="p">,</span>
+</span><span id="__span-12-209"><a id="__codelineno-12-209" name="__codelineno-12-209"></a>    <span class="n">equation</span><span class="o">=</span><span class="n">equation</span><span class="p">,</span>
+</span><span id="__span-12-210"><a id="__codelineno-12-210" name="__codelineno-12-210"></a>    <span class="n">geom</span><span class="o">=</span><span class="n">geom</span><span class="p">,</span>
+</span><span id="__span-12-211"><a id="__codelineno-12-211" name="__codelineno-12-211"></a>    <span class="n">validator</span><span class="o">=</span><span class="n">validator</span><span class="p">,</span>
+</span><span id="__span-12-212"><a id="__codelineno-12-212" name="__codelineno-12-212"></a>    <span class="n">visualizer</span><span class="o">=</span><span class="n">visualizer</span><span class="p">,</span>
+</span><span id="__span-12-213"><a id="__codelineno-12-213" name="__codelineno-12-213"></a><span class="p">)</span>
+</span><span id="__span-12-214"><a id="__codelineno-12-214" name="__codelineno-12-214"></a><span class="c1"># train model</span>
+</span><span id="__span-12-215"><a id="__codelineno-12-215" name="__codelineno-12-215"></a><span class="n">solver</span><span class="o">.</span><span class="n">train</span><span class="p">()</span>
+</span><span id="__span-12-216"><a id="__codelineno-12-216" name="__codelineno-12-216"></a><span class="c1"># evaluate after finished training</span>
+</span><span id="__span-12-217"><a id="__codelineno-12-217" name="__codelineno-12-217"></a><span class="n">solver</span><span class="o">.</span><span class="n">eval</span><span class="p">()</span>
+</span><span id="__span-12-218"><a id="__codelineno-12-218" name="__codelineno-12-218"></a><span class="c1"># visualize prediction after finished training</span>
+</span><span id="__span-12-219"><a id="__codelineno-12-219" name="__codelineno-12-219"></a><span class="n">solver</span><span class="o">.</span><span class="n">visualize</span><span class="p">()</span>
+</span><span id="__span-12-220"><a id="__codelineno-12-220" name="__codelineno-12-220"></a>
+</span><span id="__span-12-221"><a id="__codelineno-12-221" name="__codelineno-12-221"></a><span class="c1"># directly evaluate pretrained model(optional)</span>
+</span><span id="__span-12-222"><a id="__codelineno-12-222" name="__codelineno-12-222"></a><span class="n">solver</span> <span class="o">=</span> <span class="n">ppsci</span><span class="o">.</span><span class="n">solver</span><span class="o">.</span><span class="n">Solver</span><span class="p">(</span>
+</span><span id="__span-12-223"><a id="__codelineno-12-223" name="__codelineno-12-223"></a>    <span class="n">model</span><span class="p">,</span>
+</span><span id="__span-12-224"><a id="__codelineno-12-224" name="__codelineno-12-224"></a>    <span class="n">constraint</span><span class="p">,</span>
+</span><span id="__span-12-225"><a id="__codelineno-12-225" name="__codelineno-12-225"></a>    <span class="n">OUTPUT_DIR</span><span class="p">,</span>
+</span><span id="__span-12-226"><a id="__codelineno-12-226" name="__codelineno-12-226"></a>    <span class="n">equation</span><span class="o">=</span><span class="n">equation</span><span class="p">,</span>
+</span><span id="__span-12-227"><a id="__codelineno-12-227" name="__codelineno-12-227"></a>    <span class="n">geom</span><span class="o">=</span><span class="n">geom</span><span class="p">,</span>
+</span><span id="__span-12-228"><a id="__codelineno-12-228" name="__codelineno-12-228"></a>    <span class="n">validator</span><span class="o">=</span><span class="n">validator</span><span class="p">,</span>
+</span><span id="__span-12-229"><a id="__codelineno-12-229" name="__codelineno-12-229"></a>    <span class="n">visualizer</span><span class="o">=</span><span class="n">visualizer</span><span class="p">,</span>
+</span><span id="__span-12-230"><a id="__codelineno-12-230" name="__codelineno-12-230"></a>    <span class="n">pretrained_model_path</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">OUTPUT_DIR</span><span class="si">}</span><span class="s2">/checkpoints/latest"</span><span class="p">,</span>
+</span><span id="__span-12-231"><a id="__codelineno-12-231" name="__codelineno-12-231"></a><span class="p">)</span>
+</span><span id="__span-12-232"><a id="__codelineno-12-232" name="__codelineno-12-232"></a><span class="n">solver</span><span class="o">.</span><span class="n">eval</span><span class="p">()</span>
+</span><span id="__span-12-233"><a id="__codelineno-12-233" name="__codelineno-12-233"></a><span class="c1"># visualize prediction for pretrained model(optional)</span>
+</span><span id="__span-12-234"><a id="__codelineno-12-234" name="__codelineno-12-234"></a><span class="n">solver</span><span class="o">.</span><span class="n">visualize</span><span class="p">()</span>
+</span></code></pre></div></td></tr></table></div>
+<h2 id="4">4. 完整代码<a class="headerlink" href="#4" title="Permanent link">&para;</a></h2>
+<div class="language-py highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">ldc2d_steady_Re10.py</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-13-1">  1</a></span>
+<span class="normal"><a href="#__codelineno-13-2">  2</a></span>
+<span class="normal"><a href="#__codelineno-13-3">  3</a></span>
+<span class="normal"><a href="#__codelineno-13-4">  4</a></span>
+<span class="normal"><a href="#__codelineno-13-5">  5</a></span>
+<span class="normal"><a href="#__codelineno-13-6">  6</a></span>
+<span class="normal"><a href="#__codelineno-13-7">  7</a></span>
+<span class="normal"><a href="#__codelineno-13-8">  8</a></span>
+<span class="normal"><a href="#__codelineno-13-9">  9</a></span>
+<span class="normal"><a href="#__codelineno-13-10"> 10</a></span>
+<span class="normal"><a href="#__codelineno-13-11"> 11</a></span>
+<span class="normal"><a href="#__codelineno-13-12"> 12</a></span>
+<span class="normal"><a href="#__codelineno-13-13"> 13</a></span>
+<span class="normal"><a href="#__codelineno-13-14"> 14</a></span>
+<span class="normal"><a href="#__codelineno-13-15"> 15</a></span>
+<span class="normal"><a href="#__codelineno-13-16"> 16</a></span>
+<span class="normal"><a href="#__codelineno-13-17"> 17</a></span>
+<span class="normal"><a href="#__codelineno-13-18"> 18</a></span>
+<span class="normal"><a href="#__codelineno-13-19"> 19</a></span>
+<span class="normal"><a href="#__codelineno-13-20"> 20</a></span>
+<span class="normal"><a href="#__codelineno-13-21"> 21</a></span>
+<span class="normal"><a href="#__codelineno-13-22"> 22</a></span>
+<span class="normal"><a href="#__codelineno-13-23"> 23</a></span>
+<span class="normal"><a href="#__codelineno-13-24"> 24</a></span>
+<span class="normal"><a href="#__codelineno-13-25"> 25</a></span>
+<span class="normal"><a href="#__codelineno-13-26"> 26</a></span>
+<span class="normal"><a href="#__codelineno-13-27"> 27</a></span>
+<span class="normal"><a href="#__codelineno-13-28"> 28</a></span>
+<span class="normal"><a href="#__codelineno-13-29"> 29</a></span>
+<span class="normal"><a href="#__codelineno-13-30"> 30</a></span>
+<span class="normal"><a href="#__codelineno-13-31"> 31</a></span>
+<span class="normal"><a href="#__codelineno-13-32"> 32</a></span>
+<span class="normal"><a href="#__codelineno-13-33"> 33</a></span>
+<span class="normal"><a href="#__codelineno-13-34"> 34</a></span>
+<span class="normal"><a href="#__codelineno-13-35"> 35</a></span>
+<span class="normal"><a href="#__codelineno-13-36"> 36</a></span>
+<span class="normal"><a href="#__codelineno-13-37"> 37</a></span>
+<span class="normal"><a href="#__codelineno-13-38"> 38</a></span>
+<span class="normal"><a href="#__codelineno-13-39"> 39</a></span>
+<span class="normal"><a href="#__codelineno-13-40"> 40</a></span>
+<span class="normal"><a href="#__codelineno-13-41"> 41</a></span>
+<span class="normal"><a href="#__codelineno-13-42"> 42</a></span>
+<span class="normal"><a href="#__codelineno-13-43"> 43</a></span>
+<span class="normal"><a href="#__codelineno-13-44"> 44</a></span>
+<span class="normal"><a href="#__codelineno-13-45"> 45</a></span>
+<span class="normal"><a href="#__codelineno-13-46"> 46</a></span>
+<span class="normal"><a href="#__codelineno-13-47"> 47</a></span>
+<span class="normal"><a href="#__codelineno-13-48"> 48</a></span>
+<span class="normal"><a href="#__codelineno-13-49"> 49</a></span>
+<span class="normal"><a href="#__codelineno-13-50"> 50</a></span>
+<span class="normal"><a href="#__codelineno-13-51"> 51</a></span>
+<span class="normal"><a href="#__codelineno-13-52"> 52</a></span>
+<span class="normal"><a href="#__codelineno-13-53"> 53</a></span>
+<span class="normal"><a href="#__codelineno-13-54"> 54</a></span>
+<span class="normal"><a href="#__codelineno-13-55"> 55</a></span>
+<span class="normal"><a href="#__codelineno-13-56"> 56</a></span>
+<span class="normal"><a href="#__codelineno-13-57"> 57</a></span>
+<span class="normal"><a href="#__codelineno-13-58"> 58</a></span>
+<span class="normal"><a href="#__codelineno-13-59"> 59</a></span>
+<span class="normal"><a href="#__codelineno-13-60"> 60</a></span>
+<span class="normal"><a href="#__codelineno-13-61"> 61</a></span>
+<span class="normal"><a href="#__codelineno-13-62"> 62</a></span>
+<span class="normal"><a href="#__codelineno-13-63"> 63</a></span>
+<span class="normal"><a href="#__codelineno-13-64"> 64</a></span>
+<span class="normal"><a href="#__codelineno-13-65"> 65</a></span>
+<span class="normal"><a href="#__codelineno-13-66"> 66</a></span>
+<span class="normal"><a href="#__codelineno-13-67"> 67</a></span>
+<span class="normal"><a href="#__codelineno-13-68"> 68</a></span>
+<span class="normal"><a href="#__codelineno-13-69"> 69</a></span>
+<span class="normal"><a href="#__codelineno-13-70"> 70</a></span>
+<span class="normal"><a href="#__codelineno-13-71"> 71</a></span>
+<span class="normal"><a href="#__codelineno-13-72"> 72</a></span>
+<span class="normal"><a href="#__codelineno-13-73"> 73</a></span>
+<span class="normal"><a href="#__codelineno-13-74"> 74</a></span>
+<span class="normal"><a href="#__codelineno-13-75"> 75</a></span>
+<span class="normal"><a href="#__codelineno-13-76"> 76</a></span>
+<span class="normal"><a href="#__codelineno-13-77"> 77</a></span>
+<span class="normal"><a href="#__codelineno-13-78"> 78</a></span>
+<span class="normal"><a href="#__codelineno-13-79"> 79</a></span>
+<span class="normal"><a href="#__codelineno-13-80"> 80</a></span>
+<span class="normal"><a href="#__codelineno-13-81"> 81</a></span>
+<span class="normal"><a href="#__codelineno-13-82"> 82</a></span>
+<span class="normal"><a href="#__codelineno-13-83"> 83</a></span>
+<span class="normal"><a href="#__codelineno-13-84"> 84</a></span>
+<span class="normal"><a href="#__codelineno-13-85"> 85</a></span>
+<span class="normal"><a href="#__codelineno-13-86"> 86</a></span>
+<span class="normal"><a href="#__codelineno-13-87"> 87</a></span>
+<span class="normal"><a href="#__codelineno-13-88"> 88</a></span>
+<span class="normal"><a href="#__codelineno-13-89"> 89</a></span>
+<span class="normal"><a href="#__codelineno-13-90"> 90</a></span>
+<span class="normal"><a href="#__codelineno-13-91"> 91</a></span>
+<span class="normal"><a href="#__codelineno-13-92"> 92</a></span>
+<span class="normal"><a href="#__codelineno-13-93"> 93</a></span>
+<span class="normal"><a href="#__codelineno-13-94"> 94</a></span>
+<span class="normal"><a href="#__codelineno-13-95"> 95</a></span>
+<span class="normal"><a href="#__codelineno-13-96"> 96</a></span>
+<span class="normal"><a href="#__codelineno-13-97"> 97</a></span>
+<span class="normal"><a href="#__codelineno-13-98"> 98</a></span>
+<span class="normal"><a href="#__codelineno-13-99"> 99</a></span>
+<span class="normal"><a href="#__codelineno-13-100">100</a></span>
+<span class="normal"><a href="#__codelineno-13-101">101</a></span>
+<span class="normal"><a href="#__codelineno-13-102">102</a></span>
+<span class="normal"><a href="#__codelineno-13-103">103</a></span>
+<span class="normal"><a href="#__codelineno-13-104">104</a></span>
+<span class="normal"><a href="#__codelineno-13-105">105</a></span>
+<span class="normal"><a href="#__codelineno-13-106">106</a></span>
+<span class="normal"><a href="#__codelineno-13-107">107</a></span>
+<span class="normal"><a href="#__codelineno-13-108">108</a></span>
+<span class="normal"><a href="#__codelineno-13-109">109</a></span>
+<span class="normal"><a href="#__codelineno-13-110">110</a></span>
+<span class="normal"><a href="#__codelineno-13-111">111</a></span>
+<span class="normal"><a href="#__codelineno-13-112">112</a></span>
+<span class="normal"><a href="#__codelineno-13-113">113</a></span>
+<span class="normal"><a href="#__codelineno-13-114">114</a></span>
+<span class="normal"><a href="#__codelineno-13-115">115</a></span>
+<span class="normal"><a href="#__codelineno-13-116">116</a></span>
+<span class="normal"><a href="#__codelineno-13-117">117</a></span>
+<span class="normal"><a href="#__codelineno-13-118">118</a></span>
+<span class="normal"><a href="#__codelineno-13-119">119</a></span>
+<span class="normal"><a href="#__codelineno-13-120">120</a></span>
+<span class="normal"><a href="#__codelineno-13-121">121</a></span>
+<span class="normal"><a href="#__codelineno-13-122">122</a></span>
+<span class="normal"><a href="#__codelineno-13-123">123</a></span>
+<span class="normal"><a href="#__codelineno-13-124">124</a></span>
+<span class="normal"><a href="#__codelineno-13-125">125</a></span>
+<span class="normal"><a href="#__codelineno-13-126">126</a></span>
+<span class="normal"><a href="#__codelineno-13-127">127</a></span>
+<span class="normal"><a href="#__codelineno-13-128">128</a></span>
+<span class="normal"><a href="#__codelineno-13-129">129</a></span>
+<span class="normal"><a href="#__codelineno-13-130">130</a></span>
+<span class="normal"><a href="#__codelineno-13-131">131</a></span>
+<span class="normal"><a href="#__codelineno-13-132">132</a></span>
+<span class="normal"><a href="#__codelineno-13-133">133</a></span>
+<span class="normal"><a href="#__codelineno-13-134">134</a></span>
+<span class="normal"><a href="#__codelineno-13-135">135</a></span>
+<span class="normal"><a href="#__codelineno-13-136">136</a></span>
+<span class="normal"><a href="#__codelineno-13-137">137</a></span>
+<span class="normal"><a href="#__codelineno-13-138">138</a></span>
+<span class="normal"><a href="#__codelineno-13-139">139</a></span>
+<span class="normal"><a href="#__codelineno-13-140">140</a></span>
+<span class="normal"><a href="#__codelineno-13-141">141</a></span>
+<span class="normal"><a href="#__codelineno-13-142">142</a></span>
+<span class="normal"><a href="#__codelineno-13-143">143</a></span>
+<span class="normal"><a href="#__codelineno-13-144">144</a></span>
+<span class="normal"><a href="#__codelineno-13-145">145</a></span>
+<span class="normal"><a href="#__codelineno-13-146">146</a></span>
+<span class="normal"><a href="#__codelineno-13-147">147</a></span>
+<span class="normal"><a href="#__codelineno-13-148">148</a></span>
+<span class="normal"><a href="#__codelineno-13-149">149</a></span>
+<span class="normal"><a href="#__codelineno-13-150">150</a></span>
+<span class="normal"><a href="#__codelineno-13-151">151</a></span>
+<span class="normal"><a href="#__codelineno-13-152">152</a></span>
+<span class="normal"><a href="#__codelineno-13-153">153</a></span>
+<span class="normal"><a href="#__codelineno-13-154">154</a></span>
+<span class="normal"><a href="#__codelineno-13-155">155</a></span>
+<span class="normal"><a href="#__codelineno-13-156">156</a></span>
+<span class="normal"><a href="#__codelineno-13-157">157</a></span>
+<span class="normal"><a href="#__codelineno-13-158">158</a></span>
+<span class="normal"><a href="#__codelineno-13-159">159</a></span>
+<span class="normal"><a href="#__codelineno-13-160">160</a></span>
+<span class="normal"><a href="#__codelineno-13-161">161</a></span>
+<span class="normal"><a href="#__codelineno-13-162">162</a></span>
+<span class="normal"><a href="#__codelineno-13-163">163</a></span>
+<span class="normal"><a href="#__codelineno-13-164">164</a></span>
+<span class="normal"><a href="#__codelineno-13-165">165</a></span>
+<span class="normal"><a href="#__codelineno-13-166">166</a></span>
+<span class="normal"><a href="#__codelineno-13-167">167</a></span>
+<span class="normal"><a href="#__codelineno-13-168">168</a></span>
+<span class="normal"><a href="#__codelineno-13-169">169</a></span>
+<span class="normal"><a href="#__codelineno-13-170">170</a></span>
+<span class="normal"><a href="#__codelineno-13-171">171</a></span>
+<span class="normal"><a href="#__codelineno-13-172">172</a></span>
+<span class="normal"><a href="#__codelineno-13-173">173</a></span>
+<span class="normal"><a href="#__codelineno-13-174">174</a></span>
+<span class="normal"><a href="#__codelineno-13-175">175</a></span>
+<span class="normal"><a href="#__codelineno-13-176">176</a></span>
+<span class="normal"><a href="#__codelineno-13-177">177</a></span>
+<span class="normal"><a href="#__codelineno-13-178">178</a></span>
+<span class="normal"><a href="#__codelineno-13-179">179</a></span>
+<span class="normal"><a href="#__codelineno-13-180">180</a></span>
+<span class="normal"><a href="#__codelineno-13-181">181</a></span>
+<span class="normal"><a href="#__codelineno-13-182">182</a></span>
+<span class="normal"><a href="#__codelineno-13-183">183</a></span>
+<span class="normal"><a href="#__codelineno-13-184">184</a></span>
+<span class="normal"><a href="#__codelineno-13-185">185</a></span>
+<span class="normal"><a href="#__codelineno-13-186">186</a></span>
+<span class="normal"><a href="#__codelineno-13-187">187</a></span>
+<span class="normal"><a href="#__codelineno-13-188">188</a></span>
+<span class="normal"><a href="#__codelineno-13-189">189</a></span>
+<span class="normal"><a href="#__codelineno-13-190">190</a></span>
+<span class="normal"><a href="#__codelineno-13-191">191</a></span>
+<span class="normal"><a href="#__codelineno-13-192">192</a></span>
+<span class="normal"><a href="#__codelineno-13-193">193</a></span>
+<span class="normal"><a href="#__codelineno-13-194">194</a></span>
+<span class="normal"><a href="#__codelineno-13-195">195</a></span>
+<span class="normal"><a href="#__codelineno-13-196">196</a></span>
+<span class="normal"><a href="#__codelineno-13-197">197</a></span>
+<span class="normal"><a href="#__codelineno-13-198">198</a></span>
+<span class="normal"><a href="#__codelineno-13-199">199</a></span>
+<span class="normal"><a href="#__codelineno-13-200">200</a></span>
+<span class="normal"><a href="#__codelineno-13-201">201</a></span>
+<span class="normal"><a href="#__codelineno-13-202">202</a></span>
+<span class="normal"><a href="#__codelineno-13-203">203</a></span>
+<span class="normal"><a href="#__codelineno-13-204">204</a></span>
+<span class="normal"><a href="#__codelineno-13-205">205</a></span>
+<span class="normal"><a href="#__codelineno-13-206">206</a></span>
+<span class="normal"><a href="#__codelineno-13-207">207</a></span>
+<span class="normal"><a href="#__codelineno-13-208">208</a></span>
+<span class="normal"><a href="#__codelineno-13-209">209</a></span>
+<span class="normal"><a href="#__codelineno-13-210">210</a></span>
+<span class="normal"><a href="#__codelineno-13-211">211</a></span>
+<span class="normal"><a href="#__codelineno-13-212">212</a></span>
+<span class="normal"><a href="#__codelineno-13-213">213</a></span>
+<span class="normal"><a href="#__codelineno-13-214">214</a></span>
+<span class="normal"><a href="#__codelineno-13-215">215</a></span>
+<span class="normal"><a href="#__codelineno-13-216">216</a></span>
+<span class="normal"><a href="#__codelineno-13-217">217</a></span>
+<span class="normal"><a href="#__codelineno-13-218">218</a></span>
+<span class="normal"><a href="#__codelineno-13-219">219</a></span>
+<span class="normal"><a href="#__codelineno-13-220">220</a></span>
+<span class="normal"><a href="#__codelineno-13-221">221</a></span>
+<span class="normal"><a href="#__codelineno-13-222">222</a></span>
+<span class="normal"><a href="#__codelineno-13-223">223</a></span>
+<span class="normal"><a href="#__codelineno-13-224">224</a></span>
+<span class="normal"><a href="#__codelineno-13-225">225</a></span>
+<span class="normal"><a href="#__codelineno-13-226">226</a></span>
+<span class="normal"><a href="#__codelineno-13-227">227</a></span>
+<span class="normal"><a href="#__codelineno-13-228">228</a></span>
+<span class="normal"><a href="#__codelineno-13-229">229</a></span>
+<span class="normal"><a href="#__codelineno-13-230">230</a></span>
+<span class="normal"><a href="#__codelineno-13-231">231</a></span>
+<span class="normal"><a href="#__codelineno-13-232">232</a></span>
+<span class="normal"><a href="#__codelineno-13-233">233</a></span>
+<span class="normal"><a href="#__codelineno-13-234">234</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1"></a><span class="c1"># Copyright (c) 2023 PaddlePaddle Authors. All Rights Reserved.</span>
+</span><span id="__span-13-2"><a id="__codelineno-13-2" name="__codelineno-13-2"></a>
+</span><span id="__span-13-3"><a id="__codelineno-13-3" name="__codelineno-13-3"></a><span class="c1"># Licensed under the Apache License, Version 2.0 (the "License");</span>
+</span><span id="__span-13-4"><a id="__codelineno-13-4" name="__codelineno-13-4"></a><span class="c1"># you may not use this file except in compliance with the License.</span>
+</span><span id="__span-13-5"><a id="__codelineno-13-5" name="__codelineno-13-5"></a><span class="c1"># You may obtain a copy of the License at</span>
+</span><span id="__span-13-6"><a id="__codelineno-13-6" name="__codelineno-13-6"></a>
+</span><span id="__span-13-7"><a id="__codelineno-13-7" name="__codelineno-13-7"></a><span class="c1">#     http://www.apache.org/licenses/LICENSE-2.0</span>
+</span><span id="__span-13-8"><a id="__codelineno-13-8" name="__codelineno-13-8"></a>
+</span><span id="__span-13-9"><a id="__codelineno-13-9" name="__codelineno-13-9"></a><span class="c1"># Unless required by applicable law or agreed to in writing, software</span>
+</span><span id="__span-13-10"><a id="__codelineno-13-10" name="__codelineno-13-10"></a><span class="c1"># distributed under the License is distributed on an "AS IS" BASIS,</span>
+</span><span id="__span-13-11"><a id="__codelineno-13-11" name="__codelineno-13-11"></a><span class="c1"># WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.</span>
+</span><span id="__span-13-12"><a id="__codelineno-13-12" name="__codelineno-13-12"></a><span class="c1"># See the License for the specific language governing permissions and</span>
+</span><span id="__span-13-13"><a id="__codelineno-13-13" name="__codelineno-13-13"></a><span class="c1"># limitations under the License.</span>
+</span><span id="__span-13-14"><a id="__codelineno-13-14" name="__codelineno-13-14"></a>
+</span><span id="__span-13-15"><a id="__codelineno-13-15" name="__codelineno-13-15"></a><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+</span><span id="__span-13-16"><a id="__codelineno-13-16" name="__codelineno-13-16"></a>
+</span><span id="__span-13-17"><a id="__codelineno-13-17" name="__codelineno-13-17"></a><span class="kn">import</span><span class="w"> </span><span class="nn">ppsci</span>
+</span><span id="__span-13-18"><a id="__codelineno-13-18" name="__codelineno-13-18"></a><span class="kn">from</span><span class="w"> </span><span class="nn">ppsci.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">config</span>
+</span><span id="__span-13-19"><a id="__codelineno-13-19" name="__codelineno-13-19"></a><span class="kn">from</span><span class="w"> </span><span class="nn">ppsci.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">logger</span>
+</span><span id="__span-13-20"><a id="__codelineno-13-20" name="__codelineno-13-20"></a>
+</span><span id="__span-13-21"><a id="__codelineno-13-21" name="__codelineno-13-21"></a><span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>
+</span><span id="__span-13-22"><a id="__codelineno-13-22" name="__codelineno-13-22"></a>    <span class="n">args</span> <span class="o">=</span> <span class="n">config</span><span class="o">.</span><span class="n">parse_args</span><span class="p">()</span>
+</span><span id="__span-13-23"><a id="__codelineno-13-23" name="__codelineno-13-23"></a>    <span class="c1"># set random seed for reproducibility</span>
+</span><span id="__span-13-24"><a id="__codelineno-13-24" name="__codelineno-13-24"></a>    <span class="n">ppsci</span><span class="o">.</span><span class="n">utils</span><span class="o">.</span><span class="n">misc</span><span class="o">.</span><span class="n">set_random_seed</span><span class="p">(</span><span class="mi">42</span><span class="p">)</span>
+</span><span id="__span-13-25"><a id="__codelineno-13-25" name="__codelineno-13-25"></a>    <span class="c1"># set output directory</span>
+</span><span id="__span-13-26"><a id="__codelineno-13-26" name="__codelineno-13-26"></a>    <span class="n">OUTPUT_DIR</span> <span class="o">=</span> <span class="s2">"./ldc2d_unsteady_Re10"</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">args</span><span class="o">.</span><span class="n">output_dir</span> <span class="k">else</span> <span class="n">args</span><span class="o">.</span><span class="n">output_dir</span>
+</span><span id="__span-13-27"><a id="__codelineno-13-27" name="__codelineno-13-27"></a>    <span class="c1"># initialize logger</span>
+</span><span id="__span-13-28"><a id="__codelineno-13-28" name="__codelineno-13-28"></a>    <span class="n">logger</span><span class="o">.</span><span class="n">init_logger</span><span class="p">(</span><span class="s2">"ppsci"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">OUTPUT_DIR</span><span class="si">}</span><span class="s2">/train.log"</span><span class="p">,</span> <span class="s2">"info"</span><span class="p">)</span>
+</span><span id="__span-13-29"><a id="__codelineno-13-29" name="__codelineno-13-29"></a>
+</span><span id="__span-13-30"><a id="__codelineno-13-30" name="__codelineno-13-30"></a>    <span class="c1"># set model</span>
+</span><span id="__span-13-31"><a id="__codelineno-13-31" name="__codelineno-13-31"></a>    <span class="n">model</span> <span class="o">=</span> <span class="n">ppsci</span><span class="o">.</span><span class="n">arch</span><span class="o">.</span><span class="n">MLP</span><span class="p">(</span>
+</span><span id="__span-13-32"><a id="__codelineno-13-32" name="__codelineno-13-32"></a>        <span class="p">(</span><span class="s2">"t"</span><span class="p">,</span> <span class="s2">"x"</span><span class="p">,</span> <span class="s2">"y"</span><span class="p">),</span> <span class="p">(</span><span class="s2">"u"</span><span class="p">,</span> <span class="s2">"v"</span><span class="p">,</span> <span class="s2">"p"</span><span class="p">),</span> <span class="mi">9</span><span class="p">,</span> <span class="mi">50</span><span class="p">,</span> <span class="s2">"tanh"</span><span class="p">,</span> <span class="kc">False</span><span class="p">,</span> <span class="kc">False</span>
+</span><span id="__span-13-33"><a id="__codelineno-13-33" name="__codelineno-13-33"></a>    <span class="p">)</span>
+</span><span id="__span-13-34"><a id="__codelineno-13-34" name="__codelineno-13-34"></a>    <span class="c1"># set equation</span>
+</span><span id="__span-13-35"><a id="__codelineno-13-35" name="__codelineno-13-35"></a>    <span class="n">equation</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"NavierStokes"</span><span class="p">:</span> <span class="n">ppsci</span><span class="o">.</span><span class="n">equation</span><span class="o">.</span><span class="n">NavierStokes</span><span class="p">(</span><span class="mf">0.01</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="kc">True</span><span class="p">)}</span>
+</span><span id="__span-13-36"><a id="__codelineno-13-36" name="__codelineno-13-36"></a>
+</span><span id="__span-13-37"><a id="__codelineno-13-37" name="__codelineno-13-37"></a>    <span class="c1"># set timestamps(including initial t0)</span>
+</span><span id="__span-13-38"><a id="__codelineno-13-38" name="__codelineno-13-38"></a>    <span class="n">timestamps</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.5</span><span class="p">,</span> <span class="mi">16</span><span class="p">,</span> <span class="n">endpoint</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span id="__span-13-39"><a id="__codelineno-13-39" name="__codelineno-13-39"></a>    <span class="c1"># set time-geometry</span>
+</span><span id="__span-13-40"><a id="__codelineno-13-40" name="__codelineno-13-40"></a>    <span class="n">geom</span> <span class="o">=</span> <span class="p">{</span>
+</span><span id="__span-13-41"><a id="__codelineno-13-41" name="__codelineno-13-41"></a>        <span class="s2">"time_rect"</span><span class="p">:</span> <span class="n">ppsci</span><span class="o">.</span><span class="n">geometry</span><span class="o">.</span><span class="n">TimeXGeometry</span><span class="p">(</span>
+</span><span id="__span-13-42"><a id="__codelineno-13-42" name="__codelineno-13-42"></a>            <span class="n">ppsci</span><span class="o">.</span><span class="n">geometry</span><span class="o">.</span><span class="n">TimeDomain</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.5</span><span class="p">,</span> <span class="n">timestamps</span><span class="o">=</span><span class="n">timestamps</span><span class="p">),</span>
+</span><span id="__span-13-43"><a id="__codelineno-13-43" name="__codelineno-13-43"></a>            <span class="n">ppsci</span><span class="o">.</span><span class="n">geometry</span><span class="o">.</span><span class="n">Rectangle</span><span class="p">((</span><span class="o">-</span><span class="mf">0.05</span><span class="p">,</span> <span class="o">-</span><span class="mf">0.05</span><span class="p">),</span> <span class="p">(</span><span class="mf">0.05</span><span class="p">,</span> <span class="mf">0.05</span><span class="p">)),</span>
+</span><span id="__span-13-44"><a id="__codelineno-13-44" name="__codelineno-13-44"></a>        <span class="p">)</span>
+</span><span id="__span-13-45"><a id="__codelineno-13-45" name="__codelineno-13-45"></a>    <span class="p">}</span>
+</span><span id="__span-13-46"><a id="__codelineno-13-46" name="__codelineno-13-46"></a>
+</span><span id="__span-13-47"><a id="__codelineno-13-47" name="__codelineno-13-47"></a>    <span class="c1"># set dataloader config</span>
+</span><span id="__span-13-48"><a id="__codelineno-13-48" name="__codelineno-13-48"></a>    <span class="n">ITERS_PER_EPOCH</span> <span class="o">=</span> <span class="mi">1</span>
+</span><span id="__span-13-49"><a id="__codelineno-13-49" name="__codelineno-13-49"></a>    <span class="n">train_dataloader_cfg</span> <span class="o">=</span> <span class="p">{</span>
+</span><span id="__span-13-50"><a id="__codelineno-13-50" name="__codelineno-13-50"></a>        <span class="s2">"dataset"</span><span class="p">:</span> <span class="s2">"IterableNamedArrayDataset"</span><span class="p">,</span>
+</span><span id="__span-13-51"><a id="__codelineno-13-51" name="__codelineno-13-51"></a>        <span class="s2">"iters_per_epoch"</span><span class="p">:</span> <span class="n">ITERS_PER_EPOCH</span><span class="p">,</span>
+</span><span id="__span-13-52"><a id="__codelineno-13-52" name="__codelineno-13-52"></a>    <span class="p">}</span>
+</span><span id="__span-13-53"><a id="__codelineno-13-53" name="__codelineno-13-53"></a>
+</span><span id="__span-13-54"><a id="__codelineno-13-54" name="__codelineno-13-54"></a>    <span class="c1"># pde/bc constraint use t1~tn, initial constraint use t0</span>
+</span><span id="__span-13-55"><a id="__codelineno-13-55" name="__codelineno-13-55"></a>    <span class="n">NTIME_ALL</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">timestamps</span><span class="p">)</span>
+</span><span id="__span-13-56"><a id="__codelineno-13-56" name="__codelineno-13-56"></a>    <span class="n">NPOINT_PDE</span><span class="p">,</span> <span class="n">NTIME_PDE</span> <span class="o">=</span> <span class="mi">99</span><span class="o">**</span><span class="mi">2</span><span class="p">,</span> <span class="n">NTIME_ALL</span> <span class="o">-</span> <span class="mi">1</span>
+</span><span id="__span-13-57"><a id="__codelineno-13-57" name="__codelineno-13-57"></a>    <span class="n">NPOINT_TOP</span><span class="p">,</span> <span class="n">NTIME_TOP</span> <span class="o">=</span> <span class="mi">101</span><span class="p">,</span> <span class="n">NTIME_ALL</span> <span class="o">-</span> <span class="mi">1</span>
+</span><span id="__span-13-58"><a id="__codelineno-13-58" name="__codelineno-13-58"></a>    <span class="n">NPOINT_DOWN</span><span class="p">,</span> <span class="n">NTIME_DOWN</span> <span class="o">=</span> <span class="mi">101</span><span class="p">,</span> <span class="n">NTIME_ALL</span> <span class="o">-</span> <span class="mi">1</span>
+</span><span id="__span-13-59"><a id="__codelineno-13-59" name="__codelineno-13-59"></a>    <span class="n">NPOINT_LEFT</span><span class="p">,</span> <span class="n">NTIME_LEFT</span> <span class="o">=</span> <span class="mi">99</span><span class="p">,</span> <span class="n">NTIME_ALL</span> <span class="o">-</span> <span class="mi">1</span>
+</span><span id="__span-13-60"><a id="__codelineno-13-60" name="__codelineno-13-60"></a>    <span class="n">NPOINT_RIGHT</span><span class="p">,</span> <span class="n">NTIME_RIGHT</span> <span class="o">=</span> <span class="mi">99</span><span class="p">,</span> <span class="n">NTIME_ALL</span> <span class="o">-</span> <span class="mi">1</span>
+</span><span id="__span-13-61"><a id="__codelineno-13-61" name="__codelineno-13-61"></a>    <span class="n">NPOINT_IC</span><span class="p">,</span> <span class="n">NTIME_IC</span> <span class="o">=</span> <span class="mi">99</span><span class="o">**</span><span class="mi">2</span><span class="p">,</span> <span class="mi">1</span>
+</span><span id="__span-13-62"><a id="__codelineno-13-62" name="__codelineno-13-62"></a>
+</span><span id="__span-13-63"><a id="__codelineno-13-63" name="__codelineno-13-63"></a>    <span class="c1"># set constraint</span>
+</span><span id="__span-13-64"><a id="__codelineno-13-64" name="__codelineno-13-64"></a>    <span class="n">pde_constraint</span> <span class="o">=</span> <span class="n">ppsci</span><span class="o">.</span><span class="n">constraint</span><span class="o">.</span><span class="n">InteriorConstraint</span><span class="p">(</span>
+</span><span id="__span-13-65"><a id="__codelineno-13-65" name="__codelineno-13-65"></a>        <span class="n">equation</span><span class="p">[</span><span class="s2">"NavierStokes"</span><span class="p">]</span><span class="o">.</span><span class="n">equations</span><span class="p">,</span>
+</span><span id="__span-13-66"><a id="__codelineno-13-66" name="__codelineno-13-66"></a>        <span class="p">{</span><span class="s2">"continuity"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">"momentum_x"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">"momentum_y"</span><span class="p">:</span> <span class="mi">0</span><span class="p">},</span>
+</span><span id="__span-13-67"><a id="__codelineno-13-67" name="__codelineno-13-67"></a>        <span class="n">geom</span><span class="p">[</span><span class="s2">"time_rect"</span><span class="p">],</span>
+</span><span id="__span-13-68"><a id="__codelineno-13-68" name="__codelineno-13-68"></a>        <span class="p">{</span><span class="o">**</span><span class="n">train_dataloader_cfg</span><span class="p">,</span> <span class="s2">"batch_size"</span><span class="p">:</span> <span class="n">NPOINT_PDE</span> <span class="o">*</span> <span class="n">NTIME_PDE</span><span class="p">},</span>
+</span><span id="__span-13-69"><a id="__codelineno-13-69" name="__codelineno-13-69"></a>        <span class="n">ppsci</span><span class="o">.</span><span class="n">loss</span><span class="o">.</span><span class="n">MSELoss</span><span class="p">(</span><span class="s2">"sum"</span><span class="p">),</span>
+</span><span id="__span-13-70"><a id="__codelineno-13-70" name="__codelineno-13-70"></a>        <span class="n">evenly</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span><span id="__span-13-71"><a id="__codelineno-13-71" name="__codelineno-13-71"></a>        <span class="n">weight_dict</span><span class="o">=</span><span class="p">{</span>
+</span><span id="__span-13-72"><a id="__codelineno-13-72" name="__codelineno-13-72"></a>            <span class="s2">"continuity"</span><span class="p">:</span> <span class="mf">0.0001</span><span class="p">,</span>
+</span><span id="__span-13-73"><a id="__codelineno-13-73" name="__codelineno-13-73"></a>            <span class="s2">"momentum_x"</span><span class="p">:</span> <span class="mf">0.0001</span><span class="p">,</span>
+</span><span id="__span-13-74"><a id="__codelineno-13-74" name="__codelineno-13-74"></a>            <span class="s2">"momentum_y"</span><span class="p">:</span> <span class="mf">0.0001</span><span class="p">,</span>
+</span><span id="__span-13-75"><a id="__codelineno-13-75" name="__codelineno-13-75"></a>        <span class="p">},</span>
+</span><span id="__span-13-76"><a id="__codelineno-13-76" name="__codelineno-13-76"></a>        <span class="n">name</span><span class="o">=</span><span class="s2">"EQ"</span><span class="p">,</span>
+</span><span id="__span-13-77"><a id="__codelineno-13-77" name="__codelineno-13-77"></a>    <span class="p">)</span>
+</span><span id="__span-13-78"><a id="__codelineno-13-78" name="__codelineno-13-78"></a>    <span class="n">bc_top</span> <span class="o">=</span> <span class="n">ppsci</span><span class="o">.</span><span class="n">constraint</span><span class="o">.</span><span class="n">BoundaryConstraint</span><span class="p">(</span>
+</span><span id="__span-13-79"><a id="__codelineno-13-79" name="__codelineno-13-79"></a>        <span class="p">{</span><span class="s2">"u"</span><span class="p">:</span> <span class="k">lambda</span> <span class="n">out</span><span class="p">:</span> <span class="n">out</span><span class="p">[</span><span class="s2">"u"</span><span class="p">],</span> <span class="s2">"v"</span><span class="p">:</span> <span class="k">lambda</span> <span class="n">out</span><span class="p">:</span> <span class="n">out</span><span class="p">[</span><span class="s2">"v"</span><span class="p">]},</span>
+</span><span id="__span-13-80"><a id="__codelineno-13-80" name="__codelineno-13-80"></a>        <span class="p">{</span><span class="s2">"u"</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span> <span class="s2">"v"</span><span class="p">:</span> <span class="mi">0</span><span class="p">},</span>
+</span><span id="__span-13-81"><a id="__codelineno-13-81" name="__codelineno-13-81"></a>        <span class="n">geom</span><span class="p">[</span><span class="s2">"time_rect"</span><span class="p">],</span>
+</span><span id="__span-13-82"><a id="__codelineno-13-82" name="__codelineno-13-82"></a>        <span class="p">{</span><span class="o">**</span><span class="n">train_dataloader_cfg</span><span class="p">,</span> <span class="s2">"batch_size"</span><span class="p">:</span> <span class="n">NPOINT_TOP</span> <span class="o">*</span> <span class="n">NTIME_TOP</span><span class="p">},</span>
+</span><span id="__span-13-83"><a id="__codelineno-13-83" name="__codelineno-13-83"></a>        <span class="n">ppsci</span><span class="o">.</span><span class="n">loss</span><span class="o">.</span><span class="n">MSELoss</span><span class="p">(</span><span class="s2">"sum"</span><span class="p">),</span>
+</span><span id="__span-13-84"><a id="__codelineno-13-84" name="__codelineno-13-84"></a>        <span class="n">criteria</span><span class="o">=</span><span class="k">lambda</span> <span class="n">t</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">isclose</span><span class="p">(</span><span class="n">y</span><span class="p">,</span> <span class="mf">0.05</span><span class="p">),</span>
+</span><span id="__span-13-85"><a id="__codelineno-13-85" name="__codelineno-13-85"></a>        <span class="n">name</span><span class="o">=</span><span class="s2">"BC_top"</span><span class="p">,</span>
+</span><span id="__span-13-86"><a id="__codelineno-13-86" name="__codelineno-13-86"></a>    <span class="p">)</span>
+</span><span id="__span-13-87"><a id="__codelineno-13-87" name="__codelineno-13-87"></a>    <span class="n">bc_down</span> <span class="o">=</span> <span class="n">ppsci</span><span class="o">.</span><span class="n">constraint</span><span class="o">.</span><span class="n">BoundaryConstraint</span><span class="p">(</span>
+</span><span id="__span-13-88"><a id="__codelineno-13-88" name="__codelineno-13-88"></a>        <span class="p">{</span><span class="s2">"u"</span><span class="p">:</span> <span class="k">lambda</span> <span class="n">out</span><span class="p">:</span> <span class="n">out</span><span class="p">[</span><span class="s2">"u"</span><span class="p">],</span> <span class="s2">"v"</span><span class="p">:</span> <span class="k">lambda</span> <span class="n">out</span><span class="p">:</span> <span class="n">out</span><span class="p">[</span><span class="s2">"v"</span><span class="p">]},</span>
+</span><span id="__span-13-89"><a id="__codelineno-13-89" name="__codelineno-13-89"></a>        <span class="p">{</span><span class="s2">"u"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">"v"</span><span class="p">:</span> <span class="mi">0</span><span class="p">},</span>
+</span><span id="__span-13-90"><a id="__codelineno-13-90" name="__codelineno-13-90"></a>        <span class="n">geom</span><span class="p">[</span><span class="s2">"time_rect"</span><span class="p">],</span>
+</span><span id="__span-13-91"><a id="__codelineno-13-91" name="__codelineno-13-91"></a>        <span class="p">{</span><span class="o">**</span><span class="n">train_dataloader_cfg</span><span class="p">,</span> <span class="s2">"batch_size"</span><span class="p">:</span> <span class="n">NPOINT_DOWN</span> <span class="o">*</span> <span class="n">NTIME_DOWN</span><span class="p">},</span>
+</span><span id="__span-13-92"><a id="__codelineno-13-92" name="__codelineno-13-92"></a>        <span class="n">ppsci</span><span class="o">.</span><span class="n">loss</span><span class="o">.</span><span class="n">MSELoss</span><span class="p">(</span><span class="s2">"sum"</span><span class="p">),</span>
+</span><span id="__span-13-93"><a id="__codelineno-13-93" name="__codelineno-13-93"></a>        <span class="n">criteria</span><span class="o">=</span><span class="k">lambda</span> <span class="n">t</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">isclose</span><span class="p">(</span><span class="n">y</span><span class="p">,</span> <span class="o">-</span><span class="mf">0.05</span><span class="p">),</span>
+</span><span id="__span-13-94"><a id="__codelineno-13-94" name="__codelineno-13-94"></a>        <span class="n">name</span><span class="o">=</span><span class="s2">"BC_down"</span><span class="p">,</span>
+</span><span id="__span-13-95"><a id="__codelineno-13-95" name="__codelineno-13-95"></a>    <span class="p">)</span>
+</span><span id="__span-13-96"><a id="__codelineno-13-96" name="__codelineno-13-96"></a>    <span class="n">bc_left</span> <span class="o">=</span> <span class="n">ppsci</span><span class="o">.</span><span class="n">constraint</span><span class="o">.</span><span class="n">BoundaryConstraint</span><span class="p">(</span>
+</span><span id="__span-13-97"><a id="__codelineno-13-97" name="__codelineno-13-97"></a>        <span class="p">{</span><span class="s2">"u"</span><span class="p">:</span> <span class="k">lambda</span> <span class="n">out</span><span class="p">:</span> <span class="n">out</span><span class="p">[</span><span class="s2">"u"</span><span class="p">],</span> <span class="s2">"v"</span><span class="p">:</span> <span class="k">lambda</span> <span class="n">out</span><span class="p">:</span> <span class="n">out</span><span class="p">[</span><span class="s2">"v"</span><span class="p">]},</span>
+</span><span id="__span-13-98"><a id="__codelineno-13-98" name="__codelineno-13-98"></a>        <span class="p">{</span><span class="s2">"u"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">"v"</span><span class="p">:</span> <span class="mi">0</span><span class="p">},</span>
+</span><span id="__span-13-99"><a id="__codelineno-13-99" name="__codelineno-13-99"></a>        <span class="n">geom</span><span class="p">[</span><span class="s2">"time_rect"</span><span class="p">],</span>
+</span><span id="__span-13-100"><a id="__codelineno-13-100" name="__codelineno-13-100"></a>        <span class="p">{</span><span class="o">**</span><span class="n">train_dataloader_cfg</span><span class="p">,</span> <span class="s2">"batch_size"</span><span class="p">:</span> <span class="n">NPOINT_LEFT</span> <span class="o">*</span> <span class="n">NTIME_LEFT</span><span class="p">},</span>
+</span><span id="__span-13-101"><a id="__codelineno-13-101" name="__codelineno-13-101"></a>        <span class="n">ppsci</span><span class="o">.</span><span class="n">loss</span><span class="o">.</span><span class="n">MSELoss</span><span class="p">(</span><span class="s2">"sum"</span><span class="p">),</span>
+</span><span id="__span-13-102"><a id="__codelineno-13-102" name="__codelineno-13-102"></a>        <span class="n">criteria</span><span class="o">=</span><span class="k">lambda</span> <span class="n">t</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">isclose</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="o">-</span><span class="mf">0.05</span><span class="p">),</span>
+</span><span id="__span-13-103"><a id="__codelineno-13-103" name="__codelineno-13-103"></a>        <span class="n">name</span><span class="o">=</span><span class="s2">"BC_left"</span><span class="p">,</span>
+</span><span id="__span-13-104"><a id="__codelineno-13-104" name="__codelineno-13-104"></a>    <span class="p">)</span>
+</span><span id="__span-13-105"><a id="__codelineno-13-105" name="__codelineno-13-105"></a>    <span class="n">bc_right</span> <span class="o">=</span> <span class="n">ppsci</span><span class="o">.</span><span class="n">constraint</span><span class="o">.</span><span class="n">BoundaryConstraint</span><span class="p">(</span>
+</span><span id="__span-13-106"><a id="__codelineno-13-106" name="__codelineno-13-106"></a>        <span class="p">{</span><span class="s2">"u"</span><span class="p">:</span> <span class="k">lambda</span> <span class="n">out</span><span class="p">:</span> <span class="n">out</span><span class="p">[</span><span class="s2">"u"</span><span class="p">],</span> <span class="s2">"v"</span><span class="p">:</span> <span class="k">lambda</span> <span class="n">out</span><span class="p">:</span> <span class="n">out</span><span class="p">[</span><span class="s2">"v"</span><span class="p">]},</span>
+</span><span id="__span-13-107"><a id="__codelineno-13-107" name="__codelineno-13-107"></a>        <span class="p">{</span><span class="s2">"u"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">"v"</span><span class="p">:</span> <span class="mi">0</span><span class="p">},</span>
+</span><span id="__span-13-108"><a id="__codelineno-13-108" name="__codelineno-13-108"></a>        <span class="n">geom</span><span class="p">[</span><span class="s2">"time_rect"</span><span class="p">],</span>
+</span><span id="__span-13-109"><a id="__codelineno-13-109" name="__codelineno-13-109"></a>        <span class="p">{</span><span class="o">**</span><span class="n">train_dataloader_cfg</span><span class="p">,</span> <span class="s2">"batch_size"</span><span class="p">:</span> <span class="n">NPOINT_RIGHT</span> <span class="o">*</span> <span class="n">NTIME_RIGHT</span><span class="p">},</span>
+</span><span id="__span-13-110"><a id="__codelineno-13-110" name="__codelineno-13-110"></a>        <span class="n">ppsci</span><span class="o">.</span><span class="n">loss</span><span class="o">.</span><span class="n">MSELoss</span><span class="p">(</span><span class="s2">"sum"</span><span class="p">),</span>
+</span><span id="__span-13-111"><a id="__codelineno-13-111" name="__codelineno-13-111"></a>        <span class="n">criteria</span><span class="o">=</span><span class="k">lambda</span> <span class="n">t</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">isclose</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="mf">0.05</span><span class="p">),</span>
+</span><span id="__span-13-112"><a id="__codelineno-13-112" name="__codelineno-13-112"></a>        <span class="n">name</span><span class="o">=</span><span class="s2">"BC_right"</span><span class="p">,</span>
+</span><span id="__span-13-113"><a id="__codelineno-13-113" name="__codelineno-13-113"></a>    <span class="p">)</span>
+</span><span id="__span-13-114"><a id="__codelineno-13-114" name="__codelineno-13-114"></a>    <span class="n">ic</span> <span class="o">=</span> <span class="n">ppsci</span><span class="o">.</span><span class="n">constraint</span><span class="o">.</span><span class="n">InitialConstraint</span><span class="p">(</span>
+</span><span id="__span-13-115"><a id="__codelineno-13-115" name="__codelineno-13-115"></a>        <span class="p">{</span><span class="s2">"u"</span><span class="p">:</span> <span class="k">lambda</span> <span class="n">out</span><span class="p">:</span> <span class="n">out</span><span class="p">[</span><span class="s2">"u"</span><span class="p">],</span> <span class="s2">"v"</span><span class="p">:</span> <span class="k">lambda</span> <span class="n">out</span><span class="p">:</span> <span class="n">out</span><span class="p">[</span><span class="s2">"v"</span><span class="p">]},</span>
+</span><span id="__span-13-116"><a id="__codelineno-13-116" name="__codelineno-13-116"></a>        <span class="p">{</span><span class="s2">"u"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">"v"</span><span class="p">:</span> <span class="mi">0</span><span class="p">},</span>
+</span><span id="__span-13-117"><a id="__codelineno-13-117" name="__codelineno-13-117"></a>        <span class="n">geom</span><span class="p">[</span><span class="s2">"time_rect"</span><span class="p">],</span>
+</span><span id="__span-13-118"><a id="__codelineno-13-118" name="__codelineno-13-118"></a>        <span class="p">{</span><span class="o">**</span><span class="n">train_dataloader_cfg</span><span class="p">,</span> <span class="s2">"batch_size"</span><span class="p">:</span> <span class="n">NPOINT_IC</span> <span class="o">*</span> <span class="n">NTIME_IC</span><span class="p">},</span>
+</span><span id="__span-13-119"><a id="__codelineno-13-119" name="__codelineno-13-119"></a>        <span class="n">ppsci</span><span class="o">.</span><span class="n">loss</span><span class="o">.</span><span class="n">MSELoss</span><span class="p">(</span><span class="s2">"sum"</span><span class="p">),</span>
+</span><span id="__span-13-120"><a id="__codelineno-13-120" name="__codelineno-13-120"></a>        <span class="n">evenly</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span><span id="__span-13-121"><a id="__codelineno-13-121" name="__codelineno-13-121"></a>        <span class="n">name</span><span class="o">=</span><span class="s2">"IC"</span><span class="p">,</span>
+</span><span id="__span-13-122"><a id="__codelineno-13-122" name="__codelineno-13-122"></a>    <span class="p">)</span>
+</span><span id="__span-13-123"><a id="__codelineno-13-123" name="__codelineno-13-123"></a>    <span class="c1"># wrap constraints together</span>
+</span><span id="__span-13-124"><a id="__codelineno-13-124" name="__codelineno-13-124"></a>    <span class="n">constraint</span> <span class="o">=</span> <span class="p">{</span>
+</span><span id="__span-13-125"><a id="__codelineno-13-125" name="__codelineno-13-125"></a>        <span class="n">pde_constraint</span><span class="o">.</span><span class="n">name</span><span class="p">:</span> <span class="n">pde_constraint</span><span class="p">,</span>
+</span><span id="__span-13-126"><a id="__codelineno-13-126" name="__codelineno-13-126"></a>        <span class="n">bc_top</span><span class="o">.</span><span class="n">name</span><span class="p">:</span> <span class="n">bc_top</span><span class="p">,</span>
+</span><span id="__span-13-127"><a id="__codelineno-13-127" name="__codelineno-13-127"></a>        <span class="n">bc_down</span><span class="o">.</span><span class="n">name</span><span class="p">:</span> <span class="n">bc_down</span><span class="p">,</span>
+</span><span id="__span-13-128"><a id="__codelineno-13-128" name="__codelineno-13-128"></a>        <span class="n">bc_left</span><span class="o">.</span><span class="n">name</span><span class="p">:</span> <span class="n">bc_left</span><span class="p">,</span>
+</span><span id="__span-13-129"><a id="__codelineno-13-129" name="__codelineno-13-129"></a>        <span class="n">bc_right</span><span class="o">.</span><span class="n">name</span><span class="p">:</span> <span class="n">bc_right</span><span class="p">,</span>
+</span><span id="__span-13-130"><a id="__codelineno-13-130" name="__codelineno-13-130"></a>        <span class="n">ic</span><span class="o">.</span><span class="n">name</span><span class="p">:</span> <span class="n">ic</span><span class="p">,</span>
+</span><span id="__span-13-131"><a id="__codelineno-13-131" name="__codelineno-13-131"></a>    <span class="p">}</span>
+</span><span id="__span-13-132"><a id="__codelineno-13-132" name="__codelineno-13-132"></a>
+</span><span id="__span-13-133"><a id="__codelineno-13-133" name="__codelineno-13-133"></a>    <span class="c1"># set training hyper-parameters</span>
+</span><span id="__span-13-134"><a id="__codelineno-13-134" name="__codelineno-13-134"></a>    <span class="n">EPOCHS</span> <span class="o">=</span> <span class="mi">20000</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">args</span><span class="o">.</span><span class="n">epochs</span> <span class="k">else</span> <span class="n">args</span><span class="o">.</span><span class="n">epochs</span>
+</span><span id="__span-13-135"><a id="__codelineno-13-135" name="__codelineno-13-135"></a>    <span class="n">lr_scheduler</span> <span class="o">=</span> <span class="n">ppsci</span><span class="o">.</span><span class="n">optimizer</span><span class="o">.</span><span class="n">lr_scheduler</span><span class="o">.</span><span class="n">Cosine</span><span class="p">(</span>
+</span><span id="__span-13-136"><a id="__codelineno-13-136" name="__codelineno-13-136"></a>        <span class="n">EPOCHS</span><span class="p">,</span>
+</span><span id="__span-13-137"><a id="__codelineno-13-137" name="__codelineno-13-137"></a>        <span class="n">ITERS_PER_EPOCH</span><span class="p">,</span>
+</span><span id="__span-13-138"><a id="__codelineno-13-138" name="__codelineno-13-138"></a>        <span class="mf">0.001</span><span class="p">,</span>
+</span><span id="__span-13-139"><a id="__codelineno-13-139" name="__codelineno-13-139"></a>        <span class="n">warmup_epoch</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="mf">0.05</span> <span class="o">*</span> <span class="n">EPOCHS</span><span class="p">),</span>
+</span><span id="__span-13-140"><a id="__codelineno-13-140" name="__codelineno-13-140"></a>    <span class="p">)()</span>
+</span><span id="__span-13-141"><a id="__codelineno-13-141" name="__codelineno-13-141"></a>
+</span><span id="__span-13-142"><a id="__codelineno-13-142" name="__codelineno-13-142"></a>    <span class="c1"># set optimizer</span>
+</span><span id="__span-13-143"><a id="__codelineno-13-143" name="__codelineno-13-143"></a>    <span class="n">optimizer</span> <span class="o">=</span> <span class="n">ppsci</span><span class="o">.</span><span class="n">optimizer</span><span class="o">.</span><span class="n">Adam</span><span class="p">(</span><span class="n">lr_scheduler</span><span class="p">)((</span><span class="n">model</span><span class="p">,))</span>
+</span><span id="__span-13-144"><a id="__codelineno-13-144" name="__codelineno-13-144"></a>
+</span><span id="__span-13-145"><a id="__codelineno-13-145" name="__codelineno-13-145"></a>    <span class="c1"># set validator</span>
+</span><span id="__span-13-146"><a id="__codelineno-13-146" name="__codelineno-13-146"></a>    <span class="n">NPOINT_EVAL</span> <span class="o">=</span> <span class="n">NPOINT_PDE</span> <span class="o">*</span> <span class="n">NTIME_ALL</span>
+</span><span id="__span-13-147"><a id="__codelineno-13-147" name="__codelineno-13-147"></a>    <span class="n">residual_validator</span> <span class="o">=</span> <span class="n">ppsci</span><span class="o">.</span><span class="n">validate</span><span class="o">.</span><span class="n">GeometryValidator</span><span class="p">(</span>
+</span><span id="__span-13-148"><a id="__codelineno-13-148" name="__codelineno-13-148"></a>        <span class="n">equation</span><span class="p">[</span><span class="s2">"NavierStokes"</span><span class="p">]</span><span class="o">.</span><span class="n">equations</span><span class="p">,</span>
+</span><span id="__span-13-149"><a id="__codelineno-13-149" name="__codelineno-13-149"></a>        <span class="p">{</span><span class="s2">"momentum_x"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">"continuity"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">"momentum_y"</span><span class="p">:</span> <span class="mi">0</span><span class="p">},</span>
+</span><span id="__span-13-150"><a id="__codelineno-13-150" name="__codelineno-13-150"></a>        <span class="n">geom</span><span class="p">[</span><span class="s2">"time_rect"</span><span class="p">],</span>
+</span><span id="__span-13-151"><a id="__codelineno-13-151" name="__codelineno-13-151"></a>        <span class="p">{</span>
+</span><span id="__span-13-152"><a id="__codelineno-13-152" name="__codelineno-13-152"></a>            <span class="s2">"dataset"</span><span class="p">:</span> <span class="s2">"NamedArrayDataset"</span><span class="p">,</span>
+</span><span id="__span-13-153"><a id="__codelineno-13-153" name="__codelineno-13-153"></a>            <span class="s2">"total_size"</span><span class="p">:</span> <span class="n">NPOINT_EVAL</span><span class="p">,</span>
+</span><span id="__span-13-154"><a id="__codelineno-13-154" name="__codelineno-13-154"></a>            <span class="s2">"batch_size"</span><span class="p">:</span> <span class="mi">8192</span><span class="p">,</span>
+</span><span id="__span-13-155"><a id="__codelineno-13-155" name="__codelineno-13-155"></a>            <span class="s2">"sampler"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"BatchSampler"</span><span class="p">},</span>
+</span><span id="__span-13-156"><a id="__codelineno-13-156" name="__codelineno-13-156"></a>        <span class="p">},</span>
+</span><span id="__span-13-157"><a id="__codelineno-13-157" name="__codelineno-13-157"></a>        <span class="n">ppsci</span><span class="o">.</span><span class="n">loss</span><span class="o">.</span><span class="n">MSELoss</span><span class="p">(</span><span class="s2">"sum"</span><span class="p">),</span>
+</span><span id="__span-13-158"><a id="__codelineno-13-158" name="__codelineno-13-158"></a>        <span class="n">evenly</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span><span id="__span-13-159"><a id="__codelineno-13-159" name="__codelineno-13-159"></a>        <span class="n">metric</span><span class="o">=</span><span class="p">{</span><span class="s2">"MSE"</span><span class="p">:</span> <span class="n">ppsci</span><span class="o">.</span><span class="n">metric</span><span class="o">.</span><span class="n">MSE</span><span class="p">()},</span>
+</span><span id="__span-13-160"><a id="__codelineno-13-160" name="__codelineno-13-160"></a>        <span class="n">with_initial</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span><span id="__span-13-161"><a id="__codelineno-13-161" name="__codelineno-13-161"></a>        <span class="n">name</span><span class="o">=</span><span class="s2">"Residual"</span><span class="p">,</span>
+</span><span id="__span-13-162"><a id="__codelineno-13-162" name="__codelineno-13-162"></a>    <span class="p">)</span>
+</span><span id="__span-13-163"><a id="__codelineno-13-163" name="__codelineno-13-163"></a>    <span class="n">validator</span> <span class="o">=</span> <span class="p">{</span><span class="n">residual_validator</span><span class="o">.</span><span class="n">name</span><span class="p">:</span> <span class="n">residual_validator</span><span class="p">}</span>
+</span><span id="__span-13-164"><a id="__codelineno-13-164" name="__codelineno-13-164"></a>
+</span><span id="__span-13-165"><a id="__codelineno-13-165" name="__codelineno-13-165"></a>    <span class="c1"># set visualizer(optional)</span>
+</span><span id="__span-13-166"><a id="__codelineno-13-166" name="__codelineno-13-166"></a>    <span class="n">NPOINT_BC</span> <span class="o">=</span> <span class="n">NPOINT_TOP</span> <span class="o">+</span> <span class="n">NPOINT_DOWN</span> <span class="o">+</span> <span class="n">NPOINT_LEFT</span> <span class="o">+</span> <span class="n">NPOINT_RIGHT</span>
+</span><span id="__span-13-167"><a id="__codelineno-13-167" name="__codelineno-13-167"></a>    <span class="n">vis_initial_points</span> <span class="o">=</span> <span class="n">geom</span><span class="p">[</span><span class="s2">"time_rect"</span><span class="p">]</span><span class="o">.</span><span class="n">sample_initial_interior</span><span class="p">(</span>
+</span><span id="__span-13-168"><a id="__codelineno-13-168" name="__codelineno-13-168"></a>        <span class="p">(</span><span class="n">NPOINT_IC</span> <span class="o">+</span> <span class="n">NPOINT_BC</span><span class="p">),</span> <span class="n">evenly</span><span class="o">=</span><span class="kc">True</span>
+</span><span id="__span-13-169"><a id="__codelineno-13-169" name="__codelineno-13-169"></a>    <span class="p">)</span>
+</span><span id="__span-13-170"><a id="__codelineno-13-170" name="__codelineno-13-170"></a>    <span class="n">vis_pde_points</span> <span class="o">=</span> <span class="n">geom</span><span class="p">[</span><span class="s2">"time_rect"</span><span class="p">]</span><span class="o">.</span><span class="n">sample_interior</span><span class="p">(</span>
+</span><span id="__span-13-171"><a id="__codelineno-13-171" name="__codelineno-13-171"></a>        <span class="p">(</span><span class="n">NPOINT_PDE</span> <span class="o">+</span> <span class="n">NPOINT_BC</span><span class="p">)</span> <span class="o">*</span> <span class="n">NTIME_PDE</span><span class="p">,</span> <span class="n">evenly</span><span class="o">=</span><span class="kc">True</span>
+</span><span id="__span-13-172"><a id="__codelineno-13-172" name="__codelineno-13-172"></a>    <span class="p">)</span>
+</span><span id="__span-13-173"><a id="__codelineno-13-173" name="__codelineno-13-173"></a>    <span class="n">vis_points</span> <span class="o">=</span> <span class="n">vis_initial_points</span>
+</span><span id="__span-13-174"><a id="__codelineno-13-174" name="__codelineno-13-174"></a>    <span class="c1"># manually collate input data for visualization,</span>
+</span><span id="__span-13-175"><a id="__codelineno-13-175" name="__codelineno-13-175"></a>    <span class="c1"># (interior+boundary) x all timestamps</span>
+</span><span id="__span-13-176"><a id="__codelineno-13-176" name="__codelineno-13-176"></a>    <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">NTIME_PDE</span><span class="p">):</span>
+</span><span id="__span-13-177"><a id="__codelineno-13-177" name="__codelineno-13-177"></a>        <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">vis_points</span><span class="p">:</span>
+</span><span id="__span-13-178"><a id="__codelineno-13-178" name="__codelineno-13-178"></a>            <span class="n">vis_points</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span>
+</span><span id="__span-13-179"><a id="__codelineno-13-179" name="__codelineno-13-179"></a>                <span class="p">(</span>
+</span><span id="__span-13-180"><a id="__codelineno-13-180" name="__codelineno-13-180"></a>                    <span class="n">vis_points</span><span class="p">[</span><span class="n">key</span><span class="p">],</span>
+</span><span id="__span-13-181"><a id="__codelineno-13-181" name="__codelineno-13-181"></a>                    <span class="n">vis_pde_points</span><span class="p">[</span><span class="n">key</span><span class="p">][</span>
+</span><span id="__span-13-182"><a id="__codelineno-13-182" name="__codelineno-13-182"></a>                        <span class="n">t</span>
+</span><span id="__span-13-183"><a id="__codelineno-13-183" name="__codelineno-13-183"></a>                        <span class="o">*</span> <span class="p">(</span><span class="n">NPOINT_PDE</span> <span class="o">+</span> <span class="n">NPOINT_BC</span><span class="p">)</span> <span class="p">:</span> <span class="p">(</span><span class="n">t</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+</span><span id="__span-13-184"><a id="__codelineno-13-184" name="__codelineno-13-184"></a>                        <span class="o">*</span> <span class="p">(</span><span class="n">NPOINT_PDE</span> <span class="o">+</span> <span class="n">NPOINT_BC</span><span class="p">)</span>
+</span><span id="__span-13-185"><a id="__codelineno-13-185" name="__codelineno-13-185"></a>                    <span class="p">],</span>
+</span><span id="__span-13-186"><a id="__codelineno-13-186" name="__codelineno-13-186"></a>                <span class="p">)</span>
+</span><span id="__span-13-187"><a id="__codelineno-13-187" name="__codelineno-13-187"></a>            <span class="p">)</span>
+</span><span id="__span-13-188"><a id="__codelineno-13-188" name="__codelineno-13-188"></a>
+</span><span id="__span-13-189"><a id="__codelineno-13-189" name="__codelineno-13-189"></a>    <span class="n">visualizer</span> <span class="o">=</span> <span class="p">{</span>
+</span><span id="__span-13-190"><a id="__codelineno-13-190" name="__codelineno-13-190"></a>        <span class="s2">"visulzie_u_v"</span><span class="p">:</span> <span class="n">ppsci</span><span class="o">.</span><span class="n">visualize</span><span class="o">.</span><span class="n">VisualizerVtu</span><span class="p">(</span>
+</span><span id="__span-13-191"><a id="__codelineno-13-191" name="__codelineno-13-191"></a>            <span class="n">vis_points</span><span class="p">,</span>
+</span><span id="__span-13-192"><a id="__codelineno-13-192" name="__codelineno-13-192"></a>            <span class="p">{</span><span class="s2">"u"</span><span class="p">:</span> <span class="k">lambda</span> <span class="n">d</span><span class="p">:</span> <span class="n">d</span><span class="p">[</span><span class="s2">"u"</span><span class="p">],</span> <span class="s2">"v"</span><span class="p">:</span> <span class="k">lambda</span> <span class="n">d</span><span class="p">:</span> <span class="n">d</span><span class="p">[</span><span class="s2">"v"</span><span class="p">],</span> <span class="s2">"p"</span><span class="p">:</span> <span class="k">lambda</span> <span class="n">d</span><span class="p">:</span> <span class="n">d</span><span class="p">[</span><span class="s2">"p"</span><span class="p">]},</span>
+</span><span id="__span-13-193"><a id="__codelineno-13-193" name="__codelineno-13-193"></a>            <span class="n">num_timestamps</span><span class="o">=</span><span class="n">NTIME_ALL</span><span class="p">,</span>
+</span><span id="__span-13-194"><a id="__codelineno-13-194" name="__codelineno-13-194"></a>            <span class="n">prefix</span><span class="o">=</span><span class="s2">"result_u_v"</span><span class="p">,</span>
+</span><span id="__span-13-195"><a id="__codelineno-13-195" name="__codelineno-13-195"></a>        <span class="p">)</span>
+</span><span id="__span-13-196"><a id="__codelineno-13-196" name="__codelineno-13-196"></a>    <span class="p">}</span>
+</span><span id="__span-13-197"><a id="__codelineno-13-197" name="__codelineno-13-197"></a>
+</span><span id="__span-13-198"><a id="__codelineno-13-198" name="__codelineno-13-198"></a>    <span class="c1"># initialize solver</span>
+</span><span id="__span-13-199"><a id="__codelineno-13-199" name="__codelineno-13-199"></a>    <span class="n">solver</span> <span class="o">=</span> <span class="n">ppsci</span><span class="o">.</span><span class="n">solver</span><span class="o">.</span><span class="n">Solver</span><span class="p">(</span>
+</span><span id="__span-13-200"><a id="__codelineno-13-200" name="__codelineno-13-200"></a>        <span class="n">model</span><span class="p">,</span>
+</span><span id="__span-13-201"><a id="__codelineno-13-201" name="__codelineno-13-201"></a>        <span class="n">constraint</span><span class="p">,</span>
+</span><span id="__span-13-202"><a id="__codelineno-13-202" name="__codelineno-13-202"></a>        <span class="n">OUTPUT_DIR</span><span class="p">,</span>
+</span><span id="__span-13-203"><a id="__codelineno-13-203" name="__codelineno-13-203"></a>        <span class="n">optimizer</span><span class="p">,</span>
+</span><span id="__span-13-204"><a id="__codelineno-13-204" name="__codelineno-13-204"></a>        <span class="n">lr_scheduler</span><span class="p">,</span>
+</span><span id="__span-13-205"><a id="__codelineno-13-205" name="__codelineno-13-205"></a>        <span class="n">EPOCHS</span><span class="p">,</span>
+</span><span id="__span-13-206"><a id="__codelineno-13-206" name="__codelineno-13-206"></a>        <span class="n">ITERS_PER_EPOCH</span><span class="p">,</span>
+</span><span id="__span-13-207"><a id="__codelineno-13-207" name="__codelineno-13-207"></a>        <span class="n">eval_during_train</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span><span id="__span-13-208"><a id="__codelineno-13-208" name="__codelineno-13-208"></a>        <span class="n">eval_freq</span><span class="o">=</span><span class="mi">200</span><span class="p">,</span>
+</span><span id="__span-13-209"><a id="__codelineno-13-209" name="__codelineno-13-209"></a>        <span class="n">equation</span><span class="o">=</span><span class="n">equation</span><span class="p">,</span>
+</span><span id="__span-13-210"><a id="__codelineno-13-210" name="__codelineno-13-210"></a>        <span class="n">geom</span><span class="o">=</span><span class="n">geom</span><span class="p">,</span>
+</span><span id="__span-13-211"><a id="__codelineno-13-211" name="__codelineno-13-211"></a>        <span class="n">validator</span><span class="o">=</span><span class="n">validator</span><span class="p">,</span>
+</span><span id="__span-13-212"><a id="__codelineno-13-212" name="__codelineno-13-212"></a>        <span class="n">visualizer</span><span class="o">=</span><span class="n">visualizer</span><span class="p">,</span>
+</span><span id="__span-13-213"><a id="__codelineno-13-213" name="__codelineno-13-213"></a>    <span class="p">)</span>
+</span><span id="__span-13-214"><a id="__codelineno-13-214" name="__codelineno-13-214"></a>    <span class="c1"># train model</span>
+</span><span id="__span-13-215"><a id="__codelineno-13-215" name="__codelineno-13-215"></a>    <span class="n">solver</span><span class="o">.</span><span class="n">train</span><span class="p">()</span>
+</span><span id="__span-13-216"><a id="__codelineno-13-216" name="__codelineno-13-216"></a>    <span class="c1"># evaluate after finished training</span>
+</span><span id="__span-13-217"><a id="__codelineno-13-217" name="__codelineno-13-217"></a>    <span class="n">solver</span><span class="o">.</span><span class="n">eval</span><span class="p">()</span>
+</span><span id="__span-13-218"><a id="__codelineno-13-218" name="__codelineno-13-218"></a>    <span class="c1"># visualize prediction after finished training</span>
+</span><span id="__span-13-219"><a id="__codelineno-13-219" name="__codelineno-13-219"></a>    <span class="n">solver</span><span class="o">.</span><span class="n">visualize</span><span class="p">()</span>
+</span><span id="__span-13-220"><a id="__codelineno-13-220" name="__codelineno-13-220"></a>
+</span><span id="__span-13-221"><a id="__codelineno-13-221" name="__codelineno-13-221"></a>    <span class="c1"># directly evaluate pretrained model(optional)</span>
+</span><span id="__span-13-222"><a id="__codelineno-13-222" name="__codelineno-13-222"></a>    <span class="n">solver</span> <span class="o">=</span> <span class="n">ppsci</span><span class="o">.</span><span class="n">solver</span><span class="o">.</span><span class="n">Solver</span><span class="p">(</span>
+</span><span id="__span-13-223"><a id="__codelineno-13-223" name="__codelineno-13-223"></a>        <span class="n">model</span><span class="p">,</span>
+</span><span id="__span-13-224"><a id="__codelineno-13-224" name="__codelineno-13-224"></a>        <span class="n">constraint</span><span class="p">,</span>
+</span><span id="__span-13-225"><a id="__codelineno-13-225" name="__codelineno-13-225"></a>        <span class="n">OUTPUT_DIR</span><span class="p">,</span>
+</span><span id="__span-13-226"><a id="__codelineno-13-226" name="__codelineno-13-226"></a>        <span class="n">equation</span><span class="o">=</span><span class="n">equation</span><span class="p">,</span>
+</span><span id="__span-13-227"><a id="__codelineno-13-227" name="__codelineno-13-227"></a>        <span class="n">geom</span><span class="o">=</span><span class="n">geom</span><span class="p">,</span>
+</span><span id="__span-13-228"><a id="__codelineno-13-228" name="__codelineno-13-228"></a>        <span class="n">validator</span><span class="o">=</span><span class="n">validator</span><span class="p">,</span>
+</span><span id="__span-13-229"><a id="__codelineno-13-229" name="__codelineno-13-229"></a>        <span class="n">visualizer</span><span class="o">=</span><span class="n">visualizer</span><span class="p">,</span>
+</span><span id="__span-13-230"><a id="__codelineno-13-230" name="__codelineno-13-230"></a>        <span class="n">pretrained_model_path</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">OUTPUT_DIR</span><span class="si">}</span><span class="s2">/checkpoints/latest"</span><span class="p">,</span>
+</span><span id="__span-13-231"><a id="__codelineno-13-231" name="__codelineno-13-231"></a>    <span class="p">)</span>
+</span><span id="__span-13-232"><a id="__codelineno-13-232" name="__codelineno-13-232"></a>    <span class="n">solver</span><span class="o">.</span><span class="n">eval</span><span class="p">()</span>
+</span><span id="__span-13-233"><a id="__codelineno-13-233" name="__codelineno-13-233"></a>    <span class="c1"># visualize prediction for pretrained model(optional)</span>
+</span><span id="__span-13-234"><a id="__codelineno-13-234" name="__codelineno-13-234"></a>    <span class="n">solver</span><span class="o">.</span><span class="n">visualize</span><span class="p">()</span>
+</span></code></pre></div></td></tr></table></div>
+<h2 id="5">5. 结果展示<a class="headerlink" href="#5" title="Permanent link">&para;</a></h2>
+<details class="info" open="open">
+<summary>说明</summary>
+<p>本案例只作为demo展示，尚未进行充分调优，下方部分展示结果可能与 OpenFOAM 存在一定差别。</p>
+</details>
+<figure>
+<p><a class="glightbox" data-type="image" href="../../../images/ldc2d_unsteady/u_pred_openfoam.png"><img alt="u_pred_openfoam" loading="lazy" src="../../../images/ldc2d_unsteady/u_pred_openfoam.png" /></a>
+  </p>
+<figcaption>左：模型预测结果 u ，右：OpenFOAM结果 u </figcaption>
+</figure>
+<figure>
+<p><a class="glightbox" data-type="image" href="../../../images/ldc2d_unsteady/v_pred_openfoam.png"><img alt="v_pred_openfoam" loading="lazy" src="../../../images/ldc2d_unsteady/v_pred_openfoam.png" /></a>
+  </p>
+<figcaption>左：模型预测结果 v ，右：OpenFOAM结果 v </figcaption>
+</figure>
+<figure>
+<p><a class="glightbox" data-type="image" href="../../../images/ldc2d_unsteady/p_pred_openfoam.png"><img alt="p_pred_openfoam" loading="lazy" src="../../../images/ldc2d_unsteady/p_pred_openfoam.png" /></a>
+  </p>
+<figcaption>左：模型预测结果 p ，右：OpenFOAM结果 p </figcaption>
+</figure>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-circle-arrow-up" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m16 12-4-4-4 4M12 16V8"/></svg>
+  回到页面顶部
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2022 - 2023 PaddlePaddle
+    </div>
+  
+  
+    Made with
+    <a href="https://zensical.org/" target="_blank" rel="noopener">
+      Zensical
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"../../..","features":["navigation.tabs","navigation.tabs.sticky","navigation.tracking","navigation.sections","navigation.prune","navigation.top","search.suggest","navigation.instant","navigation.expand","content.code.copy","content.code.select","content.code.annotate","search.highlight"],"redirect":null,"search":"../../../assets/javascripts/workers/search.719e0d91.min.js","tags":null,"translations":{"clipboard.copied":"已复制","clipboard.copy":"复制","clipboard.error":"Could not copy to clipboard","search.result.more.one":"在该页上还有 1 个符合条件的结果","search.result.more.other":"在该页上还有 # 个符合条件的结果","search.result.none":"没有找到符合条件的结果","search.result.one":"找到 1 个符合条件的结果","search.result.other":"# 个符合条件的结果","search.result.placeholder":"键入以开始搜索","search.result.term.missing":"缺少","select.version":"选择当前版本"},"version":{"alias":true,"provider":"mike"}}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.3509a7a6.min.js"></script>
+      
+      
+        <script src="../../../javascripts/bd_statistics.js"></script>
+      
+        <script src="../../../javascripts/mathjax.js"></script>
+      
+        <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+      
+    
+  </body>
+</html>
