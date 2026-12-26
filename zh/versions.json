@@ -10,5 +10,10 @@
     "version": "develop",
     "title": "develop",
     "aliases": []
+  },
+  {
+    "version": "v1.4",
+    "title": "v1.4",
+    "aliases": []
   }
 ]
